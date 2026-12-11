@@ -1,0 +1,10 @@
+{
+  "name": "chibieon-interactive",
+  "private": true,
+  "scripts": {
+    "test:ar": "node tests/ar-check.js"
+  },
+  "devDependencies": {
+    "three": "0.128.0"
+  }
+}

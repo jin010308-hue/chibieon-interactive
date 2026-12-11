@@ -682,6 +682,7 @@
   <div id="photo-modal" class="fixed inset-0 z-50 bg-black/60 items-center justify-center p-4">
     <div class="glass-panel rounded-3xl p-3 w-[min(92vw,420px)] flex flex-col gap-3">
       <img id="photo-preview" alt="치비언 사진" class="rounded-2xl w-full max-h-[65vh] object-contain bg-black/10" />
+      <p id="photo-save-hint" class="text-[11px] font-bold text-amber-900/80 text-center"></p>
       <div class="flex gap-2">
         <a id="btn-photo-save" download="chibion-ar.png"
            class="action-btn flex-1 rounded-2xl py-2.5 bg-gradient-to-b from-amber-400 to-orange-500 text-white font-bold text-sm text-center shadow-md">💾 저장</a>
@@ -873,6 +874,15 @@
               class="action-btn rounded-2xl py-2.5 px-3 bg-white/80 hover:bg-white text-amber-950 font-bold text-xs sm:text-sm border border-amber-300/70 shadow-sm flex items-center justify-center"
               title="정면으로 카메라 복귀"
               aria-label="정면 보기">
+        <span>🎯</span>
+      </button>
+
+      <!-- Rightmost: capture the current screen (normal / clay / AR) as a JPEG photo -->
+      <button id="btn-capture"
+              type="button"
+              class="action-btn rounded-2xl py-2.5 px-3 bg-white/80 hover:bg-white text-amber-950 font-bold text-xs sm:text-sm border border-amber-300/70 shadow-sm flex items-center justify-center"
+              title="지금 화면 캡처하기"
+              aria-label="화면 캡처">
         <span>📷</span>
       </button>
     </div>
@@ -6920,7 +6930,6 @@ float furHash(vec3 p) {
 
     // ---------- Photo capture ----------
     function requestCapture() {
-      if (!AR.mode && !state.clayMode) return;
       if (AR.mode === 'xr' && !AR.placed) {
         showToast('👆', '먼저 바닥을 탭해서 치비언을 놓아주세요!');
         return;
@@ -6931,7 +6940,8 @@ float furHash(vec3 p) {
     function handleCapture(frame) {
       let canvas = null;
       const isClay = !AR.mode && state.clayMode;
-      if (isClay) canvas = captureClayPhoto();
+      const isStage = !AR.mode && !state.clayMode;
+      if (isClay || isStage) canvas = captureStagePhoto();
       else if (AR.mode === 'camera') canvas = captureCameraPhoto();
       else if (AR.mode === 'xr') canvas = frame ? captureXRPhoto(frame) : null;
 
@@ -6948,12 +6958,12 @@ float furHash(vec3 p) {
       requestAnimationFrame(() => requestAnimationFrame(() => shutterFlashEl.classList.remove('flash')));
       SoundFX.playTone(1400, 900, 0.06, 'square', 0.05);
       SoundFX.playTone(900, 600, 0.08, 'square', 0.04, 0.06);
-      stampPhoto(canvas, isClay ? '🧱 찰흙 치비언' : '🦁 치비언과 함께');
-      showPhoto(canvas, isClay ? 'chibion-clay' : 'chibion-ar');
+      stampPhoto(canvas, isClay ? '🧱 찰흙 치비언' : isStage ? '🦁 치비언' : '🦁 치비언과 함께');
+      showPhoto(canvas, isClay ? 'chibion-clay' : isStage ? 'chibion' : 'chibion-ar');
     }
 
-    // Clay photo: the page's warm backdrop + the current lump of clay
-    function captureClayPhoto() {
+    // Normal / clay photo: the page's warm backdrop + the 3D view
+    function captureStagePhoto() {
       const glCanvas = renderer.domElement;
       const W = glCanvas.width, H = glCanvas.height;
       const out = document.createElement('canvas');
@@ -7096,8 +7106,15 @@ float furHash(vec3 p) {
         photoSaveEl.href = AR.lastPhotoUrl;
         photoSaveEl.download = filename;
       }, 'image/jpeg', 0.94);
+      document.getElementById('photo-save-hint').textContent = IS_IOS
+        ? "저장 → '이미지 저장'을 누르면 사진 앱에 저장돼요"
+        : '저장하면 갤러리(다운로드 폴더)에서 볼 수 있어요';
       photoModalEl.classList.add('open');
     }
+
+    // iPadOS reports itself as Macintosh; touch points tell it apart from a Mac.
+    const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
     // Restore the collapsible status and mode drawers.
     const hudProfileEl = document.getElementById('hud-profile');
@@ -7127,20 +7144,27 @@ float furHash(vec3 p) {
     document.getElementById('btn-ar').addEventListener('click', enterAR);
     document.getElementById('btn-ar-exit').addEventListener('click', exitAR);
     document.getElementById('btn-ar-shutter').addEventListener('click', requestCapture);
+    document.getElementById('btn-capture').addEventListener('click', requestCapture);
     document.getElementById('btn-photo-close').addEventListener('click', () => photoModalEl.classList.remove('open'));
     photoSaveEl.addEventListener('click', async (event) => {
+      // Android / desktop: the <a download> link saves the JPEG straight to the
+      // Download folder, which the Gallery and Google Photos list.
+      if (!IS_IOS) return;
+      // iOS: a download lands in the Files app, not Photos. Only the share sheet's
+      // "이미지 저장" writes to the Photos library, so always go through it.
+      event.preventDefault();
       const blob = AR.lastPhotoBlob;
-      if (!blob) return; // JPEG data-URL download remains as a fallback.
-      const file = new File([blob], photoSaveEl.download || 'chibion-ar.jpg', { type: 'image/jpeg' });
-      // On Android and iOS, open the native share/save sheet when file sharing
-      // is supported. Users can choose Gallery/Photos or Save Image there.
+      if (!blob) {
+        showToast('⏳', '사진을 준비하고 있어요. 잠시 후 다시 눌러주세요!');
+        return;
+      }
+      const file = new File([blob], photoSaveEl.download || 'chibion.jpg', { type: 'image/jpeg' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        event.preventDefault();
-        try {
-          await navigator.share({ files: [file], title: '치비언 사진' });
-        } catch (e) {
-          // A dismissed share sheet is not an error; the download link remains.
-        }
+        try { await navigator.share({ files: [file] }); } catch (e) { /* sheet dismissed */ }
+      } else {
+        // Very old iOS: open the image so it can be long-pressed → "사진 앱에 저장".
+        window.open(AR.lastPhotoUrl || photoPreviewEl.src, '_blank');
+        showToast('👆', '사진을 길게 눌러 \'사진 앱에 저장\'을 선택해 주세요', 3600);
       }
     });
     document.getElementById('btn-photo-share').addEventListener('click', async () => {

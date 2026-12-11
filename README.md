@@ -7,5 +7,6 @@ GKL 마스코트 3D 인터랙티브 페이지. 빌드 없음 — `index.html` �
 
 ## 작업 흐름
 1. `index.html` 수정
-2. 로컬 확인: `npx serve .` 후 브라우저로 열기
-3. `main`에 push → Vercel이 자동 배포 (GitHub 연동 후)
+2. **AR 회귀 검사 먼저**: `npm install` (최초 1회) → `npm run test:ar` — 실패하면 배포 금지 (CLAUDE.md 참고)
+3. 로컬 확인: `npx serve .` 후 브라우저로 열기
+4. `main`에 push → Vercel이 자동 배포 (GitHub 연동 후)

@@ -1,0 +1,217 @@
+#!/usr/bin/env node
+// AR 회귀 검사: "AR 화면에서 치비언이 사라지지 않는다"를 업데이트마다 가장 먼저 확인한다.
+// 실행: npm run test:ar   (Playwright + Chromium 필요. 카메라는 Chromium 가짜 장치를 사용)
+// 실패하면 exit code 1. 스크린샷은 test-results/ 에 저장된다.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const OUT = path.join(ROOT, 'test-results');
+fs.mkdirSync(OUT, { recursive: true });
+
+// three.js r128 is served locally (npm devDependency) so the test does not depend on cdnjs.
+const THREE_LOCAL = path.join(ROOT, 'node_modules/three/build/three.min.js');
+
+const failures = [];
+function check(name, ok, detail = '') {
+  console.log(`${ok ? '  ✅' : '  ❌'} ${name}${detail ? ' — ' + detail : ''}`);
+  if (!ok) failures.push(name);
+}
+
+// ---- Static guards for WebXR (cannot be driven in headless Chromium) ----
+function staticXRGuards() {
+  console.log('\n[정적 검사] WebXR 경로의 캐릭터 표시 가드');
+  const src = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  check('ar-xr 에서 캔버스 visibility 강제 CSS 유지',
+    /html\.ar-xr #canvas-container,\s*html\.ar-xr #canvas-container canvas\s*\{\s*visibility:\s*visible !important;/.test(src));
+  check('ar-active 에서 캔버스가 카메라 영상 위(z-index 2)',
+    /html\.ar-active #canvas-container\s*\{[^}]*z-index:\s*2/.test(src));
+  check('keepARCanvasVisible() 가 applyARLayout 에서 호출됨',
+    /function applyARLayout[\s\S]{0,400}keepARCanvasVisible\(\)/.test(src));
+  check('AR 투명 클리어(setClearColor 0x000000, 0) 유지',
+    /function keepARCanvasVisible[\s\S]{0,900}setClearColor\(0x000000, 0\)/.test(src));
+  const xrBlock = src.slice(src.indexOf('function updateXRHitTest'), src.indexOf('function placeCharacterAtReticle'));
+  check('XR 히트테스트 전/실패 시에도 turntableGroup.visible = true',
+    (xrBlock.match(/turntableGroup\.visible = true/g) || []).length >= 3);
+}
+
+function serve() {
+  return new Promise((resolve) => {
+    const srv = http.createServer((req, res) => {
+      const p = decodeURIComponent(req.url.split('?')[0]);
+      const file = path.join(ROOT, p === '/' ? 'index.html' : p);
+      if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': file.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' });
+      fs.createReadStream(file).pipe(res);
+    }).listen(0, '127.0.0.1', () => resolve(srv));
+  });
+}
+
+const frames = (page, n = 3) => page.evaluate((n) => new Promise((r) => {
+  let i = 0; const f = () => (++i >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f);
+}), n);
+
+// Screen-space box of the character, or null if it is off-screen / behind the camera.
+const characterBox = (page) => page.evaluate(() => {
+  // Only meshes that are actually visible (hidden costumes/props would inflate the box).
+  const box = new THREE.Box3();
+  turntableGroup.updateMatrixWorld(true);
+  turntableGroup.traverse((o) => {
+    if (!o.isMesh) return;
+    for (let p = o; p; p = p.parent) if (!p.visible) return;
+    box.expandByObject(o);
+  });
+  if (box.isEmpty()) return null;
+  const cam = getViewCamera();
+  const W = innerWidth, H = innerHeight;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, behind = 0;
+  for (let i = 0; i < 8; i++) {
+    const v = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+    v.project(cam);
+    if (v.z > 1) behind++;
+    const sx = (v.x + 1) / 2 * W, sy = (1 - v.y) / 2 * H;
+    x0 = Math.min(x0, sx); y0 = Math.min(y0, sy); x1 = Math.max(x1, sx); y1 = Math.max(y1, sy);
+  }
+  const cx0 = Math.max(0, x0), cy0 = Math.max(0, y0), cx1 = Math.min(W, x1), cy1 = Math.min(H, y1);
+  if (behind === 8 || cx1 - cx0 < 8 || cy1 - cy0 < 8) return null;
+  return { x: Math.round(cx0), y: Math.round(cy0), width: Math.round(cx1 - cx0), height: Math.round(cy1 - cy0) };
+});
+
+// Pixel proof: the box must change clearly when the character is hidden.
+async function pixelProof(page, tag) {
+  const box = await characterBox(page);
+  check(`[${tag}] 캐릭터가 화면 안에 투영됨`, !!box, box ? `${box.width}x${box.height}px` : '화면 밖/뒤');
+  if (!box) return;
+  await page.evaluate(() => { const v = document.getElementById('ar-video'); v.pause(); state.turntableActive = false; });
+  await frames(page);
+  const shown = await page.screenshot({ clip: box });
+  await page.screenshot({ path: path.join(OUT, `${tag}.png`) });
+  // The app's AR guard forces turntableGroup.visible = true every frame, so hide the
+  // meshes inside it instead (and restore exactly what was visible before).
+  await page.evaluate(() => {
+    window.__arHidden = [];
+    turntableGroup.traverse((o) => { if (o.isMesh && o.visible) { o.visible = false; window.__arHidden.push(o); } });
+  });
+  await frames(page);
+  const hidden = await page.screenshot({ clip: box });
+  await page.screenshot({ path: path.join(OUT, `${tag}-hidden.png`) });
+  await page.evaluate(() => { window.__arHidden.forEach((o) => { o.visible = true; }); arVideoEl.play().catch(() => {}); });
+  const ratio = await page.evaluate(async ([a, b]) => {
+    const load = (u) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = 'data:image/png;base64,' + u; });
+    const [ia, ib] = await Promise.all([load(a), load(b)]);
+    const px = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+      const x = c.getContext('2d'); x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+    const da = px(ia), db = px(ib); let diff = 0;
+    for (let i = 0; i < da.length; i += 4) {
+      if (Math.abs(da[i] - db[i]) + Math.abs(da[i + 1] - db[i + 1]) + Math.abs(da[i + 2] - db[i + 2]) > 40) diff++;
+    }
+    return diff / (da.length / 4);
+  }, [shown.toString('base64'), hidden.toString('base64')]);
+  check(`[${tag}] 캐릭터 픽셀이 실제로 그려짐`, ratio > 0.25, `영역의 ${(ratio * 100).toFixed(1)}%가 캐릭터`);
+}
+
+async function arStateChecks(page, tag) {
+  const s = await page.evaluate(() => {
+    const vp = document.getElementById('canvas-container');
+    const cv = renderer.domElement, vcs = getComputedStyle(vp), ccs = getComputedStyle(cv);
+    let chainVisible = true; for (let o = turntableGroup; o; o = o.parent) if (!o.visible) chainVisible = false;
+    let meshes = 0; turntableGroup.traverse((o) => { if (o.isMesh && o.visible) meshes++; });
+    return {
+      mode: AR.mode, chainVisible, meshes, scale: turntableGroup.scale.x,
+      vpVis: vcs.visibility, vpDisp: vcs.display, cvVis: ccs.visibility, cvDisp: ccs.display, cvOp: ccs.opacity,
+      vpZ: +vcs.zIndex || 0, videoZ: +getComputedStyle(arVideoEl).zIndex || 0,
+      videoOn: arVideoEl.readyState >= 2 && !!arVideoEl.srcObject
+    };
+  });
+  check(`[${tag}] 카메라 AR 모드 진입`, s.mode === 'camera', `mode=${s.mode}`);
+  check(`[${tag}] 카메라 영상 재생 중`, s.videoOn);
+  check(`[${tag}] turntableGroup 및 상위 전부 visible`, s.chainVisible);
+  check(`[${tag}] 보이는 메시 존재`, s.meshes > 10, `${s.meshes}개`);
+  check(`[${tag}] 스케일 정상`, s.scale > 0.01, `scale=${s.scale}`);
+  check(`[${tag}] 캔버스 표시`, s.vpVis === 'visible' && s.vpDisp !== 'none' && s.cvVis === 'visible' && s.cvDisp !== 'none' && +s.cvOp === 1,
+    `${s.vpVis}/${s.vpDisp}/${s.cvVis}/${s.cvDisp}/${s.cvOp}`);
+  check(`[${tag}] 캔버스가 카메라 영상 위`, s.vpZ > s.videoZ, `canvas z=${s.vpZ}, video z=${s.videoZ}`);
+}
+
+async function enterAR(page) {
+  await page.evaluate(() => document.getElementById('btn-ar').click());
+  await page.waitForFunction(() => AR.mode === 'camera', null, { timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(700);
+}
+
+async function photoChecks(page, tag, trigger, expectPrefix) {
+  await page.evaluate(() => { AR.lastPhotoBlob = null; document.getElementById('photo-modal').classList.remove('open'); });
+  await page.evaluate((id) => document.getElementById(id).click(), trigger);
+  await page.waitForFunction(() => !!AR.lastPhotoBlob, null, { timeout: 5000 }).catch(() => {});
+  const r = await page.evaluate(() => ({
+    open: document.getElementById('photo-modal').classList.contains('open'),
+    type: AR.lastPhotoBlob && AR.lastPhotoBlob.type, size: AR.lastPhotoBlob && AR.lastPhotoBlob.size,
+    name: document.getElementById('btn-photo-save').download
+  }));
+  check(`[${tag}] 미리보기 열림`, r.open);
+  check(`[${tag}] JPEG 생성 (사진 앱 호환)`, r.type === 'image/jpeg' && r.size > 10000, `${r.type}, ${r.size} bytes`);
+  check(`[${tag}] 파일명 ${expectPrefix}-*.jpg`, new RegExp(`^${expectPrefix}-\\d{8}-\\d{6}\\.jpg$`).test(r.name || ''), r.name);
+  await page.evaluate(() => document.getElementById('btn-photo-close').click());
+}
+
+async function run(browser, base, viewport, label, mockXRFail) {
+  console.log(`\n[${label}] ${viewport.width}x${viewport.height}${mockXRFail ? ' · WebXR 실패 → 카메라 폴백' : ''}`);
+  const ctx = await browser.newContext({ viewport, hasTouch: true, permissions: ['camera'] });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(THREE_LOCAL), contentType: 'application/javascript' }));
+  if (mockXRFail) {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'xr', { configurable: true, value: {
+        isSessionSupported: async () => true,
+        requestSession: async () => { throw new Error('mock: immersive-ar unavailable'); }
+      } });
+    });
+  }
+  await page.goto(base, { waitUntil: 'load' });
+  await page.waitForFunction(() => typeof turntableGroup !== 'undefined' && renderer.info.render.frame > 5, null, { timeout: 15000 });
+
+  await enterAR(page);
+  await arStateChecks(page, `${label} 1차 진입`);
+  await pixelProof(page, `${label}-ar-1`);
+  await photoChecks(page, `${label} AR 촬영`, 'btn-ar-shutter', 'chibion-ar');
+  await photoChecks(page, `${label} AR 중 📷`, 'btn-capture', 'chibion-ar');
+  await arStateChecks(page, `${label} 촬영 후`);
+
+  await page.evaluate(() => document.getElementById('btn-ar-exit').click());
+  await page.waitForTimeout(400);
+  await enterAR(page);
+  await arStateChecks(page, `${label} 재진입`);
+  await pixelProof(page, `${label}-ar-2`);
+  await page.evaluate(() => document.getElementById('btn-ar-exit').click());
+  await page.waitForTimeout(400);
+
+  const normal = await page.evaluate(() => ({ mode: AR.mode, vis: turntableGroup.visible, ped: pedestalGroup.visible }));
+  check(`[${label}] AR 종료 후 일반 화면 복귀`, normal.mode === null && normal.vis && normal.ped);
+  await photoChecks(page, `${label} 일반 📷 캡처`, 'btn-capture', 'chibion');
+
+  check(`[${label}] 페이지 JS 오류 없음`, errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+(async () => {
+  if (!fs.existsSync(THREE_LOCAL)) { console.error('three.js 가 없습니다. 먼저 `npm install` 을 실행하세요.'); process.exit(2); }
+  staticXRGuards();
+  const srv = await serve();
+  const base = `http://127.0.0.1:${srv.address().port}/`;
+  const browser = await chromium.launch({
+    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-gl=swiftshader', '--enable-unsafe-swiftshader']
+  });
+  try {
+    await run(browser, base, { width: 390, height: 844 }, '모바일', false);
+    await run(browser, base, { width: 390, height: 844 }, '모바일-XR폴백', true);
+    await run(browser, base, { width: 1280, height: 800 }, '데스크톱', false);
+  } finally {
+    await browser.close(); srv.close();
+  }
+  console.log(failures.length ? `\n❌ AR 검사 실패 ${failures.length}건 — 배포 금지` : '\n✅ AR 검사 통과: 캐릭터가 AR 화면에 정상 표시됩니다');
+  process.exit(failures.length ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
