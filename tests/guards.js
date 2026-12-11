@@ -29,6 +29,8 @@ check('케이크 높이·받침 기준 위치 유지 (0, 0.52, 0.44)',
   /propCake\.position\.set\(0, 0\.52, 0\.44\)/.test(src));
 check('진행 저장 키 chibion-progress-v1 유지 (기존 사용자 데이터 호환)',
   /PROGRESS_STORAGE_KEY = 'chibion-progress-v1'/.test(src) && /format: 'chibion-progress'/.test(src));
+check('AR은 모든 브라우저에서 카메라 모드로 통일 (USE_WEBXR = false)', /const USE_WEBXR = false;/.test(src) && /if \(USE_WEBXR\)/.test(src));
+check('인앱 브라우저(카카오톡 등) 저장 시 안내 + 외부 브라우저 열기', /kakaotalk:\/\/web\/openExternal/.test(src) && /if \(IN_APP_BROWSER\) \{/.test(src));
 check('하단 바 맨 오른쪽이 📷 캡처 버튼',
   (() => { const dock = src.slice(src.indexOf('id="action-dock"'), src.indexOf('</footer>'));
     const ids = [...dock.matchAll(/<button id="([^"]+)"/g)].map((m) => m[1]); return ids[ids.length - 1] === 'btn-capture'; })());
@@ -62,8 +64,66 @@ function serve() {
     await page.reload(); await ready();
     const after = await page.evaluate(() => ({ level: state.level, affection: Math.round(state.affection) }));
     check('새로고침 후 레벨·친밀도 유지', after.level === 7 && after.affection === 42, JSON.stringify(after));
+    await page.evaluate(() => { state.level = 1; state.affection = 0; saveProgress(); });
     check('페이지 JS 오류 없음', errors.length === 0, errors.join(' | '));
     await ctx.close();
+
+    // ---- 사진 저장 경로: 기기·브라우저별 ----
+    const UA = {
+      chromeAndroid: 'Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+      kakaoAndroid: 'Mozilla/5.0 (Linux; Android 14; SM-S921N Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36;KAKAOTALK 2410560',
+    };
+    async function savePage(ua) {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: ua, hasTouch: true, isMobile: true });
+      const pg = await c.newPage();
+      await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await pg.goto(url);
+      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      await pg.evaluate(() => document.getElementById('btn-capture').click());
+      await pg.waitForFunction(() => !!AR.lastPhotoBlob, null, { timeout: 5000 });
+      return { c, pg };
+    }
+
+    console.log('\n[실행 가드] 안드로이드 크롬: 저장 → .jpg 다운로드 (갤러리 표시)');
+    {
+      const { c, pg } = await savePage(UA.chromeAndroid);
+      const [dl] = await Promise.all([
+        pg.waitForEvent('download', { timeout: 5000 }).catch(() => null),
+        pg.evaluate(() => document.getElementById('btn-photo-save').click()),
+      ]);
+      check('다운로드 발생', !!dl);
+      if (dl) {
+        const name = dl.suggestedFilename();
+        const buf = fs.readFileSync(await dl.path());
+        check('파일명 .jpg', /^chibion-\d{8}-\d{6}\.jpg$/.test(name), name);
+        check('실제 JPEG 파일 (FF D8 FF)', buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff, `${buf.length} bytes`);
+      }
+      await c.close();
+    }
+
+    console.log('\n[실행 가드] 카카오톡 인앱: 저장 → 안내 + 기본 브라우저 열기');
+    {
+      const { c, pg } = await savePage(UA.kakaoAndroid);
+      let downloaded = false; pg.on('download', () => { downloaded = true; });
+      await pg.evaluate(() => document.getElementById('btn-photo-save').click());
+      await pg.waitForTimeout(400);
+      const box = await pg.evaluate(() => {
+        const el = document.getElementById('inapp-save-notice');
+        return { shown: !el.classList.contains('hidden'), text: document.getElementById('inapp-save-text').textContent };
+      });
+      check('조용히 실패하는 다운로드 없음', !downloaded);
+      check('카카오톡 저장 안내 표시', box.shown && /카카오톡/.test(box.text), box.text);
+      // Press the real button and record where the page tries to navigate (Navigation API).
+      await pg.evaluate(() => {
+        window.__navTargets = [];
+        navigation.addEventListener('navigate', (e) => { window.__navTargets.push(e.destination.url); e.preventDefault(); });
+      });
+      await pg.evaluate(() => document.getElementById('btn-open-external').click());
+      await pg.waitForTimeout(500);
+      const target = (await pg.evaluate(() => window.__navTargets))[0] || null;
+      check('기본 브라우저 열기 → kakaotalk://web/openExternal', /^kakaotalk:\/\/web\/openExternal\?url=http/.test(target || ''), target);
+      await c.close();
+    }
   } finally { await browser.close(); srv.close(); }
   console.log(failures.length ? `\n❌ 회귀 가드 실패 ${failures.length}건 — 배포 금지` : '\n✅ 회귀 가드 통과');
   process.exit(failures.length ? 1 : 0);

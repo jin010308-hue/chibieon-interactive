@@ -156,18 +156,20 @@ async function photoChecks(page, tag, trigger, expectPrefix) {
   await page.evaluate(() => document.getElementById('btn-photo-close').click());
 }
 
-async function run(browser, base, viewport, label, mockXRFail) {
-  console.log(`\n[${label}] ${viewport.width}x${viewport.height}${mockXRFail ? ' · WebXR 실패 → 카메라 폴백' : ''}`);
+async function run(browser, base, viewport, label, mockXR) {
+  console.log(`\n[${label}] ${viewport.width}x${viewport.height}${mockXR ? ' · WebXR 지원 기기(크롬 안드로이드 흉내)' : ''}`);
   const ctx = await browser.newContext({ viewport, hasTouch: true, permissions: ['camera'] });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(THREE_LOCAL), contentType: 'application/javascript' }));
-  if (mockXRFail) {
+  if (mockXR) {
+    // A device that supports immersive-ar must still get the same camera AR as KakaoTalk.
     await page.addInitScript(() => {
+      window.__xrRequested = false;
       Object.defineProperty(navigator, 'xr', { configurable: true, value: {
         isSessionSupported: async () => true,
-        requestSession: async () => { throw new Error('mock: immersive-ar unavailable'); }
+        requestSession: async () => { window.__xrRequested = true; throw new Error('mock: immersive-ar'); }
       } });
     });
   }
@@ -176,6 +178,9 @@ async function run(browser, base, viewport, label, mockXRFail) {
 
   await enterAR(page);
   await arStateChecks(page, `${label} 1차 진입`);
+  const xr = await page.evaluate(() => ({ req: !!window.__xrRequested, hint: document.getElementById('ar-hint').textContent }));
+  check(`[${label}] WebXR(바닥 인식 모드) 사용 안 함`, !xr.req);
+  check(`[${label}] '바닥을 탭' 안내 없음`, !/바닥/.test(xr.hint), xr.hint);
   await pixelProof(page, `${label}-ar-1`);
   await photoChecks(page, `${label} AR 촬영`, 'btn-ar-shutter', 'chibion-ar');
   await photoChecks(page, `${label} AR 중 📷`, 'btn-capture', 'chibion-ar');
@@ -207,7 +212,7 @@ async function run(browser, base, viewport, label, mockXRFail) {
   });
   try {
     await run(browser, base, { width: 390, height: 844 }, '모바일', false);
-    await run(browser, base, { width: 390, height: 844 }, '모바일-XR폴백', true);
+    await run(browser, base, { width: 390, height: 844 }, '모바일-XR지원기기', true);
     await run(browser, base, { width: 1280, height: 800 }, '데스크톱', false);
   } finally {
     await browser.close(); srv.close();

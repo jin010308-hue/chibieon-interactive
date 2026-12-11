@@ -683,6 +683,11 @@
     <div class="glass-panel rounded-3xl p-3 w-[min(92vw,420px)] flex flex-col gap-3">
       <img id="photo-preview" alt="치비언 사진" class="rounded-2xl w-full max-h-[65vh] object-contain bg-black/10" />
       <p id="photo-save-hint" class="text-[11px] font-bold text-amber-900/80 text-center"></p>
+      <div id="inapp-save-notice" class="hidden flex-col gap-2 rounded-2xl bg-amber-50/90 border border-amber-300/70 p-2.5 text-[11px] font-bold text-amber-950 text-center">
+        <span id="inapp-save-text"></span>
+        <button id="btn-open-external" type="button"
+                class="action-btn rounded-xl py-2 bg-white text-amber-950 border border-amber-400 text-xs font-bold">🌐 기본 브라우저로 열기</button>
+      </div>
       <div class="flex gap-2">
         <a id="btn-photo-save" download="chibion-ar.jpg"
            class="action-btn flex-1 rounded-2xl py-2.5 bg-gradient-to-b from-amber-400 to-orange-500 text-white font-bold text-sm text-center shadow-md">💾 저장</a>
@@ -6540,6 +6545,10 @@ float furHash(vec3 p) {
     // 9-B. AR MODE: (A) WebXR floor placement  →  fallback (B) camera-feed overlay
     //      + photo capture of the current costume over the real camera image
     // ==========================================================================
+    // AR is unified on the camera-feed mode in every browser (KakaoTalk, Chrome, Safari).
+    // WebXR floor placement gave Chrome a different viewpoint and blocked photos until a
+    // floor tap ("먼저 바닥을 탭해서…"), so it stays off. The XR code is kept but unused.
+    const USE_WEBXR = false;
     const AR_SCALE = 0.15; // ~2.5 model units tall → ~37 cm in the real world
     const AR = {
       mode: null,          // null | 'xr' | 'camera'
@@ -6649,9 +6658,11 @@ float furHash(vec3 p) {
       toggleEmotePanel(false);
       toggleColorStudio(false);
       let xrSupported = false;
-      try {
-        xrSupported = !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'));
-      } catch (e) { xrSupported = false; }
+      if (USE_WEBXR) {
+        try {
+          xrSupported = !!(navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'));
+        } catch (e) { xrSupported = false; }
+      }
 
       if (xrSupported) {
         try {
@@ -7106,15 +7117,44 @@ float furHash(vec3 p) {
         photoSaveEl.href = AR.lastPhotoUrl;
         photoSaveEl.download = filename;
       }, 'image/jpeg', 0.94);
-      document.getElementById('photo-save-hint').textContent = IS_IOS
-        ? "저장 → '이미지 저장'을 누르면 사진 앱에 저장돼요"
-        : '저장하면 갤러리(다운로드 폴더)에서 볼 수 있어요';
+      document.getElementById('photo-save-hint').textContent = IN_APP_BROWSER
+        ? ''
+        : IS_IOS
+          ? "저장 → '이미지 저장'을 누르면 사진 앱에 저장돼요"
+          : '저장하면 갤러리(다운로드 폴더)에서 볼 수 있어요';
+      document.getElementById('inapp-save-notice').classList.add('hidden');
+      document.getElementById('inapp-save-notice').classList.remove('flex');
       photoModalEl.classList.add('open');
     }
 
     // iPadOS reports itself as Macintosh; touch points tell it apart from a Mac.
     const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    // In-app browsers (KakaoTalk, Instagram, NAVER, …) block file downloads from the page.
+    const IN_APP_UA = navigator.userAgent || '';
+    const IS_KAKAOTALK = /KAKAOTALK/i.test(IN_APP_UA);
+    const IN_APP_BROWSER = IS_KAKAOTALK ||
+      /Instagram|FBAN|FBAV|NAVER\(inapp|DaumApps|everytimeApp|Line\/|; wv\)/i.test(IN_APP_UA);
+
+    function openInExternalBrowser() {
+      const url = location.href.split('#')[0];
+      if (IS_KAKAOTALK) {
+        location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
+      } else if (!IS_IOS) {
+        location.href = 'intent://' + url.replace(/^https?:\/\//, '') +
+          '#Intent;scheme=https;action=android.intent.action.VIEW;end';
+      } else {
+        showToast('🧭', "오른쪽 위 메뉴에서 'Safari로 열기'를 눌러주세요", 4000);
+      }
+    }
+
+    function showInAppSaveNotice() {
+      const box = document.getElementById('inapp-save-notice');
+      document.getElementById('inapp-save-text').textContent = (IS_KAKAOTALK ? '카카오톡' : '앱') +
+        ' 안의 브라우저는 사진 저장을 막고 있어요. 사진을 길게 눌러 저장하거나, 기본 브라우저(크롬·사파리)에서 열어 다시 찍어주세요.';
+      box.classList.remove('hidden');
+      box.classList.add('flex');
+    }
 
     // Restore the collapsible status and mode drawers.
     const hudProfileEl = document.getElementById('hud-profile');
@@ -7146,7 +7186,20 @@ float furHash(vec3 p) {
     document.getElementById('btn-ar-shutter').addEventListener('click', requestCapture);
     document.getElementById('btn-capture').addEventListener('click', requestCapture);
     document.getElementById('btn-photo-close').addEventListener('click', () => photoModalEl.classList.remove('open'));
+    document.getElementById('btn-open-external').addEventListener('click', openInExternalBrowser);
     photoSaveEl.addEventListener('click', async (event) => {
+      if (IN_APP_BROWSER) {
+        // A download from an in-app browser silently goes nowhere. Use the share
+        // sheet where the app offers one, otherwise explain and offer the browser.
+        event.preventDefault();
+        const blob = AR.lastPhotoBlob;
+        const file = blob && new File([blob], photoSaveEl.download || 'chibion.jpg', { type: 'image/jpeg' });
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+        }
+        showInAppSaveNotice();
+        return;
+      }
       // Android / desktop: the <a download> link saves the JPEG straight to the
       // Download folder, which the Gallery and Google Photos list.
       if (!IS_IOS) return;
