@@ -2,7 +2,9 @@
   "name": "chibieon-interactive",
   "private": true,
   "scripts": {
-    "test:ar": "node tests/ar-check.js"
+    "test": "node tests/ar-check.js && node tests/guards.js",
+    "test:ar": "node tests/ar-check.js",
+    "test:guards": "node tests/guards.js"
   },
   "devDependencies": {
     "three": "0.128.0"
