@@ -86,6 +86,37 @@ function serve() {
     await page.reload(); await ready();
     const after = await page.evaluate(() => ({ level: state.level, affection: Math.round(state.affection) }));
     check('새로고침 후 레벨·친밀도 유지', after.level === 7 && after.affection === 42, JSON.stringify(after));
+    // 착용 소품·코스튬·컬러 스튜디오·질감·배경도 새로고침 후 그대로 (사용자 보고 2026-12-12)
+    {
+      await page.evaluate(() => { state.level = 30; saveProgress(); });
+      await page.reload(); await ready();
+      const look = () => page.evaluate(() => ({ theme: state.activeThemeId, cos: COS.active && COS.active.id,
+        acc: Object.fromEntries(Object.entries(accEquipped).filter(([, v]) => v)), tex: TEXTURE.mode, bg: BG.mode, ready: progressStorageReady }));
+      await page.evaluate(() => {
+        const pick = (slot) => ACCESSORIES.find((a) => a.slot === slot && (a.level || 0) <= state.level);
+        ['head', 'neck', 'hand'].forEach((sl) => { const d = pick(sl); if (d && accEquipped[sl] !== d.id) equipAccessory(d.id); });
+        setCostume(COSTUMES.find((c) => costumeUnlocked(c)).id);
+        applyColorTheme(COLOR_THEMES[3].id, true);
+        setTexture('brick', { silent: true }); setBackground('studio', { silent: true });
+      });
+      const before = await look();
+      await page.reload(); await ready();
+      const restored = await look();
+      check('새로고침 후 착용 소품·코스튬·컬러·질감·배경 유지', JSON.stringify(before) === JSON.stringify(restored) && restored.ready,
+        JSON.stringify(restored));
+      // 복원 중 한 항목이 오류를 내도 나머지는 복원되고 저장은 계속 켜져 있어야 한다
+      // (예전엔 오류 하나로 저장이 세션 내내 꺼져 이후 바꾼 설정이 새로고침 때 모두 사라졌다).
+      check('복원은 항목별 try/catch + 실패 항목 재시도 + 저장 재개',
+        /sections\.forEach\(\(\[name, run\]\) => \{\s*try \{ run\(\); \}/.test(src) && /const finish = \(\) => \{ progressStorageReady = true; saveProgress\(\); \};/.test(src));
+      const seeded = await page.evaluate(() => { progressStorageReady = false; /* 새로고침 직전 pagehide 저장이 손상 데이터를 덮어쓰지 않게 */ const raw = JSON.parse(localStorage.getItem('chibion-progress-v1')); raw.costumeId = 'constructor'; /* COS_BY_ID.constructor → 복원 중 TypeError */ localStorage.setItem('chibion-progress-v1', JSON.stringify(raw)); return true; });
+      await page.reload(); await ready();
+      await page.waitForFunction(() => progressStorageReady === true, null, { timeout: 5000 }).catch(() => {});
+      const partial = await look();
+      check('저장 데이터 일부가 깨져도 나머지 복원 + 저장 유지', seeded && partial.ready && partial.cos === null && partial.theme === before.theme &&
+        JSON.stringify(partial.acc) === JSON.stringify(before.acc) && partial.tex === before.tex, JSON.stringify(partial));
+      await page.evaluate(() => { setCostume(null); Object.keys(accEquipped).forEach((s) => { if (accEquipped[s]) equipAccessory(accEquipped[s]); });
+        applyColorTheme('original', true); setTexture('clay', { silent: true }); setBackground('casino', { silent: true }); });
+    }
     await page.evaluate(() => { state.level = 1; state.affection = 0; saveProgress(); });
     check('페이지 JS 오류 없음', errors.length === 0, errors.join(' | '));
     // ---- 👋 인사: 점프 없이 인삿말 + 손 흔들기 / 두 손 가득이면 인삿말만 ----

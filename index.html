@@ -79,6 +79,26 @@
       transform: scale(0.94);
     }
 
+    /* 하단 바(애교·인사·이름·상호작용·360°·정면·캡처): 버튼 높이를 모두 같게, 라벨은 줄바꿈 금지.
+       좁은 화면에서는 아이콘 위·글자 아래로 쌓아 버튼이 늘어나도 바를 뚫거나 화면 밖으로 밀리지 않게 한다. */
+    #action-dock { flex-wrap: nowrap; }
+    #action-dock .action-btn {
+      height: 50px; min-width: 0; padding: 0 2px; gap: 2px;
+      flex-direction: column; white-space: nowrap; line-height: 1.05;
+      font-size: 11px; letter-spacing: -0.02em; overflow: hidden;
+    }
+    #action-dock .action-btn > span:first-child { font-size: 18px; line-height: 1; }
+    #action-dock .action-btn > span + span { max-width: 100%; overflow: hidden; text-overflow: clip; }
+    #action-dock #btn-reset-view, #action-dock #btn-capture { flex: 0 0 38px; }
+    #item-action-label .ia-line { display: block; font-size: 9.5px; line-height: 1.05; letter-spacing: -0.03em; }
+    @media (min-width: 640px) {
+      #action-dock .action-btn { height: 46px; padding: 0 12px; gap: 6px; flex-direction: row; font-size: 14px; letter-spacing: 0; }
+      #action-dock .action-btn > span:first-child { font-size: 16px; }
+      #action-dock .action-btn, #action-dock .action-btn > span + span { overflow: visible; line-height: 1.25; }
+      #item-action-label .ia-line { font-size: 11px; }
+      #action-dock #btn-reset-view, #action-dock #btn-capture { flex: 0 0 46px; padding: 0; }
+    }
+
     /* Speech Bubble Animation */
     #speech-bubble {
       position: fixed;
@@ -4335,7 +4355,7 @@
         return m;
       });
       g.userData.glows = glows;
-      g.quaternion.copy(handQuat(SWORD_POSE, V3(0.3, 1, 0.26), V3(0, 0, 1)));
+      g.quaternion.copy(handQuat(SWORD_POSE, V3(0.3, 1, 0.18), V3(0, 0, 1)));
       g.userData.baseQ = g.quaternion.clone();
       return g;
     }
@@ -4733,6 +4753,16 @@
     // ---------- Item actions (button label is always '상호작용') ----------
     // 📸 찰칵 · 🎁 펑! · 🦋 휘두르기 · 🔍 한쪽 눈으로 들여다보기 · 🔨 앞으로 뿅! · ⚔️ X자 베기
     const ITEM_ACTION_LABEL = '상호작용';
+    // 좁은 하단 바에서 글씨가 잘리지 않도록 '상호 / 작용' 두 줄 작은 글씨로 쓴다(넓은 화면에서는 한 줄).
+    function setItemActionLabel(text) {
+      const half = Math.ceil(text.length / 2);
+      itemActionLabelEl.replaceChildren(...[text.slice(0, half), text.slice(half)].map((part) => {
+        const line = document.createElement('span');
+        line.className = 'ia-line';
+        line.textContent = part;
+        return line;
+      }));
+    }
     const ITEM_ACTIONS = {
       camera: { icon: '📸', dur: 1.15 },
       gift: { icon: '🎁', dur: 2.9 },
@@ -4782,7 +4812,7 @@
       const id = accEquipped.hand;
       const a = id && accessoryWins('hand') && ITEM_ACTIONS[id];
       itemActionBtnEl.style.display = a ? 'flex' : 'none';
-      if (a) { itemActionIconEl.textContent = a.icon; itemActionLabelEl.textContent = ITEM_ACTION_LABEL; }
+      if (a) { itemActionIconEl.textContent = a.icon; setItemActionLabel(ITEM_ACTION_LABEL); }
     }
 
     const smooth = (x) => x * x * (3 - 2 * x);
@@ -8266,99 +8296,134 @@ float furHash(vec3 p) {
       }
     }
 
+    // 저장 복원은 항목별로 나눠 실행한다. 한 항목(예: 코스튬)이 오류를 내도 나머지(소품·컬러·질감…)는 복원되고,
+    // 오류 난 항목은 스크립트가 끝난 뒤(모든 선언이 끝난 시점) 한 번 더 시도한다.
+    // 예전에는 복원 중 오류 하나로 저장이 세션 내내 꺼져, 그 뒤에 바꾼 소품·컬러가 새로고침하면 사라졌다.
     function restoreProgress() {
       const saved = readProgress();
-      if (saved) {
-        const parsedLevel = Number(saved.level);
-        const parsedAffection = Number(saved.affection);
-        state.level = Number.isFinite(parsedLevel) ? Math.max(1, Math.min(9999, Math.floor(parsedLevel))) : 1;
-        state.affection = Number.isFinite(parsedAffection) ? Math.max(0, Math.min(99.999, parsedAffection)) : 20;
+      const sections = saved ? [
+        ['level', () => {
+          const parsedLevel = Number(saved.level);
+          const parsedAffection = Number(saved.affection);
+          state.level = Number.isFinite(parsedLevel) ? Math.max(1, Math.min(9999, Math.floor(parsedLevel))) : 1;
+          state.affection = Number.isFinite(parsedAffection) ? Math.max(0, Math.min(99.999, parsedAffection)) : 20;
 
-        // Unlocks are restored explicitly and also reconciled with their level thresholds.
-        state.unlockedEmotes = !!saved.unlockedEmotes || state.level >= EMOTE_UNLOCK_LEVEL;
-        state.unlockedAccessories = !!saved.unlockedAccessories || state.level >= ACCESSORY_UNLOCK_LEVEL;
-        state.unlockedFur = !!saved.unlockedFur || state.level >= FUR_UNLOCK_LEVEL;
-        state.unlockedStudio = !!saved.unlockedStudio || state.level >= UNLOCK_LEVEL;
+          // Unlocks are restored explicitly and also reconciled with their level thresholds.
+          state.unlockedEmotes = !!saved.unlockedEmotes || state.level >= EMOTE_UNLOCK_LEVEL;
+          state.unlockedAccessories = !!saved.unlockedAccessories || state.level >= ACCESSORY_UNLOCK_LEVEL;
+          state.unlockedFur = !!saved.unlockedFur || state.level >= FUR_UNLOCK_LEVEL;
+          state.unlockedStudio = !!saved.unlockedStudio || state.level >= UNLOCK_LEVEL;
 
-        levelLabelEl.textContent = `Lv. ${state.level}`;
-        affectionBarEl.style.width = `${Math.min(100, Math.round(state.affection))}%`;
-        studioProgressPillEl.textContent = state.unlockedStudio
-          ? `✨ Lv.${state.level} 해금 완료`
-          : `현재 Lv.${state.level} / Lv.${UNLOCK_LEVEL}`;
-
-        if (state.unlockedEmotes) unlockEmotes();
-        if (state.unlockedAccessories) unlockAccessories();
-        if (state.unlockedFur) unlockFur();
-        if (state.unlockedStudio) {
-          studioLockEmojiEl.textContent = '🎨';
-          studioShortcutTextEl.textContent = '컬러 스튜디오';
-        }
-        refreshCostumeShortcut();
-
-        // Restore the costume first, then accessories with their saved slot priority.
-        // 십이지 수호단 used to be costumes ('z_<animal>'); it is now a hat accessory ('zh_<animal>')
-        const legacyZodiac = typeof saved.costumeId === 'string' && /^z_/.test(saved.costumeId) && ACC_BY_ID['zh_' + saved.costumeId.slice(2)];
-        if (legacyZodiac) {
-          saved.accessories = saved.accessories && typeof saved.accessories === 'object' ? saved.accessories : {};
-          if (!saved.accessories.head) {
-            saved.accessories.head = legacyZodiac.id;
-            saved.accessoryTimes = Object.assign({}, saved.accessoryTimes, { head: Number(saved.costumeTime) || 1 });
+          levelLabelEl.textContent = `Lv. ${state.level}`;
+          affectionBarEl.style.width = `${Math.min(100, Math.round(state.affection))}%`;
+          studioProgressPillEl.textContent = state.unlockedStudio
+            ? `✨ Lv.${state.level} 해금 완료`
+            : `현재 Lv.${state.level} / Lv.${UNLOCK_LEVEL}`;
+        }],
+        ['unlocks', () => {
+          if (state.unlockedEmotes) unlockEmotes();
+          if (state.unlockedAccessories) unlockAccessories();
+          if (state.unlockedFur) unlockFur();
+          if (state.unlockedStudio) {
+            studioLockEmojiEl.textContent = '🎨';
+            studioShortcutTextEl.textContent = '컬러 스튜디오';
           }
-          saved.costumeId = null;
-        }
-        const savedCostume = saved.costumeId && COS_BY_ID[saved.costumeId];
-        if (savedCostume && costumeUnlocked(savedCostume)) {
-          buildCostume(savedCostume);
-          Object.values(savedCostume.parts).forEach((group) => { group.visible = true; });
-          COS.active = savedCostume;
-          const storedCostumeTime = Number(saved.costumeTime);
-          COS.time = Number.isFinite(storedCostumeTime) && storedCostumeTime > 0 ? storedCostumeTime : 1;
-          COS.seq = Math.max(COS.seq, COS.time);
-          savedCostume.equips.forEach((fn) => fn());
-        }
-
-        if (saved.accessories && typeof saved.accessories === 'object') {
+          refreshCostumeShortcut();
+        }],
+        ['costume', () => {
+          // Restore the costume first, then accessories with their saved slot priority.
+          // 십이지 수호단 used to be costumes ('z_<animal>'); it is now a hat accessory ('zh_<animal>')
+          const legacyZodiac = typeof saved.costumeId === 'string' && /^z_/.test(saved.costumeId) && ACC_BY_ID['zh_' + saved.costumeId.slice(2)];
+          if (legacyZodiac) {
+            saved.accessories = saved.accessories && typeof saved.accessories === 'object' ? saved.accessories : {};
+            if (!saved.accessories.head) {
+              saved.accessories.head = legacyZodiac.id;
+              saved.accessoryTimes = Object.assign({}, saved.accessoryTimes, { head: Number(saved.costumeTime) || 1 });
+            }
+            saved.costumeId = null;
+          }
+          const savedCostume = saved.costumeId && COS_BY_ID[saved.costumeId];
+          if (savedCostume && costumeUnlocked(savedCostume)) {
+            buildCostume(savedCostume);
+            Object.values(savedCostume.parts).forEach((group) => { group.visible = true; });
+            COS.active = savedCostume;
+            const storedCostumeTime = Number(saved.costumeTime);
+            COS.time = Number.isFinite(storedCostumeTime) && storedCostumeTime > 0 ? storedCostumeTime : 1;
+            COS.seq = Math.max(COS.seq, COS.time);
+            savedCostume.equips.forEach((fn) => fn());
+          }
+        }],
+        ['accessories', () => {
+          if (!saved.accessories || typeof saved.accessories !== 'object') return;
           Object.entries(saved.accessories).forEach(([slot, id]) => {
             const def = ACC_BY_ID[id];
             if (!def || def.slot !== slot || state.level < (def.level || 0)) return;
-            ensureAccessoryBuilt(def);
-            accEquipped[slot] = id;
-            def.group.visible = true;
-            const storedTime = Number(saved.accessoryTimes && saved.accessoryTimes[slot]);
-            ACC_TIME[slot] = Number.isFinite(storedTime) && storedTime > 0 ? storedTime : ++COS.seq;
-            COS.seq = Math.max(COS.seq, ACC_TIME[slot]);
+            try {
+              ensureAccessoryBuilt(def);
+              accEquipped[slot] = id;
+              def.group.visible = true;
+              const storedTime = Number(saved.accessoryTimes && saved.accessoryTimes[slot]);
+              ACC_TIME[slot] = Number.isFinite(storedTime) && storedTime > 0 ? storedTime : ++COS.seq;
+              COS.seq = Math.max(COS.seq, ACC_TIME[slot]);
+            } catch (error) {
+              if (accEquipped[slot] === id) accEquipped[slot] = null;
+              throw error;
+            }
           });
-        }
+        }],
+        ['theme', () => {
+          const savedTheme = COLOR_THEMES.some((theme) => theme.id === saved.activeThemeId)
+            ? saved.activeThemeId : 'original';
+          applyColorTheme(savedTheme, true);
+        }],
+        ['panels', () => {
+          if (state.unlockedAccessories) renderAccessoryGrid();
+          if (state.unlockedEmotes) renderEmoteGrid();
+          renderCostumeGrid();
+          updateItemActionButton();
+          applyTailVisibility();
+        }],
+        ['texture', () => {
+          if (state.unlockedFur) setTexture(TEX_MODES[saved.texture] ? saved.texture : (saved.furOn ? 'fur' : 'clay'), { silent: true });
+        }],
+        ['background', () => {
+          if (saved.background === 'studio' || saved.background === 'casino') setBackground(saved.background, { silent: true });
+        }],
+        ['badge', () => {
+          badgeGroup.visible = !!saved.badgeVisible;
+          if (typeof saved.badgeName === 'string' && saved.badgeName) {
+            badgeName = cleanBadgeName(saved.badgeName);
+            refreshBadgeTexture();
+          }
+          btnBadge.classList.toggle('ring-2', badgeGroup.visible);
+          btnBadge.classList.toggle('ring-amber-500', badgeGroup.visible);
+        }]
+      ] : [];
 
-        const savedTheme = COLOR_THEMES.some((theme) => theme.id === saved.activeThemeId)
-          ? saved.activeThemeId : 'original';
-        applyColorTheme(savedTheme, true);
-        if (state.unlockedAccessories) renderAccessoryGrid();
-        if (state.unlockedEmotes) renderEmoteGrid();
-        renderCostumeGrid();
-        updateItemActionButton();
-        applyTailVisibility();
-
-        if (state.unlockedFur) setTexture(TEX_MODES[saved.texture] ? saved.texture : (saved.furOn ? 'fur' : 'clay'), { silent: true });
-        if (saved.background === 'studio' || saved.background === 'casino') setBackground(saved.background, { silent: true });
-        badgeGroup.visible = !!saved.badgeVisible;
-        if (typeof saved.badgeName === 'string' && saved.badgeName) {
-          badgeName = cleanBadgeName(saved.badgeName);
-          refreshBadgeTexture();
-        }
-        btnBadge.classList.toggle('ring-2', badgeGroup.visible);
-        btnBadge.classList.toggle('ring-amber-500', badgeGroup.visible);
-      }
+      const failed = [];
+      sections.forEach(([name, run]) => {
+        try { run(); } catch (error) { failed.push([name, run]); console.warn(`Chibion progress section "${name}" failed, retrying later:`, error); }
+      });
 
       // Mark storage ready only after restore, preventing default values from
       // overwriting a returning user's saved progress during initialization.
-      progressStorageReady = true;
-      saveProgress();
+      const finish = () => { progressStorageReady = true; saveProgress(); };
+      if (!failed.length) { finish(); return; }
+      // 실패한 항목은 페이지 스크립트가 다 실행된 뒤 다시 시도한다. 그래도 실패하면 그 항목만 기본값으로 두고
+      // 저장은 켠다(저장이 꺼진 채로 두면 이후 바꾼 모든 설정이 새로고침 때 사라진다).
+      setTimeout(() => {
+        failed.forEach(([name, run]) => {
+          try { run(); } catch (error) { console.warn(`Chibion progress section "${name}" could not be restored:`, error); }
+        });
+        try { renderCostumeGrid(); if (state.unlockedAccessories) renderAccessoryGrid(); updateItemActionButton(); applyTailVisibility(); } catch (error) { /* UI 갱신 실패는 저장과 무관 */ }
+        finish();
+      }, 0);
     }
 
     // 저장 데이터 복원이 실패해도 앱(렌더 루프·AR·캐릭터 표시)은 반드시 계속 시작한다.
-    // 실패 시에는 기존 저장 데이터를 덮어쓰지 않도록 저장을 켜지 않는다.
-    try { restoreProgress(); } catch (error) { console.warn('Chibion progress could not be restored:', error); }
+    try { restoreProgress(); } catch (error) { console.warn('Chibion progress could not be restored:', error); progressStorageReady = true; }
+    // 브라우저가 저장 공간을 정리할 때(사파리 7일 규칙 등) 진행 저장이 지워지지 않도록 영구 저장을 요청한다.
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (error) { /* 지원 안 함 */ }
     window.addEventListener('pagehide', saveProgress);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') saveProgress();
