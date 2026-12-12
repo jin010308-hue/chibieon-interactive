@@ -4036,30 +4036,39 @@
       cap.position.y = -0.12; g.add(cap);
       const btn = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), pink);
       btn.position.set(0, 0.11, 0.03); g.add(btn);
-      g.add(accRod(V3(0, 0.2, 0), V3(0, 0.26, 0), 0.02, white, 12));
+      g.add(accRod(V3(0, 0.2, 0), V3(0, 0.25, 0), 0.024, white, 12));
       const head = new THREE.Group();
-      head.position.y = 0.37;
+      head.position.y = 0.4;
       g.add(head);
-      const cage = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.014, 10, 40), body);
-      head.add(cage);
+      // chubby head: a fat rounded rim with a deep band, domed front/back grilles, big motor pod
+      const RIM = 0.125;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(RIM, 0.034, 16, 48), body);
+      rim.scale.set(1, 1, 1.35); head.add(rim);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(RIM + 0.03, RIM + 0.03, 0.05, 48, 1, true), accMat('#7fd0bd', 0.45, 0, { side: THREE.DoubleSide }));
+      band.rotation.x = Math.PI / 2; head.add(band);
       [-1, 1].forEach((sz) => {
-        for (let k = 0; k < 4; k++) {
-          const a = k * Math.PI / 4;
-          const bar = accRod(V3(Math.cos(a) * 0.11, Math.sin(a) * 0.11, sz * 0.022), V3(-Math.cos(a) * 0.11, -Math.sin(a) * 0.11, sz * 0.022), 0.0045, white, 5);
-          head.add(bar);
+        for (let k = 0; k < 6; k++) {
+          const a = k * Math.PI / 6;
+          const curve = new THREE.QuadraticBezierCurve3(
+            V3(Math.cos(a) * RIM, Math.sin(a) * RIM, sz * 0.03), V3(0, 0, sz * 0.105), V3(-Math.cos(a) * RIM, -Math.sin(a) * RIM, sz * 0.03));
+          head.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.0042, 5, false), white));
         }
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.004, 6, 32), white);
+        ring.position.z = sz * 0.078; head.add(ring);
       });
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.06, 18), white);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 18, 12), pink);
+      nose.scale.set(1, 1, 0.55); nose.position.z = 0.074; head.add(nose);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.05, 18), white);
       hub.rotation.x = Math.PI / 2; head.add(hub);
-      const motor = new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 12), body);
-      motor.scale.set(1, 1, 0.8); motor.position.z = -0.045; head.add(motor);
+      const motor = new THREE.Mesh(new THREE.SphereGeometry(0.062, 20, 14), body);
+      motor.scale.set(1, 1, 0.85); motor.position.z = -0.075; head.add(motor);
       const blades = new THREE.Group();
       const bladeMat = accMat('#ffc2d1', 0.4, 0, { transparent: true, opacity: 0.92 });
       for (let k = 0; k < 5; k++) {
         const b = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), bladeMat);
-        b.scale.set(0.034, 0.06, 0.006);
+        b.scale.set(0.042, 0.064, 0.008);
         const pivot = new THREE.Group(); pivot.rotation.z = k * Math.PI * 2 / 5;
-        b.position.y = 0.058; b.rotation.y = 0.35; pivot.add(b); blades.add(pivot);
+        b.position.y = 0.066; b.rotation.y = 0.35; pivot.add(b); blades.add(pivot);
       }
       head.add(blades);
       g.userData.blades = blades;
