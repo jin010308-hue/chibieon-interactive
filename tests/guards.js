@@ -31,9 +31,14 @@ check('진행 저장 키 chibion-progress-v1 유지 (기존 사용자 데이터 
   /PROGRESS_STORAGE_KEY = 'chibion-progress-v1'/.test(src) && /format: 'chibion-progress'/.test(src));
 check('AR은 모든 브라우저에서 카메라 모드로 통일 (USE_WEBXR = false)', /const USE_WEBXR = false;/.test(src) && /if \(USE_WEBXR\)/.test(src));
 check('인앱 브라우저(카카오톡 등) 저장 시 안내 + 외부 브라우저 열기', /kakaotalk:\/\/web\/openExternal/.test(src) && /if \(IN_APP_BROWSER\) \{/.test(src));
-check('소품 손 구분: 한 손(돋보기·잠자리채) / 두 손(카메라·네잎클로버·선물상자)',
-  ['magnifier', 'net'].every((id) => new RegExp(`id: '${id}'[^\\n]*grip: 'one', holdHand: 'r'`).test(src)) &&
+check('소품 손 구분: 한 손(돋보기·잠자리채·뿅망치·광선검·손선풍기) / 두 손(카메라·네잎클로버·선물상자)',
+  ['magnifier', 'net', 'hammer', 'sword', 'fan'].every((id) => new RegExp(`id: '${id}'[^\\n]*grip: 'one', holdHand: 'r'`).test(src)) &&
   ['camera', 'clover', 'gift'].every((id) => new RegExp(`id: '${id}'[^\\n]*grip: 'two'`).test(src)));
+check('손 소품은 모두 grip 지정 (새 소품 포함)',
+  [...src.matchAll(/\{ id: '(\w+)'[^\n]*slot: 'hand'([^\n]*)/g)].every((m) => /grip: '(one|two)'/.test(m[2])) &&
+  [...src.matchAll(/\{ id: '(\w+)'[^\n]*slot: 'hand'/g)].length >= 8);
+check('탈것(자전거·오토바이) 모두 rideLift로 앉는 높이 지정',
+  ['bike', 'moto'].every((id) => new RegExp(`id: '${id}'[^\\n]*slot: 'ride'[^\\n]*rideLift: BIKE_LIFT`).test(src)));
 check("하단 바 '인사' 바로 옆에 '이름' 버튼",
   (() => { const dock = src.slice(src.indexOf('id="action-dock"'), src.indexOf('</footer>'));
     const ids = [...dock.matchAll(/<button id="([^"]+)"/g)].map((m) => m[1]); return ids[ids.indexOf('btn-jump') + 1] === 'btn-badge-name'; })());
@@ -73,7 +78,8 @@ function serve() {
     await page.evaluate(() => { state.level = 1; state.affection = 0; saveProgress(); });
     check('페이지 JS 오류 없음', errors.length === 0, errors.join(' | '));
     // ---- 👋 인사: 점프 없이 인삿말 + 손 흔들기 / 두 손 가득이면 인삿말만 ----
-    console.log('\n[실행 가드] 인사 = 인삿말 + 손 흔들기(점프 없음) · 한 손 소품은 다른 손 · 두 손 소품은 말로만');
+    console.log('\n[실행 가드] 인사 = 인삿말 + 손 흔들기(점프 없음) · 한 손 소품은 다른 손 · 두 손 소품은 인삿말만');
+    const GREETING = '안녕하세요! 세븐럭 카지노 마스코트 치비언입니다! 👋';
     {
       // Press 인사 (optionally holding a prop) and record the arm peaks, height, emote and speech.
       const greet = async (prop, emoteId) => page.evaluate(async ([prop, emoteId]) => {
@@ -97,17 +103,17 @@ function serve() {
 
       const n = await greet(null);
       check('빈손 인사: 점프 없음', n.maxY < 0.005, `max=${n.maxY.toFixed(3)}`);
-      check('빈손 인사: 오른손 흔들기 + 인삿말', n.R > 1.3 && /안녕하세요/.test(n.speech), `R=${n.R.toFixed(2)} · ${n.speech}`);
-      for (const id of ['magnifier', 'net']) {
+      check('빈손 인사: 오른손 흔들기 + 인삿말', n.R > 1.3 && n.speech === GREETING, `R=${n.R.toFixed(2)} · ${n.speech}`);
+      for (const id of ['magnifier', 'net', 'hammer', 'sword', 'fan']) {
         const a = await greet(id);
-        check(`${id}(한 손) + 인사: 소품 유지 + 왼손 흔들기, 점프 없음`, a.vis && a.L < -1.3 && a.maxY < 0.005,
+        check(`${id}(한 손) + 인사: 소품 유지 + 왼손 흔들기, 점프 없음`, a.vis && a.L < -1.3 && a.maxY < 0.005 && a.speech === GREETING,
           `L=${a.L.toFixed(2)}, 소품=${a.vis}, max=${a.maxY.toFixed(3)} · ${a.speech}`);
       }
       const h = await greet('magnifier', 'hello');
       check('돋보기 + 👋안녕 이모트: 소품 유지 + 왼손 흔들기', h.vis && h.L < -1.3, `L=${h.L.toFixed(2)}, 소품=${h.vis}`);
       for (const id of ['camera', 'clover', 'gift']) {
         const c = await greet(id);
-        check(`${id}(두 손) + 인사: 인삿말만, 손은 소품에`, c.vis && !c.emote && Math.abs(c.L) < 0.45 && c.R < 0.45 && /말로만/.test(c.speech),
+        check(`${id}(두 손) + 인사: 인삿말만, 손은 소품에`, c.vis && !c.emote && Math.abs(c.L) < 0.45 && c.R < 0.45 && c.speech === GREETING,
           `L=${c.L.toFixed(2)}, R=${c.R.toFixed(2)}, emote=${c.emote} · ${c.speech}`);
       }
       const e = await greet('camera', 'cheer');
@@ -115,6 +121,32 @@ function serve() {
       const panel = await page.evaluate(() => EMOTES.filter((d) => !d.hidden).length);
       check('감정표현 패널은 13종 그대로 (인사는 패널에 안 보임)', panel === 13, String(panel));
       await page.evaluate(() => { stopEmote(); if (accEquipped.hand) equipAccessory(accEquipped.hand); });
+    }
+
+    // ---- 새 소품: 뿅망치·광선검·손선풍기(오른손) · 오토바이(탈것) ----
+    console.log('\n[실행 가드] 새 소품 착용: 오른손에 쥐어짐 · 오토바이는 자전거처럼 올라탐');
+    {
+      const r = await page.evaluate(async () => {
+        const out = {};
+        for (const id of ['hammer', 'sword', 'fan']) {
+          if (accEquipped.hand !== id) equipAccessory(id);
+          await new Promise((res) => setTimeout(res, 400));
+          scene.updateMatrixWorld(true);
+          const g = ACC_BY_ID[id].group, hand = new THREE.Vector3(), grip = new THREE.Vector3();
+          rightArmPivot.localToWorld(hand.set(0, -0.4, 0)); g.getWorldPosition(grip);
+          let inArm = false; for (let q = g; q; q = q.parent) if (q === rightArmPivot) inArm = true;
+          out[id] = { vis: g.visible, inArm, d: +hand.distanceTo(grip).toFixed(3) };
+        }
+        equipAccessory(accEquipped.hand);
+        equipAccessory('moto');
+        await new Promise((res) => setTimeout(res, 300));
+        out.moto = { vis: ACC_BY_ID.moto.group.visible, lift: +getAccessoryLift().toFixed(3) };
+        equipAccessory('moto');
+        out.after = +getAccessoryLift().toFixed(3);
+        return out;
+      });
+      for (const id of ['hammer', 'sword', 'fan']) check(`${id}: 보이고 오른손에 붙어 움직임`, r[id].vis && r[id].inArm && r[id].d < 0.01, JSON.stringify(r[id]));
+      check('오토바이: 올라타는 높이 = 자전거와 같음, 내리면 0', r.moto.vis && r.moto.lift === 0.34 && r.after === 0, JSON.stringify(r));
     }
 
     // ---- 사원증 이름 ----
@@ -131,6 +163,8 @@ function serve() {
       const a = await page.evaluate(() => ({ name: badgeName, on: badgeGroup.visible,
         open: document.getElementById('name-modal').classList.contains('open'),
         tex: cardFrontMat.map.image.width }));
+      const said = await page.evaluate(() => ((document.getElementById('speech-bubble') || {}).textContent || '').replace(/\s+/g, ' ').trim());
+      check('이름 말풍선: 오늘부터 제 이름은 ○○이에요/예요!', said === '오늘부터 제 이름은 테스트이름이에요!', said);
       check('입력한 이름이 사원증에 반영 + 사원증 착용', a.name === '테스트이름' && a.on && !a.open, JSON.stringify(a));
       check('사원증 텍스처 고해상도(512px)', a.tex === 512, String(a.tex));
       const long = await page.evaluate(() => { setBadgeName('가나다라마바사아자차카타파하'); return badgeName.length; });
@@ -144,6 +178,56 @@ function serve() {
       check('새로고침 후 이름 유지 (저장 키·형식 그대로)', b.name === '테스트이름' && b.key === 'chibion-progress' && b.ver === 1, JSON.stringify(b));
       await page.evaluate(() => setBadgeName(''));
       check('비우면 치비언으로 복귀', await page.evaluate(() => badgeName === ''));
+    }
+
+    // ---- 사원증은 항상 맨 위 (사용자 결정 2026-12-12) ----
+    console.log('\n[실행 가드] 사원증은 모든 코스튬·착용 소품 위에 보인다 (옷에 가려지지 않음)');
+    {
+      // From straight in front, the first thing each ray over the card hits must be the badge.
+      // Held props / rides and the arms are allowed in front (they are held out in front of the body).
+      const covered = async (costume, accs) => page.evaluate(async ([costume, accs]) => {
+        stopEmote();
+        setCostume(null);
+        Object.keys(accEquipped).forEach((s) => { if (accEquipped[s]) equipAccessory(accEquipped[s]); });
+        accs.forEach((a) => equipAccessory(a));
+        if (costume) setCostume(costume);
+        badgeGroup.visible = true;
+        await new Promise((r) => setTimeout(r, 700));
+        scene.updateMatrixWorld(true);
+        const skip = (o) => { for (let q = o; q; q = q.parent) if (q.userData.noBadgeLift || q === leftArmPivot || q === rightArmPivot) return true; return false; };
+        const meshes = [];
+        scene.traverse((o) => {
+          if (!o.isMesh || skip(o)) return;
+          for (let q = o; q; q = q.parent) if (!q.visible) return;
+          meshes.push(o);
+        });
+        const rc = new THREE.Raycaster(), M = characterRoot.matrixWorld;
+        const dir = new THREE.Vector3(0, 0, -1).transformDirection(M);
+        const bad = [];
+        for (const x of [-0.07, 0, 0.07]) for (const y of [-0.09, 0, 0.09]) {
+          const p = new THREE.Vector3(x, y, 0).applyMatrix4(cardMesh.matrixWorld).applyMatrix4(new THREE.Matrix4().copy(M).invert());
+          rc.set(new THREE.Vector3(p.x, p.y, p.z + 2).applyMatrix4(M), dir);
+          const h = rc.intersectObjects(meshes, false)[0];
+          let onBadge = false; for (let q = h && h.object; q; q = q.parent) if (q === badgeGroup) onBadge = true;
+          if (!onBadge) bad.push(`(${x},${y})→${h ? (h.object.userData.part || h.object.parent && h.object.parent.type) : '없음'}`);
+        }
+        return { bad, lift: badgeLift.cur };
+      }, [costume, accs]);
+      const ids = await page.evaluate(() => COSTUMES.map((c) => c.id));
+      const fails = [];
+      let maxLift = 0;
+      for (const id of [null, ...ids]) {
+        for (const accs of [[], ['scarf']]) {
+          if (!id && !accs.length) continue;
+          const r = await covered(id, accs);
+          maxLift = Math.max(maxLift, r.lift);
+          if (r.bad.length) fails.push(`${id || '기본'}${accs.length ? '+목도리' : ''}: ${r.bad.join(' ')}`);
+        }
+      }
+      check(`코스튬 ${ids.length}종 (단독 · 목도리 함께) 착용 시 사원증이 맨 앞`, fails.length === 0, fails.join(' | ') || `최대 들림 ${maxLift.toFixed(3)}`);
+      const bare = await covered(null, []);
+      check('아무것도 안 입으면 사원증은 원래 자리 (들림 0)', bare.bad.length === 0 && bare.lift < 0.002, `lift=${bare.lift.toFixed(3)}`);
+      await page.evaluate(() => { setCostume(null); if (accEquipped.neck) equipAccessory(accEquipped.neck); badgeGroup.visible = false; });
     }
     await ctx.close();
 

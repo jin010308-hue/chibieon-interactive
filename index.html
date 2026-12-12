@@ -617,7 +617,7 @@
     <button id="btn-accessory"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="소품 10종 착용하기">
+            title="소품 14종 착용하기">
       <span>🎒</span>
       <span class="hidden sm:inline">소품</span>
     </button>
@@ -705,7 +705,7 @@
   <!-- Badge name dialog (이름 button) -->
   <div id="name-modal" class="fixed inset-0 z-50 bg-black/50 items-center justify-center p-4">
     <form id="name-form" class="glass-panel rounded-3xl p-4 w-[min(92vw,360px)] flex flex-col gap-3">
-      <div class="font-cute text-lg text-amber-950 text-center">🪪 사원증 이름</div>
+      <div class="font-cute text-lg text-amber-950 text-center">🪪 이름</div>
       <input id="name-input" type="text" maxlength="10" autocomplete="off" enterkeyhint="done"
              placeholder="치비언"
              class="rounded-2xl px-4 py-3 text-base font-bold text-amber-950 bg-white/90 border border-amber-300 outline-none focus:ring-2 focus:ring-amber-400 text-center" />
@@ -749,7 +749,7 @@
       <div>
         <h2 class="font-cute text-lg text-amber-950 flex items-center gap-1.5 leading-tight">
           <span>🎒</span>
-          <span>치비언 소품 10종</span>
+          <span>치비언 소품 14종</span>
         </h2>
         <p id="accessory-status-desc" class="text-[11px] font-semibold text-amber-800/80 mt-0.5">
           친밀도 Lv.5 달성 시 소품이 해금돼요!
@@ -2053,6 +2053,85 @@
     badgeGroup.add(cardMesh);
     tagInteractive(cardMesh, 'belly');
 
+    // The badge is always worn on top (user decision 2026-12-12): whenever a costume or
+    // accessory covers the chest, the card and clip come forward over it and the front of
+    // the strap follows, so clothes never hide the badge. Held props and rides are skipped
+    // (they belong in front of the body); the strap behind the neck stays where it is.
+    const LANYARD_BASE = lanyardMesh.geometry.attributes.position.array.slice();
+    const BADGE_LIFT_MAX = 0.36;
+    const badgeLift = { cur: 0, target: 0, sig: '' };
+    const lanyardFollow = (rootZ) => { const k = Math.min(1, Math.max(0, (rootZ - 0.02) / 0.2)); return k * k * (3 - 2 * k); };
+    function applyBadgeLift(lift) {
+      const pos = lanyardMesh.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const z0 = LANYARD_BASE[i * 3 + 2];
+        pos.array[i * 3 + 2] = z0 + lift * lanyardFollow(z0 + BADGE_ORIGIN.z);
+      }
+      pos.needsUpdate = true;
+      lanyardMesh.geometry.computeBoundingSphere();
+      clipMesh.position.z = lift;
+      cardMesh.position.z = 0.008 + lift;
+    }
+    function badgeLiftSignature() {
+      let sig = badgeGroup.visible ? '1' : '0';
+      if (COS.active) sig += COS.active.id + COS.active.slotGroups.map((g) => (g.group.visible ? 1 : 0)).join('');
+      ACCESSORIES.forEach((d) => { sig += d.group.visible ? 1 : 0; });
+      return sig;
+    }
+    // worn costume/accessory meshes that could sit in front of the badge
+    function badgeLiftBlockers() {
+      const out = [];
+      [cosHead, cosBody, accHeadGroup, accBodyGroup].forEach((root) => root.traverse((o) => {
+        if (!o.isMesh) return;
+        for (let q = o; q && q !== characterRoot; q = q.parent) if (!q.visible || q.userData.noBadgeLift) return;
+        out.push(o);
+      }));
+      return out;
+    }
+    // how far forward (character-root units) the card must come to clear everything worn
+    function computeBadgeLift() {
+      const blockers = badgeLiftBlockers();
+      if (!blockers.length) return 0;
+      characterRoot.updateMatrixWorld(true);
+      const toWorld = characterRoot.matrixWorld;
+      const inv = new THREE.Matrix4().copy(toWorld).invert();
+      const dir = new THREE.Vector3(0, 0, -1).transformDirection(toWorld);
+      const rc = new THREE.Raycaster();
+      const o = new THREE.Vector3();
+      let need = 0;
+      const probe = (x, y, z, w) => {
+        rc.set(o.set(x, y, z + 2).applyMatrix4(toWorld), dir);
+        rc.intersectObjects(blockers, false).forEach((h) => {
+          const hz = h.point.applyMatrix4(inv).z;
+          need = Math.max(need, (hz - z + 0.014) / w);
+        });
+      };
+      const B = BADGE_ORIGIN;
+      for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) {
+        const x = -0.095 + i * 0.0475, y = -0.122 + j * 0.061;
+        probe(x, B.y + y, B.z + 0.017 - 0.05 * y, 1);
+      }
+      probe(0, B.y + 0.125, B.z + 0.013, 1);
+      const p = new THREE.Vector3();
+      for (let k = 0; k <= 48; k++) {
+        lanyardCurve.getPointAt(k / 48, p);
+        const w = lanyardFollow(p.z + B.z);
+        if (w > 0.6) probe(p.x, p.y + B.y, p.z + B.z + 0.024, w);
+      }
+      return Math.min(BADGE_LIFT_MAX, need);
+    }
+    function updateBadgeLift(dt) {
+      const sig = badgeLiftSignature();
+      if (sig !== badgeLift.sig) {
+        badgeLift.sig = sig;
+        if (badgeGroup.visible) badgeLift.target = computeBadgeLift();
+      }
+      const prev = badgeLift.cur;
+      badgeLift.cur += (badgeLift.target - badgeLift.cur) * (1 - Math.exp(-14 * dt));
+      if (Math.abs(badgeLift.target - badgeLift.cur) < 0.0005) badgeLift.cur = badgeLift.target;
+      if (badgeLift.cur !== prev) applyBadgeLift(badgeLift.cur);
+    }
+
     // --------------------------------------------------------------------------
     // E. HEAD PIVOT (AT NECK JOINT), CASINO-CHIP MANE RING & SCULPTED FACE
     // Anchoring headPivot at the neck prevents the lower mane rim from sweeping
@@ -2693,7 +2772,7 @@
           renderColorStudioGrid();
         } else if (state.level >= ACCESSORY_UNLOCK_LEVEL && !state.unlockedAccessories) {
           unlockAccessories();
-          showToast('🎒', `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성! 소품 10종이 해금되었어요!`, 4200);
+          showToast('🎒', `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성! 소품 14종이 해금되었어요!`, 4200);
           showSpeech(`Lv.${ACCESSORY_UNLOCK_LEVEL} 달성! 모자랑 안경, 자전거까지 써볼 수 있어요~ 🎒`, 3600);
           renderColorStudioGrid();
           toggleAccessoryPanel(true);
@@ -3034,6 +3113,9 @@
     // p.head* = extra head rotation, p.arms = arm targets, p.rootY / p.squash* = direct bounce.
     const ease = (x) => x * x * (3 - 2 * Math.min(1, Math.max(0, x)));
 
+    // The one greeting line for 👋 인사 and the 👋 안녕 emote (user's wording)
+    const GREETING_LINE = '안녕하세요! 세븐럭 카지노 마스코트 치비언입니다! 👋';
+
     // Korean particle by final consonant: josa('돋보기', '은', '는') → '돋보기는'
     function josa(word, withBatchim, without) {
       const c = word.charCodeAt(word.length - 1);
@@ -3092,7 +3174,7 @@
       {
         id: 'hello', name: '안녕', icon: '👋', duration: 3.0,
         face: { eyes: 'happy', mouth: 'open' }, sfx: 'boing',
-        speech: '안녕하세요~ 반가워요! 👋', symbols: { emojis: ['✨', '💛'], every: 0.7, count: 2 },
+        speech: GREETING_LINE, symbols: { emojis: ['✨', '💛'], every: 0.7, count: 2 },
         pose(p, t) {
           greetPose(p, t, 3.0);
           p.rootY = Math.abs(Math.sin(t * 6)) * 0.03;
@@ -3102,12 +3184,7 @@
         // 👋 인사 button (not listed in the emote panel): greeting words + a hand wave, no jump
         id: 'greet', name: '인사', icon: '👋', duration: 2.7, hidden: true, affection: 28,
         face: { eyes: 'happy', mouth: 'open' },
-        speech: () => {
-          const held = heldAccessory();
-          return held && held.grip === 'one'
-            ? `${josa(held.name, '은', '는')} 꼭 쥐고, 다른 손으로 안녕하세요~! 👋`
-            : '안녕하세요! GKL 마스코트 치비언입니다! 👋';
-        },
+        speech: GREETING_LINE,
         symbols: { emojis: ['👋', '💛'], every: 0.9, count: 1 },
         pose(p, t) { greetPose(p, t, 2.7); }
       },
@@ -3876,6 +3953,205 @@
       return g;
     }
 
+    // ---------- one-hand props gripped by the right hand (mount: 'arm') ----------
+    // Built along +Y (handle axis, grip at the origin) and turned into the hand with handQuat,
+    // so they follow the right arm through every motion. The left hand stays free to wave.
+    const HAMMER_POSE = { z: 0.62, x: -0.5 };
+    const SWORD_POSE = { z: 0.42, x: -0.95 };
+    const FAN_POSE = { z: 0.3, x: -1.35 };
+
+    // ---------- 🔨 Squeaky toy hammer (뿅망치) ----------
+    function buildHammer() {
+      const g = new THREE.Group();
+      const red = accMat('#e8414f', 0.42), yellow = accMat('#ffd23f', 0.5), cream = accMat('#fff4dc', 0.5);
+      g.add(accRod(V3(0, -0.13, 0), V3(0, 0.47, 0), 0.03, yellow, 14));
+      [-0.06, 0.0, 0.06].forEach((y) => {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.007, 8, 20), red);
+        band.rotation.x = Math.PI / 2; band.position.y = y; g.add(band);
+      });
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.042, 16, 12), red);
+      knob.position.y = -0.14; g.add(knob);
+      // head: two red drums with a squishy bellows between them (axis across the handle)
+      const head = new THREE.Group();
+      head.position.y = 0.56;
+      g.add(head);
+      [-1, 1].forEach((sx) => {
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.085, 28), red);
+        drum.rotation.z = Math.PI / 2; drum.position.x = sx * 0.125; head.add(drum);
+        const lip = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.012, 8, 28), red);
+        lip.rotation.y = Math.PI / 2; lip.position.x = sx * 0.168; head.add(lip);
+        const face = new THREE.Mesh(new THREE.CircleGeometry(0.092, 28), cream);
+        face.rotation.y = sx * Math.PI / 2; face.position.x = sx * 0.1685; head.add(face);
+        const star = new THREE.Mesh(new THREE.CircleGeometry(0.03, 5), yellow);
+        star.rotation.y = sx * Math.PI / 2; star.position.x = sx * 0.17; head.add(star);
+      });
+      for (let k = 0; k < 4; k++) {
+        const fold = new THREE.Mesh(new THREE.TorusGeometry(0.088 - (k % 2) * 0.012, 0.016, 8, 26), k % 2 ? cream : yellow);
+        fold.rotation.y = Math.PI / 2; fold.position.x = -0.06 + k * 0.04; head.add(fold);
+      }
+      g.quaternion.copy(handQuat(HAMMER_POSE, V3(0.18, 1, 0.12), V3(0, 0, 1)));
+      g.scale.setScalar(1.4);
+      return g;
+    }
+
+    // ---------- ⚔️ Glowing light sword ----------
+    function buildGlowSword() {
+      const g = new THREE.Group();
+      const metal = accMat('#c9ced6', 0.25, 0.85), dark = accMat('#2b2f36', 0.55, 0.3), gold = accMat('#f2c84b', 0.3, 0.7);
+      g.add(accRod(V3(0, -0.12, 0), V3(0, 0.13, 0), 0.031, metal, 16));
+      for (let k = 0; k < 5; k++) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.033, 0.008, 8, 18), dark);
+        ring.rotation.x = Math.PI / 2; ring.position.y = -0.08 + k * 0.04; g.add(ring);
+      }
+      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), metal);
+      pommel.position.y = -0.13; g.add(pommel);
+      g.add(accRod(V3(-0.075, 0.14, 0), V3(0.075, 0.14, 0), 0.02, gold, 12));
+      g.add(accRod(V3(0, 0.13, 0), V3(0, 0.175, 0), 0.04, metal, 18));
+      const gem = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 8), new THREE.MeshBasicMaterial({ color: srgbColor('#7fe3ff'), toneMapped: false }));
+      gem.position.set(0, 0.0, 0.03); g.add(gem);
+      const L = 0.74, y0 = 0.175;
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, L, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+      core.position.y = y0 + L / 2; g.add(core);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 8), core.material);
+      tip.position.y = y0 + L; g.add(tip);
+      const glows = [[0.045, 0.5], [0.075, 0.22]].map(([r, op]) => {
+        const mat = new THREE.MeshBasicMaterial({ color: srgbColor('#3fc8ff'), transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 18, 1, true), mat);
+        m.position.y = y0 + L / 2; m.userData.baseOpacity = op; g.add(m);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat);
+        cap.position.y = L / 2; m.add(cap);
+        return m;
+      });
+      g.userData.glows = glows;
+      g.quaternion.copy(handQuat(SWORD_POSE, V3(0.3, 1, 0.38), V3(0, 0, 1)));
+      return g;
+    }
+
+    // ---------- 🌀 Handheld mini fan (blowing at the face) ----------
+    function buildHandFan() {
+      const g = new THREE.Group();
+      const body = accMat('#8fdcc9', 0.42), white = accMat('#ffffff', 0.35), pink = accMat('#ff9fb8', 0.45);
+      g.add(accRod(V3(0, -0.12, 0), V3(0, 0.2, 0), 0.032, body, 16));
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 10), body);
+      cap.position.y = -0.12; g.add(cap);
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), pink);
+      btn.position.set(0, 0.11, 0.03); g.add(btn);
+      g.add(accRod(V3(0, 0.2, 0), V3(0, 0.26, 0), 0.02, white, 12));
+      const head = new THREE.Group();
+      head.position.y = 0.37;
+      g.add(head);
+      const cage = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.014, 10, 40), body);
+      head.add(cage);
+      [-1, 1].forEach((sz) => {
+        for (let k = 0; k < 4; k++) {
+          const a = k * Math.PI / 4;
+          const bar = accRod(V3(Math.cos(a) * 0.11, Math.sin(a) * 0.11, sz * 0.022), V3(-Math.cos(a) * 0.11, -Math.sin(a) * 0.11, sz * 0.022), 0.0045, white, 5);
+          head.add(bar);
+        }
+      });
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.06, 18), white);
+      hub.rotation.x = Math.PI / 2; head.add(hub);
+      const motor = new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 12), body);
+      motor.scale.set(1, 1, 0.8); motor.position.z = -0.045; head.add(motor);
+      const blades = new THREE.Group();
+      const bladeMat = accMat('#ffc2d1', 0.4, 0, { transparent: true, opacity: 0.92 });
+      for (let k = 0; k < 5; k++) {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), bladeMat);
+        b.scale.set(0.034, 0.06, 0.006);
+        const pivot = new THREE.Group(); pivot.rotation.z = k * Math.PI * 2 / 5;
+        b.position.y = 0.058; b.rotation.y = 0.35; pivot.add(b); blades.add(pivot);
+      }
+      head.add(blades);
+      g.userData.blades = blades;
+      // face of the fan turned toward Chibion's face (and three-quarter to the viewer)
+      g.quaternion.copy(handQuat(FAN_POSE, V3(-0.15, 1, 0.1), V3(-0.75, 0.15, 0.65)));
+      g.scale.setScalar(1.5);
+      return g;
+    }
+
+    // ---------- 🏍️ Scooter-style motorcycle (rides like the bike) ----------
+    let motoWheels = [];
+    function buildMotorcycle() {
+      const g = new THREE.Group();
+      const paint = accMat('#2f6fe0', 0.28, 0.35), cream = accMat('#fff4dc', 0.45);
+      const tire = accMat('#1f1f22', 0.85), chrome = accMat('#d7dade', 0.22, 0.85), seat = accMat('#3a2a22', 0.6);
+      motoWheels = [];
+      const R = 0.24;
+      [[0, R, -0.56], [0, R, 0.6]].forEach(([x, y, z], i) => {
+        const w = new THREE.Group();
+        w.position.set(x, y, z); w.rotation.y = Math.PI / 2;
+        w.add(new THREE.Mesh(new THREE.TorusGeometry(R - 0.06, 0.06, 14, 40), tire));
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.1, R - 0.1, 0.07, 28), chrome);
+        rim.rotation.x = Math.PI / 2; w.add(rim);
+        for (let k = 0; k < 5; k++) {
+          const hole = new THREE.Mesh(new THREE.CircleGeometry(0.022, 12), accMat('#7f868f', 0.4, 0.6));
+          const a = k / 5 * Math.PI * 2;
+          hole.position.set(Math.cos(a) * 0.08, Math.sin(a) * 0.08, 0.0355); w.add(hole);
+        }
+        g.add(w); motoWheels.push(w);
+        const fender = new THREE.Mesh(new THREE.TorusGeometry(R + 0.01, 0.03, 8, 28, Math.PI * 0.85), paint);
+        fender.rotation.y = Math.PI / 2; fender.rotation.x = i ? 0.25 : -0.25 - Math.PI * 0.0;
+        fender.position.set(0, R, z); fender.scale.set(1, 1, 2.2);
+        g.add(fender);
+      });
+      // rear body cowl over the back wheel, seat on top
+      const cowl = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), paint);
+      cowl.scale.set(0.2, 0.15, 0.34); cowl.position.set(0, 0.42, -0.38); g.add(cowl);
+      const stripe = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), cream);
+      stripe.scale.set(0.203, 0.04, 0.3); stripe.position.set(0, 0.44, -0.4); g.add(stripe);
+      const saddle = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14), seat);
+      saddle.scale.set(0.16, 0.05, 0.27); saddle.position.set(0, 0.56, -0.24); g.add(saddle);
+      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), new THREE.MeshBasicMaterial({ color: srgbColor('#ff4a4a'), toneMapped: false }));
+      tail.scale.set(1.6, 0.8, 0.6); tail.position.set(0, 0.46, -0.72); g.add(tail);
+      // floorboard for the feet and the front leg shield
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.42), accMat('#3b3f46', 0.7));
+      board.position.set(0, 0.28, 0.1); g.add(board);
+      g.add(accRod(V3(0, 0.27, -0.12), V3(0, 0.38, -0.3), 0.07, paint, 14));
+      const shield = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), paint);
+      shield.scale.set(0.2, 0.27, 0.075); shield.position.set(0, 0.5, 0.5); shield.rotation.x = -0.25; g.add(shield);
+      const badge = new THREE.Mesh(new THREE.CircleGeometry(0.05, 24), cream);
+      badge.position.set(0, 0.5, 0.577); badge.rotation.x = -0.25; g.add(badge);
+      // steering column, handlebar, grips, mirrors, headlight, front fork
+      const barY = 0.78, barZ = 0.35;
+      g.add(accRod(V3(0, 0.55, 0.52), V3(0, barY, barZ + 0.06), 0.03, paint, 14));
+      g.add(accRod(V3(-0.27, barY, barZ), V3(0.27, barY, barZ), 0.018, chrome));
+      [-1, 1].forEach((s) => {
+        g.add(accRod(V3(s * 0.2, barY, barZ), V3(s * 0.3, barY, barZ), 0.028, tire));
+        g.add(accRod(V3(s * 0.16, barY, barZ), V3(s * 0.22, barY + 0.17, barZ + 0.02), 0.008, chrome, 6));
+        const mirror = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.012, 16), chrome);
+        mirror.rotation.x = Math.PI / 2; mirror.position.set(s * 0.225, barY + 0.2, barZ + 0.02); g.add(mirror);
+        g.add(accRod(V3(s * 0.05, 0.5, 0.56), V3(s * 0.05, R, 0.6), 0.016, chrome, 8));
+      });
+      const lampHouse = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.07, 22), paint);
+      lampHouse.rotation.x = Math.PI / 2; lampHouse.position.set(0, 0.71, 0.5); g.add(lampHouse);
+      const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.056, 22), new THREE.MeshBasicMaterial({ color: srgbColor('#fff4b8'), toneMapped: false }));
+      lamp.position.set(0, 0.71, 0.536); g.add(lamp);
+      g.add(accRod(V3(0.15, 0.26, -0.3), V3(0.17, 0.3, -0.66), 0.032, chrome, 12));
+      g.position.y = -BIKE_LIFT;
+      g.userData.base = g.position.clone();
+      return g;
+    }
+
+    // per-frame touches for the new props: blade spin, sword glow pulse, idling engine
+    const PROP_FX = { t: 0 };
+    function updatePropFx(dt) {
+      PROP_FX.t += dt;
+      const t = PROP_FX.t;
+      const fan = ACC_BY_ID.fan;
+      if (fan && fan.group.visible) fan.group.userData.blades.rotation.z -= dt * 26;
+      const sword = ACC_BY_ID.sword;
+      if (sword && sword.group.visible) {
+        sword.group.userData.glows.forEach((m, i) => {
+          m.material.opacity = m.userData.baseOpacity * (0.82 + 0.18 * Math.sin(t * 9 + i * 1.7) + 0.06 * Math.sin(t * 31));
+        });
+      }
+      const moto = ACC_BY_ID.moto;
+      if (moto && moto.group.visible) {
+        moto.group.position.y = moto.group.userData.base.y + Math.sin(t * 52) * 0.0025;
+        moto.group.rotation.z = Math.sin(t * 37) * 0.003;
+      }
+    }
+
     // ---------- Catalogue ----------
     // arms: per-arm target { z, x } (null = free / normal animation)
     // grip (hand slot only): 'one' = held in one hand (holdHand), the other hand stays free
@@ -3895,7 +4171,15 @@
         arms: { l: { z: -0.12, x: -0.85 }, r: { z: 0.12, x: -0.85 } } },
       { id: 'net', name: '잠자리채', icon: '🦋', slot: 'hand', grip: 'one', holdHand: 'r', build: buildNet, mount: 'arm', speech: '잠자리 잡으러 가요~ 🦋',
         arms: { l: null, r: { z: 0.85, x: -0.45 } } },
-      { id: 'bike', name: '자전거', icon: '🚲', slot: 'ride', build: buildBike, speech: '따릉따릉~ 같이 달려요! 🚲',
+      { id: 'hammer', name: '뿅망치', icon: '🔨', slot: 'hand', grip: 'one', holdHand: 'r', build: buildHammer, mount: 'arm', speech: '뿅! 뿅! 장난칠 준비 완료~ 🔨',
+        arms: { l: null, r: HAMMER_POSE } },
+      { id: 'sword', name: '광선검', icon: '⚔️', slot: 'hand', grip: 'one', holdHand: 'r', build: buildGlowSword, mount: 'arm', speech: '위잉~ 빛의 검을 뽑았어요! ✨',
+        arms: { l: null, r: SWORD_POSE } },
+      { id: 'fan', name: '손선풍기', icon: '🌀', slot: 'hand', grip: 'one', holdHand: 'r', build: buildHandFan, mount: 'arm', speech: '시원하다~ 바람 솔솔! 🌀',
+        arms: { l: null, r: FAN_POSE } },
+      { id: 'bike', name: '자전거', icon: '🚲', slot: 'ride', build: buildBike, rideLift: BIKE_LIFT, speech: '따릉따릉~ 같이 달려요! 🚲',
+        arms: { l: { z: -0.08, x: -0.68 }, r: { z: 0.08, x: -0.68 } } },
+      { id: 'moto', name: '오토바이', icon: '🏍️', slot: 'ride', build: buildMotorcycle, rideLift: BIKE_LIFT, speech: '부릉부릉~ 출발합니다! 🏍️',
         arms: { l: { z: -0.08, x: -0.68 }, r: { z: 0.08, x: -0.68 } } }
     ];
     const ACC_BY_ID = {};
@@ -3904,6 +4188,7 @@
       def.group.visible = false;
       (def.mount === 'arm' ? accArmGroup : (def.slot === 'head' || def.slot === 'eyes') ? accHeadGroup : accBodyGroup).add(def.group);
       def.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+      if (def.slot === 'hand' || def.slot === 'ride') def.group.userData.noBadgeLift = true;
       ACC_BY_ID[def.id] = def;
     });
 
@@ -3978,7 +4263,9 @@
     function getAccessoryLift() {
       const cl = costumeLift(COS.t);
       if (cl !== null) return cl;
-      return accEquipped.ride === 'bike' && accessoryWins('ride') ? BIKE_LIFT + pedalBob() : 0;
+      const ride = accEquipped.ride && accessoryWins('ride') && ACC_BY_ID[accEquipped.ride];
+      if (!ride) return 0;
+      return ride.rideLift + (ride.id === 'bike' ? pedalBob() : 0);
     }
     function updatePedal(dt) {
       const riding = accEquipped.ride === 'bike' && accessoryWins('ride') && !state.clayMode;
@@ -4034,6 +4321,7 @@
       updateCostumes(dt);
       updateNetSway(dt);
       updatePedal(dt);
+      updatePropFx(dt);
     }
     function setAccessoriesHidden(hidden) {
       accHeadGroup.visible = !hidden;
@@ -5328,10 +5616,13 @@ float furHash(vec3 p) {
       const qx = Math.abs(r - 0.68) - 0.175, qz = Math.abs(z + 0.02) - 0.235;
       const ann = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - 0.04;
       const back = sdEllipsoid(x, y, z, 0, 0.02, -0.25, 0.70, 0.70, 0.49);
-      const d = smin(ann, back, 0.07);
+      // the back of the head bulges past the dome around its centre line: a soft
+      // bulge keeps it under the hood (otherwise an unpainted patch shows from behind)
+      const bulge = sdEllipsoid(x, y, z, 0, 0.22, -0.55, 0.42, 0.44, 0.35);
+      const d = smin(smin(ann, back, 0.07), bulge, 0.12);
       return -smin(-d, -(-0.045 - y), 0.035);
     }
-    const HOOD_BOUNDS = { min: [-1.0, -0.12, -0.8], max: [1.0, 0.98, 0.34] };
+    const HOOD_BOUNDS = { min: [-1.0, -0.12, -0.96], max: [1.0, 0.98, 0.34] };
     const hoodFrontZ = (x, y) => { const z = frontZ(hoodSdf, x, y, 0.45, -0.1); return z === null ? 0.255 : z; };
 
     function hoodKit(g) {
@@ -5648,7 +5939,7 @@ float furHash(vec3 p) {
 
     function buildHood(spec) {
       const g = new THREE.Group();
-      g.add(paintedSDF(hoodSdf, HOOD_BOUNDS, [92, 50, 50], (ctx, side, T) => {
+      g.add(paintedSDF(hoodSdf, HOOD_BOUNDS, [92, 50, 57], (ctx, side, T) => {
         PT.fill(ctx, T, spec.color);
         spec.paint(ctx, side, T);
       }, { frontFn: (x, y, z) => z > -0.04, px: 1100, rough: 0.82 }));
@@ -5994,7 +6285,8 @@ float furHash(vec3 p) {
             }
           } }));
           c.sleeves(partSleeves([[0.08, -0.12, '#2f6fc4']], 0.05));
-          const gull = propSeagull(); gull.position.set(0.66, -0.56, 0.12); gull.rotation.y = -0.5; c.head(gull);
+          // perched on the free (right) shoulder, beside the neck, facing forward
+          const gull = propSeagull(); gull.scale.setScalar(1.05); gull.position.set(0.5, 0.86, 0.14); gull.rotation.y = 0.3; c.body(gull);
           c.hand('L', { z: -1.7, x: -0.35 }, propGimbal(), V3(-0.3, 1, 0.3), V3(0, 0, 1));
         } },
       { id: 't_vlog', name: '여행 브이로거', icon: '🎬', group: 'travel', speech: '구독, 좋아요 부탁해요~ 🎬',
@@ -6081,6 +6373,7 @@ float furHash(vec3 p) {
       const tagged = (container, slot, obj) => {
         if (!slot) { container.add(obj); return; }
         const g = new THREE.Group(); g.add(obj); container.add(g); slotGroups.push({ slot, group: g });
+        if (slot === 'hand' || slot === 'ride') g.userData.noBadgeLift = true;
       };
       let lastTopSdf = null;
       const ctx = {
@@ -6381,7 +6674,7 @@ float furHash(vec3 p) {
       if (held && held.grip === 'two') {
         stopEmote();
         setExpression('happy', 2.2, true);
-        showSpeech(`안녕하세요! 두 손 가득 ${josa(held.name, '을', '를')} 들고 있어서 말로만 인사할게요~ 😊`, 2800);
+        showSpeech(GREETING_LINE, 2800);
         spawnParticles(['💛', '✨'], window.innerWidth * 0.5, window.innerHeight * 0.36, 4);
         addAffection(28, window.innerWidth * 0.5, window.innerHeight * 0.38);
         return;
@@ -6612,7 +6905,7 @@ float furHash(vec3 p) {
         btnBadge.classList.add('ring-2', 'ring-amber-500');
       }
       SoundFX.cheekPop();
-      showSpeech(badgeName ? `오늘부터 제 사원증 이름은 '${badgeName}'! 잘 부탁드려요~ 🪪` : '다시 치비언으로 돌아왔어요! 🪪', 2600);
+      showSpeech(badgeName ? `오늘부터 제 이름은 ${josa(badgeName, '이에요', '예요')}!` : '다시 치비언이에요!', 2600);
       saveProgress();
     }
     document.getElementById('btn-badge-name').addEventListener('click', openNameDialog);
@@ -8061,6 +8354,7 @@ float furHash(vec3 p) {
 
       // Sync optional ID badge with belly squish
       if (badgeGroup.visible) {
+        updateBadgeLift(dt);
         badgeGroup.position.z = 0.282 - Math.max(0, state.bellySquish) * 0.105;
         badgeGroup.rotation.x = Math.max(0, state.bellySquish) * 0.16 + Math.sin(t * 2.4) * 0.02;
       }
