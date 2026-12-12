@@ -2917,8 +2917,18 @@
         face: { eyes: 'happy', mouth: 'open' }, sfx: 'boing',
         speech: '안녕하세요~ 반가워요! 👋', symbols: { emojis: ['✨', '💛'], every: 0.7, count: 2 },
         pose(p, t) {
-          p.arms = { lz: -ARM_BASE_ANGLE - 0.1, rz: 2.25 + Math.sin(t * 13) * 0.32, lx: 0.06, rx: -0.12 };
-          p.headZ = -0.12; p.rootY = Math.abs(Math.sin(t * 6)) * 0.03;
+          const wave = 2.25 + Math.sin(t * 13) * 0.32;
+          if (freeHand() === 'l') {
+            // one-hand prop stays in the right hand; the free left hand waves. A lower arc
+            // than the bare-handed wave so the hand shows beside the mane instead of behind it.
+            p.arms = { lz: -(1.68 + Math.sin(t * 13) * 0.28), rz: null, lx: -0.18, rx: null };
+            p.keepHeldProp = true;
+            p.headZ = 0.12;
+          } else {
+            p.arms = { lz: -ARM_BASE_ANGLE - 0.1, rz: wave, lx: 0.06, rx: -0.12 };
+            p.headZ = -0.12;
+          }
+          p.rootY = Math.abs(Math.sin(t * 6)) * 0.03;
         }
       },
       {
@@ -3688,20 +3698,22 @@
 
     // ---------- Catalogue ----------
     // arms: per-arm target { z, x } (null = free / normal animation)
+    // grip (hand slot only): 'one' = held in one hand (holdHand), the other hand stays free
+    //   to wave hello · 'two' = needs both hands, so greetings keep the hands on the item.
     const ACCESSORIES = [
       { id: 'hat', name: '여행 모자', icon: '👒', slot: 'head', build: buildHat, speech: '모자 쓰니까 어디든 떠나고 싶어요! ☀️' },
       { id: 'glasses', name: '안경', icon: '👓', slot: 'eyes', build: () => buildGlasses(false), speech: '어때요, 똑똑해 보이죠? 🤓' },
       { id: 'sunglasses', name: '선글라스', icon: '🕶️', slot: 'eyes', build: () => buildGlasses(true), speech: '오늘은 좀 멋있게 가볼게요 😎' },
       { id: 'scarf', name: '목도리', icon: '🧣', slot: 'neck', build: buildScarf, speech: '목도리 두르니까 포근해요~ 🍂' },
-      { id: 'camera', name: '카메라', icon: '📷', slot: 'hand', build: buildCamera, speech: '자, 찍을게요~ 하나 둘 셋! 📸',
+      { id: 'camera', name: '카메라', icon: '📷', slot: 'hand', grip: 'two', build: buildCamera, speech: '자, 찍을게요~ 하나 둘 셋! 📸',
         arms: { l: { z: -0.12, x: -1.05 }, r: { z: 0.12, x: -1.05 } } },
-      { id: 'magnifier', name: '돋보기', icon: '🔍', slot: 'hand', build: buildMagnifier, speech: '어디 보자~ 뭐가 숨어 있을까? 🔍',
+      { id: 'magnifier', name: '돋보기', icon: '🔍', slot: 'hand', grip: 'one', holdHand: 'r', build: buildMagnifier, speech: '어디 보자~ 뭐가 숨어 있을까? 🔍',
         arms: { l: null, r: { z: 0.15, x: -2.2 } } },
-      { id: 'clover', name: '네잎클로버', icon: '🍀', slot: 'hand', build: buildClover, speech: '행운을 한가득 안겨줄게요! 🍀',
+      { id: 'clover', name: '네잎클로버', icon: '🍀', slot: 'hand', grip: 'two', build: buildClover, speech: '행운을 한가득 안겨줄게요! 🍀',
         arms: { l: { z: 0.25, x: -1.0 }, r: { z: -0.25, x: -1.0 } } },
-      { id: 'gift', name: '선물상자', icon: '🎁', slot: 'hand', build: buildGift, speech: '짜잔~ 당신을 위한 선물이에요! 🎁',
+      { id: 'gift', name: '선물상자', icon: '🎁', slot: 'hand', grip: 'two', build: buildGift, speech: '짜잔~ 당신을 위한 선물이에요! 🎁',
         arms: { l: { z: -0.12, x: -0.85 }, r: { z: 0.12, x: -0.85 } } },
-      { id: 'net', name: '잠자리채', icon: '🦋', slot: 'hand', build: buildNet, mount: 'arm', speech: '잠자리 잡으러 가요~ 🦋',
+      { id: 'net', name: '잠자리채', icon: '🦋', slot: 'hand', grip: 'one', holdHand: 'r', build: buildNet, mount: 'arm', speech: '잠자리 잡으러 가요~ 🦋',
         arms: { l: null, r: { z: 0.85, x: -0.45 } } },
       { id: 'bike', name: '자전거', icon: '🚲', slot: 'ride', build: buildBike, speech: '따릉따릉~ 같이 달려요! 🚲',
         arms: { l: { z: -0.08, x: -0.68 }, r: { z: 0.08, x: -0.68 } } }
@@ -3717,6 +3729,24 @@
 
     // slot -> equipped id
     const accEquipped = {};
+
+    // The hand prop currently in Chibion's hands (null if none, or a costume overrides the hands)
+    function heldAccessory() {
+      const id = accEquipped.hand;
+      return id && accessoryWins('hand') ? ACC_BY_ID[id] : null;
+    }
+    // 'l' | 'r' when a one-hand prop leaves the other hand free; null otherwise
+    function freeHand() {
+      const h = heldAccessory();
+      if (!h || h.grip !== 'one') return null;
+      return h.holdHand === 'l' ? 'r' : 'l';
+    }
+    // Emotes take over both hands (the held prop is put away), except the 👋 hello wave
+    // while holding a one-hand prop: that prop stays in its hand and the free hand waves.
+    function emoteTakesHands() {
+      if (!state.emote) return false;
+      return !(state.emote.def.id === 'hello' && freeHand());
+    }
     const accPanelEl = document.getElementById('accessory-panel');
     const accGridEl = document.getElementById('accessory-grid');
     const accStatusEl = document.getElementById('accessory-status-desc');
@@ -3818,8 +3848,8 @@
     function updateAccessories(dt) {
       // emote props take over the hands while an emote plays
       const hand = accEquipped.hand && ACC_BY_ID[accEquipped.hand];
-      if (hand) hand.group.visible = !state.emote;
-      if (state.emote && ITEM_ACT.id) resetItemAction();
+      if (hand) hand.group.visible = !emoteTakesHands();
+      if (emoteTakesHands() && ITEM_ACT.id) resetItemAction();
       updateItemAction(dt);
       updateCostumes(dt);
       updateNetSway(dt);
@@ -3864,7 +3894,8 @@
           } ${unlocked ? '' : 'locked opacity-55'}`;
           btn.innerHTML = `
             <span class="text-2xl leading-none">${unlocked ? def.icon : '🔒'}</span>
-            <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>`;
+            <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>${
+            def.grip ? `<span class="text-[9px] font-bold ${def.grip === 'one' ? 'text-sky-700' : 'text-rose-700'}">${def.grip === 'one' ? '✋ 한 손' : '🙌 두 손'}</span>` : ''}`;
           btn.addEventListener('click', () => {
             if (!accessoriesUnlocked()) {
               SoundFX.locked();
@@ -5969,12 +6000,12 @@ float furHash(vec3 p) {
         const id = accEquipped[slot];
         if (!id) return;
         const g = ACC_BY_ID[id].group;
-        const show = accessoryWins(slot) && !(slot === 'hand' && state.emote);
+        const show = accessoryWins(slot) && !(slot === 'hand' && emoteTakesHands());
         g.visible = show;
       });
       if (!def) return;
       def.slotGroups.forEach(({ slot, group }) => {
-        group.visible = !accessoryWins(slot) && !(slot === 'hand' && state.emote);
+        group.visible = !accessoryWins(slot) && !(slot === 'hand' && emoteTakesHands());
       });
       def.updates.forEach((fn) => fn(COS.t, dt));
     }
@@ -6164,7 +6195,10 @@ float furHash(vec3 p) {
       state.tailWagBoost = 1.0;
       setExpression('happy', 2.0, true);
       SoundFX.boing();
-      showSpeech('안녕하세요! GKL 마스코트 치비언입니다! 점프~ 👋', 2600);
+      const held = heldAccessory();
+      showSpeech(!held ? '안녕하세요! GKL 마스코트 치비언입니다! 점프~ 👋'
+        : held.grip === 'one' ? `${held.name}은(는) 꼭 쥐고, 다른 손으로 안녕~! 👋`
+        : '두 손이 꽉 찼어요! 점프로 인사할게요~ 🙌', 2600);
       spawnParticles(['👋', '⭐', '💛'], window.innerWidth * 0.5, window.innerHeight * 0.38, 6);
       addAffection(28, window.innerWidth * 0.5, window.innerHeight * 0.38);
     }
@@ -7962,9 +7996,21 @@ float furHash(vec3 p) {
         if (accArms.r) { rightArmZ = accArms.r.z + breathe * 0.02; rightArmX = accArms.r.x; }
       }
 
+      // 👋 인사 while holding a one-hand prop: the prop arm keeps its grip (set above),
+      // and the free arm does the cheerful wave (mirror of the normal right-hand wave).
+      if (!ep && state.jumpTimer > 0) {
+        const free = freeHand();
+        if (free === 'l') { leftArmZ = -(1.68 + Math.sin(t * 18) * 0.26); leftArmX = -0.18; }
+        else if (free === 'r') { rightArmZ = 1.68 + Math.sin(t * 18) * 0.26; rightArmX = -0.18; }
+      }
+
       if (ep && ep.arms) {
-        leftArmZ = ep.arms.lz; rightArmZ = ep.arms.rz;
-        leftArmX = ep.arms.lx; rightArmX = ep.arms.rx;
+        const held = ep.keepHeldProp ? heldAccessory() : null;
+        const ha = held && held.arms;
+        leftArmZ = ep.arms.lz ?? (ha && ha.l ? ha.l.z : leftArmZ);
+        rightArmZ = ep.arms.rz ?? (ha && ha.r ? ha.r.z : rightArmZ);
+        leftArmX = ep.arms.lx ?? (ha && ha.l ? ha.l.x : leftArmX);
+        rightArmX = ep.arms.rx ?? (ha && ha.r ? ha.r.x : rightArmX);
       }
 
       const armLerp = 1 - Math.exp(-(ITEM_ACT.id ? 32 : 14) * dt);

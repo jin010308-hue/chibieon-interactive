@@ -31,6 +31,9 @@ check('진행 저장 키 chibion-progress-v1 유지 (기존 사용자 데이터 
   /PROGRESS_STORAGE_KEY = 'chibion-progress-v1'/.test(src) && /format: 'chibion-progress'/.test(src));
 check('AR은 모든 브라우저에서 카메라 모드로 통일 (USE_WEBXR = false)', /const USE_WEBXR = false;/.test(src) && /if \(USE_WEBXR\)/.test(src));
 check('인앱 브라우저(카카오톡 등) 저장 시 안내 + 외부 브라우저 열기', /kakaotalk:\/\/web\/openExternal/.test(src) && /if \(IN_APP_BROWSER\) \{/.test(src));
+check('소품 손 구분: 한 손(돋보기·잠자리채) / 두 손(카메라·네잎클로버·선물상자)',
+  ['magnifier', 'net'].every((id) => new RegExp(`id: '${id}'[^\\n]*grip: 'one', holdHand: 'r'`).test(src)) &&
+  ['camera', 'clover', 'gift'].every((id) => new RegExp(`id: '${id}'[^\\n]*grip: 'two'`).test(src)));
 check('하단 바 맨 오른쪽이 📷 캡처 버튼',
   (() => { const dock = src.slice(src.indexOf('id="action-dock"'), src.indexOf('</footer>'));
     const ids = [...dock.matchAll(/<button id="([^"]+)"/g)].map((m) => m[1]); return ids[ids.length - 1] === 'btn-capture'; })());
@@ -66,6 +69,39 @@ function serve() {
     check('새로고침 후 레벨·친밀도 유지', after.level === 7 && after.affection === 42, JSON.stringify(after));
     await page.evaluate(() => { state.level = 1; state.affection = 0; saveProgress(); });
     check('페이지 JS 오류 없음', errors.length === 0, errors.join(' | '));
+    // ---- 한 손 소품을 든 채 다른 손으로 인사 ----
+    console.log('\n[실행 가드] 한 손 소품 + 인사 = 다른 손 흔들기 / 두 손 소품 = 소품 유지');
+    {
+      const pose = async (setup, waitMs, arg) => {
+        await page.evaluate(() => { stopEmote(); state.jumpTimer = 0; if (accEquipped.hand) equipAccessory(accEquipped.hand); });
+        await page.waitForTimeout(500);
+        await page.evaluate(setup, arg);
+        await page.waitForTimeout(waitMs);
+        // The waving arm swings, so take its highest point over a short window.
+        return page.evaluate(async () => {
+          let L = 0, R = 0;
+          for (let i = 0; i < 10; i++) {
+            if (leftArmPivot.rotation.z < L) L = leftArmPivot.rotation.z;
+            if (Math.abs(rightArmPivot.rotation.z) > Math.abs(R)) R = rightArmPivot.rotation.z;
+            await new Promise((r) => setTimeout(r, 40));
+          }
+          return { L, R, vis: !!(heldAccessory() && heldAccessory().group.visible) };
+        });
+      };
+      await page.evaluate(() => { state.unlockedAccessories = true; });
+      for (const id of ['magnifier', 'net']) {
+        const a = await pose((id) => { equipAccessory(id); triggerJumpGreet(); }, 250, id);
+        check(`${id} + 👋인사: 소품 유지 + 왼손 흔들기`, a.vis && a.L < -1.3, `L=${a.L.toFixed(2)}, R=${a.R.toFixed(2)}, 소품=${a.vis}`);
+      }
+      const h = await pose(() => { equipAccessory('magnifier'); startEmote('hello'); }, 700);
+      check('돋보기 + 👋안녕 이모트: 소품 유지 + 왼손 흔들기', h.vis && h.L < -1.3 && Math.abs(h.R - 0.15) < 0.3, `L=${h.L.toFixed(2)}, R=${h.R.toFixed(2)}, 소품=${h.vis}`);
+      const c = await pose(() => { equipAccessory('camera'); triggerJumpGreet(); }, 250);
+      check('카메라(두 손) + 👋인사: 두 손 모두 소품에', c.vis && Math.abs(c.L) < 0.4 && Math.abs(c.R) < 0.4, `L=${c.L.toFixed(2)}, R=${c.R.toFixed(2)}`);
+      const e = await pose(() => { equipAccessory('camera'); startEmote('cheer'); }, 400);
+      check('다른 이모트 중엔 기존처럼 소품을 내려놓음', !e.vis);
+      await page.evaluate(() => { stopEmote(); if (accEquipped.hand) equipAccessory(accEquipped.hand); });
+    }
+
     await ctx.close();
 
     // ---- 사진 저장 경로: 기기·브라우저별 ----
