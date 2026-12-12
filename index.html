@@ -7032,6 +7032,60 @@ float furHash(vec3 p) {
 
     // ---------- 🎰 세븐럭 크루 (Lv.4): casino dealer uniform ----------
     // white shirt + collar, red V-neck vest with gold buttons and the Seven Luck mark on the chest
+    // red tartan: dark wide bands + thin black / white lines over red, both ways
+    function paintTartan(ctx, T, base = '#bf1e2c') {
+      PT.fill(ctx, T, base);
+      const x0 = T.x0 - 0.1, x1 = T.x1 + 0.1, y0 = T.y0 - 0.1, y1 = T.y1 + 0.1, P = 0.17;
+      const bands = (draw) => { for (let v = Math.floor(Math.min(x0, y0) / P) * P; v < Math.max(x1, y1); v += P) draw(v); };
+      ctx.save();
+      ctx.globalAlpha = 0.42; ctx.fillStyle = '#2a0b10';
+      bands((v) => { ctx.fillRect(v, y0, 0.055, y1 - y0); ctx.fillRect(x0, v, x1 - x0, 0.055); });
+      ctx.globalAlpha = 0.85; ctx.fillStyle = '#121214';
+      bands((v) => { ctx.fillRect(v + 0.1, y0, 0.012, y1 - y0); ctx.fillRect(x0, v + 0.1, x1 - x0, 0.012); });
+      ctx.globalAlpha = 0.7; ctx.fillStyle = '#f2f0ea';
+      bands((v) => { ctx.fillRect(v + 0.135, y0, 0.005, y1 - y0); ctx.fillRect(x0, v + 0.135, x1 - x0, 0.005); });
+      ctx.restore();
+    }
+    // asymmetric tartan wrap over the trousers: a wide tartan waistband with a black leather belt,
+    // short on one hip, a long pointed panel on the other (as in the stage outfit)
+    function kpopTartanWrap() {
+      const top = 0.535;
+      const hem = (x, z) => {
+        const a = Math.max(0, -x - 0.02) / 0.5;                 // 0 at centre → 1 at the long side
+        const tip = Math.exp(-(((x + 0.26) / 0.12) ** 2)) * (z > 0 ? 1 : 0.3); // pointed tip at the front
+        return 0.3 - 0.1 * Math.min(1, a * 1.6) - 0.08 * tip;
+      };
+      const sdf = (x, y, z) => {
+        const r = 0.3 + Math.max(0, 0.46 - y) * 0.22;
+        const cone = (Math.hypot(x, (z - 0.04) / 0.92) - r) * 0.9;
+        const d = smin(cone, torsoSdf(x, y, z) - 0.055, 0.06);
+        return Math.max(d, hem(x, z) - y, y - top);
+      };
+      return paintedSDF(sdf, { min: [-0.64, 0.08, -0.6], max: [0.64, top + 0.04, 0.64] }, [60, 44, 56], (ctx, side, T) => {
+        paintTartan(ctx, T);
+        // waistband: tartan with dark edges, black leather belt through the middle
+        PT.hem(ctx, 0.43, 0.012, '#1a0709');
+        PT.hem(ctx, 0.47, 0.034, '#151517');
+        PT.hem(ctx, 0.47, 0.004, '#2c2c31');
+        PT.hem(ctx, top - 0.006, 0.012, '#1a0709');
+        if (side === 'front') PT.line(ctx, [[0.06, 0.43], [0.0, 0.18]], 0.008, '#3a0c12'); // wrap overlap edge
+      }, { zc: 0.04 });
+    }
+    function chainBracelet(y) {
+      const g = new THREE.Group(), m = accMat('#d3d7dc', 0.22, 0.95);
+      const r = armR(y) + 0.016;
+      const n = 22;
+      for (let i = 0; i < n; i++) { // little links around the wrist
+        const a = i / n * Math.PI * 2;
+        const l = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0035, 5, 8), m);
+        l.position.set(Math.cos(a) * r, y + (i % 2) * 0.004, Math.sin(a) * r * 0.9);
+        l.rotation.set(0, -a, i % 2 ? Math.PI / 2 : 0);
+        g.add(l);
+      }
+      const band = new THREE.Mesh(new THREE.TorusGeometry(r - 0.004, 0.009, 6, 28), accMat('#141416', 0.5, 0.1));
+      band.rotation.x = Math.PI / 2; band.scale.set(1, 0.9, 1); band.position.y = y + 0.03; g.add(band);
+      return g;
+    }
     // 딜러 (reference: Seven Luck blackjack / baccarat dealer art): burgundy single-breasted vest
     // with a V opening over a white shirt, black bow tie, white long sleeves with cuffs,
     // two gold buttons and a gold name plate on the left chest.
@@ -7352,25 +7406,44 @@ float furHash(vec3 p) {
           c.head(headGat(), 'head');
         } },
       { id: 't_kpop', name: 'K-팝 아이돌', icon: '🎤', group: 'travel', speech: '오늘 무대 찢었다! 🎤✨',
-        arms: { l: { z: -0.15, x: -2.05 }, r: { z: 2.6, x: -0.3 } },
+        // 무대 의상: 검정 반팔 셔츠 + 검정 바지 + 빨간 타탄체크 비대칭 랩 스커트(체크 허리띠 + 검정 가죽 벨트)
+        // + 은색 체인 팔찌 + 마이크
+        arms: { l: { z: -0.15, x: -2.05 }, r: { z: 0.35, x: -0.3 } },
         build(c) {
-          c.body(partPants('#151517', { paint: pantsPaint('#151517', { stripe: '#f2c84b' }) }));
-          c.body(partShoes('#111', { sole: '#f2c84b' }));
-          c.body(partTop('#1a1a1d', { yb: 0.3, th: 0.044, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#1a1a1d');
-            PT.hem(ctx, 0.29, 0.03, '#f2c84b');
+          c.body(partPants('#121214'));
+          c.body(partShoes('#0e0e10', { sole: '#2a2a2e' }));
+          c.body(partTop('#141416', { yb: 0.4, th: 0.04, paint: (ctx, side, T) => {
+            PT.fill(ctx, T, '#141416');
             if (side === 'front') {
-              PT.line(ctx, [[-0.13, 0.93], [-0.03, 0.62]], 0.02, '#f2c84b');
-              PT.line(ctx, [[0.13, 0.93], [0.03, 0.62]], 0.02, '#f2c84b');
-              PT.line(ctx, [[0, 0.62], [0, 0.3]], 0.008, '#8a8a90', 'butt');
-              ctx.fillStyle = '#ffffff'; ctx.fillRect(0.08, 0.6, 0.17, 0.065);
-              T.text('KOREA', 0.165, 0.633, 0.05, '#111');
-              PT.curve(ctx, [[-0.22, 0.55], [-0.12, 0.44], [0.0, 0.46], [0.1, 0.42]], 0.012, '#f2c84b');
-            } else if (side === 'back') {
-              T.text('K-POP', 0, 0.62, 0.12, '#f2c84b', { mirror: true });
+              PT.line(ctx, [[0.012, 0.42], [0.012, 0.8]], 0.022, '#1c1c1f', 'butt'); // button placket
+              [0.76, 0.66, 0.56, 0.46].forEach((y) => PT.circle(ctx, 0.012, y, 0.009, '#3a3a40'));
+              PT.line(ctx, [[0.16, 0.66], [0.27, 0.66]], 0.01, '#202024', 'butt'); // chest pocket
+              PT.line(ctx, [[0.16, 0.66], [0.16, 0.58], [0.27, 0.58], [0.27, 0.66]], 0.006, '#202024');
             }
           } }));
-          c.sleeves(partSleeves([[0.08, -0.27, '#1a1a1d'], [-0.27, -0.31, '#f2c84b']], 0.05));
+          const shirt = c.lastSdf();
+          c.sleeves(partSleeves([[0.08, -0.135, '#141416'], [-0.135, -0.155, '#1c1c1f']], 0.12));
+          // open collar points
+          const cm = accMat('#1a1a1d', 0.7, 0, { side: THREE.DoubleSide });
+          [-1, 1].forEach((s) => {
+            const pts = [];
+            for (let i = 0; i <= 10; i++) {
+              const k = i / 10, x = s * (0.035 + 0.15 * k), y = 0.8 - 0.12 * k;
+              pts.push(V3(x, y, (frontZ(shirt, x, y, 0.8, 0.02) || 0.26) + 0.01));
+            }
+            c.body(ribbonStrip(pts, 0.065, cm));
+          });
+          c.body(kpopTartanWrap());
+          const wrap = c.lastSdf();
+          // silver belt buckle + studs on the leather belt
+          const bz = frontZ(wrap, -0.05, 0.487, 0.8, 0.02) || 0.32;
+          const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.007, 6, 4), accMat('#cfd3d8', 0.25, 0.9));
+          buckle.rotation.z = Math.PI / 4; buckle.scale.set(1.25, 0.9, 1); buckle.position.set(-0.05, 0.487, bz + 0.008); c.body(buckle);
+          [0.1, 0.17, 0.24].forEach((x) => c.body(ball(0.008, '#d6dade', [x, 0.487, (frontZ(wrap, x, 0.487, 0.8, 0.02) || 0.3) + 0.004], [1, 1, 0.5], 0.25, 0.9)));
+          // chain bracelets on both wrists
+          const L = new THREE.Group(), R = new THREE.Group();
+          [L, R].forEach((g) => g.add(chainBracelet(-0.275)));
+          c.sleeves({ L, R });
           c.hand('L', { z: -0.15, x: -2.05 }, propMic(), V3(0.3, 1, 0.4), V3(0, 0, 1));
           c.onEquip(() => { const hp = getHeadScreenPos(); spawnParticles(['🎵', '🎶', '✨'], hp.x, hp.y + 60, 8); });
         } },
