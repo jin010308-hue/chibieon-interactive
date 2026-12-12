@@ -323,6 +323,33 @@ function serve() {
       check('유리 색 진하게 (최소 불투명도 0.72)', glassSrc);
     }
 
+    // ---- 갓: 머리(칩 링)가 갓 챙·대우를 뚫지 않는다 (한양 여행객 · 선비) ----
+    console.log('\n[실행 가드] 갓을 쓴 코스튬에서 머리가 갓을 뚫지 않음');
+    {
+      const res = [];
+      for (const id of ['t_hanyang', 't_seonbi']) {
+        res.push(await page.evaluate(async (id) => {
+          stopEmote(); setCostume(id); await new Promise((r) => setTimeout(r, 500)); scene.updateMatrixWorld(true);
+          let gat = null; cosHead.traverse((o) => { if (o.isMesh && o.geometry.type === 'RingGeometry' && !gat) gat = o.parent; });
+          if (!gat) return `${id}: 갓 없음`;
+          const inv = new THREE.Matrix4().copy(gat.matrixWorld).invert(), v = new THREE.Vector3();
+          let n = 0;
+          headModelGroup.traverse((o) => {
+            if (!o.isMesh) return; for (let q = o; q; q = q.parent) if (q === cosHead || q === accHeadGroup || !q.visible) return;
+            const pos = o.geometry.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+              v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+              const r = Math.hypot(v.x, v.z);
+              if ((r < 0.66 && v.y > -0.008) || (r < 0.19 && v.y > -0.008)) n++;
+            }
+          });
+          setCostume(null);
+          return n ? `${id}: ${n}개 정점이 갓 위로` : '';
+        }, id));
+      }
+      check('한양 여행객 · 선비: 머리가 갓을 뚫지 않음', res.every((r) => !r), res.filter(Boolean).join(' | '));
+    }
+
     // ---- 카지노 배경 ----
     console.log('\n[실행 가드] 배경: 카지노 홀 ↔ 스튜디오 전환 · 저장 유지');
     {

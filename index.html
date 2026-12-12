@@ -6209,7 +6209,8 @@ float furHash(vec3 p) {
         const k = i / 8;
         g.add(ball(0.018, i % 2 ? '#f0d79a' : '#2d6a5a', [0.42 + k * 0.08, -0.05 - k * 0.62, 0.22 - k * 0.05], [1, 1, 1], 0.3, 0.2));
       }
-      g.position.set(0, 0.84, -0.06); g.rotation.set(0.12, 0, -0.06);
+      // brim rests on top of the chip ring (it poked 0.04 through the brim at 0.84): gat-pierce guard
+      g.position.set(0, 0.9, -0.06); g.rotation.set(0.12, 0, -0.06);
       return g;
     }
     function headCap(hex, text) {
