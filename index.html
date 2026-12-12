@@ -90,6 +90,8 @@
       max-width: min(82vw, 300px);
     }
 
+    #speech-text { white-space: pre-line; }
+
     #speech-bubble.visible {
       opacity: 1;
       transform: translate(-50%, -100%) scale(1);
@@ -162,7 +164,7 @@
       transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    #color-studio-panel.panel-hidden, #emote-panel.panel-hidden, #accessory-panel.panel-hidden, #costume-panel.panel-hidden {
+    #color-studio-panel.panel-hidden, #emote-panel.panel-hidden, #accessory-panel.panel-hidden, #costume-panel.panel-hidden, #texture-panel.panel-hidden {
       opacity: 0;
       pointer-events: none;
       transform: translateY(-12px) scale(0.96);
@@ -268,6 +270,10 @@
     html.clay-mode #action-dock { display: none; }
     html.clay-mode #btn-clay { background: #f59e0b; color: #fff; }
     #btn-fur.fur-on { background: #f59e0b; color: #fff; }
+    #texture-panel { transition: opacity 0.2s ease, transform 0.25s ease; }
+    .tex-opt { transition: transform 0.15s ease, background 0.15s ease; }
+    .tex-opt.active { background: #f59e0b; color: #fff; box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35); }
+    .tex-opt.active span:last-child { color: #fff; }
     .clay-seg {
       border: 1.5px solid rgba(180, 120, 50, 0.35);
       background: rgba(255, 255, 255, 0.8);
@@ -560,7 +566,7 @@
                 class="action-btn w-full min-w-0 rounded-2xl px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between border border-amber-400/50 bg-amber-100/70 hover:bg-amber-200/70 text-amber-950">
           <span class="flex items-center gap-1 truncate min-w-0">
             <span id="fur-lock-emoji">🔒</span>
-            <span id="fur-shortcut-text" class="truncate">Lv.6 털 질감</span>
+            <span id="fur-shortcut-text" class="truncate">Lv.6 질감</span>
           </span>
           <span class="text-amber-700 text-xs">›</span>
         </button>
@@ -576,7 +582,7 @@
                 class="action-btn w-full min-w-0 rounded-2xl px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between border border-amber-400/50 bg-amber-100/70 hover:bg-amber-200/70 text-amber-950">
           <span class="flex items-center gap-1 truncate min-w-0">
             <span id="costume-lock-emoji">🔒</span>
-            <span id="costume-shortcut-text" class="truncate">Lv.9 코스튬 (Lv.9·10·12)</span>
+            <span id="costume-shortcut-text" class="truncate">Lv.4 코스튬 (Lv.4·10·12)</span>
           </span>
           <span class="text-amber-700 text-xs">›</span>
         </button>
@@ -619,7 +625,7 @@
     <button id="btn-accessory"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="소품 14종 착용하기">
+            title="소품 26종 착용하기">
       <span>🎒</span>
       <span class="hidden sm:inline">소품</span>
     </button>
@@ -627,7 +633,7 @@
     <button id="btn-costume"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="코스튬 32종 갈아입기">
+            title="코스튬 20종 갈아입기">
       <span>👘</span>
       <span class="hidden sm:inline">코스튬</span>
     </button>
@@ -635,9 +641,17 @@
     <button id="btn-fur"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="털 질감 켜기/끄기">
-      <span>🧸</span>
-      <span class="hidden sm:inline">털 질감</span>
+            title="질감 고르기 (기본 · 털 · 레고 · 유리)">
+      <span id="btn-fur-icon">🧱</span>
+      <span class="hidden sm:inline">질감</span>
+    </button>
+
+    <button id="btn-bg"
+            type="button"
+            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
+            title="배경 바꾸기 (카지노 · 스튜디오)">
+      <span id="btn-bg-icon">🎰</span>
+      <span class="hidden sm:inline">배경</span>
     </button>
 
     <button id="btn-color-studio"
@@ -748,6 +762,26 @@
     </div>
   </aside>
 
+  <!-- Texture Panel (Lv.6): 기본 · 털 · 레고 · 유리 -->
+  <aside id="texture-panel"
+         class="panel-hidden fixed top-16 right-3 sm:top-20 sm:right-5 z-30 w-[min(92vw,320px)] glass-panel rounded-3xl p-4 shadow-2xl">
+    <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-amber-900/10">
+      <div>
+        <h2 class="font-cute text-lg text-amber-950 flex items-center gap-1.5 leading-tight"><span>🧱</span><span>질감</span></h2>
+        <p class="text-[11px] font-semibold text-amber-800/80 mt-0.5">치비언을 어떤 재료로 만들어 볼까요?</p>
+      </div>
+      <button id="btn-close-texture" type="button"
+              class="w-8 h-8 rounded-full bg-amber-950/10 hover:bg-amber-950/20 flex items-center justify-center text-amber-950 font-bold text-sm"
+              aria-label="질감 닫기">✕</button>
+    </div>
+    <div id="texture-grid" class="mt-3 grid grid-cols-4 gap-2">
+      <button type="button" data-tex="clay" class="tex-opt action-btn rounded-2xl bg-white/70 py-2 flex flex-col items-center gap-0.5"><span class="text-2xl">✨</span><span class="text-[11px] font-bold text-amber-950">기본</span></button>
+      <button type="button" data-tex="fur" class="tex-opt action-btn rounded-2xl bg-white/70 py-2 flex flex-col items-center gap-0.5"><span class="text-2xl">🧸</span><span class="text-[11px] font-bold text-amber-950">털</span></button>
+      <button type="button" data-tex="brick" class="tex-opt action-btn rounded-2xl bg-white/70 py-2 flex flex-col items-center gap-0.5"><span class="text-2xl">🧱</span><span class="text-[11px] font-bold text-amber-950">레고</span></button>
+      <button type="button" data-tex="glass" class="tex-opt action-btn rounded-2xl bg-white/70 py-2 flex flex-col items-center gap-0.5"><span class="text-2xl">🔮</span><span class="text-[11px] font-bold text-amber-950">유리</span></button>
+    </div>
+  </aside>
+
   <!-- Accessory Floating Panel (Unlocked at Lv. 5) -->
   <aside id="accessory-panel"
          class="panel-hidden fixed top-16 right-3 sm:top-20 sm:right-5 z-30 w-[min(92vw,340px)] max-h-[calc(100vh-155px)] flex flex-col glass-panel rounded-3xl p-4 shadow-2xl">
@@ -755,7 +789,7 @@
       <div>
         <h2 class="font-cute text-lg text-amber-950 flex items-center gap-1.5 leading-tight">
           <span>🎒</span>
-          <span>치비언 소품 14종</span>
+          <span>치비언 소품 26종</span>
         </h2>
         <p id="accessory-status-desc" class="text-[11px] font-semibold text-amber-800/80 mt-0.5">
           친밀도 Lv.5 달성 시 소품이 해금돼요!
@@ -783,7 +817,7 @@
       <div>
         <h2 class="font-cute text-lg text-amber-950 flex items-center gap-1.5 leading-tight">
           <span>👘</span>
-          <span>치비언 코스튬 32종</span>
+          <span>치비언 코스튬 20종</span>
         </h2>
         <p id="costume-status-desc" class="text-[11px] font-semibold text-amber-800/80 mt-0.5">
           친밀도 Lv.9부터 코스튬이 열려요!
@@ -1211,6 +1245,204 @@
     groundShadow.position.y = -0.26;
     groundShadow.receiveShadow = true;
     scene.add(groundShadow);
+
+    // ==========================================================================
+    // 3-B. CASINO HALL BACKGROUND (🎰 배경): a round gaming floor around the figure —
+    //      gold-patterned carpet with a red lattice walkway, ring chandelier with the
+    //      'Fortune Smiles On You!' drum, LED band, green tables with red chairs and
+    //      slot machines. Unlit/baked materials (no extra lights on the character).
+    //      Never shown in AR: the camera picture must stay behind the figure.
+    // ==========================================================================
+    const CASINO_R = 16, CASINO_FLOOR_Y = -0.27;
+    function casinoCanvas(w, h, draw) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      draw(c.getContext('2d'), w, h);
+      const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+      return t;
+    }
+    // the red walkway: an S-curve from the pedestal toward the back of the hall (world x, z)
+    const casinoPath = (z) => Math.sin(z * 0.28) * 1.6 + Math.sin(z * 0.11 + 0.6) * 0.8;
+    function buildCasinoHall() {
+      const g = new THREE.Group();
+      g.name = 'casinoHall';
+      const R = CASINO_R;
+      const basic = (o) => new THREE.MeshBasicMaterial(Object.assign({ fog: false }, o));
+      // --- carpet -----------------------------------------------------------
+      const floorTex = casinoCanvas(1536, 1536, (x, W, H) => {
+        const k = W / (2 * R), P = (wx, wz) => [(wx + R) * k, (wz + R) * k];
+        x.fillStyle = '#2b1a10'; x.fillRect(0, 0, W, H);
+        // flowing gold lines
+        let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        x.lineCap = 'round';
+        for (let i = 0; i < 150; i++) {
+          x.strokeStyle = rnd() < 0.5 ? 'rgba(214,160,64,0.75)' : 'rgba(168,110,46,0.7)';
+          x.lineWidth = 3 + rnd() * 5;
+          const cx = rnd() * W, cy = rnd() * H, r = 60 + rnd() * 260, a0 = rnd() * 6.28;
+          x.beginPath(); x.arc(cx, cy, r, a0, a0 + 1 + rnd() * 2.2); x.stroke();
+        }
+        // red lattice walkway (clip to the band, then draw the diamond net)
+        x.save(); x.beginPath();
+        const half = 1.35;
+        for (let z = 1.2; z >= -R; z -= 0.25) { const [px, py] = P(casinoPath(z) - half - (z < -8 ? (-8 - z) * 0.12 : 0), z); z === 1.2 ? x.moveTo(px, py) : x.lineTo(px, py); }
+        for (let z = -R; z <= 1.2; z += 0.25) { const [px, py] = P(casinoPath(z) + half + (z < -8 ? (-8 - z) * 0.12 : 0), z); x.lineTo(px, py); }
+        x.closePath(); x.clip();
+        x.fillStyle = '#b8142c'; x.fillRect(0, 0, W, H);
+        x.strokeStyle = 'rgba(255,226,232,0.85)'; x.lineWidth = 3;
+        for (let d = -W; d < 2 * W; d += 26) {
+          x.beginPath(); x.moveTo(d, 0); x.lineTo(d + H * 0.62, H); x.stroke();
+          x.beginPath(); x.moveTo(d, 0); x.lineTo(d - H * 0.62, H); x.stroke();
+        }
+        x.restore();
+        // soft vignette toward the walls
+        const gr = x.createRadialGradient(W / 2, H / 2, W * 0.12, W / 2, H / 2, W * 0.5);
+        gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.55)');
+        x.fillStyle = gr; x.fillRect(0, 0, W, H);
+      });
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 64), basic({ map: floorTex, color: 0xd9d0c4 }));
+      floor.rotation.x = -Math.PI / 2; floor.position.y = CASINO_FLOOR_Y; g.add(floor);
+      // --- walls: glass shopfronts, LED band with jackpot ticker, pale upper wall --------
+      const wallTex = casinoCanvas(4096, 512, (x, W, H) => {
+        x.fillStyle = '#e9e3da'; x.fillRect(0, 0, W, H);
+        for (let i = 0; i < 64; i++) { // soft vertical lights on the upper wall
+          const gx = (i + 0.5) * W / 64, gr = x.createLinearGradient(gx - 18, 0, gx + 18, 0);
+          gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,248,232,0.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+          x.fillStyle = gr; x.fillRect(gx - 18, 0, 36, H * 0.42);
+        }
+        // LED band
+        const y0 = H * 0.42, y1 = H * 0.56;
+        const lg = x.createLinearGradient(0, 0, W, 0);
+        ['#140a3a', '#3b1d7a', '#d0346b', '#1b4fb5', '#0b2a5c', '#7a2fb0', '#e0782a', '#14306e', '#140a3a'].forEach((cc, i, a) => lg.addColorStop(i / (a.length - 1), cc));
+        x.fillStyle = lg; x.fillRect(0, y0, W, y1 - y0);
+        for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.6})`; x.fillRect(Math.random() * W, y0 + Math.random() * (y1 - y0), 2, 2); }
+        x.font = 'bold 40px "Inter", sans-serif'; x.textBaseline = 'middle'; x.fillStyle = '#ffe067';
+        for (let i = 0; i < 4; i++) x.fillText('JACKPOT  ₩1,047,375,100   ★   SEVEN LUCK   ★', i * W / 4 + 40, (y0 + y1) / 2);
+        // shopfront glass with warm interiors
+        x.fillStyle = '#3a3330'; x.fillRect(0, y1, W, H - y1);
+        for (let i = 0; i < 48; i++) {
+          const gx = i * W / 48 + 6, gw = W / 48 - 12;
+          const gg = x.createLinearGradient(0, y1, 0, H);
+          gg.addColorStop(0, '#6d6158'); gg.addColorStop(0.5, i % 5 === 2 ? '#9fd0ff' : '#c9a774'); gg.addColorStop(1, '#4a3f37');
+          x.fillStyle = gg; x.fillRect(gx, y1 + 14, gw, H - y1 - 28);
+          x.fillStyle = 'rgba(255,255,255,0.18)'; x.fillRect(gx + gw * 0.15, y1 + 14, gw * 0.08, H - y1 - 28);
+        }
+      });
+      wallTex.wrapS = THREE.RepeatWrapping; wallTex.repeat.x = -1; // seen from inside: un-mirror the text
+      const wall = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 7.4, 96, 1, true), basic({ map: wallTex, side: THREE.BackSide, color: 0xd8d2c8 }));
+      wall.position.y = CASINO_FLOOR_Y + 3.7; g.add(wall);
+      // --- ceiling: dark wood with radial ribs and downlights -----------------------------
+      const ceilTex = casinoCanvas(1024, 1024, (x, W, H) => {
+        x.fillStyle = '#3a2416'; x.fillRect(0, 0, W, H);
+        x.strokeStyle = '#6b4428'; x.lineWidth = 9;
+        for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2; x.beginPath(); x.moveTo(W / 2, H / 2); x.lineTo(W / 2 + Math.cos(a) * W, H / 2 + Math.sin(a) * W); x.stroke(); }
+        x.fillStyle = '#fff6dc';
+        for (let r = 140; r < 512; r += 70) for (let i = 0; i < r / 9; i++) { const a = i / (r / 9) * Math.PI * 2; x.beginPath(); x.arc(W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r, 3.5, 0, 7); x.fill(); }
+      });
+      const ceil = new THREE.Mesh(new THREE.CircleGeometry(R, 64), basic({ map: ceilTex }));
+      ceil.rotation.x = Math.PI / 2; ceil.position.y = CASINO_FLOOR_Y + 7.4; g.add(ceil);
+      // --- ring chandelier with the Fortune drum and the Seven Luck lens -------------------
+      const ch = new THREE.Group();
+      const lit = basic({ color: 0xfff1cf }), gap = basic({ color: 0x5a3a22 });
+      for (let i = 0; i < 9; i++) {
+        const r = 3.3 - i * 0.27, y = i * -0.14;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.055, 6, 72), lit); ring.rotation.x = Math.PI / 2; ring.position.y = y; ch.add(ring);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.13, r + 0.13, 0.12, 72, 1, true), basic({ color: 0x4a2f1c, side: THREE.DoubleSide }));
+        band.position.y = y + 0.05; ch.add(band);
+      }
+      const drumTex = casinoCanvas(2048, 160, (x, W, H) => {
+        x.fillStyle = '#0d1630'; x.fillRect(0, 0, W, H);
+        x.font = 'bold 84px "Inter", "Jua", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.shadowColor = '#7fc4ff'; x.shadowBlur = 18; x.fillStyle = '#ffffff';
+        x.fillText('Fortune Smiles On You!', W * 0.25, H / 2 + 4); x.fillText('Fortune Smiles On You!', W * 0.75, H / 2 + 4);
+      });
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 0.55, 64, 1, true), basic({ map: drumTex, side: THREE.DoubleSide }));
+      drum.position.y = -1.4; ch.add(drum);
+      const drumCap = new THREE.Mesh(new THREE.CircleGeometry(1.75, 48), basic({ color: 0x1a1410 })); drumCap.rotation.x = Math.PI / 2; drumCap.position.y = -1.675; ch.add(drumCap);
+      [-1.12, -1.68].forEach((y) => { const t = new THREE.Mesh(new THREE.TorusGeometry(1.77, 0.04, 6, 64), lit); t.rotation.x = Math.PI / 2; t.position.y = y; ch.add(t); });
+      const lensTex = casinoCanvas(512, 256, (x, W, H) => {
+        const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0a0e22'); gr.addColorStop(0.75, '#2a1f6e'); gr.addColorStop(1, '#8a5cff');
+        x.fillStyle = gr; x.fillRect(0, 0, W, H);
+        x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'italic bold 78px "Inter", "Jua", sans-serif';
+        x.fillStyle = '#ffffff'; x.fillText('Seven', W * 0.31, H * 0.46); x.fillText('Luck', W * 0.73, H * 0.46);
+        x.fillStyle = '#e8343c';
+        x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 16 : 38; x.lineTo(W * 0.535 + Math.cos(a) * r, H * 0.42 + Math.sin(a) * r); } x.fill();
+      });
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 0.95, 0.42, 48, 1, true), basic({ map: lensTex, side: THREE.DoubleSide }));
+      lens.position.y = -1.95; ch.add(lens);
+      const lensFace = new THREE.Mesh(new THREE.CircleGeometry(0.95, 40), basic({ color: 0x8a6bff })); lensFace.rotation.x = Math.PI / 2; lensFace.position.y = -2.16; ch.add(lensFace);
+      ch.position.set(0, CASINO_FLOOR_Y + 6.1, -10);
+      g.add(ch);
+      // --- gaming tables with red chairs ------------------------------------------------
+      const feltTex = casinoCanvas(512, 256, (x, W, H) => {
+        x.fillStyle = '#1d7a44'; x.fillRect(0, 0, W, H);
+        x.strokeStyle = 'rgba(255,255,255,0.75)'; x.lineWidth = 3;
+        x.strokeRect(W * 0.18, H * 0.3, W * 0.64, H * 0.4);
+        for (let i = 1; i < 12; i++) { x.beginPath(); x.moveTo(W * 0.18 + i * W * 0.64 / 12, H * 0.3); x.lineTo(W * 0.18 + i * W * 0.64 / 12, H * 0.7); x.stroke(); }
+        x.beginPath(); x.moveTo(W * 0.18, H * 0.5); x.lineTo(W * 0.82, H * 0.5); x.stroke();
+        x.fillStyle = '#d8232a'; for (let i = 0; i < 12; i += 2) x.fillRect(W * 0.18 + i * W * 0.64 / 12 + 6, H * 0.3 + 6, 10, 10);
+      });
+      const feltM = new THREE.MeshLambertMaterial({ map: feltTex }), rimM = new THREE.MeshLambertMaterial({ color: 0x2a1b12 });
+      const chairM = new THREE.MeshLambertMaterial({ color: 0x9e0f1c }), legM = new THREE.MeshLambertMaterial({ color: 0x8c8c8c });
+      const screenTexes = ['#ff3d6e', '#3dc4ff', '#ffd23d', '#7c4dff'].map((c0) => casinoCanvas(64, 96, (x, W, H) => {
+        const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0d1b3a'); gr.addColorStop(1, c0);
+        x.fillStyle = gr; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(255,255,255,0.8)';
+        for (let i = 0; i < 6; i++) x.fillRect(8, 10 + i * 13, W - 16 - (i * 7) % 20, 5);
+      }));
+      function table(tx, tz, ry) {
+        const t = new THREE.Group();
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.08, 40), [rimM, feltM, rimM]);
+        top.scale.set(1.25, 1, 0.68); top.position.y = 0.78; t.add(top);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.07, 6, 40), rimM); rim.rotation.x = Math.PI / 2; rim.scale.set(1.25, 0.68, 1); rim.position.y = 0.82; t.add(rim);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.74, 0.5), rimM); base.position.y = 0.37; t.add(base);
+        for (let i = 0; i < 5; i++) { // chairs along the player side
+          const a = Math.PI * (0.18 + i * 0.16), cx = Math.cos(a) * 1.75, cz = Math.sin(a) * 1.05;
+          const c = new THREE.Group();
+          const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.42), chairM); seat.position.y = 0.55; c.add(seat);
+          const back = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.08), chairM); back.position.set(0, 0.85, 0.2); c.add(back);
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.08, 0.5, 8), legM); leg.position.y = 0.26; c.add(leg);
+          c.position.set(cx, 0, cz); c.rotation.y = Math.atan2(cx, cz) + Math.PI; t.add(c);
+        }
+        const mon = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.5), basic({ map: screenTexes[(Math.abs(tx * 3 + tz) | 0) % 4] }));
+        mon.position.set(1.2, 1.45, -0.55); t.add(mon);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), legM); pole.position.set(1.2, 0.85, -0.57); t.add(pole);
+        t.position.set(tx, CASINO_FLOOR_Y, tz); t.rotation.y = ry;
+        g.add(t);
+      }
+      [[-4.2, -2.4, 0.5], [-6.6, -6.2, 0.35], [-3.6, -8.6, 0.15], [-9.4, -2.0, 1.0], [4.4, -2.8, -0.5], [6.8, -6.6, -0.35], [3.8, -9.4, -0.1], [9.6, -2.6, -1.0]]
+        .forEach(([x, z, r]) => table(x, z, r));
+      // --- slot machines along the walls and a screen island at the end of the walkway ---
+      const slotTexes = ['#ff4fa0', '#33d1ff', '#ffcc33', '#8f6bff', '#3dffa8'].map((c0) => casinoCanvas(96, 160, (x, W, H) => {
+        const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, c0); gr.addColorStop(1, '#130b2e');
+        x.fillStyle = gr; x.fillRect(0, 0, W, H);
+        x.fillStyle = '#fff'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.fillText('7 7 7', W / 2, H * 0.45);
+        x.fillStyle = 'rgba(255,255,255,0.7)'; x.fillRect(10, H * 0.62, W - 20, 6); x.fillRect(10, H * 0.74, W - 36, 6);
+      }));
+      const cabM = new THREE.MeshLambertMaterial({ color: 0x1c1c26 }), trimM = basic({ color: 0xffd36b });
+      function slot(angle, rad, i) {
+        const s = new THREE.Group();
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.7, 0.6), cabM); cab.position.y = 0.85; s.add(cab);
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.0), basic({ map: slotTexes[i % slotTexes.length] })); scr.position.set(0, 1.12, 0.305); s.add(scr);
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.08, 0.62), trimM); bar.position.y = 1.74; s.add(bar);
+        s.position.set(Math.sin(angle) * rad, CASINO_FLOOR_Y, Math.cos(angle) * rad);
+        s.rotation.y = angle + Math.PI; g.add(s);
+      }
+      let n = 0;
+      for (const [a0, a1] of [[1.7, 2.75], [-2.75, -1.7], [2.9, 3.38]]) for (let a = a0; a <= a1; a += 0.068) slot(a, 13.4, n++);
+      const island = new THREE.Group();
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2, sc = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.3, 0.08), basic({ map: slotTexes[(i + 1) % 5] }));
+        sc.position.set(Math.sin(a) * 0.45, 0.95, Math.cos(a) * 0.45); sc.rotation.y = a; island.add(sc);
+      }
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 0.3, 24), cabM); plinth.position.y = 0.15; island.add(plinth);
+      island.position.set(casinoPath(-12.5), CASINO_FLOOR_Y, -12.5); g.add(island);
+      g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.raycast = () => {}; } });
+      return g;
+    }
+    const BG = { mode: 'casino', hall: null };
+    function updateBackground() {
+      const want = BG.mode === 'casino' && !AR.mode;
+      if (want && !BG.hall) { BG.hall = buildCasinoHall(); scene.add(BG.hall); }
+      if (BG.hall) BG.hall.visible = want;
+    }
 
     // ==========================================================================
     // 3. PROCEDURAL TEXTURES & CLAY / METALLIC MATERIALS
@@ -2773,12 +3005,12 @@
           toggleColorStudio(true);
         } else if (state.level >= FUR_UNLOCK_LEVEL && !state.unlockedFur) {
           unlockFur();
-          showToast('🧸', `친밀도 Lv.${FUR_UNLOCK_LEVEL} 달성! 보송보송 털 질감이 해금되었어요!`, 4200);
-          showSpeech('Lv.6 달성! 🧸 버튼을 누르면 인형처럼 보송보송해져요~', 3600);
+          showToast('🧱', `친밀도 Lv.${FUR_UNLOCK_LEVEL} 달성! 질감 4종(기본·털·레고·유리)이 해금되었어요!`, 4200);
+          showSpeech('Lv.6 달성! 🧱 질감 버튼으로 털·레고·유리 치비언이 될 수 있어요~', 3600);
           renderColorStudioGrid();
         } else if (state.level >= ACCESSORY_UNLOCK_LEVEL && !state.unlockedAccessories) {
           unlockAccessories();
-          showToast('🎒', `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성! 소품 14종이 해금되었어요!`, 4200);
+          showToast('🎒', `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성! 소품 26종이 해금되었어요!`, 4200);
           showSpeech(`Lv.${ACCESSORY_UNLOCK_LEVEL} 달성! 모자랑 안경, 자전거까지 써볼 수 있어요~ 🎒`, 3600);
           renderColorStudioGrid();
           toggleAccessoryPanel(true);
@@ -3120,7 +3352,7 @@
     const ease = (x) => x * x * (3 - 2 * Math.min(1, Math.max(0, x)));
 
     // The one greeting line for 👋 인사 and the 👋 안녕 emote (user's wording)
-    const GREETING_LINE = '안녕하세요! 세븐럭 카지노 마스코트 치비언입니다! 👋';
+    const GREETING_LINE = '안녕하세요! 세븐럭 카지노\n마스코트 치비언입니다! 👋'; // #speech-text keeps line breaks (pre-line)
 
     // Korean particle by final consonant: josa('돋보기', '은', '는') → '돋보기는'
     function josa(word, withBatchim, without) {
@@ -3468,6 +3700,7 @@
     //      One item per body slot; items in different slots stack freely.
     // ==========================================================================
     const ACCESSORY_UNLOCK_LEVEL = 5;
+    const ZODIAC_HAT_LEVEL = 9; // 십이지 수호단 모자 (accessory head slot)
     const ACC_SLOTS = {
       head: '머리', eyes: '눈', neck: '목', hand: '손', ride: '탈것'
     };
@@ -3674,6 +3907,7 @@
       g.add(hl);
       g.quaternion.copy(handQuat(MAGNIFIER_POSE, V3(0.42, 1, 0.12), V3(-0.1, 0, 1)));
       g.scale.setScalar(1.25);
+      g.userData.baseQ = g.quaternion.clone(); g.userData.baseScale = 1.25;
       return g;
     }
 
@@ -3878,8 +4112,8 @@
       fly.scale.setScalar(1.7);
       hoopGroup.add(fly);
 
-      // Orient the rig: pole up & slightly out, hoop face turned 3/4 toward the viewer
-      const Y = V3(0.3, 1, 0.1).normalize();
+      // Orient the rig: pole up, out and a little forward (clear of the mane ring), hoop face 3/4 to the viewer
+      const Y = V3(0.55, 1, 0.3).normalize();
       const Zt = V3(0.6, 0, 0.8);
       const Z = Zt.sub(Y.clone().multiplyScalar(Zt.dot(Y))).normalize();
       const X = new THREE.Vector3().crossVectors(Y, Z);
@@ -3969,6 +4203,7 @@
     // Built along +Y (handle axis, grip at the origin) and turned into the hand with handQuat,
     // so they follow the right arm through every motion. The left hand stays free to wave.
     const HAMMER_POSE = { z: 0.62, x: -0.5 };
+    const HAMMER_UP = V3(0.85, 1, 0.45);
     const SWORD_POSE = { z: 0.42, x: -0.95 };
     const FAN_POSE = { z: 0.55, x: -1.1 };
 
@@ -4064,8 +4299,10 @@
         rim.rotation.y = Math.PI / 2; rim.position.x = sx * 0.1715; head.add(rim);
       });
       // one striking face turned three-quarter toward the viewer so the portrait shows
-      g.quaternion.copy(handQuat(HAMMER_POSE, V3(0.34, 1, 0.08), V3(-0.8, 0, 0.6)));
+      // handle tipped out and forward so the head stays clear of the mane ring (head-pierce check: 0%)
+      g.quaternion.copy(handQuat(HAMMER_POSE, HAMMER_UP, V3(-0.8, 0, 0.6)));
       g.scale.setScalar(1.3);
+      g.userData.baseQ = g.quaternion.clone(); g.userData.baseScale = 1.3;
       return g;
     }
 
@@ -4098,7 +4335,8 @@
         return m;
       });
       g.userData.glows = glows;
-      g.quaternion.copy(handQuat(SWORD_POSE, V3(0.3, 1, 0.38), V3(0, 0, 1)));
+      g.quaternion.copy(handQuat(SWORD_POSE, V3(0.3, 1, 0.26), V3(0, 0, 1)));
+      g.userData.baseQ = g.quaternion.clone();
       return g;
     }
 
@@ -4148,7 +4386,7 @@
       head.add(blades);
       g.userData.blades = blades;
       // face of the fan turned toward Chibion's face (and three-quarter to the viewer)
-      g.quaternion.copy(handQuat(FAN_POSE, V3(0.5, 1, 0.12), V3(-0.75, 0.15, 0.65)));
+      g.quaternion.copy(handQuat(FAN_POSE, V3(0.6, 1, 0.4), V3(-0.75, 0.15, 0.65)));
       g.scale.setScalar(1.5);
       return g;
     }
@@ -4267,14 +4505,28 @@
         arms: { l: { z: -0.08, x: -0.68 }, r: { z: 0.08, x: -0.68 } } }
     ];
     const ACC_BY_ID = {};
-    ACCESSORIES.forEach((def) => {
-      def.group = def.build();
+    // def.lazy: the model is built the first time it is worn (heavy SDF hats)
+    function registerAccessory(def) {
+      if (!ACCESSORIES.includes(def)) ACCESSORIES.push(def);
+      def.group = def.lazy ? new THREE.Group() : def.build();
       def.group.visible = false;
       (def.mount === 'arm' ? accArmGroup : (def.slot === 'head' || def.slot === 'eyes') ? accHeadGroup : accBodyGroup).add(def.group);
       def.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
       if (def.slot === 'hand' || def.slot === 'ride') def.group.userData.noBadgeLift = true;
       ACC_BY_ID[def.id] = def;
-    });
+    }
+    function ensureAccessoryBuilt(def) {
+      if (!def.lazy || def.built) return;
+      def.built = true;
+      const m = def.build();
+      m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      def.group.add(m);
+    }
+    // level gate for single items (십이지 모자 = Lv.9) on top of the Lv.5 accessory unlock
+    function accessoryItemUnlocked(def) {
+      return accessoriesUnlocked() && state.level >= (def.level || 0);
+    }
+    ACCESSORIES.slice().forEach(registerAccessory);
 
     // slot -> equipped id
     const accEquipped = {};
@@ -4309,6 +4561,7 @@
     function equipAccessory(id) {
       const def = ACC_BY_ID[id];
       if (!def) return;
+      ensureAccessoryBuilt(def);
       if (def.slot === 'hand') resetItemAction();
       if (accEquipped[def.slot] === id) {
         accEquipped[def.slot] = null;
@@ -4406,6 +4659,7 @@
       updateNetSway(dt);
       updatePedal(dt);
       updatePropFx(dt);
+      applyTailVisibility();
     }
     function setAccessoriesHidden(hidden) {
       accHeadGroup.visible = !hidden;
@@ -4429,44 +4683,96 @@
         ? '부위가 다르면 여러 개를 함께 착용할 수 있어요!'
         : `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성 시 소품이 해금돼요! (현재 Lv.${state.level})`;
       accGridEl.innerHTML = '';
-      Object.keys(ACC_SLOTS).forEach((slot) => {
-        const items = ACCESSORIES.filter((d) => d.slot === slot);
+      const ACC_SECTIONS = { zodiac: { title: `🐯 십이지 수호단 모자 · Lv.${ZODIAC_HAT_LEVEL}` } };
+      const addHeader = (text) => {
         const head = document.createElement('div');
         head.className = 'text-[10px] font-bold text-amber-800/80 pt-0.5';
         head.style.gridColumn = '1 / -1';
-        head.textContent = `${ACC_SLOTS[slot]}${items.length > 1 ? ' · 하나만 선택' : ''}`;
+        head.textContent = text;
         accGridEl.appendChild(head);
-        items.forEach((def) => {
-          const isOn = accEquipped[slot] === def.id;
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.dataset.acc = def.id;
-          btn.className = `emote-card rounded-2xl py-2 px-1 border flex flex-col items-center gap-0.5 ${
-            isOn ? 'active border-amber-500' : 'border-amber-900/10 bg-white/75 hover:bg-white'
-          } ${unlocked ? '' : 'locked opacity-55'}`;
-          btn.innerHTML = `
-            <span class="text-2xl leading-none">${unlocked ? def.icon : '🔒'}</span>
-            <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>${
-            def.grip ? `<span class="text-[9px] font-bold ${def.grip === 'one' ? 'text-sky-700' : 'text-rose-700'}">${def.grip === 'one' ? '✋ 한 손' : '🙌 두 손'}</span>` : ''}`;
-          btn.addEventListener('click', () => {
-            if (!accessoriesUnlocked()) {
-              SoundFX.locked();
-              showToast('🔒', `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL}이 되면 '${def.name}'을(를) 착용할 수 있어요!`);
-              return;
-            }
-            equipAccessory(def.id);
-          });
-          accGridEl.appendChild(btn);
+      };
+      const addItem = (def) => {
+        const open = accessoryItemUnlocked(def);
+        const isOn = accEquipped[def.slot] === def.id;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.acc = def.id;
+        btn.className = `emote-card rounded-2xl py-2 px-1 border flex flex-col items-center gap-0.5 ${
+          isOn ? 'active border-amber-500' : 'border-amber-900/10 bg-white/75 hover:bg-white'
+        } ${open ? '' : 'locked opacity-55'}`;
+        btn.innerHTML = `
+          <span class="text-2xl leading-none">${open ? def.icon : '🔒'}</span>
+          <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>${
+          def.grip ? `<span class="text-[9px] font-bold ${def.grip === 'one' ? 'text-sky-700' : 'text-rose-700'}">${def.grip === 'one' ? '✋ 한 손' : '🙌 두 손'}</span>` : ''}${
+          def.level && !open && accessoriesUnlocked() ? `<span class="text-[9px] font-bold text-amber-700">Lv.${def.level}</span>` : ''}`;
+        btn.addEventListener('click', () => {
+          if (!accessoryItemUnlocked(def)) {
+            SoundFX.locked();
+            const lv = accessoriesUnlocked() ? def.level : ACCESSORY_UNLOCK_LEVEL;
+            showToast('🔒', `친밀도 Lv.${lv}이 되면 '${def.name}'을(를) 착용할 수 있어요!`);
+            return;
+          }
+          equipAccessory(def.id);
+        });
+        accGridEl.appendChild(btn);
+      };
+      Object.keys(ACC_SLOTS).forEach((slot) => {
+        const items = ACCESSORIES.filter((d) => d.slot === slot && !d.section);
+        const all = ACCESSORIES.filter((d) => d.slot === slot);
+        addHeader(`${ACC_SLOTS[slot]}${all.length > 1 ? ' · 하나만 선택' : ''}`);
+        items.forEach(addItem);
+        Object.entries(ACC_SECTIONS).forEach(([key, sec]) => {
+          const extra = ACCESSORIES.filter((d) => d.slot === slot && d.section === key);
+          if (!extra.length) return;
+          addHeader(`${sec.title} · ${ACC_SLOTS[slot]} 자리`);
+          extra.forEach(addItem);
         });
       });
     }
 
-    // ---------- Item actions: 📸 찰칵 · 🎁 펑! · 🦋 휘두르기 ----------
+    // ---------- Item actions (button label is always '상호작용') ----------
+    // 📸 찰칵 · 🎁 펑! · 🦋 휘두르기 · 🔍 한쪽 눈으로 들여다보기 · 🔨 앞으로 뿅! · ⚔️ X자 베기
+    const ITEM_ACTION_LABEL = '상호작용';
     const ITEM_ACTIONS = {
-      camera: { icon: '📸', label: '찰칵', dur: 1.15 },
-      gift: { icon: '🎁', label: '펑!', dur: 2.9 },
-      net: { icon: '🦋', label: '휘두르기', dur: 1.55 }
+      camera: { icon: '📸', dur: 1.15 },
+      gift: { icon: '🎁', dur: 2.9 },
+      net: { icon: '🦋', dur: 1.55 },
+      magnifier: { icon: '🔍', dur: 1.9 },
+      hammer: { icon: '🔨', dur: 1.2 },
+      sword: { icon: '⚔️', dur: 2.6 }
     };
+    // 🔍 the lens comes up in front of the right eye: arm pose + handle direction found by search
+    // (lens 0.2 in front of the eye, handle passing in front of the chin: head-pierce check 0%)
+    const MAG_PEEK = { z: -0.2, x: -2.05 }, MAG_PEEK_UP = V3(-0.02, 0.93, 0.37);
+    // arm direction for Euler(x, 0, z) on a hanging arm = (sin z, -cos z·cos x, -cos z·sin x)
+    // hammer: raised forward over the head, then a quick bonk out in front with a bounce
+    const HAMMER_SWING = { // wind up out to the side (clear of the head), bonk forward, bounce
+      z: [[0, 0.62], [0.28, 1.25], [0.42, 0.25], [0.5, 0.3], [0.62, 0.28], [1.2, 0.62]],
+      x: [[0, -0.5], [0.28, -0.9], [0.42, -1.3], [0.5, -1.55], [0.62, -1.38], [1.2, -0.5]],
+      up: [[0, [0.85, 1, 0.45]], [0.28, [0.9, 0.7, -0.15]], [0.42, [0.1, -0.3, 0.95]], [0.5, [0.1, 0.05, 1]], [0.62, [0.1, -0.15, 1]], [1.2, [0.85, 1, 0.45]]],
+      fwd: [[0, [-0.8, 0, 0.6]], [0.42, [-0.8, 0.6, 0]], [1.2, [-0.8, 0, 0.6]]],
+      rotX: [[0, 0], [0.28, -0.05], [0.42, 0.1], [0.6, 0.04], [1.2, 0]],
+      rotY: [[0, 0], [0.28, 0.2], [0.42, -0.08], [1.2, 0]]
+    };
+    // ⚔️ two diagonal cuts that cross (high right → low left, high left → low right), then a pose
+    // ⚔️ the X is cut in front of the chest (arm reaching forward, blade leaning toward the viewer)
+    // so the blade never passes through the head: high right → low left, high left → low right, pose
+    const SWORD_X = {
+      z: [[0, 0.42], [0.3, 0.6], [0.5, -0.3], [0.75, -0.15], [0.95, 0.65], [1.3, 0.5], [2.2, 0.5], [2.6, 0.42]],
+      x: [[0, -0.95], [0.3, -1.75], [0.5, -1.1], [0.75, -1.75], [0.95, -0.95], [1.3, -1.35], [2.2, -1.35], [2.6, -0.95]],
+      up: [[0, [0.3, 1, 0.38]], [0.3, [0.6, 0.55, 0.6]], [0.5, [-0.7, -0.45, 0.55]], [0.75, [-0.55, 0.55, 0.65]], [0.95, [0.75, -0.45, 0.5]], [1.3, [0.5, 1, 0.55]], [2.2, [0.5, 1, 0.55]], [2.6, [0.3, 1, 0.38]]],
+      rotY: [[0, 0], [0.3, 0.2], [0.5, -0.2], [0.75, -0.15], [0.95, 0.2], [1.3, 0], [2.6, 0]],
+      rotX: [[0, 0], [0.3, -0.03], [0.5, 0.06], [0.75, -0.03], [0.95, 0.06], [1.3, 0], [2.6, 0]]
+    };
+    // keyed direction vectors: [[t, [x, y, z]], ...] -> smoothly interpolated, normalised
+    function vecKeyed(frames, t) {
+      return V3(splineKeyed(frames.map(([k, v]) => [k, v[0]]), t), splineKeyed(frames.map(([k, v]) => [k, v[1]]), t),
+        splineKeyed(frames.map(([k, v]) => [k, v[2]]), t)).normalize();
+    }
+    // point a right-hand prop along world directions for the arm's current pose
+    function aimHandProp(g, upW, fwdW) {
+      g.quaternion.copy(handQuat({ x: rightArmPivot.rotation.x, z: rightArmPivot.rotation.z }, upW, fwdW));
+    }
     const ITEM_ACT = { id: null, t: 0, fired: false, caught: false, flyTimer: 0 };
     const itemActionBtnEl = document.getElementById('btn-item-action');
     const itemActionIconEl = document.getElementById('item-action-icon');
@@ -4476,7 +4782,7 @@
       const id = accEquipped.hand;
       const a = id && accessoryWins('hand') && ITEM_ACTIONS[id];
       itemActionBtnEl.style.display = a ? 'flex' : 'none';
-      if (a) { itemActionIconEl.textContent = a.icon; itemActionLabelEl.textContent = a.label; }
+      if (a) { itemActionIconEl.textContent = a.icon; itemActionLabelEl.textContent = ITEM_ACTION_LABEL; }
     }
 
     const smooth = (x) => x * x * (3 - 2 * x);
@@ -4512,7 +4818,7 @@
     // Net swing: wind-up (arm back & up, body turns away) -> fast diagonal
     // sweep across the front -> follow-through overshoot -> settle.
     const NET_SWING = {
-      z:    [[0, 0.85], [0.24, 1.35], [0.44, 1.85], [0.53, 1.35], [0.62, 0.45], [0.74, -0.05], [0.92, 0.12], [1.2, 0.72], [1.55, 0.85]],
+      z:    [[0, 0.85], [0.24, 1.05], [0.44, 1.3], [0.53, 0.95], [0.62, 0.3], [0.74, -0.05], [0.92, 0.12], [1.2, 0.72], [1.55, 0.85]],
       x:    [[0, -0.45], [0.24, -0.12], [0.44, 0.32], [0.53, -0.35], [0.62, -1.2], [0.74, -1.55], [0.92, -1.3], [1.2, -0.6], [1.55, -0.45]],
       rotY: [[0, 0], [0.44, 0.32], [0.56, 0.05], [0.7, -0.3], [0.9, -0.24], [1.55, 0]],
       rotX: [[0, 0], [0.44, -0.06], [0.64, 0.12], [0.9, 0.06], [1.55, 0]],
@@ -4520,10 +4826,12 @@
       roll: [[0, 0], [0.44, -0.4], [0.6, 0.35], [0.8, 0.5], [1.55, 0]]
     };
     function itemActionBody() {
-      const a = ITEM_ACT;
-      if (a.id !== 'net') return null;
-      const t = a.t;
-      return { rotY: splineKeyed(NET_SWING.rotY, t), rotX: splineKeyed(NET_SWING.rotX, t), headY: splineKeyed(NET_SWING.headY, t) };
+      const a = ITEM_ACT, t = a.t;
+      if (a.id === 'net') return { rotY: splineKeyed(NET_SWING.rotY, t), rotX: splineKeyed(NET_SWING.rotX, t), headY: splineKeyed(NET_SWING.headY, t), headZ: 0 };
+      if (a.id === 'magnifier') { const k = keyed([[0, 0], [0.35, 1], [1.5, 1], [1.85, 0]], t); return { rotY: 0, rotX: 0.05 * k, headY: 0.06 * k, headZ: -0.1 * k }; }
+      if (a.id === 'hammer') return { rotY: splineKeyed(HAMMER_SWING.rotY, t), rotX: splineKeyed(HAMMER_SWING.rotX, t), headY: 0, headZ: 0 };
+      if (a.id === 'sword') return { rotY: splineKeyed(SWORD_X.rotY, t), rotX: splineKeyed(SWORD_X.rotX, t), headY: 0, headZ: 0 };
+      return null;
     }
     // Secondary motion: the soft net bag trails behind the hoop's movement.
     const NET_SWAY = { prev: null, off: new THREE.Vector2(), vel: new THREE.Vector2(), active: false };
@@ -4566,7 +4874,7 @@
       if (state.emote) stopEmote();
       if (ITEM_ACT.id) resetItemAction();
       state.aegyoTimer = 0; state.jumpTimer = 0;
-      Object.assign(ITEM_ACT, { id, t: 0, fired: false, caught: false, swingFace: false });
+      Object.assign(ITEM_ACT, { id, t: 0, fired: false, caught: false, swingFace: false, cut1: false, cut2: false });
       if (id === 'camera') setFace({ eyes: 'wink', mouth: 'open' }, 1.3);
       if (id === 'gift') setFace({ eyes: 'happy', mouth: 'open' }, 3.0);
       if (id === 'net') {
@@ -4574,10 +4882,20 @@
         ITEM_ACT.flyTimer = 0;
         setFace({ eyes: 'squish', mouth: 'w', brows: 'angry' }, 0.5);
       }
+      if (id === 'magnifier') setFace({ eyes: 'normal', mouth: 'w' }, 0.4);
+      if (id === 'hammer') setFace({ eyes: 'squish', mouth: 'w' }, 0.45);
+      if (id === 'sword') setFace({ eyes: 'normal', mouth: 'w', brows: 'angry' }, 1.3);
       addAffection(4, window.innerWidth * 0.5, window.innerHeight * 0.4);
     }
 
     function resetItemAction() {
+      ['magnifier', 'hammer'].forEach((k) => {
+        const d = ACC_BY_ID[k];
+        if (d && d.group && d.group.userData.baseQ) { d.group.quaternion.copy(d.group.userData.baseQ); d.group.scale.setScalar(d.group.userData.baseScale); }
+      });
+      const sw = ACC_BY_ID.sword && ACC_BY_ID.sword.group;
+      if (sw && sw.userData.baseQ) sw.quaternion.copy(sw.userData.baseQ);
+      if (sw && sw.userData.glows) sw.userData.glows.forEach((m) => { m.material.opacity = m.userData.baseOpacity; });
       const g = ACC_BY_ID.gift.group, u = g.userData;
       u.body.visible = true; u.body.scale.setScalar(1);
       u.lid.visible = true; u.lid.position.copy(u.lidBase); u.lid.rotation.set(0, 0, 0); u.lid.scale.setScalar(1);
@@ -4616,6 +4934,13 @@
           r: { z: splineKeyed(NET_SWING.z, t), x: splineKeyed(NET_SWING.x, t) }
         };
       }
+      if (a.id === 'magnifier') {
+        const k = keyed([[0, 0], [0.35, 1], [1.5, 1], [1.85, 0]], t);
+        const look = k * Math.sin(Math.max(0, t - 0.4) * 7) * 0.025; // little searching wobble
+        return { l: null, r: { z: lerpN(MAGNIFIER_POSE.z, MAG_PEEK.z, k) + look, x: lerpN(MAGNIFIER_POSE.x, MAG_PEEK.x, k) } };
+      }
+      if (a.id === 'hammer') return { l: null, r: { z: splineKeyed(HAMMER_SWING.z, t), x: splineKeyed(HAMMER_SWING.x, t) } };
+      if (a.id === 'sword') return { l: null, r: { z: splineKeyed(SWORD_X.z, t), x: splineKeyed(SWORD_X.x, t) } };
       return null;
     }
 
@@ -4743,6 +5068,50 @@
             showSpeech('앗, 놓쳤다~ 한 번 더! 😅', 2000);
             setFace({ eyes: 'normal', mouth: 'frown', brows: 'sad' }, 1.4);
           }
+        }
+      }
+
+      if (a.id === 'magnifier') {
+        const g = ACC_BY_ID.magnifier.group, u = g.userData;
+        if (!u.peekQ) u.peekQ = handQuat(MAG_PEEK, MAG_PEEK_UP, V3(0, 0, 1));
+        g.quaternion.copy(u.baseQ).slerp(u.peekQ, keyed([[0, 0], [0.35, 1], [1.5, 1], [1.85, 0]], t));
+        if (!a.fired && t >= 0.4) {
+          a.fired = true;
+          SoundFX.playTone(880, 1320, 0.09, 'sine', 0.05); SoundFX.playTone(1320, 1760, 0.12, 'sine', 0.045, 0.1);
+          setFace({ eyes: 'surprised', mouth: 'open' }, 1.1);
+          const lines = ['오? 뭔가 보여요! 🔍', '흠… 단서 발견! 🕵️', '어디 보자~ 칩이 숨어 있나? 🔍', '우와, 엄청 크게 보여요! 👀'];
+          showSpeech(lines[Math.floor(Math.random() * lines.length)], 1900);
+        }
+      }
+
+      if (a.id === 'hammer') {
+        const g = ACC_BY_ID.hammer.group, u = g.userData;
+        if (!a.fired && t >= 0.42) {
+          a.fired = true;
+          SoundFX.playTone(700, 1900, 0.07, 'square', 0.05); SoundFX.playTone(1900, 1100, 0.09, 'triangle', 0.05, 0.07);
+          const hp = getHeadScreenPos();
+          spawnParticles(['💥', '⭐', '✨'], hp.x + 60, hp.y + 110, 6);
+          setFace({ eyes: 'wink', mouth: 'open' }, 0.9);
+          const lines = ['뿅! 🔨', '뿅뿅~ 장난이에요! 😆', '에잇, 뿅! ⭐'];
+          showSpeech(lines[Math.floor(Math.random() * lines.length)], 1500);
+        }
+        aimHandProp(g, vecKeyed(HAMMER_SWING.up, t), vecKeyed(HAMMER_SWING.fwd, t));
+        const b = t - 0.42; // squeaky head bounces after the hit
+        g.scale.setScalar(u.baseScale * (b > 0 ? 1 + Math.sin(b * 28) * 0.1 * Math.exp(-b * 7) : 1));
+      }
+
+      if (a.id === 'sword') {
+        const g = ACC_BY_ID.sword.group, u = g.userData;
+        aimHandProp(g, vecKeyed(SWORD_X.up, t), V3(0, 0, 1));
+        const cut = Math.max(Math.exp(-Math.pow((t - 0.4) / 0.09, 2)), Math.exp(-Math.pow((t - 0.85) / 0.09, 2)));
+        if (u.glows) u.glows.forEach((m) => { m.material.opacity = Math.min(1, m.userData.baseOpacity * (1 + 1.6 * cut)); });
+        if (!a.cut1 && t >= 0.32) { a.cut1 = true; SoundFX.playTone(160, 640, 0.2, 'sawtooth', 0.045); }
+        if (!a.cut2 && t >= 0.77) { a.cut2 = true; SoundFX.playTone(170, 700, 0.2, 'sawtooth', 0.045); }
+        if (!a.fired && t >= 1.25) {
+          a.fired = true;
+          SoundFX.playTone(98, 82, 0.6, 'sawtooth', 0.04);
+          setFace({ eyes: 'flat', mouth: 'w', brows: 'angry' }, 1.3);
+          showSpeech("I'm your father", 2000);
         }
       }
 
@@ -4922,7 +5291,6 @@ float furHash(vec3 p) {
         if (m.userData.baseRough === undefined) m.userData.baseRough = m.roughness;
         m.roughness = on ? 0.95 : m.userData.baseRough;
       });
-      furBtnEl.classList.toggle('fur-on', on);
       syncFur();
       saveProgress();
     }
@@ -4935,22 +5303,373 @@ float furHash(vec3 p) {
     const furShortcutTextEl = document.getElementById('fur-shortcut-text');
     function unlockFur() {
       state.unlockedFur = true;
-      furLockEmojiEl.textContent = '🧸';
-      furShortcutTextEl.textContent = '털 질감 켜기';
+      furLockEmojiEl.textContent = '🧱';
+      furShortcutTextEl.textContent = '질감 고르기';
     }
-    function toggleFur() {
+
+    // ==========================================================================
+    // 6-D2. TEXTURE TAB (Lv.6): 기본 · 털 · 레고 · 유리 — one at a time.
+    //   레고: every skin mesh is rebuilt from studded bricks (an InstancedMesh per
+    //         mesh, in that mesh's own space so it follows the head/arms/tail);
+    //         the face disc stays smooth like a printed minifigure face.
+    //   유리: the skin materials turn tinted and see-through, edges brighter (fresnel).
+    // ==========================================================================
+    const TEX_MODES = {
+      clay: { icon: '✨', name: '기본', speech: '원래 모습으로 돌아왔어요! ✨' },
+      fur: { icon: '🧸', name: '털', speech: '보송보송~ 인형이 됐어요! 🧸' },
+      brick: { icon: '🧱', name: '레고', speech: '딸깍딸깍~ 브릭으로 조립 완료! 🧱' },
+      glass: { icon: '🔮', name: '유리', speech: '반짝반짝~ 투명한 유리 치비언! 🔮' }
+    };
+    const TEXTURE = { mode: 'clay', bricks: [], key: '', keyAt: 0, pendingKey: '', panelOpen: false, features: null, faceKey: '', pendingFace: '' };
+    const BRICK = 0.062;
+    const brickMat = new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.0, envMapIntensity: 0.55 });
+    const HIDDEN_MAT = new THREE.MeshBasicMaterial({ visible: false });
+    let brickGeo = null;
+    function brickGeometry() {
+      if (brickGeo) return brickGeo;
+      const parts = [new THREE.BoxGeometry(BRICK * 0.95, BRICK * 0.95, BRICK * 0.95)];
+      const stud = new THREE.CylinderGeometry(BRICK * 0.27, BRICK * 0.27, BRICK * 0.16, 8, 1, true);
+      stud.translate(0, BRICK * 0.475 + BRICK * 0.08, 0); parts.push(stud);
+      const cap = new THREE.CircleGeometry(BRICK * 0.27, 8); cap.rotateX(-Math.PI / 2); cap.translate(0, BRICK * 0.475 + BRICK * 0.16, 0); parts.push(cap);
+      const pos = [], nrm = [];
+      parts.forEach((g) => { const n = g.toNonIndexed(); pos.push(...n.attributes.position.array); nrm.push(...n.attributes.normal.array); });
+      brickGeo = new THREE.BufferGeometry();
+      brickGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      brickGeo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+      return brickGeo;
+    }
+    function textureTargets() {
+      const out = [];
+      characterRoot.traverse((o) => {
+        if (!o.isMesh || o.userData.isFurShell || o.userData.isBrick || isAccessoryOrProp(o)) return;
+        const m = o.userData.texOrig || o.material;
+        if (FUR_SKIN.has(m)) out.push(o);
+      });
+      return out;
+    }
+    // colour of a skin material at a vertex (material colour × vertex colour or texture texel)
+    const _texelCache = new Map();
+    function skinColorAt(mat, geo, i, out) {
+      out.copy(mat.color || new THREE.Color(1, 1, 1));
+      const col = geo.attributes.color;
+      if (mat.vertexColors && col) out.multiply(new THREE.Color(col.getX(i), col.getY(i), col.getZ(i)));
+      if (mat.map && mat.map.image && geo.attributes.uv) {
+        let px = _texelCache.get(mat.map);
+        if (!px) {
+          const img = mat.map.image, c = document.createElement('canvas');
+          c.width = Math.min(256, img.width); c.height = Math.min(256, img.height);
+          const cx = c.getContext('2d'); cx.drawImage(img, 0, 0, c.width, c.height);
+          px = { w: c.width, h: c.height, d: cx.getImageData(0, 0, c.width, c.height).data };
+          _texelCache.set(mat.map, px);
+        }
+        const uv = geo.attributes.uv;
+        const u = ((uv.getX(i) % 1) + 1) % 1, v = ((uv.getY(i) % 1) + 1) % 1;
+        const k = (Math.floor((1 - v) * (px.h - 1)) * px.w + Math.floor(u * (px.w - 1))) * 4;
+        out.multiply(new THREE.Color(px.d[k] / 255, px.d[k + 1] / 255, px.d[k + 2] / 255).convertSRGBToLinear());
+      }
+      return out;
+    }
+    function clearBricks() {
+      TEXTURE.bricks.forEach(({ inst, mesh }) => {
+        mesh.remove(inst); inst.dispose();
+        if (mesh.userData.texOrig) { mesh.material = mesh.userData.texOrig; delete mesh.userData.texOrig; }
+      });
+      TEXTURE.bricks = [];
+      if (TEXTURE.features) TEXTURE.features.forEach((o) => o.layers.set(0));
+      TEXTURE.features = null;
+    }
+    // 얼굴 이목구비(눈·눈썹·입·볼터치): 레고 모드에서는 화면에 그리지 않고(레이어 7),
+    // 얼굴 브릭의 색을 정하는 데만 쓴다. 표정이 바뀌면 얼굴 브릭만 다시 조립한다.
+    const FACE_FEATURE_LAYER = 7;
+    const _faceRay = new THREE.Raycaster(); _faceRay.layers.set(FACE_FEATURE_LAYER);
+    function faceFeatureMeshes() {
+      const out = [], c = new THREE.Vector3();
+      headModelGroup.traverse((o) => {
+        if (!o.isMesh || o.userData.isBrick || o.userData.isFurShell || isAccessoryOrProp(o)) return;
+        const m = o.userData.texOrig || o.material;
+        if (FUR_SKIN.has(m) || m === HIDDEN_MAT) return;
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        c.copy(o.geometry.boundingSphere.center); o.localToWorld(c); headModelGroup.worldToLocal(c);
+        if (c.x * c.x + c.y * c.y < 0.5 * 0.5 && c.z > 0.22) out.push(o);
+      });
+      return out;
+    }
+    const shownInChain = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+    function faceKey() {
+      if (!TEXTURE.features) return '';
+      const inv = new THREE.Matrix4().copy(headModelGroup.matrixWorld).invert(), m = new THREE.Matrix4();
+      return TEXTURE.features.map((o) => {
+        if (!shownInChain(o)) return '0';
+        m.multiplyMatrices(inv, o.matrixWorld);
+        const e = m.elements;
+        return [0, 1, 2, 4, 5, 6, 12, 13, 14].map((i) => Math.round(e[i] * 40)).join(',') + ((o.material.color && o.material.color.getHexString()) || '');
+      }).join('|');
+    }
+    // 옷이 덮는 자리 판정: 코스튬·착용 소품의 천(SDF 메시)·소매(회전체)·구형 파츠 안쪽이면 그 자리 몸 브릭은
+    // 만들지 않는다(얇은 옷 밖으로 브릭이 삐져나오던 문제). 손에 든 소품·탈것은 몸을 덮는 옷이 아니므로 제외.
+    function clothCoverTests() {
+      const tests = [];
+      const skip = new Set(ACCESSORIES.filter((d) => d.slot === 'hand' || d.slot === 'ride').map((d) => d.group));
+      const held = (o) => { for (let q = o; q; q = q.parent) if (skip.has(q) || q.userData.noBadgeLift || ALL_PROPS.includes(q)) return true; return false; };
+      [...COS_CONTAINERS, accHeadGroup, accBodyGroup, accArmGroup].forEach((root) => root.traverse((o) => {
+        if (!o.isMesh || o.userData.isBrick || !shownInChain(o) || held(o)) return;
+        const g = o.geometry;
+        if (!g.boundingBox) g.computeBoundingBox();
+        o.updateMatrixWorld(true);
+        const inv = new THREE.Matrix4().copy(o.matrixWorld).invert(), bb = g.boundingBox;
+        if (o.userData.sdf) { const f = o.userData.sdf; tests.push({ inv, bb, f: (p) => f(p.x, p.y, p.z), cloth: true }); }
+        else if (g.type === 'LatheGeometry') {
+          const r = Math.max(Math.abs(bb.min.x), Math.abs(bb.max.x), Math.abs(bb.min.z), Math.abs(bb.max.z));
+          tests.push({ inv, bb, f: (p) => Math.hypot(p.x, p.z) - r });
+        } else if (g.type === 'SphereGeometry') {
+          const r = g.parameters.radius; tests.push({ inv, bb, f: (p) => p.length() - r });
+        }
+      }));
+      return tests;
+    }
+    function brickifyMesh(mesh, geoB) {
+      const isFace = (mesh.userData.texOrig || mesh.material) === matFace;
+      const mat = mesh.userData.texOrig || mesh.material, geo = mesh.geometry, pos = geo.attributes.position;
+      if (!pos) return null;
+      const c = new THREE.Color();
+      // brick size in this mesh's own units (meshes can be scaled); the face uses half-size
+      // bricks so the eyes, brows and mouth stay readable as a brick mosaic
+      const ws = mesh.getWorldScale(new THREE.Vector3()), rs = characterRoot.getWorldScale(new THREE.Vector3());
+      // 머리(칩 링·귀·앞머리·뒷갈기)는 0.7배 작은 브릭으로 모양을 더 정확히, 얼굴은 0.5배로 이목구비까지
+      let onHead = false; for (let q = mesh; q; q = q.parent) if (q === headModelGroup) onHead = true;
+      const BK = isFace ? 0.5 : onHead ? 0.7 : 1;
+      const B = BRICK * (rs.x / Math.max(1e-4, ws.x)) * BK;
+      const cells = new Map();
+      // per-vertex colours once, then sample every triangle's surface densely (big flat faces too)
+      const vc = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) { skinColorAt(mat, geo, i, c); vc[i * 3] = c.r; vc[i * 3 + 1] = c.g; vc[i * 3 + 2] = c.b; }
+      const idx = geo.index ? geo.index.array : null, triN = (idx ? idx.length : pos.count) / 3;
+      const A = new THREE.Vector3(), Bv = new THREE.Vector3(), C = new THREE.Vector3(), fn = new THREE.Vector3();
+      const e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+      // each brick takes the colour of the sample nearest its centre: stripes stay crisp
+      const add = (x, y, z, r, g, b) => {
+        const ix = Math.round(x / B), iy = Math.round(y / B), iz = Math.round(z / B);
+        const d = (x / B - ix) ** 2 + (y / B - iy) ** 2 + (z / B - iz) ** 2;
+        const key = `${ix},${iy},${iz}`;
+        const e = cells.get(key);
+        if (!e) cells.set(key, { r, g, b, d });
+        else if (d < e.d) { e.r = r; e.g = g; e.b = b; e.d = d; }
+      };
+      for (let t = 0; t < triN; t++) {
+        const ia = idx ? idx[t * 3] : t * 3, ib = idx ? idx[t * 3 + 1] : t * 3 + 1, ic = idx ? idx[t * 3 + 2] : t * 3 + 2;
+        A.fromBufferAttribute(pos, ia); Bv.fromBufferAttribute(pos, ib); C.fromBufferAttribute(pos, ic);
+        e1.subVectors(Bv, A); e2.subVectors(C, A); fn.crossVectors(e1, e2);
+        if (fn.lengthSq() < 1e-14) continue;
+        fn.normalize();
+        const m = Math.max(1, Math.ceil(Math.max(e1.length(), e2.length(), Bv.distanceTo(C)) / (B * 0.45)));
+        for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) {
+          const u = i / m, w = j / m, l = 1 - u - w;
+          // sit the bricks into the surface so they do not bulge through clothes
+          const x = A.x * l + Bv.x * u + C.x * w - fn.x * B * 0.55;
+          const y = A.y * l + Bv.y * u + C.y * w - fn.y * B * 0.55;
+          const z = A.z * l + Bv.z * u + C.z * w - fn.z * B * 0.55;
+          add(x, y, z, vc[ia * 3] * l + vc[ib * 3] * u + vc[ic * 3] * w, vc[ia * 3 + 1] * l + vc[ib * 3 + 1] * u + vc[ic * 3 + 1] * w,
+            vc[ia * 3 + 2] * l + vc[ib * 3 + 2] * u + vc[ic * 3 + 2] * w);
+        }
+      }
+      // face: a brick takes the colour of the eye / brow / mouth / blush in front of it.
+      // Five probes per brick so thin lines (mouth, closed eyes) still come out one brick wide.
+      if (isFace && TEXTURE.features) {
+        const shown = TEXTURE.features.filter(shownInChain);
+        const o = new THREE.Vector3(), dir = new THREE.Vector3(0, 0, -1).transformDirection(mesh.matrixWorld);
+        const probes = [[0, 0], [0.32, 0], [-0.32, 0], [0, 0.32], [0, -0.32]];
+        cells.forEach((e, key) => {
+          const [ix, iy, iz] = key.split(',').map(Number);
+          if (iz * B < 0.12 || !shown.length) return;
+          let best = null;
+          for (const [px, py] of probes) {
+            o.set((ix + px) * B, (iy + py) * B, iz * B + 1.2); mesh.localToWorld(o);
+            _faceRay.set(o, dir); _faceRay.far = 2.5;
+            const hit = _faceRay.intersectObjects(shown, false)[0];
+            if (hit && (!best || hit.distance < best.distance)) best = hit;
+          }
+          if (best) {
+            const hm = Array.isArray(best.object.material) ? best.object.material[0] : best.object.material;
+            if (hm.color) { e.r = hm.color.r; e.g = hm.color.g; e.b = hm.color.b; }
+          }
+        });
+      }
+      // the back half of the face disc is buried inside the chip ring and the back mane
+      if (isFace) cells.forEach((e, key) => { if (Number(key.split(',')[2]) * B < 0.02) cells.delete(key); });
+      // under the bangs (and the back mane) the face is covered: drop those little skin bricks so
+      // they cannot poke up between the hair bricks (seen from above)
+      if (isFace) {
+        const bangsOn = shownInChain(bangsMesh), maneOn = shownInChain(backManeMesh);
+        cells.forEach((e, key) => {
+          const [ix, iy, iz] = key.split(',').map(Number), x = ix * B, y = iy * B, z = iz * B;
+          if ((bangsOn && bangsSdf(x, y, z) < B * 2.2) || (maneOn && backManeSdf(x, y, z) < B * 1.2)) cells.delete(key);
+        });
+      }
+      if (TEXTURE.covers && TEXTURE.covers.length) {
+        const wB = BRICK * BK; // brick size in character units (the clothes' own units)
+        const w = new THREE.Vector3(), lp = new THREE.Vector3(), box = new THREE.Box3();
+        cells.forEach((e, key) => {
+          const [ix, iy, iz] = key.split(',').map(Number);
+          w.set(ix * B, iy * B, iz * B); mesh.localToWorld(w);
+          for (const t of TEXTURE.covers) {
+            lp.copy(w).applyMatrix4(t.inv);
+            box.copy(t.bb).expandByScalar(wB);
+            if (!box.containsPoint(lp)) continue;
+            if (t.f(lp) < (t.cloth ? wB * 0.35 : wB * 0.15)) { cells.delete(key); break; }
+          }
+        });
+      }
+      const inst = new THREE.InstancedMesh(geoB, brickMat, cells.size);
+      const m4 = new THREE.Matrix4(), sc = new THREE.Vector3(B / BRICK, B / BRICK, B / BRICK), q = new THREE.Quaternion();
+      let k = 0;
+      cells.forEach((e, key) => {
+        const [x, y, z] = key.split(',').map(Number);
+        m4.compose(new THREE.Vector3(x * B, y * B, z * B), q, sc);
+        inst.setMatrixAt(k, m4);
+        inst.setColorAt(k, c.setRGB(e.r, e.g, e.b));
+        k++;
+      });
+      inst.instanceMatrix.needsUpdate = true; if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      inst.userData.isBrick = true; inst.castShadow = true; inst.raycast = () => {};
+      mesh.add(inst);
+      mesh.userData.texOrig = mat; mesh.material = HIDDEN_MAT; // still tappable (raycast uses geometry)
+      return { inst, mesh, isFace };
+    }
+    function buildBricks() {
+      clearBricks();
+      const geoB = brickGeometry();
+      TEXTURE.features = faceFeatureMeshes();
+      TEXTURE.features.forEach((o) => o.layers.set(FACE_FEATURE_LAYER));
+      characterRoot.updateMatrixWorld(true);
+      TEXTURE.covers = clothCoverTests();
+      textureTargets().forEach((mesh) => { const r = brickifyMesh(mesh, geoB); if (r) TEXTURE.bricks.push(r); });
+      TEXTURE.faceKey = faceKey();
+    }
+    function rebuildFaceBricks() {
+      const i = TEXTURE.bricks.findIndex((b) => b.isFace);
+      if (i < 0) return;
+      const { inst, mesh } = TEXTURE.bricks[i];
+      mesh.remove(inst); inst.dispose();
+      TEXTURE.covers = clothCoverTests();
+      const r = brickifyMesh(mesh, brickGeometry());
+      if (r) TEXTURE.bricks[i] = r; else TEXTURE.bricks.splice(i, 1);
+    }
+    // rebuild bricks when the skin changes (colour theme, clay sculpting, emote tint)
+    function textureKey() {
+      const parts = [];
+      FUR_SKIN.forEach((m) => parts.push(m.color ? m.color.getHexString() : '', m.map ? m.map.uuid : ''));
+      textureTargets().forEach((o) => parts.push(o.geometry.uuid, o.geometry.attributes.position.version, shownInChain(o) ? 1 : 0));
+      // what is worn decides which body bricks are covered
+      parts.push(COS.active ? COS.active.id : '-', Object.entries(accEquipped).map(([k, v]) => `${k}:${v || ''}`).join(','));
+      if (COS.active && COS.active.slotGroups) parts.push(COS.active.slotGroups.filter((g) => g.slot !== 'hand' && g.slot !== 'ride').map((g) => (g.group.visible ? 1 : 0)).join(''));
+      return parts.join('|');
+    }
+    // 유리: tinted, see-through skin with bright fresnel edges (shader switched on by a define)
+    FUR_SKIN.forEach((m) => {
+      m.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', `#ifdef CHIBI_GLASS
+  {
+    vec3 gv = normalize(vViewPosition);
+    float fr = pow(1.0 - abs(dot(normalize(vNormal), gv)), 2.0);
+    // 진한 색유리: 채도를 올리고 어둡게 눌러 색이 또렷하게, 가장자리는 밝은 테두리
+    vec3 gc = gl_FragColor.rgb;
+    float gl = dot(gc, vec3(0.299, 0.587, 0.114));
+    gc = max(mix(vec3(gl), gc, 1.9), 0.0);
+    gc = pow(gc, vec3(1.6)) * 0.92;
+    gl_FragColor.rgb = gc + vec3(0.2) * fr;
+    gl_FragColor.a = mix(0.72, 0.97, fr);
+  }
+#endif
+#include <tonemapping_fragment>`);
+      };
+      m.customProgramCacheKey = () => (m.defines && 'CHIBI_GLASS' in m.defines ? 'chibi-glass' : 'chibi-skin');
+    });
+    function setGlass(on) {
+      FUR_SKIN.forEach((m) => {
+        const u = m.userData;
+        if (u.glassBase === undefined) u.glassBase = { rough: m.roughness, metal: m.metalness, env: m.envMapIntensity };
+        m.defines = m.defines || {};
+        if (on) m.defines.CHIBI_GLASS = ''; else delete m.defines.CHIBI_GLASS;
+        m.transparent = on;
+        m.roughness = on ? 0.08 : u.glassBase.rough;
+        m.metalness = on ? 0.0 : u.glassBase.metal;
+        m.envMapIntensity = on ? 0.8 : u.glassBase.env;
+        m.needsUpdate = true;
+      });
+    }
+    function updateTexture() {
+      if (TEXTURE.mode !== 'brick') return;
+      const now = performance.now();
+      if (now - TEXTURE.keyAt < 400) return;
+      TEXTURE.keyAt = now;
+      // expression changed → only the face mosaic is rebuilt (cheap); blinks are too short to catch
+      const fk = faceKey();
+      if (fk !== TEXTURE.faceKey) {
+        if (fk === TEXTURE.pendingFace) { TEXTURE.faceKey = fk; rebuildFaceBricks(); }
+        else TEXTURE.pendingFace = fk;
+      }
+      const key = textureKey();
+      if (key === TEXTURE.key) return;
+      if (key !== TEXTURE.pendingKey) { TEXTURE.pendingKey = key; return; } // wait until it settles
+      TEXTURE.key = key; buildBricks();
+    }
+    function setTexture(mode, { silent = false } = {}) {
+      if (!TEX_MODES[mode]) mode = 'clay';
+      const prev = TEXTURE.mode;
+      TEXTURE.mode = mode;
+      if ((mode === 'fur') !== FUR.on) setFur(mode === 'fur');
+      if (prev === 'brick' && mode !== 'brick') { clearBricks(); TEXTURE.key = ''; }
+      if (mode === 'brick' && prev !== 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
+      if ((prev === 'glass') !== (mode === 'glass')) setGlass(mode === 'glass');
+      furBtnEl.classList.toggle('fur-on', mode !== 'clay');
+      document.getElementById('btn-fur-icon').textContent = mode === 'clay' ? '🧱' : TEX_MODES[mode].icon;
+      document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.classList.toggle('active', b.dataset.tex === mode));
+      if (furUnlocked()) furShortcutTextEl.textContent = `질감: ${TEX_MODES[mode].name}`;
+      if (!silent) { SoundFX.pop(); showSpeech(TEX_MODES[mode].speech, 2200); }
+      saveProgress();
+    }
+    const texturePanelEl = document.getElementById('texture-panel');
+    function toggleTexturePanel(force) {
       if (!furUnlocked()) {
         SoundFX.locked();
-        showToast('🔒', `친밀도 Lv.${FUR_UNLOCK_LEVEL}이 되면 보송보송 털 질감으로 바꿀 수 있어요!`);
+        showToast('🔒', `친밀도 Lv.${FUR_UNLOCK_LEVEL}이 되면 질감(기본·털·레고·유리)을 고를 수 있어요!`);
         return;
       }
-      setFur(!FUR.on);
-      furShortcutTextEl.textContent = FUR.on ? '털 질감 끄기' : '털 질감 켜기';
-      SoundFX.pop();
-      showSpeech(FUR.on ? '보송보송~ 인형이 됐어요! 🧸' : '다시 말랑말랑 찰흙 피부로! ✨', 2200);
+      TEXTURE.panelOpen = typeof force === 'boolean' ? force : !TEXTURE.panelOpen;
+      texturePanelEl.classList.toggle('panel-hidden', !TEXTURE.panelOpen);
+      if (TEXTURE.panelOpen) {
+        if (state.studioOpen) toggleColorStudio(false);
+        if (state.emotePanelOpen) toggleEmotePanel(false);
+        if (state.accessoryPanelOpen) toggleAccessoryPanel(false);
+        if (state.costumePanelOpen) toggleCostumePanel(false);
+      }
     }
-    furBtnEl.addEventListener('click', toggleFur);
-    document.getElementById('btn-fur-shortcut').addEventListener('click', toggleFur);
+    document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.addEventListener('click', () => setTexture(b.dataset.tex)));
+    document.getElementById('btn-close-texture').addEventListener('click', () => toggleTexturePanel(false));
+    furBtnEl.addEventListener('click', () => toggleTexturePanel());
+
+    // 배경: 카지노 홀 ↔ 스튜디오(기존 그라데이션). 일반 화면에서만 보이고 AR에서는 항상 숨김.
+    const bgIconEl = document.getElementById('btn-bg-icon');
+    function setBackground(mode, { silent = false } = {}) {
+      BG.mode = mode === 'studio' ? 'studio' : 'casino';
+      bgIconEl.textContent = BG.mode === 'casino' ? '🎰' : '🏛️';
+      // 실제 표시/숨김은 animate()의 updateBackground()가 매 프레임 처리한다.
+      // (진행 복원은 AR 상태가 만들어지기 전에 실행되므로 여기서 AR을 읽으면 안 된다)
+      if (!silent) {
+        if (BG.mode === 'casino') {
+          showToast('🎰', '세븐럭 카지노 홀로 이동했어요');
+          showSpeech('카지노에 오신 걸 환영해요! 🎰', 2200);
+        } else {
+          showToast('🏛️', '스튜디오 배경으로 바꿨어요');
+          showSpeech('조용한 스튜디오도 좋아요~ ✨', 2200);
+        }
+        saveProgress();
+      }
+    }
+    document.getElementById('btn-bg').addEventListener('click', () => {
+      setBackground(BG.mode === 'casino' ? 'studio' : 'casino');
+    });
+    document.getElementById('btn-fur-shortcut').addEventListener('click', () => toggleTexturePanel(true));
 
 
     // ==========================================================================
@@ -4960,7 +5679,7 @@ float furHash(vec3 p) {
     //      body slots with the accessories and the most recent choice wins.
     // ==========================================================================
     const COS_GROUPS = [
-      { level: 9, key: 'zodiac', title: '십이지 수호단', icon: '🐯' },
+      { level: 4, key: 'crew', title: '세븐럭 크루', icon: '🎰' },
       { level: 10, key: 'season', title: '전통·시즌', icon: '🎎' },
       { level: 12, key: 'travel', title: '한국여행', icon: '🧳' }
     ];
@@ -5042,44 +5761,64 @@ float furHash(vec3 p) {
     // flag. A 2x-wide canvas holds the front artwork (left half) and the back
     // artwork (right half); the fragment shader picks the half per pixel, so
     // patterns stay crisp and never smear across the side seam.
-    const PATTERN_KEY = 'cosPatternV1';
-    function patternMaterial(tex, rough = 0.85, metal = 0) {
+    const PATTERN_KEY = 'cosPatternV2';
+    // withTop: a 4th canvas section holds a top-down (x, z) projection for upward-facing surfaces
+    // (hood crowns), so all-over patterns stay even on top instead of stretching front-to-back.
+    function patternMaterial(tex, rough = 0.85, metal = 0, withTop = false) {
       const m = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: rough, metalness: metal, envMapIntensity: 0.25 });
+      const N = withTop ? '4.0' : '3.0';
       m.onBeforeCompile = (sh) => {
         sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', '#include <common>\nattribute float aFront;\nvarying float vFront;')
-          .replace('#include <uv_vertex>', '#include <uv_vertex>\nvFront = aFront;');
+          .replace('#include <common>', '#include <common>\nattribute float aFront;\nattribute float aSide;\nattribute float aSideU;\nvarying float vFront;\nvarying float vSide;\nvarying float vSideU;' +
+            (withTop ? '\nattribute float aTop;\nattribute float aTopV;\nvarying float vTop;\nvarying float vTopV;' : ''))
+          .replace('#include <uv_vertex>', '#include <uv_vertex>\nvFront = aFront; vSide = aSide; vSideU = aSideU;' + (withTop ? ' vTop = aTop; vTopV = aTopV;' : ''));
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying float vFront;')
+          .replace('#include <common>', '#include <common>\nvarying float vFront;\nvarying float vSide;\nvarying float vSideU;' + (withTop ? '\nvarying float vTop;\nvarying float vTopV;' : ''))
           .replace('#include <map_fragment>', [
             '#ifdef USE_MAP',
-            '  vec2 pUv = vec2(clamp(vUv.x, 0.002, 0.998) * 0.5 + (vFront > 0.5 ? 0.0 : 0.5), vUv.y);',
-            '  vec4 texelColor = texture2D(map, pUv);',
+            // canvas = [front | back | side (| top)]; flanks use their own (z, y) projection so nothing smears
+            `  vec2 pUv = vec2(clamp(vUv.x, 0.002, 0.998) / ${N} + (vFront > 0.5 ? 0.0 : 1.0 / ${N}), vUv.y);`,
+            `  vec2 sUv = vec2(clamp(vSideU, 0.002, 0.998) / ${N} + 2.0 / ${N}, vUv.y);`,
+            '  vec4 texelColor = mix(texture2D(map, pUv), texture2D(map, sUv), clamp(vSide, 0.0, 1.0));',
+            withTop ? `  texelColor = mix(texelColor, texture2D(map, vec2(clamp(vUv.x, 0.002, 0.998) / ${N} + 3.0 / ${N}, clamp(vTopV, 0.002, 0.998))), clamp(vTop, 0.0, 1.0));` : '',
             '  texelColor = mapTexelToLinear(texelColor);',
             '  diffuseColor *= texelColor;',
             '#endif'
           ].join('\n'));
       };
-      m.customProgramCacheKey = () => PATTERN_KEY;
+      m.customProgramCacheKey = () => PATTERN_KEY + (withTop ? 'T' : '');
       return m;
     }
     // paint(ctx, side, T): draw in world units (x right, y up) for side 'front' | 'back'
-    function paintedSDF(sdf, bounds, dims, paint, { zc = 0.0, frontFn = null, px = 900, rough = 0.85, shade = null } = {}) {
+    function paintedSDF(sdf, bounds, dims, paint, { zc = 0.0, frontFn = null, px = 900, rough = 0.85, shade = null, top = false } = {}) {
       const geo = buildSDFMesh(sdf, bounds, dims, '#bcbcbc', '#ffffff',
         shade || ((x, y, z, nx, ny, nz) => 0.46 + ny * 0.26 + nz * 0.2));
-      const [x0, y0] = bounds.min, [x1, y1] = bounds.max;
-      const pos = geo.attributes.position, n = pos.count;
-      const uv = new Float32Array(n * 2), fr = new Float32Array(n);
+      const [x0, y0, z0] = bounds.min, [x1, y1, z1] = bounds.max;
+      const pos = geo.attributes.position, nrm = geo.attributes.normal, n = pos.count;
+      const uv = new Float32Array(n * 2), fr = new Float32Array(n), sd = new Float32Array(n), su = new Float32Array(n);
+      const tp = top ? new Float32Array(n) : null, tv = top ? new Float32Array(n) : null;
       for (let i = 0; i < n; i++) {
         const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
         uv[i * 2] = (x - x0) / (x1 - x0);
         uv[i * 2 + 1] = (y - y0) / (y1 - y0);
         fr[i] = (frontFn ? frontFn(x, y, z) : z > zc) ? 1 : 0;
+        // flank weight: surfaces facing sideways switch to the side projection
+        const k = Math.min(1, Math.max(0, (Math.abs(nrm ? nrm.getX(i) : 0) - 0.62) / 0.26));
+        sd[i] = k * k * (3 - 2 * k);
+        su[i] = (z - z0) / (z1 - z0);
+        if (top) { // crown: upward-facing surfaces take the top-down projection
+          const kt = Math.min(1, Math.max(0, ((nrm ? nrm.getY(i) : 0) - 0.55) / 0.3));
+          tp[i] = kt * kt * (3 - 2 * kt);
+          tv[i] = (z - z0) / (z1 - z0);
+        }
       }
+      if (top) { geo.setAttribute('aTop', new THREE.BufferAttribute(tp, 1)); geo.setAttribute('aTopV', new THREE.BufferAttribute(tv, 1)); }
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       geo.setAttribute('aFront', new THREE.BufferAttribute(fr, 1));
+      geo.setAttribute('aSide', new THREE.BufferAttribute(sd, 1));
+      geo.setAttribute('aSideU', new THREE.BufferAttribute(su, 1));
       const W = Math.round(px * (x1 - x0) / Math.max(x1 - x0, y1 - y0)), H = Math.round(px * (y1 - y0) / Math.max(x1 - x0, y1 - y0));
-      const c = document.createElement('canvas'); c.width = W * 2; c.height = H;
+      const c = document.createElement('canvas'); c.width = W * (top ? 4 : 3); c.height = H;
       const ctx = c.getContext('2d');
       const sx = W / (x1 - x0), sy = H / (y1 - y0);
       const T = {
@@ -5100,11 +5839,32 @@ float furHash(vec3 p) {
         paint(ctx, side, T);
         ctx.restore();
       });
+      // 'side': horizontal axis = z. Paint callbacks draw only their all-over pattern here
+      // (front/back-only details stay behind `side === 'front'` / `'back'` checks).
+      {
+        const szx = W / (z1 - z0);
+        const TS = Object.assign({}, T, { x0: z0, x1: z1, sx: szx });
+        ctx.save();
+        ctx.beginPath(); ctx.rect(2 * W, 0, W, H); ctx.clip();
+        ctx.setTransform(szx, 0, 0, -sy, -z0 * szx + 2 * W, H + y0 * sy);
+        paint(ctx, 'side', TS);
+        ctx.restore();
+      }
+      // 'top': x across, canvas vertical = z (front of the crown at the top of the section)
+      if (top) {
+        const szy = H / (z1 - z0);
+        const TT = Object.assign({}, T, { y0: z0, y1: z1, sy: szy, top: true });
+        ctx.save();
+        ctx.beginPath(); ctx.rect(3 * W, 0, W, H); ctx.clip();
+        ctx.setTransform(sx, 0, 0, -szy, -x0 * sx + 3 * W, H + z0 * szy);
+        paint(ctx, 'top', TT);
+        ctx.restore();
+      }
       const tex = new THREE.CanvasTexture(c);
       tex.encoding = THREE.sRGBEncoding;
       tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
       tex.anisotropy = 4;
-      const mesh = new THREE.Mesh(geo, patternMaterial(tex, rough));
+      const mesh = new THREE.Mesh(geo, patternMaterial(tex, rough, 0, top));
       mesh.castShadow = true;
       mesh.userData.sdf = sdf;
       return mesh;
@@ -5132,6 +5892,7 @@ float furHash(vec3 p) {
       },
       // Korean jeogori collar: git band crossing left-over-right with a white dongjeong strip
       jeogoriCollar(ctx, side, git, dong = '#ffffff') {
+        if (side === 'side') return;
         if (side === 'back') { PT.line(ctx, [[-0.15, 0.905], [0, 0.915], [0.15, 0.905]], 0.05, git); PT.line(ctx, [[-0.14, 0.93], [0.14, 0.93]], 0.02, dong); return; }
         PT.line(ctx, [[0.15, 0.93], [0.10, 0.80], [0.03, 0.67]], 0.058, git, 'butt');
         PT.line(ctx, [[-0.15, 0.93], [-0.08, 0.79], [0.06, 0.60]], 0.064, git, 'butt');
@@ -5180,7 +5941,9 @@ float furHash(vec3 p) {
       const sdf = (x, y, z) => {
         const r = r0 + (top - y) * k;
         const wave = 0.010 * Math.sin(Math.atan2(x, z) * 9);
-        const d = (Math.hypot(x, (z - 0.04) / 0.92) - r - wave) * 0.9;
+        const cone = (Math.hypot(x, (z - 0.04) / 0.92) - r - wave) * 0.9;
+        // never narrower than the body: the hips are wider than the cone at the flanks
+        const d = smin(cone, torsoSdf(x, y, z) - 0.03, 0.06);
         return Math.max(d, yb - y, y - top);
       };
       return paintedSDF(sdf, { min: [-0.62, yb - 0.04, -0.58], max: [0.62, top + 0.04, 0.64] }, [56, 40, 54],
@@ -5226,29 +5989,67 @@ float furHash(vec3 p) {
       });
       return g;
     }
-    function partSocks(hex, y0 = 0.04, y1 = 0.17) {
-      const g = new THREE.Group();
-      [-1, 1].forEach((s) => {
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.17, y1 - y0, 24, 1, true), accMat(hex, 0.85, 0, { side: THREE.DoubleSide }));
-        m.position.set(s * 0.18, (y0 + y1) / 2, 0.04);
-        g.add(m);
-      });
-      return g;
+    // socks: an offset of the real leg surface (like the trousers), so the inner legs and the
+    // crotch between them are covered too; tucks just under a hem that starts at y1.
+    function partSocks(hex, y0 = 0.04, y1 = 0.17, { band = null } = {}) {
+      const top = y1 + 0.015;
+      const sdf = (x, y, z) => Math.max(torsoSdf(x, y, z) - 0.016, y0 - y, y - top);
+      return paintedSDF(sdf, { min: [-0.56, y0 - 0.04, -0.36], max: [0.56, top + 0.04, 0.44] }, [54, 20, 40], (ctx, side, T) => {
+        PT.fill(ctx, T, hex);
+        if (band) PT.hem(ctx, y1 - 0.035, 0.03, band);
+      }, { zc: 0.04 });
     }
-    function partBow(hex, pos = [0.07, 0.62, 0.285], len = 0.2) {
+    // flat ribbon strip through pts, lying on a surface whose outward normal is nrm(p)
+    function ribbonStrip(pts, w, mat, nrm = () => V3(0, 0, 1)) {
+      const pos = [], idx = [];
+      pts.forEach((p, i) => {
+        const t = pts[Math.min(i + 1, pts.length - 1)].clone().sub(pts[Math.max(i - 1, 0)]).normalize();
+        const side = new THREE.Vector3().crossVectors(t, nrm(p)).normalize().multiplyScalar(w / 2);
+        pos.push(p.x - side.x, p.y - side.y, p.z - side.z, p.x + side.x, p.y + side.y, p.z + side.z);
+        if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx); geo.computeVertexNormals();
+      return new THREE.Mesh(geo, mat);
+    }
+    // goreum bow. With the garment's sdf the knot sits on the cloth and the two tails drape down
+    // over its surface (on a flared robe straight tails would sink into the cloth).
+    function partBow(hex, pos = [0.07, 0.62, 0.285], len = 0.2, sdf = null) {
       const g = new THREE.Group();
-      const mat = accMat(hex, 0.6);
+      const mat = accMat(hex, 0.6, 0, sdf ? { side: THREE.DoubleSide } : undefined);
+      const knot = new THREE.Group();
       [-1, 1].forEach((s) => {
         const loop = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.016, 8, 20), mat);
         loop.position.set(s * 0.045, 0, 0); loop.scale.set(1.3, 0.8, 0.6);
-        g.add(loop);
+        knot.add(loop);
       });
-      g.add(ball(0.024, hex, [0, 0, 0.005]));
-      const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.035, len, 0.012), mat);
-      t1.position.set(-0.02, -len / 2, 0.01); t1.rotation.z = 0.12; g.add(t1);
-      const t2 = new THREE.Mesh(new THREE.BoxGeometry(0.035, len * 0.8, 0.012), mat);
-      t2.position.set(0.03, -len * 0.4, 0.008); t2.rotation.z = -0.1; g.add(t2);
-      g.position.set(...pos); g.rotation.x = -0.25;
+      knot.add(ball(0.024, hex, [0, 0, 0.005]));
+      g.add(knot);
+      if (!sdf) {
+        const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.035, len, 0.012), mat);
+        t1.position.set(-0.02, -len / 2, 0.01); t1.rotation.z = 0.12; g.add(t1);
+        const t2 = new THREE.Mesh(new THREE.BoxGeometry(0.035, len * 0.8, 0.012), mat);
+        t2.position.set(0.03, -len * 0.4, 0.008); t2.rotation.z = -0.1; g.add(t2);
+        g.position.set(...pos); g.rotation.x = -0.25;
+        return g;
+      }
+      const [x0, y0] = pos;
+      const zAt = (x, y) => { const z = frontZ(sdf, x, y); return z === null ? pos[2] : z; };
+      const nrm = (p) => {
+        const e = 0.004;
+        return V3(sdf(p.x + e, p.y, p.z) - sdf(p.x - e, p.y, p.z), sdf(p.x, p.y + e, p.z) - sdf(p.x, p.y - e, p.z), sdf(p.x, p.y, p.z + e) - sdf(p.x, p.y, p.z - e)).normalize();
+      };
+      knot.position.set(x0, y0, zAt(x0, y0) + 0.022);
+      knot.rotation.x = -0.15;
+      [[-0.02, -0.045, len], [0.03, 0.03, len * 0.8]].forEach(([dx, slope, L]) => {
+        const pts = [];
+        for (let i = 0; i <= 14; i++) {
+          const k = i / 14, x = x0 + dx + slope * k, y = y0 - 0.02 - L * k;
+          pts.push(V3(x, y, zAt(x, y) + 0.009 + 0.006 * (1 - k)));
+        }
+        g.add(ribbonStrip(pts, 0.038, mat, nrm));
+      });
       return g;
     }
     function partCollar(hex, z = 0.27) {
@@ -5276,17 +6077,106 @@ float furHash(vec3 p) {
       const pts = [[-0.03, end[1] + 0.02, end[2]], [-0.12, 0.70, 0.25], [-0.19, 0.84, 0.12], [-0.17, 0.91, -0.06], [0, 0.93, -0.16], [0.17, 0.91, -0.06], [0.19, 0.84, 0.12], [0.12, 0.70, 0.25], [0.03, end[1] + 0.02, end[2]]];
       return curveTube(pts, 0.016, accMat(hex, 0.7), 80);
     }
-    function partBackpack(strapHex, bagHex) {
+    // race bib: a sticker that follows the shirt's surface — white card, thick black border,
+    // big number, one corner lifting a little like a real stuck-on bib
+    function raceBib(sdf, num, { x0 = -0.2, x1 = 0.2, y0 = 0.45, y1 = 0.72 } = {}) {
+      const cw = 640, ch = Math.round(cw * (y1 - y0) / (x1 - x0));
+      const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+      const x = cv.getContext('2d');
+      const rr = (px, py, w, h, r) => { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + w, py, px + w, py + h, r); x.arcTo(px + w, py + h, px, py + h, r); x.arcTo(px, py + h, px, py, r); x.arcTo(px, py, px + w, py, r); x.closePath(); };
+      x.fillStyle = '#111111'; rr(0, 0, cw, ch, 34); x.fill();
+      x.fillStyle = '#ffffff'; rr(30, 30, cw - 60, ch - 60, 14); x.fill();
+      x.fillStyle = '#111111'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = '900 ' + Math.round(ch * 0.5) + 'px "Inter", "Jua", sans-serif';
+      x.fillText(num, cw / 2, ch * 0.56);
+      x.font = '800 ' + Math.round(ch * 0.11) + 'px "Inter", "Jua", sans-serif';
+      x.fillText('HAN RIVER RUN · 10K', cw / 2, ch * 0.2);
+      [[62, 62], [cw - 62, 62], [62, ch - 62], [cw - 62, ch - 62]].forEach(([px, py]) => { // safety-pin dots
+        x.fillStyle = '#c9ccd2'; x.beginPath(); x.arc(px, py, 9, 0, Math.PI * 2); x.fill();
+      });
+      const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+      const NX = 28, NY = 20, pos = [], uv = [], idx = [];
+      for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+        const u = i / NX, v = j / NY, px = x0 + (x1 - x0) * u, py = y0 + (y1 - y0) * v;
+        const z = frontZ(sdf, px, py);
+        const lift = Math.max(0, (u - 0.8) / 0.2) * Math.max(0, (v - 0.8) / 0.2) * 0.02; // top-right corner peels up
+        pos.push(px, py, (z === null ? 0.3 : z) + 0.005 + lift); uv.push(u, v);
+      }
+      for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+        const k = j * (NX + 1) + i;
+        idx.push(k, k + 1, k + NX + 1, k + 1, k + NX + 2, k + NX + 1);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx); geo.computeVertexNormals();
+      return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, side: THREE.DoubleSide }));
+    }
+    // Tools for straps that lie on a body surface (sdf): points are found by marching onto the
+    // surface from outside, then the smoothed tube is pushed back out wherever it dipped in.
+    function surfaceStraps(sdf, R = 0.022, ZC = 0.02) {
+      const OFF = R + 0.006;
+      const around = (th, y, off = OFF) => { // horizontal ray, th: 0 = front, +π/2 = +x
+        const f = (r) => sdf(Math.sin(th) * r, y, ZC + Math.cos(th) * r) - off;
+        let lo = 0, hi = 1.1;
+        for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (f(m) < 0) lo = m; else hi = m; }
+        const r = (lo + hi) / 2;
+        return V3(Math.sin(th) * r, y, ZC + Math.cos(th) * r);
+      };
+      const over = (x, z, off = OFF) => { // straight down onto the top of the shoulders
+        const f = (y) => sdf(x, y, z) - off;
+        let lo = 0.45, hi = 1.3;
+        for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (f(m) < 0) lo = m; else hi = m; }
+        return V3(x, (lo + hi) / 2, z);
+      };
+      const normal = (p) => {
+        const e = 0.004;
+        return V3(sdf(p.x + e, p.y, p.z) - sdf(p.x - e, p.y, p.z), sdf(p.x, p.y + e, p.z) - sdf(p.x, p.y - e, p.z), sdf(p.x, p.y, p.z + e) - sdf(p.x, p.y, p.z - e)).normalize();
+      };
+      const tube = (key, mat, r = R) => {
+        const curve = new THREE.CatmullRomCurve3(key, false, 'centripetal');
+        const pts = curve.getSpacedPoints(90).map((p) => {
+          for (let k = 0; k < 4; k++) { const d = sdf(p.x, p.y, p.z); if (d >= OFF - 0.002) break; p.addScaledVector(normal(p), OFF - d); }
+          return p;
+        });
+        return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 120, r, 8, false), mat);
+      };
+      return { around, over, normal, tube, OFF };
+    }
+    // Backpack whose straps hug the body (or the shirt, when wearSdf is given): every strap point
+    // is projected onto the outer surface, so nothing passes through the torso or the flanks.
+    function partBackpack(strapHex, bagHex, wearSdf = null) {
       const g = new THREE.Group();
       const sm = accMat(strapHex, 0.7);
+      const sdf = wearSdf ? (x, y, z) => Math.min(torsoSdf(x, y, z), wearSdf(x, y, z)) : torsoSdf;
+      const ZC = 0.02;
+      const { around, over, tube } = surfaceStraps(sdf, 0.022, ZC);
       [-1, 1].forEach((s) => {
-        g.add(curveTube([[s * 0.17, 0.86, 0.02], [s * 0.22, 0.80, 0.22], [s * 0.25, 0.60, 0.30], [s * 0.26, 0.42, 0.30], [s * 0.30, 0.38, 0.10], [s * 0.26, 0.42, -0.25]], 0.022, sm, 40));
+        const key = [
+          around(Math.PI - s * 0.42, 0.79), over(s * 0.19, -0.12), over(s * 0.2, 0.02), over(s * 0.21, 0.15),
+          around(s * 0.5, 0.74), around(s * 0.52, 0.61), around(s * 0.62, 0.5),
+          around(s * 1.05, 0.43), around(s * 1.6, 0.42), around(s * 2.2, 0.44), around(Math.PI - s * 0.5, 0.45)
+        ];
+        g.add(tube(key, sm));
+        // stitched end tab where the strap meets the bag
+        const tab = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.03), accMat(hexShade(strapHex, 0.8), 0.7));
+        tab.position.copy(key[0]).add(V3(0, 0, -0.01)); g.add(tab);
       });
+      // bag sits flat against the back: its front face meets the deepest point of the back it covers
+      const backZ = (x, y) => { // z of the back surface straight behind (x, y)
+        const f = (z) => sdf(x, y, z) - 0.004;
+        let lo = -1.0, hi = ZC;
+        if (f(hi) > 0) return ZC;
+        for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (f(m) < 0) hi = m; else lo = m; }
+        return (lo + hi) / 2;
+      };
+      let face = 0;
+      for (let x = -0.18; x <= 0.181; x += 0.06) for (let y = 0.38; y <= 0.741; y += 0.06) face = Math.min(face, backZ(x, y));
       const bag = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.2), accMat(bagHex, 0.7));
-      bag.position.set(0, 0.56, -0.33);
+      bag.position.set(0, 0.56, face + 0.02 - 0.1);
       g.add(bag);
       const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.06), accMat(hexShade(bagHex, 0.8), 0.7));
-      pocket.position.set(0, 0.45, -0.45);
+      pocket.position.set(0, 0.45, bag.position.z - 0.12);
       g.add(pocket);
       return g;
     }
@@ -5342,14 +6232,67 @@ float furHash(vec3 p) {
       g.children[2].material = accMat(bandHex, 0.6);
       return g;
     }
-    function headVisor(hex) {
+    // running cap sized for the chip head: the crown straddles the top of the chip ring (head-space
+    // ring radius ≈ 0.85, ±0.3 deep). Six panels with seams, perforated side vents, curved bill,
+    // top button, sweatband edge, logo.
+    const RUNCAP = { R: 0.58, Y0: 0.62, SY: 0.76, SZ: 0.54 };
+    function headRunCap(hex = '#ffffff', trim = '#2ecc71') {
       const g = new THREE.Group();
-      const m = accMat(hex, 0.6, 0, { side: THREE.DoubleSide });
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.09, 48, 1, true, -1.9, 3.8), m);
-      g.add(band);
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.60, 0.60, 0.016, 48, 1, false, -1.0, 2.0), m);
-      brim.scale.set(0.75, 1, 1.0); brim.position.set(0, -0.04, 0.2); brim.rotation.x = 0.2; g.add(brim);
-      g.position.set(0, 0.42, 0.0); g.rotation.x = -0.25;
+      const { R, SY, SZ } = RUNCAP;
+      const crown = new THREE.Mesh(new THREE.SphereGeometry(R, 56, 22, 0, Math.PI * 2, 0, Math.PI / 2), accMat(hex, 0.8));
+      crown.scale.set(1, SY, SZ); g.add(crown);
+      const vc = document.createElement('canvas'); vc.width = 128; vc.height = 128;
+      const vx = vc.getContext('2d'); vx.fillStyle = hexShade(hex, 0.94); vx.fillRect(0, 0, 128, 128);
+      vx.fillStyle = '#a2abb5';
+      for (let y = 8; y < 128; y += 14) for (let x = (y / 14) % 2 ? 8 : 15; x < 128; x += 14) { vx.beginPath(); vx.arc(x, y, 3.4, 0, Math.PI * 2); vx.fill(); }
+      const vtex = new THREE.CanvasTexture(vc); vtex.encoding = THREE.sRGBEncoding; vtex.wrapS = vtex.wrapT = THREE.RepeatWrapping; vtex.repeat.set(4, 2);
+      [-1, 1].forEach((s) => { // side vent panels (phi measured from +x toward -z in SphereGeometry)
+        const v = new THREE.Mesh(new THREE.SphereGeometry(R * 1.005, 24, 10, s > 0 ? -0.75 : Math.PI - 0.75, 1.5, Math.PI * 0.2, Math.PI * 0.22),
+          new THREE.MeshStandardMaterial({ map: vtex, roughness: 0.85 }));
+        v.scale.copy(crown.scale); g.add(v);
+      });
+      const seamM = accMat(hexShade(hex, 0.8), 0.7);
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3 + Math.PI / 6, pts = [];
+        for (let k = 0; k <= 14; k++) { const t = (k / 14) * Math.PI / 2; pts.push(V3(Math.sin(a) * Math.cos(t) * R * 1.008, Math.sin(t) * R * SY * 1.008, Math.cos(a) * Math.cos(t) * R * SZ * 1.008)); }
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.006, 5, false), seamM));
+      }
+      g.add(ellipseTube(0.01, R * 1.01, R * SZ * 1.03, 0, 0.018, accMat(trim, 0.6)));
+      g.add(ball(0.045, trim, [0, R * SY + 0.004, 0], [1, 0.55, 1], 0.5));
+      const billGeo = (r, th) => {
+        const geo = new THREE.CylinderGeometry(r, r, th, 48, 1, false, -Math.PI / 2, Math.PI);
+        const p = geo.attributes.position;
+        for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - 0.45 * p.getX(i) * p.getX(i));
+        geo.computeVertexNormals();
+        return geo;
+      };
+      const zb = R * SZ - 0.08;
+      const bill = new THREE.Mesh(billGeo(0.46, 0.026), accMat(trim, 0.6));
+      bill.scale.set(1, 1, 0.92); bill.position.set(0, 0.016, zb); bill.rotation.x = 0.1; g.add(bill);
+      const under = new THREE.Mesh(billGeo(0.455, 0.008), accMat(hexShade(trim, 0.55), 0.7));
+      under.scale.copy(bill.scale); under.position.set(0, 0.0, zb); under.rotation.x = 0.1; g.add(under);
+      const logo = decal(textTexture('RUN', { fg: trim, size: 74, w: 256, h: 96, weight: '900' }), 0.3, 0.11, V3(0, 0.27, R * SZ * 0.82 + 0.014));
+      logo.rotation.x = -0.78; g.add(logo);
+      g.position.set(0, RUNCAP.Y0, -0.01);
+      return g;
+    }
+    // wrap-around sport sunglasses pushed up onto the front of the running cap
+    function capSunglasses() {
+      const g = new THREE.Group();
+      const c = document.createElement('canvas'); c.width = 256; c.height = 32;
+      const ctx = c.getContext('2d');
+      const gr = ctx.createLinearGradient(0, 0, 256, 0);
+      ['#1fb5a3', '#2a7de1', '#7c4dff', '#f2b632', '#2ecc71'].forEach((col, i) => gr.addColorStop(i / 4, col));
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, 256, 32);
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
+      const { R, SY, SZ, Y0 } = RUNCAP;
+      const yl = 0.085, k = Math.sqrt(1 - Math.pow(yl / (R * SY), 2)) + 0.03; // crown radius factor at the lens height
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.1, 40, 1, true, -0.85, 1.7),
+        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.1, metalness: 0.6, side: THREE.DoubleSide }));
+      lens.scale.set(R * k, 1, R * SZ * k); g.add(lens);
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.018, 40, 1, true, -0.9, 1.8), accMat('#f5f5f5', 0.5, 0, { side: THREE.DoubleSide }));
+      bar.scale.copy(lens.scale).multiplyScalar(1.01); bar.scale.y = 1; bar.position.y = 0.055; g.add(bar);
+      g.position.set(0, Y0 + yl, -0.01); g.rotation.x = -0.12;
       return g;
     }
     // closed flat ribbon around the head (squircle path in xz), textured along its length
@@ -5361,6 +6304,9 @@ float furHash(vec3 p) {
         const c = Math.cos(th), s = Math.sin(th);
         P.push([a * Math.sign(c) * Math.pow(Math.abs(c), 2 / n), cz + b * Math.sign(s) * Math.pow(Math.abs(s), 2 / n)]);
       }
+      // texture u by arc length (not by angle): the squircle's flat front would otherwise stretch the print
+      const cum = [0];
+      for (let i = 1; i <= N; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
       const pos = [], uv = [], idx = [];
       const strip = (fn) => {
         const base = pos.length / 3;
@@ -5371,7 +6317,7 @@ float furHash(vec3 p) {
           const nx = tz, nz = -tx;
           const [A, B] = fn(p, nx, nz);
           pos.push(...A, ...B);
-          const u = 1 - i / N;
+          const u = 1 - cum[i] / cum[N];
           uv.push(u, 1, u, 0);
         }
         for (let i = 0; i < N; i++) {
@@ -5396,18 +6342,24 @@ float furHash(vec3 p) {
     // 부산 headband: wraps the whole head and the chip ring, front and back
     function headBand(hex, text) {
       const g = new THREE.Group();
-      const c = document.createElement('canvas'); c.width = 2048; c.height = 96;
+      // the loop is ~4.1 long and 0.17 high: a 3840x160 canvas keeps letters in true proportion
+      const W = 3840, H = 160;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = hex; ctx.fillRect(0, 0, 2048, 96);
-      ctx.fillStyle = 'rgba(0,0,0,0.06)'; ctx.fillRect(0, 0, 2048, 8); ctx.fillRect(0, 88, 2048, 8);
+      ctx.fillStyle = hex; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(0,0,0,0.07)'; ctx.fillRect(0, 0, W, 9); ctx.fillRect(0, H - 9, W, 9);
       if (text) {
-        ctx.font = 'bold 72px "Jua", "Inter", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#244a96'; ctx.fillText(text, 0.75 * 2048, 52);
-        ctx.fillStyle = '#d8343a'; ctx.beginPath(); ctx.arc(0.75 * 2048 - 120, 50, 16, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(0.75 * 2048 + 120, 50, 16, 0, Math.PI * 2); ctx.fill();
+        const cx = 0.75 * W; // front of the head
+        ctx.font = '900 132px "Jua", "Inter", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round'; ctx.lineWidth = 10; ctx.strokeStyle = '#ffffff';
+        ctx.strokeText(text, cx, H / 2 + 6);
+        ctx.fillStyle = '#1d3f8f'; ctx.fillText(text, cx, H / 2 + 6);
+        const tw = ctx.measureText(text).width;
+        ctx.fillStyle = '#d8343a';
+        [-1, 1].forEach((s) => { ctx.beginPath(); ctx.arc(cx + s * (tw / 2 + 48), H / 2, 19, 0, Math.PI * 2); ctx.fill(); });
       }
       const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
-      g.add(ribbonLoop({ y: 0.46, h: 0.11, t: 0.026, a: 0.79, b: 0.325, cz: 0.0, tex }));
+      g.add(ribbonLoop({ y: 0.46, h: 0.17, t: 0.026, a: 0.79, b: 0.325, cz: 0.0, tex }));
       // knot + two loose ends on the right side
       const km = accMat(hex, 0.8);
       const knot = ball(0.055, hex, [0.80, 0.47, 0.06], [0.8, 1, 1.1]); g.add(knot);
@@ -5529,6 +6481,26 @@ float furHash(vec3 p) {
       m.userData.base = Float32Array.from(geo.attributes.position.array);
       m.userData.w = w;
       return m;
+    }
+    // a flag held by its two top corners: the top edge sags a little between the hands, the cloth
+    // bows forward and the lower edge ripples; the gripped corners stay put
+    function heldFlag(w, h, tex) {
+      const geo = new THREE.PlaneGeometry(w, h, 18, 12);
+      geo.translate(0, -h / 2, 0); // origin = middle of the top edge
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.8 }));
+      m.userData.base = Float32Array.from(geo.attributes.position.array);
+      m.userData.w = w; m.userData.h = h;
+      heldFlagUpdate(m, 0);
+      return m;
+    }
+    function heldFlagUpdate(m, t) {
+      const p = m.geometry.attributes.position, b = m.userData.base, w = m.userData.w, h = m.userData.h;
+      for (let i = 0; i < p.count; i++) {
+        const x = b[i * 3], y = b[i * 3 + 1], u = x / (w / 2), v = -y / h, free = 1 - u * u;
+        p.setXYZ(i, x * (1 - 0.04 * v), y - 0.03 * free, 0.045 * free * (0.6 + 0.4 * v) + Math.sin(u * 5 + t * 4) * 0.012 * v);
+      }
+      p.needsUpdate = true;
+      m.geometry.computeVertexNormals();
     }
     function waveUpdate(m, t, amp = 0.035) {
       const p = m.geometry.attributes.position, b = m.userData.base;
@@ -5755,7 +6727,7 @@ float furHash(vec3 p) {
     function scalePattern(ctx, T, hex, step = 0.075, lw = 0.011, yMin = -0.1) {
       ctx.strokeStyle = hex; ctx.lineWidth = lw; ctx.lineCap = 'round';
       let row = 0;
-      for (let y = T.y1; y > yMin; y -= step * 0.62, row++) {
+      for (let y = T.y1; y > (T.top ? T.y0 - step : yMin); y -= step * 0.62, row++) {
         for (let x = T.x0 - step + (row % 2) * step * 0.5; x < T.x1 + step; x += step) {
           ctx.beginPath(); ctx.arc(x, y, step * 0.5, Math.PI * 1.08, Math.PI * 1.92, false); ctx.stroke();
         }
@@ -5813,7 +6785,7 @@ float furHash(vec3 p) {
             PT.poly(ctx, [[-0.03, 0.905], [0.03, 0.905], [0.009, 0.79], [-0.009, 0.79]], blk);
             [-1, 1].forEach((s) => PT.poly(ctx, [[s * 0.07, 0.855], [s * 0.075, 0.885], [s * 0.19, 0.875]], blk));
             PT.ellipse(ctx, -0.065, 0.575, 0.085, 0.06, '#fff1d6'); PT.ellipse(ctx, 0.065, 0.575, 0.085, 0.06, '#fff1d6');
-          } else {
+          } else { // back and flanks: tiger stripes all round
             for (let a = 0.05; a < Math.PI; a += 0.3) wedge(ctx, a, 1.0, 0.45 + (Math.round(a * 10) % 3) * 0.08, 0.07, blk);
           }
         },
@@ -5850,8 +6822,9 @@ float furHash(vec3 p) {
         tail(g) { [[0, 0, -0.07, 0.085], [0.05, 0.03, -0.09, 0.06], [-0.05, 0.03, -0.09, 0.06], [0, 0.07, -0.08, 0.06], [0, -0.04, -0.1, 0.055]].forEach(([x, y, z, r]) => g.add(ball(r, '#ffffff', [x, y, z], [1, 1, 1], 0.9))); }
       },
       dragon: {
-        name: '용', icon: '🐲', color: '#56a64a',
-        paint(ctx, side, T) { scalePattern(ctx, T, '#4a9240', 0.085, 0.01, 0.35); if (side === 'front') PT.ellipse(ctx, 0, 0.86, 0.16, 0.05, '#66b85a'); },
+        name: '용', icon: '🐲', color: '#56a64a', evenTop: true,
+        // scales run all the way down to the hood's lower edge (front and back)
+        paint(ctx, side, T) { scalePattern(ctx, T, '#4a9240', 0.085, 0.01, -0.14); if (side === 'front') PT.ellipse(ctx, 0, 0.86, 0.16, 0.05, '#66b85a'); },
         features(K) {
           const gold = '#f2b53a';
           [-1, 1].forEach((s) => {
@@ -5885,7 +6858,7 @@ float furHash(vec3 p) {
         }
       },
       snake: {
-        name: '뱀', icon: '🐍', color: '#7ab94b',
+        name: '뱀', icon: '🐍', color: '#7ab94b', evenTop: true, // scales laid out from above on the crown
         paint(ctx, side, T) { scalePattern(ctx, T, '#5a9636', 0.07, 0.012, -0.1); if (side === 'front') PT.ellipse(ctx, 0, 0.64, 0.14, 0.07, '#8fca60'); },
         features(K) {
           K.eye(-0.14, 0.775, 0.04); K.eye(0.14, 0.775, 0.04);
@@ -5901,11 +6874,23 @@ float furHash(vec3 p) {
       },
       horse: {
         name: '말', icon: '🐴', color: '#b4672f',
-        paint() {},
+        // white blaze down the forehead
+        paint(ctx, side) { if (side === 'front') PT.ellipse(ctx, 0, 0.79, 0.04, 0.1, '#f6e3c8'); },
         features(K) {
           [-1, 1].forEach((s) => K.ear('#b4672f', '#f0b49e', [s * 0.48, 0.93, -0.03], [0.11, 0.19, 0.065], [0, 0, -s * 0.28], { pinch: 0.8 }));
-          K.blob('#e2a46c', 0, 0.625, [0.17, 0.092, 0.06], 0.01, 0.55);
-          K.blob('#6b3a1e', -0.065, 0.632, [0.022, 0.03, 0.012], 0.062); K.blob('#6b3a1e', 0.065, 0.632, [0.022, 0.03, 0.012], 0.062);
+          // round shiny eyes
+          K.eye(-0.2, 0.79, 0.036); K.eye(0.2, 0.79, 0.036);
+          // muzzle that sticks out, with nostrils and a little smile on its front
+          const MY = 0.625, MR = [0.19, 0.115, 0.14], MD = 0.05;
+          K.blob('#e2a46c', 0, MY, MR, MD, 0.55);
+          const base = K.at(0, MY, MD);
+          const front = (x, y) => base.z + MR[2] * Math.sqrt(Math.max(0, 1 - (x / MR[0]) ** 2 - ((y - MY) / MR[1]) ** 2));
+          [-1, 1].forEach((s) => {
+            const n = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), accMat('#6b3a1e', 0.6));
+            n.scale.set(0.024, 0.032, 0.014); n.position.set(s * 0.068, MY + 0.025, front(s * 0.068, MY + 0.025) - 0.004); n.rotation.z = s * 0.35; K._g.add(n);
+          });
+          const smile = [[-0.06, MY - 0.045], [-0.03, MY - 0.062], [0, MY - 0.05], [0.03, MY - 0.062], [0.06, MY - 0.045]].map(([x, y]) => [x, y, front(x, y) + 0.002]);
+          K.tube(smile, () => 0.007, '#6b3a1e', 0.6);
           const mane = '#4a2815';
           [[-0.07, 0.3], [0, 0], [0.07, -0.3]].forEach(([dx, a]) =>
             K.tube([[dx * 0.6, 0.9, -0.12], [dx, 0.96, 0.04], [dx * 1.4, 0.92, 0.18], [dx * 1.8 + a * 0.04, 0.84, 0.27]], lin(0.05, 0.016), mane, 0.8));
@@ -6026,7 +7011,7 @@ float furHash(vec3 p) {
       g.add(paintedSDF(hoodSdf, HOOD_BOUNDS, [92, 50, 57], (ctx, side, T) => {
         PT.fill(ctx, T, spec.color);
         spec.paint(ctx, side, T);
-      }, { frontFn: (x, y, z) => z > -0.04, px: 1100, rough: 0.82 }));
+      }, { frontFn: (x, y, z) => z > -0.04, px: 1100, rough: 0.82, top: !!spec.evenTop }));
       const K = hoodKit(g); K._g = g;
       spec.features(K);
       g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
@@ -6034,13 +7019,121 @@ float furHash(vec3 p) {
     }
     function buildZodiacTail(spec) { const g = new THREE.Group(); spec.tail(g); return g; }
 
+    // 십이지 수호단: Lv.9 hats in the accessory panel (head slot), built on first wear.
+    // Saved progress that still points at an old 'z_<animal>' costume is moved to 'zh_<animal>'.
     Object.entries(ZODIAC_DEFS).forEach(([id, spec]) => {
-      COSTUMES.push({
-        id: 'z_' + id, name: spec.name, icon: spec.icon, group: 'zodiac', hideEars: true, hideBangs: true,
-        speech: `${spec.name} 수호대 출동! ${spec.icon}`,
-        build(c) { c.head(buildHood(spec), 'head'); c.tail(buildZodiacTail(spec)); }
+      registerAccessory({
+        id: 'zh_' + id, name: spec.name, icon: spec.icon, slot: 'head', section: 'zodiac', level: ZODIAC_HAT_LEVEL,
+        hideEars: true, hideBangs: true, lazy: true, build: () => buildHood(spec),
+        speech: `${spec.name} 수호대 출동! ${spec.icon}`
       });
     });
+
+    // ---------- 🎰 세븐럭 크루 (Lv.4): casino dealer uniform ----------
+    // white shirt + collar, red V-neck vest with gold buttons and the Seven Luck mark on the chest
+    // 딜러 (reference: Seven Luck blackjack / baccarat dealer art): burgundy single-breasted vest
+    // with a V opening over a white shirt, black bow tie, white long sleeves with cuffs,
+    // two gold buttons and a gold name plate on the left chest.
+    const DEALER_RED = '#8a1c2b', DEALER_EDGE = '#661220';
+    function dealerVest() {
+      const vw = (y) => Math.max(0, y - 0.53) * 0.6; // half-width of the V opening
+      const sdf = (x, y, z) => {
+        let d = Math.max(torsoSdf(x, y, z) - 0.058, 0.29 - y, y - 0.86);
+        if (z > 0.05 && y > 0.53) d = Math.max(d, vw(y) - Math.abs(x)); // open V at the front
+        return d;
+      };
+      return paintedSDF(sdf, { min: [-0.62, 0.25, -0.5], max: [0.62, 0.9, 0.56] }, [60, 48, 50], (ctx, side, T) => {
+        PT.fill(ctx, T, DEALER_RED);
+        PT.hem(ctx, 0.29, 0.025, DEALER_EDGE);
+        if (side !== 'front') { if (side === 'back') PT.hem(ctx, 0.5, 0.03, DEALER_EDGE); return; }
+        // V edges and the closing seam below them
+        [-1, 1].forEach((s) => PT.line(ctx, [[s * 0.01, 0.53], [s * vw(0.86), 0.86]], 0.011, DEALER_EDGE));
+        PT.line(ctx, [[0.0, 0.3], [0.0, 0.53]], 0.007, DEALER_EDGE, 'butt');
+        // welt pockets low on both sides
+        [-1, 1].forEach((s) => PT.line(ctx, [[s * 0.12, 0.38], [s * 0.25, 0.39]], 0.012, DEALER_EDGE, 'butt'));
+      }, { zc: 0.05 });
+    }
+    function dealerBowTie(z0, y0) {
+      const g = new THREE.Group(), m = accMat('#17171a', 0.38, 0.05);
+      // bow outline (right wing; the left is mirrored): narrow at the knot, wide rounded tip
+      // with a soft notch in the middle of the outer edge, extruded with a round bevel
+      const sh = new THREE.Shape();
+      sh.moveTo(0.012, -0.016);
+      sh.bezierCurveTo(0.05, -0.03, 0.085, -0.058, 0.105, -0.048);
+      sh.bezierCurveTo(0.122, -0.04, 0.118, -0.012, 0.108, 0);
+      sh.bezierCurveTo(0.118, 0.012, 0.122, 0.04, 0.105, 0.048);
+      sh.bezierCurveTo(0.085, 0.058, 0.05, 0.03, 0.012, 0.016);
+      sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.011, bevelSize: 0.008, bevelSegments: 4, curveSegments: 16 });
+      geo.translate(0, 0, -0.006);
+      [-1, 1].forEach((s) => {
+        const w = new THREE.Mesh(geo, m);
+        w.scale.set(s, 1, 1); w.rotation.y = -s * 0.12; // wings sweep back a little around the neck
+        g.add(w);
+        // fabric folds running from the knot into each wing
+        [-1, 1].forEach((k) => {
+          const f = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.045, 6), accMat('#050506', 0.5, 0.05));
+          f.rotation.z = Math.PI / 2 - s * k * 0.32; f.position.set(s * 0.04, k * 0.008, 0.016); g.add(f);
+        });
+      });
+      const knot = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.04, 0.026), m);
+      knot.position.z = 0.008; g.add(knot);
+      const knotR = new THREE.Mesh(new THREE.SphereGeometry(0.021, 16, 12), m);
+      knotR.scale.set(0.95, 1.05, 0.7); knotR.position.z = 0.016; g.add(knotR);
+      g.position.set(0, y0, z0 + 0.022);
+      g.rotation.x = -0.12;
+      return g;
+    }
+    function dealerNamePlate(vest) {
+      const x = 0.19, y = 0.63, z = frontZ(vest, x, y, 0.8, 0.02) || 0.3, e = 0.01;
+      const n = V3(vest(x + e, y, z) - vest(x - e, y, z), vest(x, y + e, z) - vest(x, y - e, z), vest(x, y, z + e) - vest(x, y, z - e)).normalize();
+      const tex = (() => {
+        const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+        const x2 = cv.getContext('2d'), gr = x2.createLinearGradient(0, 0, 0, 64);
+        gr.addColorStop(0, '#ffe58a'); gr.addColorStop(0.5, '#e6b340'); gr.addColorStop(1, '#b8841f');
+        x2.fillStyle = gr; x2.fillRect(0, 0, 256, 64);
+        x2.strokeStyle = '#8a5f12'; x2.lineWidth = 5; x2.strokeRect(3, 3, 250, 58);
+        x2.fillStyle = '#5a3a08'; x2.font = '800 30px "Inter", sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle';
+        x2.fillText('SEVEN LUCK', 128, 34);
+        const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+      })();
+      const gold = accMat('#e0ad3c', 0.3, 0.75), face = accMat('#ffffff', 0.32, 0.55, { map: tex });
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.036, 0.01), [gold, gold, gold, gold, face, gold]);
+      plate.position.set(x, y, z).addScaledVector(n, 0.008);
+      plate.quaternion.setFromUnitVectors(V3(0, 0, 1), n);
+      return plate;
+    }
+    COSTUMES.push(
+      { id: 'dealer', name: '딜러', icon: '🃏', group: 'crew', speech: '세븐럭 카지노에 오신 걸 환영해요! 🃏',
+        build(c) {
+          c.body(partTop('#ffffff', { yb: 0.29, paint: (ctx, side, T) => {
+            PT.fill(ctx, T, '#ffffff');
+            if (side === 'front') PT.line(ctx, [[0, 0.53], [0, 0.82]], 0.005, '#dedede', 'butt');
+          } }));
+          const shirt = c.lastSdf();
+          // white long sleeves down to the wrist, with a cuff
+          c.sleeves(partSleeves([[0.08, -0.255, '#ffffff'], [-0.255, -0.31, '#efefec']], 0.015));
+          // pointed shirt collar under the bow tie
+          const cm = accMat('#ffffff', 0.75, 0, { side: THREE.DoubleSide });
+          [-1, 1].forEach((s) => {
+            const pts = [];
+            for (let i = 0; i <= 10; i++) {
+              const k = i / 10, x = s * (0.025 + 0.12 * k), y = 0.795 - 0.1 * k;
+              pts.push(V3(x, y, (frontZ(shirt, x, y, 0.8, 0.02) || 0.24) + 0.01));
+            }
+            c.body(ribbonStrip(pts, 0.06, cm));
+          });
+          c.body(dealerVest());
+          const vest = c.lastSdf();
+          // two gold buttons below the V
+          [0.47, 0.37].forEach((y) => {
+            const z = frontZ(vest, 0.035, y, 0.8, 0.02) || 0.3;
+            c.body(ball(0.021, '#f2c84b', [0.035, y, z + 0.008], [1, 1, 0.45], 0.28, 0.75));
+          });
+          c.body(dealerNamePlate(vest));
+          c.body(dealerBowTie(frontZ(shirt, 0, 0.775, 0.8, 0.02) || 0.24, 0.775));
+        } }
+    );
 
     // ---------- costume catalogue (Lv.10 · Lv.12) ----------
     function dragonEmblem(ctx, x, y, r, gold = '#f2c84b', ink = '#9a6a12', mirror = false) {
@@ -6057,8 +7150,11 @@ float furHash(vec3 p) {
       PT.circle(ctx, x, y, r * 0.62, '#0047a0'); ctx.fillStyle = '#cd2e3a'; ctx.fillRect(x - r, y, r * 2, r);
       ctx.restore();
     }
+    // a jeogori worn over a chima (skirt top 0.66, r0 ≈ 0.28): its hem stays ~0.02 outside the skirt
+    const JEOGORI_OVER_CHIMA = { y0: 0.69, r0: 0.305, k: 0.36 };
     // jeogori-style top with painted collar + 3D goreum bow at the collar crossing
     function hanbokTop(c, { top, git, dong = '#ffffff', sleeve, cuff = null, bow = null, yb = 0.34, flare = null, sleeveFlare = 0.25, extra = null, hemHex = null, bands: customBands = null }) {
+      const under = c.lastSdf(); // skirt / trousers already worn: the goreum tails drape over them too
       const mesh = partTop(top, { yb, flare, paint: (ctx, side, T) => {
         PT.fill(ctx, T, top);
         if (hemHex) PT.hem(ctx, yb - 0.02, 0.045, hemHex);
@@ -6071,7 +7167,9 @@ float furHash(vec3 p) {
       c.sleeves(partSleeves(bands, sleeveFlare));
       if (bow) {
         const z = frontZ(mesh.userData.sdf, 0.06, 0.6);
-        c.body(partBow(bow, [0.06, 0.6, (z === null ? 0.29 : z) + 0.01]));
+        const top = mesh.userData.sdf;
+        const wear = under ? (x, y, zz) => Math.min(top(x, y, zz), under(x, y, zz)) : top;
+        c.body(partBow(bow, [0.06, 0.6, (z === null ? 0.29 : z) + 0.01], 0.2, wear));
       }
       return mesh;
     }
@@ -6118,7 +7216,8 @@ float furHash(vec3 p) {
             for (let x = -0.6; x < 0.6; x += 0.07) { PT.flower(ctx, x, 0.095, 0.022, '#f2c84b', '#f8e08a', 4, 0.4); }
             PT.hem(ctx, 0.135, 0.008, '#f2c84b'); PT.hem(ctx, 0.05, 0.008, '#f2c84b');
           } }));
-          hanbokTop(c, { top: '#f6a8c0', git: '#c2185b', sleeve: '#f6a8c0', cuff: '#d8344f', bow: '#c2185b', yb: 0.56 });
+          // jeogori hem flares out over the chima's top edge (no surfaces fighting at the front)
+          hanbokTop(c, { top: '#f6a8c0', git: '#c2185b', sleeve: '#f6a8c0', cuff: '#d8344f', bow: '#c2185b', yb: 0.56, flare: JEOGORI_OVER_CHIMA });
           c.head(headHairFlower('#f48fb1', '#c2185b'));
         } },
       { id: 'chuseok', name: '추석 한복', icon: '🌕', group: 'season', speech: '풍성한 한가위 보내세요~ 🌕',
@@ -6226,7 +7325,7 @@ float furHash(vec3 p) {
             }
             PT.hem(ctx, 0.02, 0.03, '#ef97a2');
           } }));
-          hanbokTop(c, { top: '#fde3e6', git: '#8fd1bd', sleeve: '#fff3e6', cuff: '#a7dccd', bow: '#7cc4b0', yb: 0.56 });
+          hanbokTop(c, { top: '#fde3e6', git: '#8fd1bd', sleeve: '#fff3e6', cuff: '#a7dccd', bow: '#7cc4b0', yb: 0.56, flare: JEOGORI_OVER_CHIMA });
           c.head(headHairFlower('#f7a8c0', '#7cc4b0'));
           c.body(partShoes('#f6b6c8'));
         } },
@@ -6246,7 +7345,7 @@ float furHash(vec3 p) {
           c.sleeves(partSleeves([[0.08, -0.31, '#f3ead8']], 0.3));
           const top = c.lastSdf();
           const z = frontZ(top, 0.06, 0.6);
-          c.body(partBow('#223a6b', [0.06, 0.6, (z || 0.3) + 0.01]));
+          c.body(partBow('#223a6b', [0.06, 0.6, (z || 0.3) + 0.01], 0.2, top));
           c.body(ball(0.04, '#2e7a5a', [0.1, 0.40, (frontZ(top, 0.1, 0.4) || 0.33) + 0.02], [1, 1, 0.5], 0.3, 0.3));
           c.body(accRod(V3(0.1, 0.36, (frontZ(top, 0.1, 0.36) || 0.33) + 0.015), V3(0.1, 0.22, (frontZ(top, 0.1, 0.22) || 0.34) + 0.015), 0.012, accMat('#f2c84b', 0.5)));
           c.head(headGat(), 'head');
@@ -6266,7 +7365,7 @@ float furHash(vec3 p) {
               ctx.fillStyle = '#ffffff'; ctx.fillRect(0.08, 0.6, 0.17, 0.065);
               T.text('KOREA', 0.165, 0.633, 0.05, '#111');
               PT.curve(ctx, [[-0.22, 0.55], [-0.12, 0.44], [0.0, 0.46], [0.1, 0.42]], 0.012, '#f2c84b');
-            } else {
+            } else if (side === 'back') {
               T.text('K-POP', 0, 0.62, 0.12, '#f2c84b', { mirror: true });
             }
           } }));
@@ -6275,10 +7374,11 @@ float furHash(vec3 p) {
           c.onEquip(() => { const hp = getHeadScreenPos(); spawnParticles(['🎵', '🎶', '✨'], hp.x, hp.y + 60, 8); });
         } },
       { id: 't_soccer', name: '축구 대표팀', icon: '⚽', group: 'travel', speech: '대~한민국! 짝짝짝 짝짝! ⚽',
-        arms: { l: { z: -1.05, x: -0.85 }, r: { z: 1.05, x: -0.85 } },
+        // 태극기를 양손으로 펼쳐 들고 응원: 두 손이 깃발 윗모서리를 쥔다 (가슴 앞, 얼굴 아래)
+        arms: { l: { z: -0.3, x: -1.35 }, r: { z: 0.3, x: -1.35 } },
         build(c) {
           c.body(partPants('#141414', { yb: 0.2, paint: pantsPaint('#141414', { stripe: '#ffffff', yb: 0.2 }) }));
-          c.body(partSocks('#d8232a', 0.035, 0.2));
+          c.body(partSocks('#d8232a', 0.035, 0.2, { band: '#ffffff' }));
           c.body(partShoes('#d8232a', { sole: '#111' }));
           c.body(partTop('#d8232a', { yb: 0.32, paint: (ctx, side, T) => {
             PT.fill(ctx, T, '#d8232a');
@@ -6286,17 +7386,17 @@ float furHash(vec3 p) {
               PT.line(ctx, [[-0.12, 0.93], [0, 0.8], [0.12, 0.93]], 0.03, '#ffffff');
               crestPatch(ctx, 0.15, 0.64, 0.045);
               T.text('7', -0.14, 0.64, 0.06, '#ffffff');
-            } else {
+            } else if (side === 'back') {
               T.text('KOREA', 0, 0.74, 0.07, '#ffffff', { mirror: true });
               T.text('7', 0, 0.55, 0.2, '#ffffff', { mirror: true });
             }
           } }));
           c.sleeves(partSleeves([[0.08, -0.08, '#d8232a'], [-0.08, -0.12, '#ffffff']], 0));
           const ballM = propSoccerBall(); ballM.position.set(0.48, 0.15, 0.30); c.body(ballM);
-          const banner = wavingPlane(0.66, 0.44, propFlagTex());
-          banner.position.set(-0.33, 0.66, 0.46);
+          const banner = heldFlag(0.8, 0.52, propFlagTex());
+          banner.position.set(0, 0.7, 0.4); // top corners tucked just behind the two hands (hands stay in front)
           c.body(banner, 'hand');
-          c.onUpdate((t) => waveUpdate(banner, t, 0.015));
+          c.onUpdate((t) => heldFlagUpdate(banner, t));
         } },
       { id: 't_taekwondo', name: '태권도', icon: '🥋', group: 'travel', speech: '태권! 얍! 🥋',
         arms: { l: { z: -0.35, x: -1.3 }, r: { z: 0.35, x: -0.7 } },
@@ -6310,7 +7410,7 @@ float furHash(vec3 p) {
               ctx.fillStyle = '#ffffff'; ctx.fillRect(-0.27, 0.62, 0.1, 0.066);
               ctx.strokeStyle = '#999'; ctx.lineWidth = 0.004; ctx.strokeRect(-0.27, 0.62, 0.1, 0.066);
               crestPatch(ctx, -0.22, 0.653, 0.024);
-            } else PT.line(ctx, [[-0.15, 0.91], [0, 0.92], [0.15, 0.91]], 0.05, '#111111');
+            } else if (side === 'back') PT.line(ctx, [[-0.15, 0.91], [0, 0.92], [0.15, 0.91]], 0.05, '#111111');
           } }));
           c.sleeves(partSleeves([[0.08, -0.30, '#f7f7f5']], 0.06));
           c.body(partBelt('#111', 0.40, { rx: 0.42, rz: 0.32, tube: 0.035 }));
@@ -6388,12 +7488,12 @@ float furHash(vec3 p) {
             T.text('VLOG', 0, 0.45, 0.045, '#222');
           } }));
           c.sleeves(partSleeves([[0.08, -0.12, '#fbfbf8']], 0.05));
-          c.body(partBackpack('#2a2a2e', '#3a3a40'));
+          c.body(partBackpack('#2a2a2e', '#3a3a40', c.lastSdf()));
           const g = buildGlasses(true); g.position.set(0, 0.60, 0.24); g.rotation.x = -0.85; c.head(g, 'eyes');
           c.hand('L', { z: -1.7, x: -0.35 }, propGimbal(), V3(-0.3, 1, 0.3), V3(0, 0, 1));
           c.hand('R', { z: 0.6, x: -1.1 }, propCup(), V3(0, 1, 0), V3(0, 0, 1));
         } },
-      { id: 't_runner', name: '러너', icon: '🏃', group: 'travel', speech: '한강 러닝 10km 완주 도전! 🏃💦',
+      { id: 't_runner', name: '러너', icon: '🏃', group: 'travel', speech: '한강 러닝 10km 완주 도전! 🏃💦', hideEars: true,
         arms: (t) => ({ l: { z: -0.35, x: -0.5 - Math.sin(t * 7) * 0.7 }, r: { z: 0.35, x: -0.5 + Math.sin(t * 7) * 0.7 } }),
         build(c) {
           c.body(partPants('#1e2d5a', { yb: 0.22, paint: pantsPaint('#1e2d5a', { stripe: '#2ecc71', yb: 0.22 }) }));
@@ -6401,13 +7501,10 @@ float furHash(vec3 p) {
           c.body(partTop('#ffffff', { yb: 0.32, paint: (ctx, side, T) => {
             PT.fill(ctx, T, '#ffffff');
             PT.hem(ctx, 0.31, 0.025, '#2ecc71');
-            if (side !== 'front') return;
-            ctx.fillStyle = '#fdfdfd'; ctx.fillRect(-0.12, 0.44, 0.24, 0.16);
-            ctx.strokeStyle = '#c8c8c8'; ctx.lineWidth = 0.005; ctx.strokeRect(-0.12, 0.44, 0.24, 0.16);
-            T.text('2026', 0, 0.51, 0.08, '#d8232a'); PT.hem(ctx, 0.575, 0.02, '#2b6cd4');
           } }));
-          c.head(headVisor('#ffffff'), 'head');
-          c.head(headGoggles(), 'eyes');
+          c.body(raceBib(c.lastSdf(), '2027'));
+          c.head(headRunCap('#ffffff', '#2ecc71'), 'head');
+          c.head(capSunglasses(), 'head');
           const drops = [];
           for (let i = 0; i < 3; i++) { const d = ball(0.028, '#7fd3ff', [0, 0, 0], [0.8, 1.2, 0.6], 0.1, 0.3); drops.push(d); c.head(d); }
           c.onUpdate((t) => drops.forEach((d, i) => {
@@ -6416,11 +7513,12 @@ float furHash(vec3 p) {
             d.scale.setScalar(k < 0.9 ? 1 : (1 - k) * 10);
           }));
         } },
-      { id: 't_fisher', name: '부산 어부', icon: '🐟', group: 'travel', speech: '자갈치 시장 대어 낚았어요! 🐟',
+      { id: 't_fisher', name: '부산 어부', icon: '🐟', group: 'travel', speech: '자갈치 시장 대어 낚았어요! 🐟', hideBangs: true,
         arms: { l: { z: -1.5, x: -0.5 }, r: { z: 0.55, x: -0.15 } },
         build(c) {
           c.body(partTop('#ffffff', { yb: 0.5, paint: (ctx, side, T) => { PT.fill(ctx, T, '#ffffff'); for (let y = 0.5; y < 0.96; y += 0.06) PT.hem(ctx, y, 0.018, '#2b4c8a'); } }));
           c.sleeves(partSleeves([[0.08, -0.12, '#ffffff']], 0.05));
+          const shirt = c.lastSdf();
           const ov = (x, y, z) => {
             let d = torsoSdf(x, y, z) - 0.05;
             const bib = Math.abs(x) < 0.2 || y < 0.5;
@@ -6440,7 +7538,21 @@ float furHash(vec3 p) {
             [-1, 1].forEach((s) => PT.circle(ctx, s * 0.15, 0.665, 0.018, '#d9b45a'));
             PT.line(ctx, [[0, 0.5], [0, 0.04]], 0.006, '#151d3a', 'butt');
           }, { zc: 0.04 }));
-          [-1, 1].forEach((s) => c.body(curveTube([[s * 0.15, 0.66, 0.31], [s * 0.17, 0.82, 0.19], [s * 0.15, 0.9, -0.05], [s * 0.15, 0.64, -0.27]], 0.02, accMat('#22305e', 0.7), 20)));
+          // suspenders: buttoned to the bib front, over the shoulders on the shirt, into the back bib
+          {
+            const wear = (x, y, z) => Math.min(torsoSdf(x, y, z), shirt(x, y, z), ov(x, y, z));
+            const S = surfaceStraps(wear, 0.022, 0.03);
+            const sm = accMat('#22305e', 0.7);
+            [-1, 1].forEach((s) => {
+              const fz = frontZ(wear, s * 0.15, 0.665) || 0.33;
+              c.body(S.tube([V3(s * 0.15, 0.655, fz + S.OFF - 0.012), V3(s * 0.155, 0.7, fz + S.OFF), S.around(s * 0.5, 0.76),
+                S.over(s * 0.26, 0.13), S.over(s * 0.27, 0.0), S.over(s * 0.26, -0.13),
+                S.around(Math.PI - s * 0.52, 0.76), S.around(Math.PI - s * 0.42, 0.7), S.around(Math.PI - s * 0.38, 0.655, S.OFF - 0.012)], sm));
+              const btn = ball(0.026, '#d9b45a', [s * 0.15, 0.665, fz + 0.03], [1, 1, 0.55], 0.35, 0.6); c.body(btn);
+              const bk = S.around(Math.PI - s * 0.38, 0.662, 0.0);
+              c.body(ball(0.022, '#d9b45a', [bk.x, bk.y, bk.z - 0.028], [1, 1, 0.55], 0.35, 0.6));
+            });
+          }
           c.body(partShoes('#f2c230', { h: 0.11, sole: '#3a3a3a' }));
           c.head(headBand('#ffffff', '부산'), 'head');
           c.hand('L', { z: -1.5, x: -0.5 }, propFish(), V3(0, 1, 0), V3(0, 0, 1));
@@ -6531,9 +7643,11 @@ float furHash(vec3 p) {
       const hide = !!(COS.active && COS.active.hasTail) && cosBody.visible;
       tailStem.visible = !hide;
       tailTip.visible = !hide;
-      const hideEars = !!(COS.active && COS.active.hideEars) && cosHead.visible;
+      const hat = accEquipped.head && accessoryWins('head') && accHeadGroup.visible && ACC_BY_ID[accEquipped.head];
+      const cosHeadOn = cosHead.visible && !(hat && cosHasSlot('head'));
+      const hideEars = (!!(COS.active && COS.active.hideEars) && cosHeadOn) || !!(hat && hat.hideEars);
       earGroups.forEach((e) => { e.visible = !hideEars; });
-      const hideBangs = !!(COS.active && COS.active.hideBangs) && cosHead.visible;
+      const hideBangs = (!!(COS.active && COS.active.hideBangs) && cosHeadOn) || !!(hat && hat.hideBangs);
       bangsMesh.visible = !hideBangs;
     }
 
@@ -6617,10 +7731,17 @@ float furHash(vec3 p) {
     const cosShortcutTextEl = document.getElementById('costume-shortcut-text');
     const cosLockEmojiEl = document.getElementById('costume-lock-emoji');
     function refreshCostumeShortcut() {
-      if (state.level >= 9) { cosLockEmojiEl.textContent = '👘'; cosShortcutTextEl.textContent = '코스튬 열기'; }
+      if (state.level >= COS_GROUPS[0].level) { cosLockEmojiEl.textContent = '👘'; cosShortcutTextEl.textContent = '코스튬 열기'; }
     }
     function onCostumeLevelUp() {
       const lv = state.level;
+      if (lv === ZODIAC_HAT_LEVEL && accessoriesUnlocked()) {
+        renderAccessoryGrid();
+        showToast('🐯', `친밀도 Lv.${lv} 달성! '십이지 수호단' 모자 12종이 소품에 생겼어요!`, 4200);
+        showSpeech(`Lv.${lv} 달성! 띠 동물 모자 12종을 써볼 수 있어요~ 🐯`, 3600);
+        toggleAccessoryPanel(true);
+        return true;
+      }
       const grp = COS_GROUPS.find((g) => g.level === lv);
       refreshCostumeShortcut();
       renderCostumeGrid();
@@ -7047,6 +8168,8 @@ float furHash(vec3 p) {
           costumeId: COS.active ? COS.active.id : null,
           costumeTime: COS.time,
           furOn: FUR.on,
+          texture: TEXTURE.mode,
+          background: BG.mode,
           badgeVisible: badgeGroup.visible,
           badgeName
         };
@@ -7099,6 +8222,16 @@ float furHash(vec3 p) {
         refreshCostumeShortcut();
 
         // Restore the costume first, then accessories with their saved slot priority.
+        // 십이지 수호단 used to be costumes ('z_<animal>'); it is now a hat accessory ('zh_<animal>')
+        const legacyZodiac = typeof saved.costumeId === 'string' && /^z_/.test(saved.costumeId) && ACC_BY_ID['zh_' + saved.costumeId.slice(2)];
+        if (legacyZodiac) {
+          saved.accessories = saved.accessories && typeof saved.accessories === 'object' ? saved.accessories : {};
+          if (!saved.accessories.head) {
+            saved.accessories.head = legacyZodiac.id;
+            saved.accessoryTimes = Object.assign({}, saved.accessoryTimes, { head: Number(saved.costumeTime) || 1 });
+          }
+          saved.costumeId = null;
+        }
         const savedCostume = saved.costumeId && COS_BY_ID[saved.costumeId];
         if (savedCostume && costumeUnlocked(savedCostume)) {
           buildCostume(savedCostume);
@@ -7113,7 +8246,8 @@ float furHash(vec3 p) {
         if (saved.accessories && typeof saved.accessories === 'object') {
           Object.entries(saved.accessories).forEach(([slot, id]) => {
             const def = ACC_BY_ID[id];
-            if (!def || def.slot !== slot) return;
+            if (!def || def.slot !== slot || state.level < (def.level || 0)) return;
+            ensureAccessoryBuilt(def);
             accEquipped[slot] = id;
             def.group.visible = true;
             const storedTime = Number(saved.accessoryTimes && saved.accessoryTimes[slot]);
@@ -7131,7 +8265,8 @@ float furHash(vec3 p) {
         updateItemActionButton();
         applyTailVisibility();
 
-        if (state.unlockedFur && saved.furOn) setFur(true);
+        if (state.unlockedFur) setTexture(TEX_MODES[saved.texture] ? saved.texture : (saved.furOn ? 'fur' : 'clay'), { silent: true });
+        if (saved.background === 'studio' || saved.background === 'casino') setBackground(saved.background, { silent: true });
         badgeGroup.visible = !!saved.badgeVisible;
         if (typeof saved.badgeName === 'string' && saved.badgeName) {
           badgeName = cleanBadgeName(saved.badgeName);
@@ -7147,7 +8282,9 @@ float furHash(vec3 p) {
       saveProgress();
     }
 
-    restoreProgress();
+    // 저장 데이터 복원이 실패해도 앱(렌더 루프·AR·캐릭터 표시)은 반드시 계속 시작한다.
+    // 실패 시에는 기존 저장 데이터를 덮어쓰지 않도록 저장을 켜지 않는다.
+    try { restoreProgress(); } catch (error) { console.warn('Chibion progress could not be restored:', error); }
     window.addEventListener('pagehide', saveProgress);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') saveProgress();
@@ -8471,6 +9608,8 @@ float furHash(vec3 p) {
         keepARCanvasVisible();
         if (!turntableGroup.visible) turntableGroup.visible = true;
       }
+      // 배경(카지노 홀)은 일반 화면 전용. AR 모드에서는 첫 프레임부터 숨긴다.
+      updateBackground();
 
       // 1. Smooth Orbit Camera Interpolation (ignored by WebXR, which drives the camera itself)
       const camLerp = 1 - Math.exp(-9.5 * dt);
@@ -8589,6 +9728,7 @@ float furHash(vec3 p) {
       }
 
       updateAccessories(dt);
+      updateTexture();
       characterRoot.position.set(emoteBlend.offX, jumpY + emoteBlend.offY + getAccessoryLift(), emoteBlend.offZ);
       characterRoot.rotation.set(emoteBlend.rotX, emoteBlend.rotY, emoteBlend.rotZ);
       const actBody = itemActionBody();
@@ -8623,7 +9763,7 @@ float furHash(vec3 p) {
       }
 
       headPivot.position.y = HEAD_PIVOT_Y + headOffsetY;
-      if (actBody) headRotY += actBody.headY;
+      if (actBody) { headRotY += actBody.headY; headRotZ += actBody.headZ || 0; }
       if (PEDAL.amt > 0.001) {
         headRotX += 0.11 * PEDAL.amt;
         headRotZ += 0.04 * PEDAL.amt * Math.sin(PEDAL.phase);

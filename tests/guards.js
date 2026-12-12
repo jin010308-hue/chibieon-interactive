@@ -42,6 +42,17 @@ check('탈것(자전거·오토바이) 모두 rideLift로 앉는 높이 지정',
 check("하단 바 '인사' 바로 옆에 '이름' 버튼",
   (() => { const dock = src.slice(src.indexOf('id="action-dock"'), src.indexOf('</footer>'));
     const ids = [...dock.matchAll(/<button id="([^"]+)"/g)].map((m) => m[1]); return ids[ids.indexOf('btn-jump') + 1] === 'btn-badge-name'; })());
+check('인삿말 두 줄: 줄바꿈 + 말풍선 pre-line',
+  /const GREETING_LINE = '안녕하세요! 세븐럭 카지노\\n마스코트 치비언입니다! 👋';/.test(src) && /#speech-text \{[^}]*white-space: pre-line/.test(src));
+check("아이템 동작 버튼 이름은 '상호작용'", /const ITEM_ACTION_LABEL = '상호작용';/.test(src));
+check('상호작용: 카메라·선물·잠자리채·돋보기·뿅망치·광선검',
+  ['camera', 'gift', 'net', 'magnifier', 'hammer', 'sword'].every((id) => new RegExp(`\\b${id}: \\{[^\\n]*dur:`).test(src.slice(src.indexOf('const ITEM_ACTIONS'), src.indexOf('const ITEM_ACTIONS') + 3000))));
+check("광선검 상호작용 대사 \"I'm your father\"", /showSpeech\("I'm your father"/.test(src));
+check("딜러 코스튬 = Lv.4 '세븐럭 크루' 그룹", /\{ level: 4, key: 'crew'/.test(src) && /id: 'dealer', name: '딜러'[^\n]*group: 'crew'/.test(src));
+check("질감 4종 이름: 기본 · 털 · 레고 · 유리",
+  ['clay"[^\\n]*>기본<', 'fur"[^\\n]*>털<', 'brick"[^\\n]*>레고<', 'glass"[^\\n]*>유리<'].every((r) => new RegExp('data-tex="' + r).test(src)));
+check('카지노 배경은 AR에서 숨김 (updateBackground가 AR.mode 확인, animate에서 매 프레임 호출)',
+  /const want = BG\.mode === 'casino' && !AR\.mode;/.test(src) && /updateBackground\(\);\n\n\s*\/\/ 1\. Smooth Orbit/.test(src));
 check('하단 바 맨 오른쪽이 📷 캡처 버튼',
   (() => { const dock = src.slice(src.indexOf('id="action-dock"'), src.indexOf('</footer>'));
     const ids = [...dock.matchAll(/<button id="([^"]+)"/g)].map((m) => m[1]); return ids[ids.length - 1] === 'btn-capture'; })());
@@ -198,6 +209,134 @@ function serve() {
       }
       check(`손 소품 ${cases.length}종이 얼굴을 가리지 않음`, fails.length === 0, fails.join(' | ') || cases.map((c) => c.split(':')[1]).join(','));
       await page.evaluate(() => { setCostume(null); if (accEquipped.hand) equipAccessory(accEquipped.hand); state.targetTheta = 0; state.camTheta = 0; });
+    }
+
+    // ---- 손 소품이 머리를 뚫지 않는다: 기본 자세 + 상호작용 전 구간 (사용자 요청 2026-12-12) ----
+    console.log('\n[실행 가드] 손 소품(돋보기·잠자리채·뿅망치·광선검·손선풍기)이 기본 자세와 상호작용 중에 머리를 뚫지 않음');
+    {
+      await page.evaluate(() => {
+        // share of a prop's vertices INSIDE the head meshes (odd ray-crossings in three directions)
+        window.__propInHead = (id) => {
+          const g = ACC_BY_ID[id].group; if (!g.visible) return 0;
+          scene.updateMatrixWorld(true);
+          const heads = [];
+          headModelGroup.traverse((o) => {
+            if (!o.isMesh || o.userData.isBrick) return; let vis = true;
+            for (let q = o; q && q !== headModelGroup; q = q.parent) if (!q.visible || q === cosHead || q === accHeadGroup) vis = false;
+            if (vis && o.geometry.attributes.position.count > 200) heads.push(o);
+          });
+          const sides = heads.map((o) => { const s = o.material.side; o.material.side = THREE.DoubleSide; return s; });
+          const rc = new THREE.Raycaster();
+          const DIRS = [new THREE.Vector3(0.31, 0.83, 0.46), new THREE.Vector3(-0.7, 0.1, -0.7), new THREE.Vector3(0.2, -0.9, 0.38)].map((d) => d.normalize());
+          let inside = 0, tot = 0; const v = new THREE.Vector3();
+          g.traverse((o) => {
+            if (!o.isMesh || !o.visible) return; const pos = o.geometry.attributes.position;
+            const step = Math.max(1, Math.floor(pos.count / 60));
+            for (let i = 0; i < pos.count; i += step) {
+              v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); tot++;
+              if (heads.some((h) => DIRS.every((d) => { rc.set(v, d); return rc.intersectObject(h, false).length % 2 === 1; }))) inside++;
+            }
+          });
+          heads.forEach((o, i) => { o.material.side = sides[i]; });
+          return tot ? inside / tot : 0;
+        };
+      });
+      const fails = [];
+      for (const id of ['magnifier', 'net', 'hammer', 'sword', 'fan']) {
+        const r = await page.evaluate(async (id) => {
+          stopEmote(); setCostume(null); state.unlockedAccessories = true;
+          if (accEquipped.hand) equipAccessory(accEquipped.hand);
+          equipAccessory(id);
+          await new Promise((res) => setTimeout(res, 600));
+          let idle = 0; for (let i = 0; i < 5; i++) { await new Promise((res) => setTimeout(res, 120)); idle = Math.max(idle, __propInHead(id)); }
+          const bad = [];
+          const act = ITEM_ACTIONS[id];
+          if (act) {
+            for (let T = 0; T <= act.dur; T += 0.1) {
+              startItemAction();
+              Object.defineProperty(ITEM_ACT, 't', { get() { return window.__T; }, set(v) {}, configurable: true });
+              window.__T = T; await new Promise((res) => setTimeout(res, 120));
+              const f = __propInHead(id); if (f > 0) bad.push(`${T.toFixed(1)}s:${(f * 100).toFixed(0)}%`);
+              delete ITEM_ACT.t; ITEM_ACT.t = 0; resetItemAction();
+            }
+          }
+          return { idle, bad };
+        }, id);
+        if (r.idle > 0 || r.bad.length) fails.push(`${id} 기본 ${(r.idle * 100).toFixed(1)}% ${r.bad.join(' ')}`);
+      }
+      check('손 소품 5종: 머리 관통 0% (기본 자세 · 상호작용 전 구간)', fails.length === 0, fails.join(' | '));
+      await page.evaluate(() => { if (accEquipped.hand) equipAccessory(accEquipped.hand); });
+    }
+
+    // ---- 질감 탭 (Lv.6): 기본 · 털 · 레고 · 유리 ----
+    console.log('\n[실행 가드] 질감: 레고는 얼굴까지 브릭 · 표정 따라 바뀜 · 유리는 진한 색 · 저장 유지');
+    {
+      const r = await page.evaluate(async () => {
+        state.level = 30; state.unlockedFur = true; stopEmote(); setCostume(null);
+        setTexture('brick', { silent: true });
+        await new Promise((res) => setTimeout(res, 300));
+        const face = TEXTURE.bricks.find((b) => b.isFace);
+        const featHidden = !!TEXTURE.features && TEXTURE.features.length > 10 && TEXTURE.features.every((o) => !o.layers.test(camera.layers));
+        // count dark (eye / mouth) bricks in the face mosaic
+        const dark = () => { let n = 0; const f = TEXTURE.bricks.find((b) => b.isFace); if (!f) return 0; const c = new THREE.Color();
+          for (let i = 0; i < f.inst.count; i++) { f.inst.getColorAt(i, c); if (c.r + c.g + c.b < 0.15) n++; } return n; };
+        const dark0 = dark();
+        // no little skin bricks of the face under the bangs (they poked up between the hair bricks)
+        let underBangs = 0;
+        { const f = TEXTURE.bricks.find((b) => b.isFace), m = new THREE.Matrix4(), p = new THREE.Vector3();
+          if (f) for (let i = 0; i < f.inst.count; i++) { f.inst.getMatrixAt(i, m); p.setFromMatrixPosition(m); if (bangsSdf(p.x, p.y, p.z) < 0.03) underBangs++; } }
+        const key0 = TEXTURE.faceKey;
+        setExpression('happy', 8);
+        await new Promise((res) => setTimeout(res, 1500));
+        const changed = TEXTURE.faceKey !== key0;
+        setExpression('normal', 0.1);
+        setTexture('glass', { silent: true });
+        const glassOn = [...FUR_SKIN].every((m) => m.transparent && m.defines && 'CHIBI_GLASS' in m.defines);
+        const bricksGone = TEXTURE.bricks.length === 0 && TEXTURE.features === null;
+        saveProgress();
+        const saved = JSON.parse(localStorage.getItem('chibion-progress-v1')).texture;
+        setTexture('clay', { silent: true });
+        const glassOff = [...FUR_SKIN].every((m) => !m.transparent);
+        const label = document.querySelector('#texture-grid [data-tex="clay"] span:last-child').textContent.trim();
+        return { face: face ? face.inst.count : 0, featHidden, dark0, underBangs, changed, glassOn, bricksGone, saved, glassOff, label };
+      });
+      check('레고: 얼굴도 브릭으로 조립 (이목구비는 브릭 색으로)', r.face > 500 && r.featHidden && r.dark0 > 10, `얼굴 브릭 ${r.face}, 검은 브릭 ${r.dark0}, 이목구비 메시 숨김 ${r.featHidden}`);
+      check('레고: 표정이 바뀌면 얼굴 브릭도 다시 조립', r.changed);
+      const cov = await page.evaluate(async () => {
+        setTexture('brick', { silent: true });
+        const count = () => TEXTURE.bricks.reduce((a, b) => a + b.inst.count, 0);
+        setCostume(null); buildBricks(); const bare = count();
+        setCostume('dealer'); buildBricks(); const dressed = count(), covers = TEXTURE.covers.length;
+        // every remaining body brick centre must lie outside the vest / shirt cloth
+        let inside = 0; const w = new THREE.Vector3(), m = new THREE.Matrix4(), lp = new THREE.Vector3();
+        scene.updateMatrixWorld(true);
+        TEXTURE.bricks.forEach(({ inst, mesh }) => { for (let i = 0; i < inst.count; i++) { inst.getMatrixAt(i, m); w.setFromMatrixPosition(m); mesh.localToWorld(w);
+          for (const t of TEXTURE.covers) if (t.cloth) { lp.copy(w).applyMatrix4(t.inv); if (t.bb.containsPoint(lp) && t.f(lp) < 0) { inside++; break; } } } });
+        setCostume(null); setTexture('clay', { silent: true });
+        return { bare, dressed, covers, inside };
+      });
+      check('레고 + 코스튬: 옷이 덮는 자리 몸 브릭 제거 (옷 밖으로 삐져나오지 않음)', cov.covers > 3 && cov.dressed < cov.bare && cov.inside === 0, JSON.stringify(cov));
+      check('레고: 앞머리 밑 얼굴 브릭 없음 (위에서 봐도 피부색이 삐져나오지 않음)', r.underBangs === 0, `${r.underBangs}개`);
+      check('유리 켜기/끄기 + 레고 정리', r.glassOn && r.bricksGone && r.glassOff, JSON.stringify(r));
+      check("질감 저장 필드(texture) · 첫 칸 이름 '기본'", r.saved === 'glass' && r.label === '기본', `${r.saved} · ${r.label}`);
+      const glassSrc = /gl_FragColor\.a = mix\(0\.72, 0\.97, fr\);/.test(src);
+      check('유리 색 진하게 (최소 불투명도 0.72)', glassSrc);
+    }
+
+    // ---- 카지노 배경 ----
+    console.log('\n[실행 가드] 배경: 카지노 홀 ↔ 스튜디오 전환 · 저장 유지');
+    {
+      const r = await page.evaluate(async () => {
+        setBackground('casino', { silent: true }); await new Promise((res) => setTimeout(res, 300));
+        const on = !!BG.hall && BG.hall.visible;
+        document.getElementById('btn-bg').click(); await new Promise((res) => setTimeout(res, 300));
+        const off = BG.mode === 'studio' && !BG.hall.visible;
+        const saved = JSON.parse(localStorage.getItem('chibion-progress-v1')).background;
+        let tappable = true; BG.hall.traverse((o) => { if (o.isMesh) { const hits = []; o.raycast(new THREE.Raycaster(), hits); if (hits.length) tappable = false; } });
+        setBackground('casino', { silent: true });
+        return { on, off, saved, tappable };
+      });
+      check('카지노 배경 기본 표시 → 버튼으로 스튜디오 전환 + 저장', r.on && r.off && r.saved === 'studio', JSON.stringify(r));
     }
 
     // ---- 사원증 이름 ----

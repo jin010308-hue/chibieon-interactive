@@ -119,7 +119,7 @@ async function arStateChecks(page, tag) {
     let chainVisible = true; for (let o = turntableGroup; o; o = o.parent) if (!o.visible) chainVisible = false;
     let meshes = 0; turntableGroup.traverse((o) => { if (o.isMesh && o.visible) meshes++; });
     return {
-      mode: AR.mode, chainVisible, meshes, scale: turntableGroup.scale.x,
+      mode: AR.mode, chainVisible, meshes, scale: turntableGroup.scale.x, bgHidden: !BG.hall || !BG.hall.visible,
       vpVis: vcs.visibility, vpDisp: vcs.display, cvVis: ccs.visibility, cvDisp: ccs.display, cvOp: ccs.opacity,
       vpZ: +vcs.zIndex || 0, videoZ: +getComputedStyle(arVideoEl).zIndex || 0,
       videoOn: arVideoEl.readyState >= 2 && !!arVideoEl.srcObject
@@ -133,6 +133,7 @@ async function arStateChecks(page, tag) {
   check(`[${tag}] 캔버스 표시`, s.vpVis === 'visible' && s.vpDisp !== 'none' && s.cvVis === 'visible' && s.cvDisp !== 'none' && +s.cvOp === 1,
     `${s.vpVis}/${s.vpDisp}/${s.cvVis}/${s.cvDisp}/${s.cvOp}`);
   check(`[${tag}] 캔버스가 카메라 영상 위`, s.vpZ > s.videoZ, `canvas z=${s.vpZ}, video z=${s.videoZ}`);
+  check(`[${tag}] 카지노 배경은 AR에서 숨김 (카메라 영상이 보여야 함)`, s.bgHidden);
 }
 
 async function enterAR(page) {
@@ -156,7 +157,15 @@ async function photoChecks(page, tag, trigger, expectPrefix) {
   await page.evaluate(() => document.getElementById('btn-photo-close').click());
 }
 
-async function run(browser, base, viewport, label, mockXR) {
+// 재방문 사용자: 진행 저장(레벨·해금·코스튬·소품·질감·배경)이 있는 상태로 시작해도 캐릭터가 보여야 한다.
+// (새 사용자 상태만 검사하면 진행 복원 중 오류로 렌더 루프가 멈추는 버그를 못 잡는다)
+const RETURNING_USER = {
+  format: 'chibion-progress', version: 1, level: 30, affection: 50,
+  unlockedEmotes: true, unlockedAccessories: true, unlockedFur: true, unlockedCostumes: true,
+  activeThemeId: 'original', accessories: { hand: 'hammer' }, costumeId: 'dealer',
+  furOn: false, texture: 'brick', background: 'casino', badgeVisible: true, badgeName: '테스트'
+};
+async function run(browser, base, viewport, label, mockXR, saved = null) {
   console.log(`\n[${label}] ${viewport.width}x${viewport.height}${mockXR ? ' · WebXR 지원 기기(크롬 안드로이드 흉내)' : ''}`);
   const ctx = await browser.newContext({ viewport, hasTouch: true, permissions: ['camera'] });
   const page = await ctx.newPage();
@@ -185,8 +194,16 @@ async function run(browser, base, viewport, label, mockXR) {
       return orig(c);
     };
   });
+  if (saved) await page.addInitScript((v) => { if (!sessionStorage.getItem('__seeded')) { localStorage.setItem('chibion-progress-v1', v); sessionStorage.setItem('__seeded', '1'); } }, JSON.stringify(saved));
   await page.goto(base, { waitUntil: 'load' });
-  await page.waitForFunction(() => typeof turntableGroup !== 'undefined' && renderer.info.render.frame > 5, null, { timeout: 15000 });
+  const looping = await page.waitForFunction(() => typeof turntableGroup !== 'undefined' && typeof renderer !== 'undefined' && renderer.info.render.frame > 5, null, { timeout: 15000 }).then(() => true, () => false);
+  check(`[${label}] 시작 후 렌더 루프 동작 (진행 복원 오류로 멈추지 않음)`, looping, errors.join(' | '));
+  if (!looping) { await ctx.close(); return; }
+  await pixelProof(page, `${label}-일반화면`);
+  if (saved) {
+    const r = await page.evaluate(() => ({ level: state.level, cos: COS.active && COS.active.id, tex: TEXTURE.mode }));
+    check(`[${label}] 저장된 진행 복원 (레벨·코스튬·질감)`, r.level === 30 && r.cos === 'dealer' && r.tex === 'brick', JSON.stringify(r));
+  }
 
   await enterAR(page);
   await arStateChecks(page, `${label} 1차 진입`);
@@ -225,8 +242,9 @@ async function run(browser, base, viewport, label, mockXR) {
   await page.evaluate(() => document.getElementById('btn-ar-exit').click());
   await page.waitForTimeout(400);
 
-  const normal = await page.evaluate(() => ({ mode: AR.mode, vis: turntableGroup.visible, ped: pedestalGroup.visible }));
+  const normal = await page.evaluate(() => ({ mode: AR.mode, vis: turntableGroup.visible, ped: pedestalGroup.visible, bg: BG.mode !== 'casino' || (!!BG.hall && BG.hall.visible) }));
   check(`[${label}] AR 종료 후 일반 화면 복귀`, normal.mode === null && normal.vis && normal.ped);
+  check(`[${label}] AR 종료 후 카지노 배경 다시 표시`, normal.bg);
   await photoChecks(page, `${label} 일반 📷 캡처`, 'btn-capture', 'chibion');
 
   check(`[${label}] 페이지 JS 오류 없음`, errors.length === 0, errors.join(' | '));
@@ -245,6 +263,7 @@ async function run(browser, base, viewport, label, mockXR) {
     await run(browser, base, { width: 390, height: 844 }, '모바일', false);
     await run(browser, base, { width: 390, height: 844 }, '모바일-XR지원기기', true);
     await run(browser, base, { width: 1280, height: 800 }, '데스크톱', false);
+    await run(browser, base, { width: 390, height: 844 }, '모바일-재방문(저장된 진행)', false, RETURNING_USER);
   } finally {
     await browser.close(); srv.close();
   }
