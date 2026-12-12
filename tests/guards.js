@@ -34,6 +34,9 @@ check('인앱 브라우저(카카오톡 등) 저장 시 안내 + 외부 브라�
 check('소품 손 구분: 한 손(돋보기·잠자리채) / 두 손(카메라·네잎클로버·선물상자)',
   ['magnifier', 'net'].every((id) => new RegExp(`id: '${id}'[^\\n]*grip: 'one', holdHand: 'r'`).test(src)) &&
   ['camera', 'clover', 'gift'].every((id) => new RegExp(`id: '${id}'[^\\n]*grip: 'two'`).test(src)));
+check("하단 바 '인사' 바로 옆에 '이름' 버튼",
+  (() => { const dock = src.slice(src.indexOf('id="action-dock"'), src.indexOf('</footer>'));
+    const ids = [...dock.matchAll(/<button id="([^"]+)"/g)].map((m) => m[1]); return ids[ids.indexOf('btn-jump') + 1] === 'btn-badge-name'; })());
 check('하단 바 맨 오른쪽이 📷 캡처 버튼',
   (() => { const dock = src.slice(src.indexOf('id="action-dock"'), src.indexOf('</footer>'));
     const ids = [...dock.matchAll(/<button id="([^"]+)"/g)].map((m) => m[1]); return ids[ids.length - 1] === 'btn-capture'; })());
@@ -102,6 +105,34 @@ function serve() {
       await page.evaluate(() => { stopEmote(); if (accEquipped.hand) equipAccessory(accEquipped.hand); });
     }
 
+    // ---- 사원증 이름 ----
+    console.log("\n[실행 가드] '이름' 버튼 → 사원증 이름 입력 · 저장 · 재접속 유지");
+    {
+      await page.evaluate(() => document.getElementById('btn-badge-name').click());
+      await page.waitForTimeout(150);
+      const focused = await page.evaluate(() => document.activeElement && document.activeElement.id);
+      check('이름 입력창 열림 + 포커스', focused === 'name-input', focused);
+      await page.keyboard.press('Control+A');
+      await page.keyboard.type('테스트이름');
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(200);
+      const a = await page.evaluate(() => ({ name: badgeName, on: badgeGroup.visible,
+        open: document.getElementById('name-modal').classList.contains('open'),
+        tex: cardFrontMat.map.image.width }));
+      check('입력한 이름이 사원증에 반영 + 사원증 착용', a.name === '테스트이름' && a.on && !a.open, JSON.stringify(a));
+      check('사원증 텍스처 고해상도(512px)', a.tex === 512, String(a.tex));
+      const long = await page.evaluate(() => { setBadgeName('가나다라마바사아자차카타파하'); return badgeName.length; });
+      check('이름 최대 10자', long === 10, String(long));
+      await page.evaluate(() => setBadgeName('테스트이름'));
+      await page.reload(); await ready();
+      const b = await page.evaluate(() => {
+        const raw = JSON.parse(localStorage.getItem('chibion-progress-v1'));
+        return { name: badgeName, key: raw.format, ver: raw.version };
+      });
+      check('새로고침 후 이름 유지 (저장 키·형식 그대로)', b.name === '테스트이름' && b.key === 'chibion-progress' && b.ver === 1, JSON.stringify(b));
+      await page.evaluate(() => setBadgeName(''));
+      check('비우면 치비언으로 복귀', await page.evaluate(() => badgeName === ''));
+    }
     await ctx.close();
 
     // ---- 사진 저장 경로: 기기·브라우저별 ----
