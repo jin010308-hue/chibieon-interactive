@@ -173,6 +173,18 @@ async function run(browser, base, viewport, label, mockXR) {
       } });
     });
   }
+  // The fake camera has no facing mode: let an exact facingMode request fall back to it, and
+  // record the requests so the 🔄 switch can be checked end to end.
+  await page.addInitScript(() => {
+    const md = navigator.mediaDevices, orig = md.getUserMedia.bind(md);
+    window.__camReqs = [];
+    md.getUserMedia = (c) => {
+      const fm = c && c.video && c.video.facingMode;
+      window.__camReqs.push(fm && (fm.exact || fm.ideal));
+      if (fm && fm.exact) c = { ...c, video: { ...c.video, facingMode: { ideal: fm.exact } } };
+      return orig(c);
+    };
+  });
   await page.goto(base, { waitUntil: 'load' });
   await page.waitForFunction(() => typeof turntableGroup !== 'undefined' && renderer.info.render.frame > 5, null, { timeout: 15000 });
 
@@ -185,6 +197,25 @@ async function run(browser, base, viewport, label, mockXR) {
   await photoChecks(page, `${label} AR 촬영`, 'btn-ar-shutter', 'chibion-ar');
   await photoChecks(page, `${label} AR 중 📷`, 'btn-capture', 'chibion-ar');
   await arStateChecks(page, `${label} 촬영 후`);
+
+  // 🔄 front/rear switch: the character must stay on screen through the camera change
+  const flipBtn = await page.evaluate(() => { const b = document.getElementById('btn-ar-flip');
+    return !!b && b.parentElement.id === 'ar-controls'; });
+  check(`[${label}] AR 화면에 🔄 카메라 전환 버튼`, flipBtn);
+  await page.evaluate(() => switchCamera());
+  await page.waitForTimeout(700);
+  const f1 = await page.evaluate(() => ({ facing: AR.facing, mirror: document.documentElement.classList.contains('ar-mirror'),
+    req: window.__camReqs[window.__camReqs.length - 1], tf: getComputedStyle(arVideoEl).transform }));
+  check(`[${label}] 전면 카메라로 전환 + 영상 좌우 반전`, f1.facing === 'user' && f1.req === 'user' && f1.mirror && f1.tf !== 'none', JSON.stringify(f1));
+  await arStateChecks(page, `${label} 전면 카메라`);
+  await pixelProof(page, `${label}-ar-front`);
+  await photoChecks(page, `${label} 전면 촬영`, 'btn-ar-shutter', 'chibion-ar');
+  await page.evaluate(() => switchCamera());
+  await page.waitForTimeout(700);
+  const f2 = await page.evaluate(() => ({ facing: AR.facing, mirror: document.documentElement.classList.contains('ar-mirror'),
+    req: window.__camReqs[window.__camReqs.length - 1] }));
+  check(`[${label}] 후면 카메라로 복귀 + 반전 해제`, f2.facing === 'environment' && f2.req === 'environment' && !f2.mirror, JSON.stringify(f2));
+  await arStateChecks(page, `${label} 후면 복귀`);
 
   await page.evaluate(() => document.getElementById('btn-ar-exit').click());
   await page.waitForTimeout(400);

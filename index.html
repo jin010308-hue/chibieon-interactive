@@ -235,6 +235,8 @@
       opacity: 1 !important;
     }
     html.ar-camera #ar-video { display: block; }
+    /* front (selfie) camera: mirror the feed like a mirror; Chibion is never mirrored */
+    html.ar-mirror #ar-video { transform: scaleX(-1); }
     html.ar-active, html.ar-active body { background: transparent !important; }
     /* Keep the Three.js canvas visible during WebXR; hiding it makes Chibieon disappear. */
     html.ar-xr #canvas-container, html.ar-xr #canvas-container canvas { visibility: visible !important; }
@@ -675,6 +677,10 @@
             type="button"
             class="action-btn w-16 h-16 rounded-full bg-white border-4 border-amber-400 shadow-xl text-2xl flex items-center justify-center"
             aria-label="사진 찍기">📸</button>
+    <button id="btn-ar-flip"
+            type="button"
+            class="action-btn glass-panel w-12 h-12 rounded-full text-xl flex flex-col items-center justify-center leading-none text-amber-950"
+            aria-label="전면·후면 카메라 전환" title="전면·후면 카메라 전환">🔄<span class="text-[9px] font-bold mt-0.5">전환</span></button>
     <button id="btn-ar-exit"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2 text-xs font-bold text-amber-950">✕ 종료</button>
@@ -3645,15 +3651,18 @@
       return g;
     }
 
-    // ---------- 🔍 Magnifying glass (held up to the right eye) ----------
+    // ---------- 🔍 Magnifying glass (raised beside the face, lens toward the viewer) ----------
+    // Gripped by the right hand (mount: 'arm') so it never covers the face.
+    const MAGNIFIER_POSE = { z: 0.78, x: -0.95 };
     function buildMagnifier() {
       const g = new THREE.Group();
       const wood = accMat('#8a5530', 0.6);
       const brass = accMat('#d9a441', 0.3, 0.75);
-      const lensC = V3(0.205, 1.55, 0.60);
-      g.add(accRod(V3(0.37, 0.98, 0.40), V3(0.235, 1.39, 0.565), 0.03, wood, 12));
-      const neck = accRod(V3(0.235, 1.39, 0.565), V3(0.222, 1.43, 0.575), 0.034, brass, 12);
-      g.add(neck);
+      g.add(accRod(V3(0, -0.1, 0), V3(0, 0.3, 0), 0.03, wood, 12));
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 8), wood);
+      knob.position.y = -0.1; g.add(knob);
+      g.add(accRod(V3(0, 0.3, 0), V3(0, 0.345, 0), 0.036, brass, 12));
+      const lensC = V3(0, 0.345 + 0.13 + 0.02, 0);
       const rim = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.022, 14, 48), brass);
       rim.position.copy(lensC);
       g.add(rim);
@@ -3663,6 +3672,8 @@
       const hl = new THREE.Mesh(new THREE.RingGeometry(0.07, 0.09, 24, 1, 2.2, 1.0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }));
       hl.position.copy(lensC).add(V3(0, 0, 0.003));
       g.add(hl);
+      g.quaternion.copy(handQuat(MAGNIFIER_POSE, V3(0.42, 1, 0.12), V3(-0.1, 0, 1)));
+      g.scale.setScalar(1.25);
       return g;
     }
 
@@ -3694,9 +3705,10 @@
         g.add(h);
       }
       const base = V3(0.02, 0.40, 0.42);
-      const tipA = V3(0.30, 1.28, 0.54), tipB = V3(0.45, 1.08, 0.47);
-      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(base, V3(0.18, 0.80, 0.52), tipA), 24, 0.016, 6, false), stemMat));
-      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(base.clone().add(V3(0.03, 0, 0)), V3(0.28, 0.70, 0.48), tipB), 24, 0.014, 6, false), stemMat));
+      // tips lean out to the right so the leaves frame the face instead of covering it
+      const tipA = V3(0.55, 1.08, 0.54), tipB = V3(0.66, 0.9, 0.47);
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(base, V3(0.24, 0.76, 0.52), tipA), 24, 0.016, 6, false), stemMat));
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(base.clone().add(V3(0.03, 0, 0)), V3(0.36, 0.66, 0.48), tipB), 24, 0.014, 6, false), stemMat));
       head(tipA, '#3f9b74', 1.25, -0.15);
       head(tipB, '#8cc63f', 1.0, -0.1);
       return g;
@@ -3867,7 +3879,7 @@
       hoopGroup.add(fly);
 
       // Orient the rig: pole up & slightly out, hoop face turned 3/4 toward the viewer
-      const Y = V3(0.18, 1, 0.12).normalize();
+      const Y = V3(0.3, 1, 0.1).normalize();
       const Zt = V3(0.6, 0, 0.8);
       const Z = Zt.sub(Y.clone().multiplyScalar(Zt.dot(Y))).normalize();
       const X = new THREE.Vector3().crossVectors(Y, Z);
@@ -3958,39 +3970,102 @@
     // so they follow the right arm through every motion. The left hand stays free to wave.
     const HAMMER_POSE = { z: 0.62, x: -0.5 };
     const SWORD_POSE = { z: 0.42, x: -0.95 };
-    const FAN_POSE = { z: 0.3, x: -1.35 };
+    const FAN_POSE = { z: 0.55, x: -1.1 };
 
     // ---------- 🔨 Squeaky toy hammer (뿅망치) ----------
+    // Rounded drums, a pleated squeeze bellows, candy-striped handle with a rubber grip,
+    // and the striking faces carry the same mini Chibion portrait as the ID badge.
+    let hammerFaceTex = null;
+    function hammerFaceTexture() {
+      if (hammerFaceTex) return hammerFaceTex;
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff4dc'; ctx.fillRect(0, 0, 256, 256);
+      drawBadgePortrait(ctx, 128, 128, 112);
+      hammerFaceTex = new THREE.CanvasTexture(c);
+      hammerFaceTex.encoding = THREE.sRGBEncoding;
+      hammerFaceTex.anisotropy = 4;
+      return hammerFaceTex;
+    }
+    function candyStripeTexture(a, b) {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = a; ctx.fillRect(0, 0, 64, 128);
+      ctx.fillStyle = b;
+      for (let y = -128; y < 256; y += 32) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(64, y + 32); ctx.lineTo(64, y + 46); ctx.lineTo(0, y + 14); ctx.closePath(); ctx.fill();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.encoding = THREE.sRGBEncoding;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(1, 3);
+      return t;
+    }
     function buildHammer() {
       const g = new THREE.Group();
-      const red = accMat('#e8414f', 0.42), yellow = accMat('#ffd23f', 0.5), cream = accMat('#fff4dc', 0.5);
-      g.add(accRod(V3(0, -0.13, 0), V3(0, 0.47, 0), 0.03, yellow, 14));
-      [-0.06, 0.0, 0.06].forEach((y) => {
-        const band = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.007, 8, 20), red);
-        band.rotation.x = Math.PI / 2; band.position.y = y; g.add(band);
-      });
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.042, 16, 12), red);
-      knob.position.y = -0.14; g.add(knob);
-      // head: two red drums with a squishy bellows between them (axis across the handle)
-      const head = new THREE.Group();
-      head.position.y = 0.56;
-      g.add(head);
-      [-1, 1].forEach((sx) => {
-        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.085, 28), red);
-        drum.rotation.z = Math.PI / 2; drum.position.x = sx * 0.125; head.add(drum);
-        const lip = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.012, 8, 28), red);
-        lip.rotation.y = Math.PI / 2; lip.position.x = sx * 0.168; head.add(lip);
-        const face = new THREE.Mesh(new THREE.CircleGeometry(0.092, 28), cream);
-        face.rotation.y = sx * Math.PI / 2; face.position.x = sx * 0.1685; head.add(face);
-        const star = new THREE.Mesh(new THREE.CircleGeometry(0.03, 5), yellow);
-        star.rotation.y = sx * Math.PI / 2; star.position.x = sx * 0.17; head.add(star);
-      });
-      for (let k = 0; k < 4; k++) {
-        const fold = new THREE.Mesh(new THREE.TorusGeometry(0.088 - (k % 2) * 0.012, 0.016, 8, 26), k % 2 ? cream : yellow);
-        fold.rotation.y = Math.PI / 2; fold.position.x = -0.06 + k * 0.04; head.add(fold);
+      const red = accMat('#e8414f', 0.38), redDeep = accMat('#c92f3e', 0.45);
+      const yellow = accMat('#ffd23f', 0.45), cream = accMat('#fff4dc', 0.5);
+      // handle: candy stripes, rubber grip with rings, round end knob with a wrist loop
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.42, 20, 1),
+        new THREE.MeshStandardMaterial({ map: candyStripeTexture('#ffd23f', '#ffffff'), roughness: 0.4 }));
+      stick.position.y = 0.26; g.add(stick);
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.035, 0.2, 20), red);
+      grip.position.y = -0.03; g.add(grip);
+      for (let k = 0; k < 5; k++) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.0065, 8, 22), redDeep);
+        ring.rotation.x = Math.PI / 2; ring.position.y = -0.11 + k * 0.04; g.add(ring);
       }
-      g.quaternion.copy(handQuat(HAMMER_POSE, V3(0.18, 1, 0.12), V3(0, 0, 1)));
-      g.scale.setScalar(1.4);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.046, 18, 12), red);
+      knob.scale.set(1, 0.8, 1); knob.position.y = -0.14; g.add(knob);
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.007, 8, 24), yellow);
+      loop.position.set(0, -0.2, 0); g.add(loop);
+      // collar where the handle plugs into the head
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.036, 0.05, 20), yellow);
+      collar.position.y = 0.47; g.add(collar);
+      const collarLip = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.008, 8, 22), red);
+      collarLip.rotation.x = Math.PI / 2; collarLip.position.y = 0.492; g.add(collarLip);
+      // head: lathe profiles along Y, then laid across the handle (axis = local X)
+      const head = new THREE.Group();
+      head.position.y = 0.585;
+      g.add(head);
+      const axis = new THREE.Group();
+      axis.rotation.z = Math.PI / 2;
+      head.add(axis);
+      const drumPts = [[0, 0], [0.084, 0], [0.098, 0.004], [0.107, 0.014], [0.111, 0.028], [0.111, 0.062], [0.107, 0.074], [0.098, 0.082], [0.088, 0.086], [0, 0.086]]
+        .map(([r, y]) => new THREE.Vector2(r, y));
+      const drumGeo = new THREE.LatheGeometry(drumPts, 40);
+      [-1, 1].forEach((sx) => {
+        // profile y = 0 is the outer striking face; flip the +side drum so both faces point out
+        const drum = new THREE.Mesh(drumGeo, red);
+        drum.position.y = sx * 0.172;
+        if (sx > 0) drum.rotation.x = Math.PI;
+        axis.add(drum);
+      });
+      // bellows: pleats between the drums
+      const pleats = [];
+      const P = 7, half = 0.086;
+      for (let i = 0; i <= P * 2; i++) {
+        const y = -half + (2 * half) * i / (P * 2);
+        pleats.push(new THREE.Vector2(i % 2 ? 0.098 : 0.078, y));
+      }
+      axis.add(new THREE.Mesh(new THREE.LatheGeometry(pleats, 40), yellow));
+      [-1, 1].forEach((sx) => {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.01, 8, 36), cream);
+        band.rotation.x = Math.PI / 2; band.position.y = sx * 0.088; axis.add(band);
+      });
+      // striking faces: the badge portrait, framed by a red rim
+      const faceMat = new THREE.MeshStandardMaterial({ map: hammerFaceTexture(), roughness: 0.45 });
+      [-1, 1].forEach((sx) => {
+        const face = new THREE.Mesh(new THREE.CircleGeometry(0.086, 40), faceMat);
+        face.rotation.y = sx * Math.PI / 2; face.position.x = sx * 0.1728; head.add(face);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.01, 8, 40), redDeep);
+        rim.rotation.y = Math.PI / 2; rim.position.x = sx * 0.1715; head.add(rim);
+      });
+      // one striking face turned three-quarter toward the viewer so the portrait shows
+      g.quaternion.copy(handQuat(HAMMER_POSE, V3(0.34, 1, 0.08), V3(-0.8, 0, 0.6)));
+      g.scale.setScalar(1.3);
       return g;
     }
 
@@ -4073,7 +4148,7 @@
       head.add(blades);
       g.userData.blades = blades;
       // face of the fan turned toward Chibion's face (and three-quarter to the viewer)
-      g.quaternion.copy(handQuat(FAN_POSE, V3(-0.15, 1, 0.1), V3(-0.75, 0.15, 0.65)));
+      g.quaternion.copy(handQuat(FAN_POSE, V3(0.5, 1, 0.12), V3(-0.75, 0.15, 0.65)));
       g.scale.setScalar(1.5);
       return g;
     }
@@ -4172,8 +4247,8 @@
       { id: 'scarf', name: '목도리', icon: '🧣', slot: 'neck', build: buildScarf, speech: '목도리 두르니까 포근해요~ 🍂' },
       { id: 'camera', name: '카메라', icon: '📷', slot: 'hand', grip: 'two', build: buildCamera, speech: '자, 찍을게요~ 하나 둘 셋! 📸',
         arms: { l: { z: -0.12, x: -1.05 }, r: { z: 0.12, x: -1.05 } } },
-      { id: 'magnifier', name: '돋보기', icon: '🔍', slot: 'hand', grip: 'one', holdHand: 'r', build: buildMagnifier, speech: '어디 보자~ 뭐가 숨어 있을까? 🔍',
-        arms: { l: null, r: { z: 0.15, x: -2.2 } } },
+      { id: 'magnifier', name: '돋보기', icon: '🔍', slot: 'hand', grip: 'one', holdHand: 'r', build: buildMagnifier, mount: 'arm', speech: '어디 보자~ 뭐가 숨어 있을까? 🔍',
+        arms: { l: null, r: MAGNIFIER_POSE } },
       { id: 'clover', name: '네잎클로버', icon: '🍀', slot: 'hand', grip: 'two', build: buildClover, speech: '행운을 한가득 안겨줄게요! 🍀',
         arms: { l: { z: 0.25, x: -1.0 }, r: { z: -0.25, x: -1.0 } } },
       { id: 'gift', name: '선물상자', icon: '🎁', slot: 'hand', grip: 'two', build: buildGift, speech: '짜잔~ 당신을 위한 선물이에요! 🎁',
@@ -7451,20 +7526,88 @@ float furHash(vec3 p) {
     });
 
     // ---------- (B) Camera-feed overlay (all browsers with a camera) ----------
+    // AR.facing: 'environment' (rear, default) | 'user' (front/selfie). Kept while the page is open.
+    AR.facing = 'environment';
+    function openCameraStream(facing, exact) {
+      return navigator.mediaDevices.getUserMedia({
+        video: { facingMode: exact ? { exact: facing } : { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false
+      });
+    }
+    // which way the live track really faces (desktop webcams report nothing → trust the request)
+    function streamFacing(stream, requested) {
+      const tr = stream && stream.getVideoTracks()[0];
+      const f = tr && tr.getSettings ? tr.getSettings().facingMode : '';
+      return f === 'user' || f === 'environment' ? f : requested;
+    }
+    function applyCameraMirror() {
+      document.documentElement.classList.toggle('ar-mirror', AR.mode === 'camera' && AR.facing === 'user');
+    }
+    async function attachCameraStream(stream) {
+      arVideoEl.srcObject = stream;
+      try {
+        await new Promise((resolve) => {
+          if (arVideoEl.readyState >= 2) return resolve();
+          const done = () => { arVideoEl.removeEventListener('loadeddata', done); resolve(); };
+          arVideoEl.addEventListener('loadeddata', done, { once: true });
+          setTimeout(done, 1800);
+        });
+        await arVideoEl.play();
+      } catch (e) {
+        console.warn('Camera preview could not start immediately:', e);
+      }
+    }
+    // show the 🔄 button only when the device has more than one camera
+    async function updateFlipButton() {
+      const btn = document.getElementById('btn-ar-flip');
+      let cams = 2;
+      try {
+        if (navigator.mediaDevices.enumerateDevices) {
+          cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput').length;
+        }
+      } catch (e) { cams = 2; }
+      btn.style.display = cams > 1 ? '' : 'none';
+    }
+    let cameraSwitching = false;
+    async function switchCamera() {
+      if (AR.mode !== 'camera' || cameraSwitching) return;
+      cameraSwitching = true;
+      const want = AR.facing === 'user' ? 'environment' : 'user';
+      const prev = AR.facing;
+      // many phones cannot open two cameras at once: release the current one first
+      if (AR.stream) AR.stream.getTracks().forEach((tr) => tr.stop());
+      AR.stream = null;
+      let stream = null;
+      try { stream = await openCameraStream(want, true); } catch (e) { stream = null; }
+      if (stream && streamFacing(stream, want) !== want) { stream.getTracks().forEach((tr) => tr.stop()); stream = null; }
+      if (!stream) {
+        try { stream = await openCameraStream(prev, false); } catch (e) { stream = null; }
+        showToast('📷', want === 'user' ? '이 기기에서는 전면 카메라를 열 수 없어요' : '이 기기에서는 후면 카메라를 열 수 없어요', 2600);
+      } else {
+        AR.facing = want;
+        SoundFX.pop();
+        showToast(want === 'user' ? '🤳' : '📷', want === 'user' ? '전면 카메라로 바꿨어요 · 같이 셀카!' : '후면 카메라로 바꿨어요', 2000);
+      }
+      if (AR.mode !== 'camera') { if (stream) stream.getTracks().forEach((tr) => tr.stop()); cameraSwitching = false; return; }
+      AR.stream = stream;
+      if (stream) await attachCameraStream(stream);
+      applyCameraMirror();
+      turntableGroup.visible = true;
+      cameraSwitching = false;
+    }
+
     async function startCameraAR(notice) {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         showToast('⚠️', '이 브라우저는 카메라를 사용할 수 없어요 (HTTPS 주소가 필요해요)', 3600);
         return;
       }
       try {
-        AR.stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-          audio: false
-        });
+        AR.stream = await openCameraStream(AR.facing, false);
       } catch (err) {
         showToast('🔒', '카메라 권한이 필요해요. 브라우저 설정에서 카메라를 허용해 주세요.', 3600);
         return;
       }
+      AR.facing = streamFacing(AR.stream, AR.facing);
       arVideoEl.srcObject = AR.stream;
       try {
         await new Promise((resolve) => {
@@ -7482,6 +7625,8 @@ float furHash(vec3 p) {
       AR.prevZoom = state.zoomLevel;
       setZoomLevel(Math.min(state.zoomLevel, fitZoomLevel() - 4), false);
       applyARLayout(true, 'camera');
+      applyCameraMirror();
+      updateFlipButton();
       turntableGroup.visible = true;
       turntableGroup.position.set(0, 0, 0);
       turntableGroup.scale.setScalar(1);
@@ -7496,6 +7641,7 @@ float furHash(vec3 p) {
       AR.stream = null;
       arVideoEl.srcObject = null;
       AR.mode = null;
+      applyCameraMirror();
       if (AR.prevZoom) setZoomLevel(AR.prevZoom, false);
       applyARLayout(false);
     }
@@ -7563,7 +7709,11 @@ float furHash(vec3 p) {
       out.width = W; out.height = H;
       const ctx = out.getContext('2d');
       if (arVideoEl.videoWidth > 0) {
+        // the photo matches the preview: a selfie feed is mirrored, Chibion (drawn below) is not
+        ctx.save();
+        if (document.documentElement.classList.contains('ar-mirror')) { ctx.translate(W, 0); ctx.scale(-1, 1); }
         drawCover(ctx, arVideoEl, arVideoEl.videoWidth, arVideoEl.videoHeight, W, H);
+        ctx.restore();
       } else {
         ctx.fillStyle = '#222'; ctx.fillRect(0, 0, W, H);
       }
@@ -7745,6 +7895,7 @@ float furHash(vec3 p) {
     document.getElementById('btn-ar').addEventListener('click', enterAR);
     document.getElementById('btn-ar-exit').addEventListener('click', exitAR);
     document.getElementById('btn-ar-shutter').addEventListener('click', requestCapture);
+    document.getElementById('btn-ar-flip').addEventListener('click', switchCamera);
     document.getElementById('btn-capture').addEventListener('click', requestCapture);
     document.getElementById('btn-photo-close').addEventListener('click', () => photoModalEl.classList.remove('open'));
     document.getElementById('btn-open-external').addEventListener('click', openInExternalBrowser);

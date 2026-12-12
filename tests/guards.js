@@ -149,6 +149,57 @@ function serve() {
       check('오토바이: 올라타는 높이 = 자전거와 같음, 내리면 0', r.moto.vis && r.moto.lift === 0.34 && r.after === 0, JSON.stringify(r));
     }
 
+    // ---- 손에 든 소품은 얼굴을 가리지 않는다 (사용자 결정 2026-12-12) ----
+    console.log('\n[실행 가드] 손에 든 소품(일반 소품 + 코스튬 소품)이 얼굴을 가리지 않음 — 정면 · 좌우 30°');
+    {
+      const cases = await page.evaluate(() => [
+        ...ACCESSORIES.filter((d) => d.slot === 'hand').map((d) => 'acc:' + d.id),
+        ...COSTUMES.filter((d) => { buildCostume(d); return d.slotGroups.some((g) => g.slot === 'hand'); }).map((d) => 'cos:' + d.id)
+      ]);
+      const fails = [];
+      for (const cs of cases) {
+        const r = await page.evaluate(async (cs) => {
+          const [kind, id] = cs.split(':');
+          stopEmote(); setCostume(null); state.unlockedAccessories = true;
+          Object.keys(accEquipped).forEach((s) => { if (accEquipped[s]) equipAccessory(accEquipped[s]); });
+          if (kind === 'acc') equipAccessory(id); else setCostume(id);
+          state.turntableActive = false; turntableGroup.rotation.y = 0;
+          const def = kind === 'cos' && COS_BY_ID[id];
+          const roots = kind === 'acc' ? [ACC_BY_ID[id].group] : def.slotGroups.filter((g) => g.slot === 'hand').map((g) => g.group);
+          const isProp = (o) => { for (let q = o; q; q = q.parent) if (roots.includes(q)) return true; return false; };
+          const out = [];
+          for (const th of [0, -0.5, 0.5]) {
+            state.targetTheta = th; state.camTheta = th; state.targetPhi = 1.42; state.camPhi = 1.42;
+            await new Promise((res) => setTimeout(res, 450));
+            scene.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+            const meshes = [];
+            scene.traverse((o) => { if (!o.isMesh) return; for (let q = o; q; q = q.parent) if (!q.visible) return; meshes.push(o); });
+            const box = new THREE.Box3(); meshes.filter((m) => m.userData.part === 'head').forEach((m) => box.expandByObject(m));
+            const xs = [], ys = [];
+            for (let i = 0; i < 8; i++) {
+              const v = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
+              xs.push(v.x); ys.push(v.y);
+            }
+            const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+            const rc = new THREE.Raycaster(); let face = 0, occ = 0; const N = 30;
+            for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+              rc.setFromCamera({ x: x0 + (x1 - x0) * i / N, y: y0 + (y1 - y0) * j / N }, camera);
+              const hits = rc.intersectObjects(meshes, false);
+              const fi = hits.findIndex((h) => h.object.userData.part === 'head' || h.object.userData.part === 'mane');
+              if (fi < 0 || hits[fi].object.userData.part !== 'head') continue;
+              face++;
+              if (hits.slice(0, fi).some((h) => isProp(h.object))) occ++;
+            }
+            out.push(face ? occ / face : 1);
+          }
+          return out;
+        }, cs);
+        if (r.some((v) => v > 0)) fails.push(`${cs} ${r.map((v) => (v * 100).toFixed(1) + '%').join('/')}`);
+      }
+      check(`손 소품 ${cases.length}종이 얼굴을 가리지 않음`, fails.length === 0, fails.join(' | ') || cases.map((c) => c.split(':')[1]).join(','));
+      await page.evaluate(() => { setCostume(null); if (accEquipped.hand) equipAccessory(accEquipped.hand); state.targetTheta = 0; state.camTheta = 0; });
+    }
+
     // ---- 사원증 이름 ----
     console.log("\n[실행 가드] '이름' 버튼 → 사원증 이름 입력 · 저장 · 재접속 유지");
     {
