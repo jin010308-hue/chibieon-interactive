@@ -3033,25 +3033,83 @@
     // p.off* / p.rot* = whole-body offset & rotation (rotation order YXZ, pivot at the feet),
     // p.head* = extra head rotation, p.arms = arm targets, p.rootY / p.squash* = direct bounce.
     const ease = (x) => x * x * (3 - 2 * Math.min(1, Math.max(0, x)));
+
+    // Korean particle by final consonant: josa('돋보기', '은', '는') → '돋보기는'
+    function josa(word, withBatchim, without) {
+      const c = word.charCodeAt(word.length - 1);
+      const has = c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0;
+      return word + (has ? withBatchim : without);
+    }
+
+    // Detailed hand wave. t = seconds since start, dur = total length.
+    // Phases: raise (anticipation dip → lift with a small overshoot) · wave (palm swings
+    // side to side with a wrist-like twist, slightly accelerating) · lower (eases back).
+    // Returns arm targets for the waving arm on the RIGHT side (mirror z for the left)
+    // plus w (0..1 how raised) and osc (-1..1 swing) for head/body follow-through.
+    function waveArm(t, dur) {
+      const clamp01 = (v) => Math.min(1, Math.max(0, v));
+      const RAISE = 0.42, LOWER = 0.45;
+      const up = clamp01(t / RAISE), down = clamp01((dur - t) / LOWER);
+      // ease-out-back for the lift: a little overshoot, then settles
+      const back = (x) => { const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+      const lift = t < RAISE ? back(up) : 1;
+      const w = Math.min(lift, ease(down));
+      const dip = t < 0.12 ? Math.sin(t / 0.12 * Math.PI) * 0.06 : 0;       // tiny wind-up
+      const waveT = Math.max(0, t - RAISE * 0.7);
+      const phase = waveT * Math.PI * 2 * (2.3 + 0.25 * Math.min(1, waveT));  // ~2.3 → 2.55 Hz
+      const osc = Math.sin(phase);
+      const amp = 0.42 * ease(clamp01(waveT / 0.3)) * ease(down);
+      const RAISED_Z = 1.74, RAISED_X = -0.34, REST_Z = ARM_BASE_ANGLE, REST_X = 0.06;
+      return {
+        z: REST_Z + (RAISED_Z - REST_Z) * w - dip + amp * osc,
+        x: REST_X + (RAISED_X - REST_X) * w + 0.10 * amp * Math.cos(phase),   // wrist twist
+        w, osc: osc * (amp / 0.42)
+      };
+    }
+
+    // Greeting pose: wave with the free hand (or the right hand if nothing is held),
+    // head tilts toward the waving hand and nods with the rhythm, body sways gently.
+    function greetPose(p, t, dur) {
+      const side = freeHand() === 'l' ? 'l' : 'r';
+      const wv = waveArm(t, dur);
+      const sgn = side === 'r' ? 1 : -1;
+      const rest = { z: ARM_BASE_ANGLE + 0.04, x: 0.06 };
+      if (side === 'r') {
+        p.arms = { lz: -rest.z - 0.06 * wv.w, rz: wv.z, lx: rest.x - 0.08 * wv.w, rx: wv.x };
+      } else {
+        // one-hand prop stays in the right hand; the free left hand waves
+        p.arms = { lz: -wv.z, rz: null, lx: wv.x, rx: null };
+        p.keepHeldProp = true;
+      }
+      p.headZ = -sgn * (0.11 * wv.w + 0.025 * wv.osc);
+      p.headX = -0.05 * wv.w + 0.02 * Math.abs(wv.osc) * wv.w;   // small nod with each swing
+      p.headY = sgn * 0.05 * wv.w;
+      p.rotZ = sgn * 0.035 * wv.w;
+      p.tail = 0.7 * wv.w;
+    }
+
     const EMOTES = [
       {
         id: 'hello', name: '안녕', icon: '👋', duration: 3.0,
         face: { eyes: 'happy', mouth: 'open' }, sfx: 'boing',
         speech: '안녕하세요~ 반가워요! 👋', symbols: { emojis: ['✨', '💛'], every: 0.7, count: 2 },
         pose(p, t) {
-          const wave = 2.25 + Math.sin(t * 13) * 0.32;
-          if (freeHand() === 'l') {
-            // one-hand prop stays in the right hand; the free left hand waves. A lower arc
-            // than the bare-handed wave so the hand shows beside the mane instead of behind it.
-            p.arms = { lz: -(1.68 + Math.sin(t * 13) * 0.28), rz: null, lx: -0.18, rx: null };
-            p.keepHeldProp = true;
-            p.headZ = 0.12;
-          } else {
-            p.arms = { lz: -ARM_BASE_ANGLE - 0.1, rz: wave, lx: 0.06, rx: -0.12 };
-            p.headZ = -0.12;
-          }
+          greetPose(p, t, 3.0);
           p.rootY = Math.abs(Math.sin(t * 6)) * 0.03;
         }
+      },
+      {
+        // 👋 인사 button (not listed in the emote panel): greeting words + a hand wave, no jump
+        id: 'greet', name: '인사', icon: '👋', duration: 2.7, hidden: true, affection: 28,
+        face: { eyes: 'happy', mouth: 'open' },
+        speech: () => {
+          const held = heldAccessory();
+          return held && held.grip === 'one'
+            ? `${josa(held.name, '은', '는')} 꼭 쥐고, 다른 손으로 안녕하세요~! 👋`
+            : '안녕하세요! GKL 마스코트 치비언입니다! 👋';
+        },
+        symbols: { emojis: ['👋', '💛'], every: 0.9, count: 1 },
+        pose(p, t) { greetPose(p, t, 2.7); }
       },
       {
         id: 'cheer', name: '응원해', icon: '📣', duration: 3.2,
@@ -3230,8 +3288,8 @@
       (def.props || []).forEach((m) => { m.visible = true; });
       setMood(def.mood || null);
       if (def.sfx && SoundFX[def.sfx]) SoundFX[def.sfx]();
-      showSpeech(def.speech, Math.min(3200, def.duration * 1000));
-      addAffection(10, window.innerWidth * 0.5, window.innerHeight * 0.36);
+      showSpeech(typeof def.speech === 'function' ? def.speech() : def.speech, Math.min(3200, def.duration * 1000));
+      addAffection(def.affection || 10, window.innerWidth * 0.5, window.innerHeight * 0.36);
       renderEmoteGrid();
     }
 
@@ -3283,7 +3341,7 @@
         : `친밀도 Lv.${EMOTE_UNLOCK_LEVEL} 달성 시 감정표현이 해금돼요! (현재 Lv.${state.level})`;
 
       emoteGridEl.innerHTML = '';
-      EMOTES.forEach((def) => {
+      EMOTES.filter((def) => !def.hidden).forEach((def) => {
         const isActive = state.emote && state.emote.def.id === def.id;
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -3867,7 +3925,7 @@
     // while holding a one-hand prop: that prop stays in its hand and the free hand waves.
     function emoteTakesHands() {
       if (!state.emote) return false;
-      return !(state.emote.def.id === 'hello' && freeHand());
+      return !((state.emote.def.id === 'hello' || state.emote.def.id === 'greet') && freeHand());
     }
     const accPanelEl = document.getElementById('accessory-panel');
     const accGridEl = document.getElementById('accessory-grid');
@@ -6312,17 +6370,24 @@ float furHash(vec3 p) {
       addAffection(32, window.innerWidth * 0.5, window.innerHeight * 0.36);
     }
 
-    function triggerJumpGreet() {
-      state.jumpTimer = 1.15;
-      state.tailWagBoost = 1.0;
-      setExpression('happy', 2.0, true);
-      SoundFX.boing();
+    // 👋 인사: say hello and wave (free hand if a one-hand prop is held).
+    // Both hands full (two-hand prop): only the greeting words, hands stay on the item.
+    function triggerGreet() {
       const held = heldAccessory();
-      showSpeech(!held ? '안녕하세요! GKL 마스코트 치비언입니다! 점프~ 👋'
-        : held.grip === 'one' ? `${held.name}은(는) 꼭 쥐고, 다른 손으로 안녕~! 👋`
-        : '두 손이 꽉 찼어요! 점프로 인사할게요~ 🙌', 2600);
-      spawnParticles(['👋', '⭐', '💛'], window.innerWidth * 0.5, window.innerHeight * 0.38, 6);
-      addAffection(28, window.innerWidth * 0.5, window.innerHeight * 0.38);
+      state.tailWagBoost = 1.0;
+      // soft two-note "hi~" chirp instead of the jump boing
+      SoundFX.playTone(620, 880, 0.12, 'sine', 0.08);
+      SoundFX.playTone(880, 1240, 0.16, 'sine', 0.07, 0.13);
+      if (held && held.grip === 'two') {
+        stopEmote();
+        setExpression('happy', 2.2, true);
+        showSpeech(`안녕하세요! 두 손 가득 ${josa(held.name, '을', '를')} 들고 있어서 말로만 인사할게요~ 😊`, 2800);
+        spawnParticles(['💛', '✨'], window.innerWidth * 0.5, window.innerHeight * 0.36, 4);
+        addAffection(28, window.innerWidth * 0.5, window.innerHeight * 0.38);
+        return;
+      }
+      startEmote('greet');
+      spawnParticles(['👋', '💛'], window.innerWidth * 0.5, window.innerHeight * 0.36, 4);
     }
 
     // Pointer Events on 3D Canvas (supports Mouse + Single-Touch Drag + Pinch Zoom)
@@ -6502,7 +6567,7 @@ float furHash(vec3 p) {
     }
 
     document.getElementById('btn-aegyo').addEventListener('click', () => { stopEmote(); triggerAegyo(); });
-    document.getElementById('btn-jump').addEventListener('click', () => { stopEmote(); triggerJumpGreet(); });
+    document.getElementById('btn-jump').addEventListener('click', () => { stopEmote(); triggerGreet(); });
     document.getElementById('btn-emote').addEventListener('click', () => toggleEmotePanel());
     document.getElementById('btn-emote-shortcut').addEventListener('click', () => toggleEmotePanel(true));
     document.getElementById('btn-close-emote').addEventListener('click', () => toggleEmotePanel(false));
@@ -8154,14 +8219,6 @@ float furHash(vec3 p) {
       if (accArms) {
         if (accArms.l) { leftArmZ = accArms.l.z - breathe * 0.02; leftArmX = accArms.l.x; }
         if (accArms.r) { rightArmZ = accArms.r.z + breathe * 0.02; rightArmX = accArms.r.x; }
-      }
-
-      // 👋 인사 while holding a one-hand prop: the prop arm keeps its grip (set above),
-      // and the free arm does the cheerful wave (mirror of the normal right-hand wave).
-      if (!ep && state.jumpTimer > 0) {
-        const free = freeHand();
-        if (free === 'l') { leftArmZ = -(1.68 + Math.sin(t * 18) * 0.26); leftArmX = -0.18; }
-        else if (free === 'r') { rightArmZ = 1.68 + Math.sin(t * 18) * 0.26; rightArmX = -0.18; }
       }
 
       if (ep && ep.arms) {

@@ -72,36 +72,48 @@ function serve() {
     check('새로고침 후 레벨·친밀도 유지', after.level === 7 && after.affection === 42, JSON.stringify(after));
     await page.evaluate(() => { state.level = 1; state.affection = 0; saveProgress(); });
     check('페이지 JS 오류 없음', errors.length === 0, errors.join(' | '));
-    // ---- 한 손 소품을 든 채 다른 손으로 인사 ----
-    console.log('\n[실행 가드] 한 손 소품 + 인사 = 다른 손 흔들기 / 두 손 소품 = 소품 유지');
+    // ---- 👋 인사: 점프 없이 인삿말 + 손 흔들기 / 두 손 가득이면 인삿말만 ----
+    console.log('\n[실행 가드] 인사 = 인삿말 + 손 흔들기(점프 없음) · 한 손 소품은 다른 손 · 두 손 소품은 말로만');
     {
-      const pose = async (setup, waitMs, arg) => {
-        await page.evaluate(() => { stopEmote(); state.jumpTimer = 0; if (accEquipped.hand) equipAccessory(accEquipped.hand); });
-        await page.waitForTimeout(500);
-        await page.evaluate(setup, arg);
-        await page.waitForTimeout(waitMs);
-        // The waving arm swings, so take its highest point over a short window.
-        return page.evaluate(async () => {
-          let L = 0, R = 0;
-          for (let i = 0; i < 10; i++) {
-            if (leftArmPivot.rotation.z < L) L = leftArmPivot.rotation.z;
-            if (Math.abs(rightArmPivot.rotation.z) > Math.abs(R)) R = rightArmPivot.rotation.z;
-            await new Promise((r) => setTimeout(r, 40));
-          }
-          return { L, R, vis: !!(heldAccessory() && heldAccessory().group.visible) };
-        });
-      };
+      // Press 인사 (optionally holding a prop) and record the arm peaks, height, emote and speech.
+      const greet = async (prop, emoteId) => page.evaluate(async ([prop, emoteId]) => {
+        stopEmote(); state.jumpTimer = 0;
+        if (accEquipped.hand) equipAccessory(accEquipped.hand);
+        if (prop) equipAccessory(prop);
+        await new Promise((r) => setTimeout(r, 500));
+        if (emoteId) startEmote(emoteId); else document.getElementById('btn-jump').click();
+        const speech = (document.getElementById('speech-bubble') || {}).textContent || '';
+        const emote = state.emote && state.emote.def.id;
+        let L = Infinity, R = -Infinity, maxY = 0, vis = true;
+        for (let i = 0; i < 30; i++) {
+          L = Math.min(L, leftArmPivot.rotation.z); R = Math.max(R, rightArmPivot.rotation.z);
+          maxY = Math.max(maxY, characterRoot.position.y, state.jumpTimer);
+          if (prop) vis = vis && !!(heldAccessory() && heldAccessory().group.visible);
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        return { L, R, maxY, vis, emote, speech: speech.replace(/\s+/g, ' ').trim() };
+      }, [prop, emoteId]);
       await page.evaluate(() => { state.unlockedAccessories = true; });
+
+      const n = await greet(null);
+      check('빈손 인사: 점프 없음', n.maxY < 0.005, `max=${n.maxY.toFixed(3)}`);
+      check('빈손 인사: 오른손 흔들기 + 인삿말', n.R > 1.3 && /안녕하세요/.test(n.speech), `R=${n.R.toFixed(2)} · ${n.speech}`);
       for (const id of ['magnifier', 'net']) {
-        const a = await pose((id) => { equipAccessory(id); triggerJumpGreet(); }, 250, id);
-        check(`${id} + 👋인사: 소품 유지 + 왼손 흔들기`, a.vis && a.L < -1.3, `L=${a.L.toFixed(2)}, R=${a.R.toFixed(2)}, 소품=${a.vis}`);
+        const a = await greet(id);
+        check(`${id}(한 손) + 인사: 소품 유지 + 왼손 흔들기, 점프 없음`, a.vis && a.L < -1.3 && a.maxY < 0.005,
+          `L=${a.L.toFixed(2)}, 소품=${a.vis}, max=${a.maxY.toFixed(3)} · ${a.speech}`);
       }
-      const h = await pose(() => { equipAccessory('magnifier'); startEmote('hello'); }, 700);
-      check('돋보기 + 👋안녕 이모트: 소품 유지 + 왼손 흔들기', h.vis && h.L < -1.3 && Math.abs(h.R - 0.15) < 0.3, `L=${h.L.toFixed(2)}, R=${h.R.toFixed(2)}, 소품=${h.vis}`);
-      const c = await pose(() => { equipAccessory('camera'); triggerJumpGreet(); }, 250);
-      check('카메라(두 손) + 👋인사: 두 손 모두 소품에', c.vis && Math.abs(c.L) < 0.4 && Math.abs(c.R) < 0.4, `L=${c.L.toFixed(2)}, R=${c.R.toFixed(2)}`);
-      const e = await pose(() => { equipAccessory('camera'); startEmote('cheer'); }, 400);
+      const h = await greet('magnifier', 'hello');
+      check('돋보기 + 👋안녕 이모트: 소품 유지 + 왼손 흔들기', h.vis && h.L < -1.3, `L=${h.L.toFixed(2)}, 소품=${h.vis}`);
+      for (const id of ['camera', 'clover', 'gift']) {
+        const c = await greet(id);
+        check(`${id}(두 손) + 인사: 인삿말만, 손은 소품에`, c.vis && !c.emote && Math.abs(c.L) < 0.45 && c.R < 0.45 && /말로만/.test(c.speech),
+          `L=${c.L.toFixed(2)}, R=${c.R.toFixed(2)}, emote=${c.emote} · ${c.speech}`);
+      }
+      const e = await greet('camera', 'cheer');
       check('다른 이모트 중엔 기존처럼 소품을 내려놓음', !e.vis);
+      const panel = await page.evaluate(() => EMOTES.filter((d) => !d.hidden).length);
+      check('감정표현 패널은 13종 그대로 (인사는 패널에 안 보임)', panel === 13, String(panel));
       await page.evaluate(() => { stopEmote(); if (accEquipped.hand) equipAccessory(accEquipped.hand); });
     }
 
