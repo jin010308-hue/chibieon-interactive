@@ -347,6 +347,44 @@ function serve() {
         return { bare, dressed, covers, inside };
       });
       check('레고 + 코스튬: 옷이 덮는 자리 몸 브릭 제거 (옷 밖으로 삐져나오지 않음)', cov.covers > 3 && cov.dressed < cov.bare && cov.inside === 0, JSON.stringify(cov));
+      // 레고 + 코스튬 상태로 찰흙 모드에 들어가면 옷이 숨겨지므로 몸 브릭이 다시 채워져야 한다 (사용자 보고 2026-12-13)
+      const clayB = await page.evaluate(async () => {
+        const torso = () => { const t = TEXTURE.bricks.find((x) => x.mesh === torsoMesh); return t ? t.inst.count : 0; };
+        setTexture('brick', { silent: true });
+        setCostume(null); buildBricks(); const bare = torso();
+        setCostume('dealer'); buildBricks(); const dressed = torso();
+        enterClayMode(); const inClay = torso();
+        await new Promise((res) => setTimeout(res, 1000)); const inClayLater = torso();
+        const brickInClay = (CLAY.entries || []).some((e) => e.mesh.userData.isBrick);
+        exitClayMode(); const after = torso();
+        setCostume(null); setTexture('clay', { silent: true });
+        return { bare, dressed, inClay, inClayLater, after, brickInClay };
+      });
+      check('레고 + 코스튬 → 찰흙 모드: 몸통 브릭이 다시 채워짐 (나오면 옷 밑 브릭 다시 제거)',
+        clayB.dressed < clayB.bare && clayB.inClay === clayB.bare && clayB.inClayLater === clayB.bare && clayB.after === clayB.dressed && !clayB.brickInClay,
+        JSON.stringify(clayB));
+      // 레고 상태에서 찰흙으로 빚으면 브릭이 바로 따라 바뀌고, 찰흙 모드를 끄면 원래 모양으로 돌아온다 (사용자 보고 2026-12-13)
+      const sculpt = await page.evaluate(async () => {
+        const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+        const sig = () => TEXTURE.bricks.filter((x) => !x.isFace).map((x) => { const m = new THREE.Matrix4(), v = new THREE.Vector3(); let s = x.inst.count;
+          for (let i = 0; i < x.inst.count; i += 5) { x.inst.getMatrixAt(i, m); v.setFromMatrixPosition(m); s += v.x * 31 + v.y * 17 + v.z * 13; } return s.toFixed(3); }).join('|');
+        setCostume(null); setTexture('brick', { silent: true }); await wait(500);
+        state.turntableActive = false; turntableGroup.rotation.y = 0;
+        enterClayMode(); await wait(300);
+        const rest = sig();
+        const c = new THREE.Vector3(0, 0.45, 0.27); characterRoot.localToWorld(c); c.project(camera);
+        const rect = renderer.domElement.getBoundingClientRect();
+        clayPointerStart(rect.left + (c.x + 1) / 2 * rect.width, rect.top + (1 - c.y) / 2 * rect.height);
+        const hit = CLAY.pressing;
+        await wait(600); const pressing = sig();
+        clayPointerEnd(); await wait(300);
+        exitClayMode(); const exitNow = sig();
+        await wait(1200); const exitLater = sig();
+        setTexture('clay', { silent: true });
+        return { hit, followsSculpt: pressing !== rest, restored: exitNow === rest, staysRestored: exitLater === rest };
+      });
+      check('레고 + 찰흙 모드: 빚는 대로 브릭이 바로 바뀌고, 끄면 원래 모양으로 복귀',
+        sculpt.hit && sculpt.followsSculpt && sculpt.restored && sculpt.staysRestored, JSON.stringify(sculpt));
       check('레고: 앞머리 밑 얼굴 브릭 없음 (위에서 봐도 피부색이 삐져나오지 않음)', r.underBangs === 0, `${r.underBangs}개`);
       check('유리 켜기/끄기 + 레고 정리', r.glassOn && r.bricksGone && r.glassOff, JSON.stringify(r));
       check("질감 저장 필드(texture) · 첫 칸 이름 '기본'", r.saved === 'glass' && r.label === '기본', `${r.saved} · ${r.label}`);

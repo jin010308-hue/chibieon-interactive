@@ -5610,7 +5610,7 @@ float furHash(vec3 p) {
       inst.userData.isBrick = true; inst.castShadow = true; inst.raycast = () => {};
       mesh.add(inst);
       mesh.userData.texOrig = mat; mesh.material = HIDDEN_MAT; // still tappable (raycast uses geometry)
-      return { inst, mesh, isFace };
+      return { inst, mesh, isFace, ver: pos.version };
     }
     function buildBricks() {
       clearBricks();
@@ -5639,6 +5639,9 @@ float furHash(vec3 p) {
       // what is worn decides which body bricks are covered
       parts.push(COS.active ? COS.active.id : '-', Object.entries(accEquipped).map(([k, v]) => `${k}:${v || ''}`).join(','));
       if (COS.active && COS.active.slotGroups) parts.push(COS.active.slotGroups.filter((g) => g.slot !== 'hand' && g.slot !== 'ride').map((g) => (g.group.visible ? 1 : 0)).join(''));
+      // 옷·소품을 통째로 숨기는 경우(찰흙 모드 setAccessoriesHidden 등)도 덮개가 바뀐 것이다.
+      // 이게 없으면 옷은 사라졌는데 옷 밑 몸 브릭은 빠진 채로 남아 몸통이 비어 보였다.
+      parts.push([...COS_CONTAINERS, accHeadGroup, accBodyGroup, accArmGroup].map((g) => (g.visible ? 1 : 0)).join(''));
       return parts.join('|');
     }
     // 유리: tinted, see-through skin with bright fresnel edges (shader switched on by a define)
@@ -5674,8 +5677,24 @@ float furHash(vec3 p) {
         m.needsUpdate = true;
       });
     }
+    // 찰흙 모드에서 빚는 동안: 모양이 바뀐 부위의 브릭만 바로바로 다시 조립한다(전체 재조립 + 안정 대기 없이).
+    // 예전에는 레고 상태에서 찰흙으로 빚어도 브릭이 그대로라 아무 변화가 안 보였다.
+    function refreshSculptedBricks() {
+      const now = performance.now();
+      if (now - (TEXTURE.sculptAt || 0) < 220) return;
+      TEXTURE.sculptAt = now;
+      let geoB = null;
+      TEXTURE.bricks.forEach((b, i) => {
+        const pos = b.mesh.geometry.attributes.position;
+        if (!pos || pos.version === b.ver) return;
+        b.mesh.remove(b.inst); b.inst.dispose();
+        const r = brickifyMesh(b.mesh, geoB || (geoB = brickGeometry()));
+        if (r) TEXTURE.bricks[i] = r; else { b.ver = pos.version; }
+      });
+    }
     function updateTexture() {
       if (TEXTURE.mode !== 'brick') return;
+      if (state.clayMode) { refreshSculptedBricks(); return; }
       const now = performance.now();
       if (now - TEXTURE.keyAt < 400) return;
       TEXTURE.keyAt = now;
@@ -9295,7 +9314,7 @@ float furHash(vec3 p) {
       const exclude = new Set();
       [badgeGroup, accHeadGroup, accBodyGroup, accArmGroup, ...COS_CONTAINERS, ...ALL_PROPS].forEach((o) => o.traverse((c) => exclude.add(c)));
       const meshes = [];
-      characterRoot.traverse((o) => { if (o.isMesh && !exclude.has(o) && !o.userData.isFurShell) meshes.push(o); });
+      characterRoot.traverse((o) => { if (o.isMesh && !exclude.has(o) && !o.userData.isFurShell && !o.userData.isBrick) meshes.push(o); });
 
       // Each mesh needs its own geometry to be reshaped independently
       const owners = new Set();
@@ -9381,6 +9400,8 @@ float furHash(vec3 p) {
       });
 
       state.clayMode = true;
+      // 레고: 옷이 숨겨졌으니 옷 밑 몸 브릭을 바로 다시 조립(기다리면 잠깐 몸통이 비어 보인다)
+      if (TEXTURE.mode === 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
       document.documentElement.classList.add('clay-mode');
       SoundFX.squish();
       showSpeech('찰흙 모드! 꾹 누르면 뭉쳐져요~ 나가면 원래대로 돌아와요 🧱', 3000);
@@ -9410,6 +9431,7 @@ float furHash(vec3 p) {
         });
       }
       CLAY.undo.length = 0;
+      if (TEXTURE.mode === 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
       showSpeech('다시 원래 모습으로 돌아왔어요! ✨', 2400);
     }
 
@@ -9821,6 +9843,7 @@ float furHash(vec3 p) {
       if (state.clayMode) {
         updateClay(dt);
         syncFur();
+        updateTexture();   // 레고: 찰흙 모드에서 옷이 숨겨지거나 모양을 빚으면 브릭을 다시 조립
         if (speechBubbleEl.classList.contains('visible')) updateSpeechBubblePosition();
         renderer.render(scene, camera);
         if (state.capturePending) { state.capturePending = false; handleCapture(frame); }
