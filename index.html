@@ -2327,8 +2327,55 @@
       }
       pos.needsUpdate = true;
       lanyardMesh.geometry.computeBoundingSphere();
-      clipMesh.position.z = lift;
-      cardMesh.position.z = 0.008 + lift;
+      badgeSquish.clipIn = -1;   // force placeBadgeParts to rewrite the strap with the new lift
+      placeBadgeParts();
+    }
+
+    // 배를 누르면 배 가운데만 들어가고 윗배·가슴은 거의 그대로다. 예전에는 사원증 전체(목줄 포함)를
+    // 똑같이 뒤로 밀어 카드 윗부분·클립·목줄 앞쪽이 몸을 뚫었다. 이제 카드 뒤 배 표면이 실제로 들어간 만큼만
+    // 카드를 밀고(위·아래 들어간 양에 맞춰 기울임), 클립과 목줄 앞쪽은 클립 자리의 배 표면만큼만 따라간다.
+    // 옷을 입어 카드가 옷 위로 떠 있을 때(badgeLift)는 옷이 눌리지 않으므로 카드도 밀지 않는다.
+    const badgeSquish = { sq: 0, sway: 0, clipIn: 0 };
+    function bellyInwardAt(x, y, squish) {     // same falloff as updateBellyDeformation(), front surface
+      if (squish <= 0 || y <= 0.16 || y >= 0.70) return 0;
+      const dx = x / 0.32, dy = (y - 0.44) / 0.20;
+      const topT = Math.min(1, Math.max(0, (0.70 - y) / 0.15));
+      const botT = Math.min(1, Math.max(0, (y - 0.16) / 0.10));
+      const influence = Math.exp(-(dx * dx + dy * dy) * 1.9) * topT * topT * (3 - 2 * topT) * botT * botT * (3 - 2 * botT);
+      return squish * 0.125 * influence;
+    }
+    const BADGE_CARD_HALF_H = 0.1275;
+    function placeBadgeParts() {
+      const lift = badgeLift.cur;
+      const sq = Math.max(0, badgeSquish.sq) * Math.min(1, Math.max(0, 1 - lift / 0.02));
+      const B = BADGE_ORIGIN;
+      // the deepest the card may go at each height = the shallowest dent across the card's width
+      const allowed = (ly) => Math.min(...[-0.1, -0.05, 0, 0.05, 0.1].map((x) => bellyInwardAt(x, B.y + ly, sq)));
+      const dTop0 = allowed(BADGE_CARD_HALF_H), dBot0 = allowed(-BADGE_CARD_HALF_H);
+      let over = 0;
+      for (let j = 0; j <= 10; j++) {
+        const ly = -BADGE_CARD_HALF_H + (2 * BADGE_CARD_HALF_H) * j / 10;
+        const line = dBot0 + (dTop0 - dBot0) * j / 10;
+        over = Math.max(over, line - allowed(ly));
+      }
+      const dTop = Math.max(0, dTop0 - over), dBot = Math.max(0, dBot0 - over);
+      cardMesh.position.z = 0.008 + lift - (dTop + dBot) / 2;
+      cardMesh.rotation.x = -0.05 + Math.atan2(dBot - dTop, 2 * BADGE_CARD_HALF_H) + badgeSquish.sway;
+      const clipIn = Math.min(dTop, allowed(clipMesh.position.y));
+      clipMesh.position.z = lift - clipIn;
+      if (Math.abs(clipIn - badgeSquish.clipIn) > 1e-5) {
+        // the front strands near the clip follow it; higher up (chest) they stay put
+        badgeSquish.clipIn = clipIn;
+        const pos = lanyardMesh.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const z0 = LANYARD_BASE[i * 3 + 2];
+          const ry = LANYARD_BASE[i * 3 + 1] + B.y;
+          const k = Math.min(1, Math.max(0, (0.66 - ry) / 0.07));
+          pos.array[i * 3 + 2] = z0 + lift * lanyardFollow(z0 + B.z) - clipIn * k * k * (3 - 2 * k);
+        }
+        pos.needsUpdate = true;
+        lanyardMesh.geometry.computeBoundingSphere();
+      }
     }
     function badgeLiftSignature() {
       let sig = badgeGroup.visible ? '1' : '0';
@@ -9793,8 +9840,10 @@ float furHash(vec3 p) {
       // Sync optional ID badge with belly squish
       if (badgeGroup.visible) {
         updateBadgeLift(dt);
-        badgeGroup.position.z = 0.282 - Math.max(0, state.bellySquish) * 0.105;
-        badgeGroup.rotation.x = Math.max(0, state.bellySquish) * 0.16 + Math.sin(t * 2.4) * 0.02;
+        // 사원증 위치는 배가 실제로 들어간 만큼만 따라간다 (placeBadgeParts 참고). 그룹 전체는 움직이지 않는다.
+        badgeSquish.sq = state.bellySquish;
+        badgeSquish.sway = Math.sin(t * 2.4) * 0.02;
+        placeBadgeParts();
       }
 
       // 4. Decay Interactive Timers

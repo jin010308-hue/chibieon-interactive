@@ -429,6 +429,46 @@ function serve() {
     }
 
     // ---- 사원증은 항상 맨 위 (사용자 결정 2026-12-12) ----
+    // ---- 배를 눌러도 사원증(카드·클립·목줄 앞쪽)이 몸 속으로 들어가지 않는다 (사용자 보고 2026-12-13) ----
+    console.log('\n[실행 가드] 배를 누르는 동안 사원증이 몸을 뚫지 않음');
+    {
+      const r = await page.evaluate(async () => {
+        stopEmote(); setCostume(null);
+        Object.keys(accEquipped).forEach((s) => { if (accEquipped[s]) equipAccessory(accEquipped[s]); });
+        const wasOn = badgeGroup.visible; badgeGroup.visible = true;
+        state.turntableActive = false; turntableGroup.rotation.y = 0;
+        await new Promise((res) => setTimeout(res, 400));
+        const inside = () => {
+          scene.updateMatrixWorld(true);
+          const side = torsoMesh.material.side; torsoMesh.material.side = THREE.DoubleSide;
+          const rc = new THREE.Raycaster(); const dir = new THREE.Vector3(0, 0, 1).transformDirection(characterRoot.matrixWorld);
+          let n = 0; const v = new THREE.Vector3();
+          [cardMesh, clipMesh, lanyardMesh].forEach((m) => {
+            const pos = m.geometry.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+              v.fromBufferAttribute(pos, i); m.localToWorld(v);
+              if (m === lanyardMesh && characterRoot.worldToLocal(v.clone()).z < 0.15) continue;
+              rc.set(v, dir); if (rc.intersectObject(torsoMesh, false).length % 2 === 1) n++;
+            }
+          });
+          torsoMesh.material.side = side;
+          return n;
+        };
+        let worst = 0, maxSq = 0;
+        state.bellyHolding = true; state.bellySquishVel = 8.5;
+        for (let k = 0; k < 16; k++) {
+          await new Promise((res) => setTimeout(res, 70));
+          worst = Math.max(worst, inside()); maxSq = Math.max(maxSq, state.bellySquish);
+        }
+        state.bellyHolding = false;
+        await new Promise((res) => setTimeout(res, 800));
+        const cardZ = cardMesh.position.z;
+        badgeGroup.visible = wasOn;
+        return { worst, maxSq: +maxSq.toFixed(2), rest: inside(), cardZ: +cardZ.toFixed(3) };
+      });
+      check('배를 꾹 눌러도 사원증 관통 0 (카드·클립·목줄 앞쪽)', r.worst === 0 && r.maxSq > 0.7, JSON.stringify(r));
+    }
+
     console.log('\n[실행 가드] 사원증은 모든 코스튬·착용 소품 위에 보인다 (옷에 가려지지 않음)');
     {
       // From straight in front, the first thing each ray over the card hits must be the badge.
