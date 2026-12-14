@@ -5895,7 +5895,10 @@ float furHash(vec3 p) {
     const cosArmL = new THREE.Group(); leftArmPivot.add(cosArmL);
     const cosArmR = new THREE.Group(); rightArmPivot.add(cosArmR);
     const cosTail = new THREE.Group(); tailPivot.add(cosTail);
-    const COS_CONTAINERS = [cosHead, cosBody, cosArmL, cosArmR, cosTail];
+    // 바닥 소품(받침대 위에 놓는 상 등): 캐릭터가 뛰거나 기울어도 따라 움직이지 않게 turntableGroup에 붙인다.
+    // 옷이 아니므로 사원증 띄우기·레고 옷 판정에서 빠진다(noBadgeLift).
+    const cosFloor = new THREE.Group(); cosFloor.userData.noBadgeLift = true; turntableGroup.add(cosFloor);
+    const COS_CONTAINERS = [cosHead, cosBody, cosArmL, cosArmR, cosTail, cosFloor];
     const COS = { active: null, time: 0, seq: 0, t: 0 };
     const ACC_TIME = {};
     const COSTUMES = [];
@@ -6196,11 +6199,15 @@ float furHash(vec3 p) {
     // 둥글게 다시 좁아진다(끝 기울기 0). 직선 flare는 소매가 깔때기처럼 꺾여 보였다(송편·벚꽃 한복, 2026-12-14).
     const smooth01 = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
     const BAERAE = (t) => smooth01(t / 0.55) - 0.8 * smooth01((t - 0.55) / 0.45); // 가장 넓은 곳 1 → 소맷부리 0.2 (손목을 감싸듯)
+    const SLEEVE_HANG = 0.85; // 둥근 배래가 처지는 정도(0 = 고르게, 1 = 반대쪽이 팔에 딱 붙음)
     const sleeveR = (y, flare, round = false) => {
       const d = Math.max(0, -0.06 - y);
       return Math.max(0.03, armR(Math.min(y, 0.06)) + 0.026 + (round ? flare * 0.25 * 1.25 * BAERAE(d / 0.25) : flare * d));
     };
-    function sleeveMesh(y0, y1, hex, flare = 0, closeTop = false, round = false) {
+    // bulge = { x, z, k }: 배래가 팔 둘레로 고르게 부풀지 않고 그 방향(팔 기준, 단위 벡터)으로 처진다. 높이마다 부푼 양(extra)의
+    // k배만큼 단면 중심을 옮겨, 반대쪽(머리·몸통 쪽)은 팔에 붙고 바깥·아래쪽이 넉넉해진다.
+    const sleeveExtra = (y, flare, round) => sleeveR(y, flare, round) - sleeveR(y, 0, false);
+    function sleeveMesh(y0, y1, hex, flare = 0, closeTop = false, round = false, bulge = null) {
       const pts = [];
       const n = round ? 24 : 10;
       for (let i = 0; i <= n; i++) {
@@ -6208,24 +6215,48 @@ float furHash(vec3 p) {
         pts.push(new THREE.Vector2(sleeveR(y, flare, round), y));
       }
       if (closeTop) { pts.push(new THREE.Vector2(0.06, 0.095)); pts.push(new THREE.Vector2(0.001, 0.105)); }
-      const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), accMat(hex, 0.85, 0, { side: THREE.DoubleSide }));
+      const geo = new THREE.LatheGeometry(pts, 28);
+      if (bulge) {
+        const P = geo.attributes.position;
+        for (let i = 0; i < P.count; i++) {
+          const e = sleeveExtra(P.getY(i), flare, round) * bulge.k;
+          P.setXYZ(i, P.getX(i) + bulge.x * e, P.getY(i), P.getZ(i) + bulge.z * e / 0.9);
+        }
+        geo.computeVertexNormals();
+      }
+      const m = new THREE.Mesh(geo, accMat(hex, 0.85, 0, { side: THREE.DoubleSide }));
       m.scale.set(1, 1, 0.9);
       return m;
     }
+    // 팔 자세(pivot 회전 z·x)에서 배래가 처질 방향: 아래(중력) + 몸 바깥쪽을 팔 축에 수직으로 투영(팔 기준 좌표).
+    function sleeveBulgeDir(isLeft, pose) {
+      const sign = isLeft ? -1 : 1;
+      const z = pose ? pose.z : sign * ARM_BASE_ANGLE, x = pose ? pose.x : 0.06;
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(x, 0, z));
+      const v = new THREE.Vector3(sign * 1.5, -1, 0).applyQuaternion(q.invert()); // 월드 → 팔 기준
+      v.y = 0; const L = Math.hypot(v.x, v.z) || 1;
+      return { x: v.x / L, z: v.z / L };
+    }
     // bands: [[yTop, yBottom, hex], ...] from shoulder downward
-    function partSleeves(bands, flare = 0, { round = false } = {}) {
+    // pose = { l, r }: 코스튬 팔 자세({ z, x }, 없으면 차렷). 둥근 배래(round)는 그 자세에서 아래·바깥으로 처지게 만든다
+    // (송편 한복: 송편을 입에 가져가는 오른팔의 배래가 고르게 부풀면 칩 링·얼굴·몸통을 파고들었다, 2026-12-14).
+    function partSleeves(bands, flare = 0, { round = false, pose = null } = {}) {
       const L = new THREE.Group(), R = new THREE.Group();
+      const bulge = (isLeft) => (round ? { ...sleeveBulgeDir(isLeft, pose && pose[isLeft ? 'l' : 'r']), k: SLEEVE_HANG } : null);
+      const bL = bulge(true), bR = bulge(false);
       bands.forEach(([a, b, hex], i) => {
-        L.add(sleeveMesh(a, b, hex, flare, i === 0, round));
-        R.add(sleeveMesh(a, b, hex, flare, i === 0, round));
+        L.add(sleeveMesh(a, b, hex, flare, i === 0, round, bL));
+        R.add(sleeveMesh(a, b, hex, flare, i === 0, round, bR));
       });
       // 소맷부리 말단에 도톰한 단을 둘러 천 두께를 준다. 단이 없으면 넓은 소매 끝이 종잇장처럼
       // 얇아 팔을 들거나 앞으로 뻗을 때 손목 둘레에 투명한 고리가 떠 있는 것처럼 보였다.
       const [, yEnd, hexEnd] = bands[bands.length - 1];
       const rEnd = sleeveR(yEnd, flare, round), tube = 0.009;
-      [L, R].forEach((g) => {
+      const eEnd = sleeveExtra(yEnd, flare, round);
+      [[L, bL], [R, bR]].forEach(([g, bg]) => {
         const rim = new THREE.Mesh(new THREE.TorusGeometry(rEnd - tube * 0.4, tube, 8, 40), accMat(hexShade(hexEnd, 0.92), 0.85));
         rim.rotation.x = Math.PI / 2; rim.position.y = yEnd + tube * 0.3; rim.scale.set(1, 0.9, 1);
+        if (bg) { rim.position.x = bg.x * eEnd * bg.k; rim.position.z = bg.z * eEnd * bg.k; }
         g.add(rim);
       });
       return { L, R };
@@ -6752,6 +6783,48 @@ float furHash(vec3 p) {
       const base = new THREE.Mesh(new THREE.CircleGeometry(1, 24), accMat(hex, 0.6));
       base.rotation.x = Math.PI / 2; base.scale.set(0.09, 0.055, 1); g.add(base);
       g.position.y = 0.06;
+      return g;
+    }
+    // 송편상: 둥근 소반(개다리 네 개 + 아래 고리) 위 흰 접시에 솔잎을 깔고 반달 송편을 소복이 담는다.
+    function propSongpyeonTable() {
+      const g = new THREE.Group();
+      const wood = accMat('#9a5f33', 0.45, 0.05), woodDark = accMat('#6e3f1f', 0.5, 0.05);
+      const TOP = 0.2, R = 0.19;
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 0.97, 0.026, 40), wood);
+      top.position.y = TOP - 0.013; g.add(top);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(R - 0.006, 0.01, 8, 48), woodDark);
+      rim.rotation.x = Math.PI / 2; rim.position.y = TOP + 0.002; g.add(rim);
+      const apron = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.86, R * 0.86, 0.03, 40, 1, true), woodDark);
+      apron.position.y = TOP - 0.04; g.add(apron);
+      // 개다리: 위는 안쪽, 가운데서 밖으로 휘었다가 발끝이 다시 안으로
+      for (let i = 0; i < 4; i++) {
+        const a = Math.PI / 4 + i * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+        const curve = new THREE.CatmullRomCurve3([[0.12, TOP - 0.03], [0.15, 0.12], [0.145, 0.05], [0.125, 0.004]].map(([r, y]) => V3(ca * r, y, sa * r)));
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.013, 8, false), wood));
+      }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.007, 6, 40), woodDark);
+      ring.rotation.x = Math.PI / 2; ring.position.y = 0.06; g.add(ring);
+      // 접시 + 솔잎
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.1, 0.022, 36), accMat('#fbfaf6', 0.25, 0.02));
+      plate.position.y = TOP + 0.011; g.add(plate);
+      const needle = accMat('#3f7a3a', 0.6);
+      for (let i = 0; i < 16; i++) {
+        const a = i * 2.4, r0 = 0.03 + (i % 4) * 0.02;
+        const p0 = V3(Math.cos(a) * r0, TOP + 0.024, Math.sin(a) * r0), p1 = p0.clone().add(V3(Math.cos(a + 1.2) * 0.06, 0, Math.sin(a + 1.2) * 0.06));
+        g.add(accRod(p0, p1, 0.0035, needle, 5));
+      }
+      // 반달 송편 (흰·분홍·쑥·노랑), 아래 칸 7개 + 위 칸 3개
+      const cols = ['#fbf6ec', '#f6b3c8', '#9fc48a', '#f3dc8c'];
+      const piece = (hex, x, y, z, yaw) => {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10, 0, Math.PI), accMat(hex, 0.55));
+        m.scale.set(0.034, 0.026, 0.022); // 반구를 세워 반달 모양
+        m.rotation.set(-Math.PI / 2, 0, 0);
+        const p = new THREE.Group(); p.add(m); p.position.set(x, y, z); p.rotation.y = yaw; g.add(p);
+      };
+      let k = 0;
+      for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; piece(cols[k++ % 4], Math.cos(a) * 0.075, TOP + 0.024, Math.sin(a) * 0.075, -a); }
+      for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.5; piece(cols[k++ % 4], Math.cos(a) * 0.03, TOP + 0.046, Math.sin(a) * 0.03, -a + 0.8); }
+      piece(cols[1], 0, TOP + 0.068, 0, 0.3);
       return g;
     }
     function propCup() {
@@ -7555,7 +7628,7 @@ float furHash(vec3 p) {
     // a jeogori worn over a chima (skirt top 0.66, r0 ≈ 0.28): its hem stays ~0.02 outside the skirt
     const JEOGORI_OVER_CHIMA = { y0: 0.69, r0: 0.305, k: 0.36 };
     // jeogori-style top with painted collar + 3D goreum bow at the collar crossing
-    function hanbokTop(c, { top, git, dong = '#ffffff', sleeve, cuff = null, bow = null, yb = 0.34, flare = null, sleeveFlare = 0.25, roundSleeve = false, extra = null, hemHex = null, bands: customBands = null }) {
+    function hanbokTop(c, { top, git, dong = '#ffffff', sleeve, cuff = null, bow = null, yb = 0.34, flare = null, sleeveFlare = 0.25, roundSleeve = false, armPose = null, extra = null, hemHex = null, bands: customBands = null }) {
       const under = c.lastSdf(); // skirt / trousers already worn: the goreum tails drape over them too
       const mesh = partTop(top, { yb, flare, paint: (ctx, side, T) => {
         PT.fill(ctx, T, top);
@@ -7566,7 +7639,7 @@ float furHash(vec3 p) {
       c.body(mesh);
       const bands = customBands || [[0.08, cuff ? -0.235 : -0.31, sleeve]];
       if (cuff && !customBands) bands.push([-0.235, -0.31, cuff]);
-      c.sleeves(partSleeves(bands, sleeveFlare, { round: roundSleeve }));
+      c.sleeves(partSleeves(bands, sleeveFlare, { round: roundSleeve, pose: armPose }));
       if (bow) {
         const z = frontZ(mesh.userData.sdf, 0.06, 0.6);
         const top = mesh.userData.sdf;
@@ -7582,6 +7655,11 @@ float furHash(vec3 p) {
       if (stripe) [-1, 1].forEach((s) => PT.line(ctx, [[s * 0.335, yb], [s * 0.345, yt]], 0.025, stripe, 'butt'));
     };
 
+    // 둥근 배래 한복의 팔 자세 (코스튬 arms와 배래 처짐 방향이 같은 값을 쓴다)
+    // 송편: 팔을 앞으로 내밀어 가슴 앞에서 송편을 든다. 예전(x -2.05)엔 손을 칩 링 밑까지 들어 올려
+    // 넓은 배래 소매가 링·얼굴·몸통을 파고들었다(사용자 보고, 2026-12-14).
+    const SONGPYEON_ARMS = { l: null, r: { z: 0.2, x: -1.5 } };
+    const BLOSSOM_ARMS = { l: null, r: { z: 1.6, x: -0.3 } };
     COSTUMES.push(
       ...['red', 'blue'].map((k) => {
         const red = k === 'red';
@@ -7639,12 +7717,14 @@ float furHash(vec3 p) {
           c.hand('L', { z: -0.48, x: 0.06 }, propPouch(), V3(0, 1, 0), V3(0, 0, 1), false);
         } },
       { id: 'songpyeon', name: '송편 한복', icon: '🍡', group: 'season', speech: '냠냠~ 송편 너무 맛있어요! 🍡',
-        arms: { l: null, r: { z: 0.15, x: -2.05 } },
+        arms: SONGPYEON_ARMS,
         build(c) {
           c.body(partPants('#5a6aa8', { puff: 0.04, paint: pantsPaint('#5a6aa8', { cuff: '#3f4d86' }) }));
           c.body(partShoes('#ffffff', { sole: '#c9c4d8' }));
-          hanbokTop(c, { top: '#b7a6e6', git: '#7f6cc4', sleeve: '#b7a6e6', cuff: '#ffffff', bow: '#7f6cc4', roundSleeve: true });
-          c.hand('R', { z: 0.15, x: -2.05 }, propSongpyeon('#f4a3c4'), V3(0, 1, 0), V3(0, 0, 1));
+          hanbokTop(c, { top: '#b7a6e6', git: '#7f6cc4', sleeve: '#b7a6e6', cuff: '#ffffff', bow: '#7f6cc4', roundSleeve: true, armPose: SONGPYEON_ARMS });
+          c.hand('R', SONGPYEON_ARMS.r, propSongpyeon('#f4a3c4'), V3(0, 1, 0), V3(0, 0, 1));
+          // 받침대 위 오른쪽 앞에 송편상 (사용자 요청, 2026-12-14). 송편을 든 오른손 아래쪽, 얼굴을 가리지 않는 높이.
+          const table = propSongpyeonTable(); table.scale.setScalar(1.35); table.position.set(0.46, 0, 0.44); table.rotation.y = -0.5; c.floor(table);
         } },
       { id: 'liberation', name: '광복절 한복', icon: '🇰🇷', group: 'season', speech: '대한독립 만세! 기억하겠습니다 🇰🇷',
         arms: { l: null, r: { z: 0.85, x: -0.45 } },
@@ -7716,7 +7796,7 @@ float furHash(vec3 p) {
           const sc = propSuitcase(); sc.position.set(-0.66, 0, 0.06); c.body(sc, 'hand');
         } },
       { id: 't_blossom', name: '벚꽃 한복', icon: '💮', group: 'travel', speech: '벚꽃 보러 왔어요~ 💮',
-        arms: { l: null, r: { z: 1.6, x: -0.3 } },
+        arms: BLOSSOM_ARMS,
         build(c) {
           c.body(partSkirt('#f7b6bb', { top: 0.66, r0: 0.28, k: 0.34, paint: (ctx, side, T) => {
             PT.fill(ctx, T, '#f7b6bb');
@@ -7727,7 +7807,7 @@ float furHash(vec3 p) {
             }
             PT.hem(ctx, 0.02, 0.03, '#ef97a2');
           } }));
-          hanbokTop(c, { top: '#fde3e6', git: '#8fd1bd', sleeve: '#fff3e6', cuff: '#a7dccd', bow: '#7cc4b0', yb: 0.56, flare: JEOGORI_OVER_CHIMA, roundSleeve: true });
+          hanbokTop(c, { top: '#fde3e6', git: '#8fd1bd', sleeve: '#fff3e6', cuff: '#a7dccd', bow: '#7cc4b0', yb: 0.56, flare: JEOGORI_OVER_CHIMA, roundSleeve: true, armPose: BLOSSOM_ARMS });
           c.head(headHairFlower('#f7a8c0', '#7cc4b0'));
           c.body(partShoes('#f6b6c8'));
         } },
@@ -7984,7 +8064,7 @@ float furHash(vec3 p) {
 
     function buildCostume(def) {
       if (def.parts) return;
-      const parts = { head: new THREE.Group(), body: new THREE.Group(), armL: new THREE.Group(), armR: new THREE.Group(), tail: new THREE.Group() };
+      const parts = { head: new THREE.Group(), body: new THREE.Group(), armL: new THREE.Group(), armR: new THREE.Group(), tail: new THREE.Group(), floor: new THREE.Group() };
       const slotGroups = [];
       const updates = [], equips = [];
       const tagged = (container, slot, obj) => {
@@ -8003,6 +8083,7 @@ float furHash(vec3 p) {
         eyes: (o) => tagged(parts.head, 'eyes', o),
         ride: (o) => tagged(parts.body, 'ride', o),
         tail: (o) => parts.tail.add(o),
+        floor: (o) => parts.floor.add(o),
         sleeves: ({ L, R }) => { parts.armL.add(L); parts.armR.add(R); },
         hand: (side, pose, obj, upW, fwdW, tag = true) => {
           const hg = new THREE.Group();
@@ -8016,7 +8097,7 @@ float furHash(vec3 p) {
         onEquip: (fn) => equips.push(fn)
       };
       def.build(ctx);
-      cosHead.add(parts.head); cosBody.add(parts.body); cosArmL.add(parts.armL); cosArmR.add(parts.armR); cosTail.add(parts.tail);
+      cosHead.add(parts.head); cosBody.add(parts.body); cosArmL.add(parts.armL); cosArmR.add(parts.armR); cosTail.add(parts.tail); cosFloor.add(parts.floor);
       Object.values(parts).forEach((g) => { g.visible = false; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); });
       def.parts = parts; def.slotGroups = slotGroups; def.updates = updates; def.equips = equips;
       def.slots = new Set(slotGroups.map((s) => s.slot));

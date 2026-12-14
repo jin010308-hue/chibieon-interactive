@@ -455,6 +455,56 @@ function serve() {
         check('러너 모자 아랫단 옆으로 칩 링이 안 삐져나옴 (높이 유지 ≈ 0.44)', fit.runner.poke === 0 && Math.abs(fit.runner.height - 0.44) < 0.02, JSON.stringify(fit.runner));
         check('양 모자 뿔이 모자에 붙어 있음 (장식 뜬 거리 ≤ 0.02, 예전 뿔 0.043)', fit.sheepFar <= 0.02, `${fit.sheepFar}`);
       }
+      // 송편 한복 (사용자 보고, 2026-12-14): 송편 든 오른팔 소매가 칩 링·얼굴·몸통을 파고들지 않는다 + 받침대 위 송편상
+      {
+        const sp = await page.evaluate(async () => {
+          stopEmote(); setCostume(null); setCostume('songpyeon');
+          await new Promise((r) => setTimeout(r, 1500)); scene.updateMatrixWorld(true);
+          const targets = [];
+          headModelGroup.traverse((o) => { if (!o.isMesh || o.userData.isBrick) return; let vis = true;
+            for (let q = o; q && q !== headModelGroup; q = q.parent) if (!q.visible || q === cosHead || q === accHeadGroup) vis = false;
+            if (vis && o.geometry.attributes.position.count > 200) targets.push(o); });
+          characterRoot.traverse((o) => { if (o.isMesh && o.material === matTorso) targets.push(o); });
+          const sides = targets.map((o) => { const sd = o.material.side; o.material.side = THREE.DoubleSide; return sd; });
+          const rc = new THREE.Raycaster(), v = new THREE.Vector3();
+          const DIRS = [new THREE.Vector3(0.31, 0.83, 0.46), new THREE.Vector3(-0.7, 0.1, -0.7), new THREE.Vector3(0.2, -0.9, 0.38)].map((d) => d.normalize());
+          // 어깨 이음매(팔 기준 y > -0.1, 원래 칩 링 밑에 숨는 자리)는 빼고, 소매 천(양면 회전체·소맷부리 단)만 센다
+          let inside = 0, n = 0;
+          rightArmPivot.traverse((o) => { if (!o.isMesh || !(o.material.side === THREE.DoubleSide || o.geometry.type === 'TorusGeometry')) return;
+            let vis = true; for (let q = o; q; q = q.parent) if (!q.visible) vis = false; if (!vis) return;
+            const P = o.geometry.attributes.position;
+            for (let i = 0; i < P.count; i += 2) {
+              if (o.geometry.type !== 'TorusGeometry' && P.getY(i) > -0.1) continue;
+              n++; v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld);
+              if (targets.some((t) => DIRS.every((d) => { rc.set(v, d); return rc.intersectObject(t, false).length % 2 === 1; }))) inside++;
+            } });
+          targets.forEach((o, i) => { o.material.side = sides[i]; });
+          // 송편상: 바닥 소품 그룹(cosFloor = turntableGroup 자식)에 있고, 받침대 윗면(y 0)에 서 있고, 받침대 안, 치비언 피부와 안 겹침
+          const fl = COS.active.parts.floor; const inv = new THREE.Matrix4().copy(turntableGroup.matrixWorld).invert();
+          let reach = 0, minY = 9, cx = 0, cz = 0, cn = 0, rTop = 0;
+          fl.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position;
+            for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+              reach = Math.max(reach, Math.hypot(v.x, v.z)); minY = Math.min(minY, v.y); cx += v.x; cz += v.z; cn++; } });
+          cx /= cn; cz /= cn;
+          fl.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position;
+            for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); rTop = Math.max(rTop, Math.hypot(v.x - cx, v.z - cz)); } });
+          // 치비언 피부 정점 중 송편상 원기둥(상 반지름, 높이) 안에 든 것
+          let skinIn = 0, topY = 0;
+          fl.traverse((o) => { if (o.isMesh) { const b = new THREE.Box3().setFromObject(o); topY = Math.max(topY, b.max.y); } });
+          characterRoot.traverse((o) => { if (!o.isMesh || !FUR_SKIN.has(o.material)) return; const P = o.geometry.attributes.position;
+            for (let i = 0; i < P.count; i += 3) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+              if (v.y < topY && Math.hypot(v.x - cx, v.z - cz) < rTop) skinIn++; } });
+          const out = { inside, n, share: +(inside / Math.max(1, n)).toFixed(3), floorParent: fl.parent === cosFloor && cosFloor.parent === turntableGroup,
+            meshes: 0, minY: +minY.toFixed(3), reach: +reach.toFixed(2), skinIn, shown: fl.visible };
+          fl.traverse((o) => { if (o.isMesh) out.meshes++; });
+          setCostume(null); out.hiddenAfter = !fl.visible;
+          return out;
+        });
+        check('송편 한복: 오른팔 소매가 칩 링·얼굴·몸통을 파고들지 않음 (소매 정점 8% 미만, 예전 33%)', sp.share < 0.08, JSON.stringify({ inside: sp.inside, n: sp.n, share: sp.share }));
+        check('송편 한복: 받침대 위 송편상 (바닥 그룹·윗면에 섬·받침대 안·치비언과 안 겹침·벗으면 사라짐)',
+          sp.floorParent && sp.meshes > 20 && Math.abs(sp.minY) < 0.01 && sp.reach < 0.92 && sp.skinIn === 0 && sp.shown && sp.hiddenAfter,
+          JSON.stringify({ meshes: sp.meshes, minY: sp.minY, reach: sp.reach, skinIn: sp.skinIn, shown: sp.shown, hiddenAfter: sp.hiddenAfter }));
+      }
       // 레고 + 코스튬 상태로 찰흙 모드에 들어가면 옷이 숨겨지므로 몸 브릭이 다시 채워져야 한다 (사용자 보고 2026-12-13)
       const clayB = await page.evaluate(async () => {
         const torso = () => { const t = TEXTURE.bricks.find((x) => x.mesh === torsoMesh); return t ? t.inst.count : 0; };
