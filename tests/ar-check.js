@@ -81,11 +81,23 @@ const characterBox = (page) => page.evaluate(() => {
 
 // Pixel proof: the box must change clearly when the character is hidden.
 async function pixelProof(page, tag) {
+  // 영상·턴테이블을 먼저 멈추고 몇 프레임 지난 뒤, 같은 정지 상태에서 상자와 화면을 함께 잡는다
+  // (예전엔 상자를 멈추기 전에 계산해, 가끔 상자가 화면 전체로 잡혀 캐릭터 비율이 22%로 나왔다 — 2026-12-14, 데스크톱에서 4번)
+  await page.evaluate(() => { const v = document.getElementById('ar-video'); v.pause(); state.turntableActive = false; });
+  await frames(page);
   const box = await characterBox(page);
   check(`[${tag}] 캐릭터가 화면 안에 투영됨`, !!box, box ? `${box.width}x${box.height}px` : '화면 밖/뒤');
   if (!box) return;
-  await page.evaluate(() => { const v = document.getElementById('ar-video'); v.pause(); state.turntableActive = false; });
-  await frames(page);
+  const vp = page.viewportSize();
+  if (box.width >= vp.width && box.height >= vp.height) {
+    // 상자가 화면 전체면 어떤 메시가 상자를 키웠는지 남긴다(원인 추적용)
+    console.log(`    · [${tag}] 캐릭터 상자가 화면 전체 — 큰 메시:`, JSON.stringify(await page.evaluate(() => { const big = [];
+      turntableGroup.traverse((o) => { if (!o.isMesh) return; for (let p = o; p; p = p.parent) if (!p.visible) return;
+        const b = new THREE.Box3().setFromObject(o), sz = b.getSize(new THREE.Vector3());
+        if (Math.max(sz.x, sz.y, sz.z) > 3 || b.min.y < -0.5 || b.max.y > 3.2 || Math.abs(b.min.x) > 2.5 || Math.abs(b.max.x) > 2.5 || Math.abs(b.min.z) > 2.5 || Math.abs(b.max.z) > 2.5)
+          big.push([o.name || (o.geometry && o.geometry.type), o.parent && o.parent.name, b.min.toArray().map((v) => +v.toFixed(2)), b.max.toArray().map((v) => +v.toFixed(2))]); });
+      return { cam: camera.position.toArray().map((v) => +v.toFixed(2)), big: big.slice(0, 8) }; })));
+  }
   const shown = await page.screenshot({ clip: box });
   await page.screenshot({ path: path.join(OUT, `${tag}.png`) });
   // The app's AR guard forces turntableGroup.visible = true every frame, so hide the

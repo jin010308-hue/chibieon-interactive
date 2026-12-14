@@ -3474,8 +3474,6 @@
       camTargetY: 1.18,
       targetCamY: 1.18,
       lookPanY: 0,         // 두 손가락 위아래 끌기로 옮긴 시선 높이(확대가 정하는 높이에 더함)
-      lookPanX: 0, lookPanZ: 0,   // 테스트 페이지: 시선 중심을 바닥 방향으로 옮긴 만큼(자유 시선)
-      camPanX: 0, camPanZ: 0,
       zoomLevel: 50,
       userZoomed: false,
 
@@ -3566,9 +3564,6 @@
 
     // 시선 높이 범위: 발끝 ~ 정수리(칩 링 꼭대기). 이 밖으로는 끌어도 더 안 간다.
     const LOOK_Y_MIN = 0.08, LOOK_Y_MAX = 2.45;
-    // 테스트 페이지 자유 시선(사용자 요청 2026-12-14): 시선 중심을 치비언 밖으로도 옮겨 머리·발·배경(천장·벽)까지 본다.
-    // 높이는 바닥 ~ 천장 아래, 바닥 방향은 홀 안(반지름 LOOK_FREE_R)까지.
-    const LOOK_FREE_Y_MAX = 5.6, LOOK_FREE_R = 12;
     // 카메라가 못 나가는 구역(테스트 페이지): 홀이면 바닥 위 · 벽 안 · 천장 아래, 스튜디오는 바닥 위만.
     const HALL_CEIL = { casino: 7.4, lotte: 7.4, coex: 7.1 };   // 바닥에서 천장까지(각 홀 모델과 같은 값)
     function cameraBounds() {
@@ -3588,19 +3583,8 @@
       if (dy < -1e-6) t = Math.min(t, (L.y0 - ty) / dy);
       return Math.max(0.3, t);
     }
-    const clampLookY = (y) => Math.max(LOOK_Y_MIN, Math.min(TEST_MODE ? LOOK_FREE_Y_MAX : LOOK_Y_MAX, y));
+    const clampLookY = (y) => Math.max(LOOK_Y_MIN, Math.min(LOOK_Y_MAX, y));
     // 시선 높이 옮기기(px 단위 화면 이동). 손가락을 올리면 치비언이 따라 올라가고(시선은 아래로) 발·꼬리가 보인다.
-    function panLook(dxPx, dyPx) {
-      if (AR.mode) return;
-      panLookY(dyPx);
-      if (!TEST_MODE || !dxPx) return;
-      // 손가락을 오른쪽으로 끌면 장면이 따라 오른쪽으로 → 시선 중심은 화면 왼쪽 방향으로
-      const worldPerPx = 2 * state.targetRadius * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(1, window.innerHeight);
-      const th = state.camTheta, k = -dxPx * worldPerPx;
-      let x = state.lookPanX + Math.cos(th) * k, z = state.lookPanZ - Math.sin(th) * k;
-      const r = Math.hypot(x, z); if (r > LOOK_FREE_R) { x *= LOOK_FREE_R / r; z *= LOOK_FREE_R / r; }
-      state.lookPanX = x; state.lookPanZ = z;
-    }
     function panLookY(dyPx) {
       if (AR.mode) return;
       const worldPerPx = 2 * state.targetRadius * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(1, window.innerHeight);
@@ -5916,7 +5900,8 @@
       layers: FUR_IS_MOBILE ? 9 : 13,
       density: 135,         // strands per model unit
       shells: [],           // { mesh, base, layer }
-      built: false
+      built: false,
+      suppressed: false     // 뽁뽁이 모드 중에는 털 가닥을 숨긴다(에어캡이 털에 파묻히던 충돌)
     };
     const FUR_SKIN = new Set([matClayVertex, matTorso, matFace, matYellow, matTailTip, matManeRing, matEarOuter, matEarInner]);
     // fur length per material (face/ears shorter so features stay readable)
@@ -5984,15 +5969,18 @@ float furHash(vec3 p) {
       return false;
     }
 
+    // 털 가닥은 피부 메시마다 한 번 만든다. 레고 중이면 피부 재질이 HIDDEN_MAT로 바뀌어 있으므로 원래 재질(texOrig)로 판단한다.
+    // 예전엔 레고 → 털로 처음 켜면 피부를 하나도 못 찾은 채 FUR.built = true가 돼 새로고침 전까지 털이 안 나왔다(2026-12-14).
+    // 이미 만든 메시는 건너뛰므로 다시 불러도 빠진 부위만 채운다.
     function buildFur() {
-      if (FUR.built) return;
       FUR.built = true;
       const targets = [];
       const featureMats = new Set();
       characterRoot.traverse((o) => {
-        if (!o.isMesh || o.userData.isFurShell || isAccessoryOrProp(o)) return;
-        if (FUR_SKIN.has(o.material)) targets.push(o);
+        if (!o.isMesh || o.userData.isFurShell || o.userData.furBuilt || isAccessoryOrProp(o)) return;
+        if (FUR_SKIN.has(o.userData.texOrig || o.material)) targets.push(o);
       });
+      if (!targets.length) return;
       // features on the head: everything that is not skin writes the stencil mask
       headModelGroup.traverse((o) => {
         if (!o.isMesh || o.userData.isFurShell) return;
@@ -6010,11 +5998,13 @@ float furHash(vec3 p) {
       });
 
       targets.forEach((base) => {
-        const len = furLengthFor(base.material);
-        const masked = base.material === matFace;
+        const skin = base.userData.texOrig || base.material;
+        base.userData.furBuilt = true;
+        const len = furLengthFor(skin);
+        const masked = skin === matFace;
         for (let i = 1; i <= FUR.layers; i++) {
           const L = i / FUR.layers;
-          const shell = new THREE.Mesh(base.geometry, makeFurMaterial(base.material, L, len, masked));
+          const shell = new THREE.Mesh(base.geometry, makeFurMaterial(skin, L, len, masked));
           shell.userData.isFurShell = true;
           shell.renderOrder = 10 + i;
           shell.castShadow = false;
@@ -6032,18 +6022,18 @@ float furHash(vec3 p) {
       if (!FUR.on) return;
       for (let i = 0; i < FUR.shells.length; i++) {
         const s = FUR.shells[i];
-        const bm = s.base.material, sm = s.mesh.material;
+        const bm = s.base.userData.texOrig || s.base.material, sm = s.mesh.material;
         if (s.mesh.geometry !== s.base.geometry) s.mesh.geometry = s.base.geometry;
         if (sm.map !== bm.map) { sm.map = bm.map; sm.needsUpdate = true; }
         if (!sm.color.equals(bm.color)) sm.color.copy(bm.color);
-        s.mesh.visible = s.base.visible;
+        s.mesh.visible = s.base.visible && !FUR.suppressed;
       }
     }
 
     function setFur(on) {
       if (on) buildFur();
       FUR.on = on;
-      FUR.shells.forEach((s) => { s.mesh.visible = on; });
+      FUR.shells.forEach((s) => { s.mesh.visible = on && !FUR.suppressed; });
       // slightly softer, more diffuse base so it reads as plush under the strands
       FUR_SKIN.forEach((m) => {
         if (m.userData.baseRough === undefined) m.userData.baseRough = m.roughness;
@@ -6529,9 +6519,17 @@ float chibiNoise(vec3 x) {
     sA = mix(mix(0.9, 0.98, smoothstep(0.2, 0.9, sFr)), 0.82, sWhite);
     sA = max(max(sA, sDark), clamp(sHi * 1.5 + win * 0.6, 0.0, 1.0));
 #elif CHIBI_STYLE == 3
-    // 홀로그램: 하늘색 빛(빨간 부분은 붉은 빛), 가장자리 발광, 흐르는 스캔라인과 격자, 살짝 깜빡임
+    // 홀로그램: 하늘색 빛(빨간 부분은 붉은 빛), 가장자리 발광, 흐르는 스캔라인과 격자, 살짝 깜빡임.
+#ifdef CHIBI_THEMED
+    // 컬러 스튜디오 부위(칩 링·갈기·꼬리 끝): 테마 색의 색조 그대로 빛나고, 밝기 차도 남겨 줄무늬가 어느 테마에서든 보인다.
+    // (예전엔 빨강만 붉은 빛·나머지는 전부 하늘색이라 코발트·클로버 등에서 바탕과 줄무늬가 같은 색이 돼 줄무늬가 사라졌다)
+    vec3 sHue = (sAlb - sMn) / max(sMx - sMn, 0.01);
+    vec3 base = mix(vec3(0.55, 0.85, 1.0), mix(vec3(0.35), vec3(1.0), sHue), smoothstep(0.06, 0.3, sSat));
+    base *= mix(0.55, 1.12, smoothstep(0.3, 0.97, sAl));
+#else
     vec3 base = mix(vec3(0.55, 0.85, 1.0), vec3(1.0, 0.35, 0.42), sRed);
     base = mix(base, vec3(1.0, 0.62, 0.7), (1.0 - sRed) * smoothstep(0.08, 0.2, sAlb.r - sAlb.g - 0.05) * 0.6); // 볼
+#endif
     float scan = 0.82 + 0.18 * smoothstep(0.6, 1.0, sin(vChibiW.y * 160.0 - uChibiTime * 4.0));
     vec3 g = fract(vChibiP * 12.0);
     float grid = max(max(smoothstep(0.95, 0.99, g.x), smoothstep(0.95, 0.99, g.y)), smoothstep(0.95, 0.99, g.z));
@@ -6546,6 +6544,8 @@ float chibiNoise(vec3 x) {
 `;
     // 단상·배경 재질은 화풍에서 뺀다. 코스튬 바닥 소품(cosFloor)은 치비언 옷의 일부라 같이 칠한다.
     const STYLE_SKIP = new Set();
+    // 컬러 스튜디오가 칠하는 재질(갈기·앞머리 = matClayVertex, 칩 링, 꼬리 끝): 홀로그램에서 테마 색조로 빛난다
+    const THEMED_MATS = [matClayVertex, matManeRing, matTailTip];
     const styleRoots = () => [characterRoot, cosFloor];
     function collectStyleSkip() {
       STYLE_SKIP.clear();
@@ -6610,8 +6610,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (!(m.isMeshStandardMaterial || m.isMeshPhongMaterial)) m.defines.CHIBI_FLATN = ''; else delete m.defines.CHIBI_FLATN;
         // 젤리·홀로그램은 비치므로 목(칩 링 안을 지나 얼굴 밑까지 올라감)을 유리처럼 접어 넣는다
         if (m === matTorso && (id === 1 || id === 3)) m.defines.CHIBI_NECKLESS = ''; else delete m.defines.CHIBI_NECKLESS;
+        if (THEMED_MATS.includes(m)) m.defines.CHIBI_THEMED = ''; else delete m.defines.CHIBI_THEMED;
       } else {
-        delete m.defines.CHIBI_STYLE; delete m.defines.CHIBI_FLATN; delete m.defines.CHIBI_NECKLESS;
+        delete m.defines.CHIBI_STYLE; delete m.defines.CHIBI_FLATN; delete m.defines.CHIBI_NECKLESS; delete m.defines.CHIBI_THEMED;
       }
       m.transparent = id === 1 || id === 3 ? true : b.transparent;
       m.depthWrite = id === 3 ? false : b.depthWrite;
@@ -6690,7 +6691,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (!TEX_MODES[mode]) mode = 'clay';
       const prev = TEXTURE.mode;
       TEXTURE.mode = mode;
-      if ((mode === 'fur') !== FUR.on) setFur(mode === 'fur');
+      // 털은 다른 질감(레고·유리·화풍)을 다 걷어낸 뒤에 켠다: 털 가닥 재질은 켜는 순간의 피부 재질을 복제하므로,
+      // 먼저 켜면 레고(숨긴 재질)에선 털이 안 생기고 유리에선 유리 값이 털에 남았다(2026-12-14).
+      if (mode !== 'fur' && FUR.on) setFur(false);
       if (prev === 'brick' && mode !== 'brick') { clearBricks(); TEXTURE.key = ''; }
       if (mode === 'brick' && prev !== 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
       // 유리와 화풍은 서로의 재질 값(투명도·광택)을 저장·복원하므로 겹치지 않게 순서를 지킨다:
@@ -6700,6 +6703,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (glassChange && mode !== 'glass') setGlass(false);
       if (STYLE_TEX.includes(prev) || STYLE_TEX.includes(mode)) setStyle(mode);
       if (glassChange && mode === 'glass') setGlass(true);
+      if (mode === 'fur') { if (!FUR.on) setFur(true); else buildFur(); }
       furBtnEl.classList.toggle('fur-on', mode !== 'clay');
       setTextureButtonIcon(mode);
       document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.classList.toggle('active', b.dataset.tex === mode));
@@ -8663,7 +8667,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           c.body(partShoes('#cfd3d8', { sole: '#9aa0a8' }));
           hanbokTop(c, { top: '#a3a6ac', git: '#7d8088', sleeve: '#a3a6ac', bow: '#1d1d22' });
           const flag = propFlagPole();
-          c.hand('R', { z: 0.85, x: -0.45 }, flag, V3(0.12, 1, 0.1), V3(0.25, 0, 1));
+          // 깃대는 앞·바깥으로 기울이고 깃발은 깃대에서 앞쪽 바깥으로 펼친다(사용자 보고 2026-12-14: 예전엔 깃발이 뒤로 펼쳐져
+          // 칩 링·얼굴을 뚫었다 — V3(0.12, 1, 0.1) / V3(0.25, 0, 1)).
+          c.hand('R', { z: 0.85, x: -0.45 }, flag, V3(0.22, 1, 0.32), V3(-0.35, 0, 1));
           c.onUpdate((t) => waveUpdate(flag.userData.wave, t));
         } },
       { id: 'witch', name: '할로윈 마녀', icon: '🧙', group: 'season', speech: '수리수리 마수리~ 빗자루 타고 슝! 🧙',
@@ -9373,11 +9379,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function resetView() {
       state.targetTheta = VIEW_HOME.theta;
       state.targetPhi = VIEW_HOME.phi;
-      state.lookPanY = 0; state.lookPanX = 0; state.lookPanZ = 0;
+      state.lookPanY = 0;
       state.userZoomed = false;
       setZoomLevel(fitZoomLevel());
     }
-    // 🎯 시점 원상복귀 = 처음 열었을 때 시점(각도 · 화면 맞춤 확대 · 시선 높이/옆 이동 0 · 턴테이블 정지·정면)
+    // 🎯 시점 원상복귀 = 처음 열었을 때 시점(각도 · 화면 맞춤 확대 · 옮긴 시선 높이 0 · 턴테이블 정지·정면)
     // (사용자 보고 2026-12-14: 예전엔 각도·확대만 되돌려 옮긴 시선이 그대로 남았다)
     function resetViewFull() {
       state.turntableActive = false;
@@ -9471,17 +9477,17 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     let lastTouchAt = -1e9;
     const fromTouch = () => performance.now() - lastTouchAt < 800;
     // PC: 오른쪽 버튼으로 위아래 끌기 = 시선 높이 이동 (두 손가락 위아래 끌기와 같음)
-    let rightDragY = null, rightDragX = null;
+    let rightDragY = null;
     container.addEventListener('mousedown', (e) => {
       if (fromTouch()) return;
-      if (e.button === 2) { if (!state.clayMode) { rightDragY = e.clientY; rightDragX = e.clientX; e.preventDefault(); } return; }
+      if (e.button === 2) { if (!state.clayMode) { rightDragY = e.clientY; e.preventDefault(); } return; }
       if (e.button !== 0) return;
       onPointerStart(e.clientX, e.clientY);
     });
     container.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('mousemove', (e) => {
       if (fromTouch()) return;
-      if (rightDragY !== null) { panLook(e.clientX - rightDragX, e.clientY - rightDragY); rightDragY = e.clientY; rightDragX = e.clientX; return; }
+      if (rightDragY !== null) { panLookY(e.clientY - rightDragY); rightDragY = e.clientY; return; }
       onPointerMove(e.clientX, e.clientY);
     });
     window.addEventListener('mouseup', (e) => {
@@ -9519,8 +9525,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         state.bellyHolding = false;
         const pts = Array.from(activeTouches.values());
         lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-        twoFinger = { mode: null, dist0: lastPinchDist, mid0: (pts[0].y + pts[1].y) / 2, midY: (pts[0].y + pts[1].y) / 2,
-          midX0: (pts[0].x + pts[1].x) / 2, midX: (pts[0].x + pts[1].x) / 2 };
+        twoFinger = { mode: null, dist0: lastPinchDist, mid0: (pts[0].y + pts[1].y) / 2, midY: (pts[0].y + pts[1].y) / 2 };
       }
     }, { passive: true });
 
@@ -9537,26 +9542,24 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       } else if (activeTouches.size === 2) {
         const pts = Array.from(activeTouches.values());
         const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-        const midY = (pts[0].y + pts[1].y) / 2, midX = (pts[0].x + pts[1].x) / 2;
+        const midY = (pts[0].y + pts[1].y) / 2;
         // 두 손가락: 벌리기/오므리기 = 확대, 함께 위아래로 끌기 = 시선 높이. 처음 움직임으로 하나를 고르고
         // 손을 뗄 때까지 유지(섞이면 확대하다 시점이 흔들린다).
         const tf = twoFinger;
         if (tf && !tf.mode) {
-          const dd = Math.abs(dist - tf.dist0);
-          // 테스트 페이지는 가운데점이 어느 방향으로 움직여도 시선 이동(좌우 포함)
-          const dm = TEST_MODE ? Math.hypot(midY - tf.mid0, midX - tf.midX0) : Math.abs(midY - tf.mid0);
+          const dd = Math.abs(dist - tf.dist0), dm = Math.abs(midY - tf.mid0);
           // 정한 순간 손가락이 처음 닿은 때부터의 움직임을 모두 반영(처음 12px가 버려지지 않게)
           if (dd >= TWO_FINGER_LOCK && dd >= dm * 0.8) { tf.mode = 'pinch'; lastPinchDist = tf.dist0; }
-          else if (dm >= TWO_FINGER_LOCK && dm > dd * 1.25) { tf.mode = 'pan'; tf.midY = tf.mid0; tf.midX = tf.midX0; }
+          else if (dm >= TWO_FINGER_LOCK && dm > dd * 1.25) { tf.mode = 'pan'; tf.midY = tf.mid0; }
         }
         if (tf && tf.mode === 'pan') {
-          panLook(midX - tf.midX, midY - tf.midY);
+          panLookY(midY - tf.midY);
         } else if (tf && tf.mode === 'pinch' && lastPinchDist !== null) {
           const delta = lastPinchDist - dist;
           state.userZoomed = true;
           setZoomLevel(state.zoomLevel - delta * 0.22);
         }
-        if (tf) { tf.midY = midY; tf.midX = midX; }
+        if (tf) tf.midY = midY;
         lastPinchDist = dist;
       }
     }, { passive: false });
@@ -10024,7 +10027,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (state.clayMode) exitClayMode();
       if (BUBBLE.on) exitBubbleMode();
       // AR은 늘 치비언 전체가 보이는 시선 높이로 (옮긴 시선 높이는 AR에서 쓰지 않음)
-      state.lookPanX = 0; state.lookPanZ = 0; state.camPanX = 0; state.camPanZ = 0;
       if (state.lookPanY) { state.lookPanY = 0; setZoomLevel(state.zoomLevel, false); }
       stopEmote();
       toggleEmotePanel(false);
@@ -11345,6 +11347,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       state.turntableActive = false;
       updateTurntableButtonUI();
       setAccessoriesHidden(true);
+      FUR.suppressed = true; syncFur();   // 털 가닥이 방울을 뚫고 덮지 않게 뽁뽁이 중엔 숨김(옷·소품처럼), 나오면 다시
       if (!BUBBLE.sets) buildBubbles();
       setBubblesVisible(true);
       BUBBLE.on = true;
@@ -11361,6 +11364,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       document.documentElement.classList.remove('bubble-mode');
       container.style.cursor = 'grab';
       setAccessoriesHidden(false);
+      FUR.suppressed = false; syncFur();
       if (TEXTURE.mode === 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
       showSpeech('뽁뽁이 포장을 벗었어요! ✨', 2200);
     }
@@ -11545,35 +11549,33 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       state.camPhi += (state.targetPhi - state.camPhi) * camLerp;
       state.camRadius += (state.targetRadius - state.camRadius) * camLerp;
       state.camTargetY += (state.targetCamY - state.camTargetY) * camLerp;
-      state.camPanX += (state.lookPanX - state.camPanX) * camLerp;
-      state.camPanZ += (state.lookPanZ - state.camPanZ) * camLerp;
 
       const sinPhi = Math.sin(state.camPhi);
       camera.position.set(
-        state.camPanX + state.camRadius * sinPhi * Math.sin(state.camTheta),
+        state.camRadius * sinPhi * Math.sin(state.camTheta),
         state.camTargetY + state.camRadius * Math.cos(state.camPhi),
-        state.camPanZ + state.camRadius * sinPhi * Math.cos(state.camTheta)
+        state.camRadius * sinPhi * Math.cos(state.camTheta)
       );
       if (TEST_MODE && !AR.mode) {
         // 보이지 않는 벽(테스트 페이지, 사용자 요청 2026-12-14): 카메라는 홀의 바닥·벽·천장 안에서만 움직인다.
         // 시선 중심에서 카메라 쪽으로 쏜 선이 경계에 닿으면 거기서 멈춘다(방향은 그대로, 거리만 줄임).
         // 축소를 계속해도 경계 너머로 안 나가고, 줄어든 거리만큼 확대 단계도 맞춰 둔다(다시 확대할 때 헛도는 구간 없음).
         const L = cameraBounds();
-        const tx = state.camPanX, ty = state.camTargetY, tz = state.camPanZ;
+        const tx = 0, ty = state.camTargetY, tz = 0;
         const dx = sinPhi * Math.sin(state.camTheta), dy = Math.cos(state.camPhi), dz = sinPhi * Math.cos(state.camTheta);
         const tMax = boundsReach(tx, ty, tz, dx, dy, dz, L);
         if (tMax < state.camRadius) camera.position.set(tx + dx * tMax, ty + dy * tMax, tz + dz * tMax);
         // 확대 단계는 '움직이는 중인' 카메라가 아니라 목표 시점 기준으로 맞춘다
         // (현재 값으로 하면 🎯 복귀처럼 천장 근처를 지나가는 동안 확대 단계가 올라가 처음 시점으로 못 돌아왔다)
         const sT = Math.sin(state.targetPhi);
-        const tGoal = boundsReach(state.lookPanX, state.targetCamY, state.lookPanZ,
+        const tGoal = boundsReach(0, state.targetCamY, 0,
           sT * Math.sin(state.targetTheta), Math.cos(state.targetPhi), sT * Math.cos(state.targetTheta), L);
         if (state.targetRadius > tGoal + 0.05) {
           const lvl = Math.min(ZOOM_MAX, Math.ceil(radiusToZoomLevel(tGoal)));
           if (lvl > state.zoomLevel) { state.zoomLevel = lvl; state.targetRadius = zoomLevelToRadius(lvl); zoomValueEl.textContent = lvl; }
         }
       }
-      camera.lookAt(state.camPanX, state.camTargetY, state.camPanZ);
+      camera.lookAt(0, state.camTargetY, 0);
 
       // 2. 360° Turntable Auto-Rotation
       if (state.turntableActive) {
