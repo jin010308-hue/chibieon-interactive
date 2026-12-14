@@ -6779,7 +6779,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         showToast('🔒', `친밀도 Lv.${FUR_UNLOCK_LEVEL}이 되면 질감(기본·털·레고·유리·젤리·홀로그램)을 고를 수 있어요!`);
         return;
       }
-      TEXTURE.panelOpen = typeof force === 'boolean' ? force : !TEXTURE.panelOpen;
+      const opening = typeof force === 'boolean' ? force : !TEXTURE.panelOpen;
+      // 뽁뽁이 모드 중엔 질감을 고를 수 없다(들어갈 때 질감·소품·코스튬을 다 벗는 컨셉, 사용자 결정 2026-12-14)
+      if (opening && BUBBLE.on) { bubbleTextureLocked(); return; }
+      TEXTURE.panelOpen = opening;
       texturePanelEl.classList.toggle('panel-hidden', !TEXTURE.panelOpen);
       if (TEXTURE.panelOpen) {
         closeTouchPanel();
@@ -6789,7 +6792,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (state.costumePanelOpen) toggleCostumePanel(false);
       }
     }
-    document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.addEventListener('click', () => setTexture(b.dataset.tex)));
+    function bubbleTextureLocked() {
+      SoundFX.locked();
+      showToast('🫧', '뽁뽁이 모드에서는 질감을 바꿀 수 없어요. 뽁뽁이 모드를 나가면 원래 질감으로 돌아와요');
+    }
+    document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.addEventListener('click', () => {
+      if (BUBBLE.on) { bubbleTextureLocked(); return; }
+      setTexture(b.dataset.tex);
+    }));
     document.getElementById('btn-close-texture').addEventListener('click', () => toggleTexturePanel(false));
     furBtnEl.addEventListener('click', () => toggleTexturePanel());
 
@@ -7492,7 +7502,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const d = decal(textTexture(text, { fg: '#ffffff', size: 60, w: 256, h: 96 }), 0.30, 0.11, V3(0, 0.13, 0.31));
         d.rotation.x = -0.45; g.add(d);
       }
-      g.position.set(0, 0.80, -0.02); g.rotation.set(0.05, 0.35, -0.12);
+      // 서울 여행자 모자: 칩 링 꼭대기(y 0.85) 위에 얹는다. 0.80일 땐 링 윗부분이 모자 아랫단을 뚫고 지나가
+      // 옆·뒤에서 모자가 잘려 보였다(모자 정점 15%가 머리 안, 사용자 보고 2026-12-14). 0.87부터 0% — 링 위에 뜬 틈이 가장 작은 0.875.
+      g.position.set(0, 0.875, -0.02); g.rotation.set(0.05, 0.35, -0.12);
       return g;
     }
     function headStrawHat(bandHex) {
@@ -11414,6 +11426,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // 나오면 들어가기 전 그대로 다시 입힌다(겹치는 부위의 우선순위 시간까지). 숨기기만 하면 숨긴 코스튬의 팔 자세·몸 띄움·
     // 탈것 높이가 남았다. 소리·말풍선·반짝이 없이 조용히 바꾼다.
     function stripForBubble() {
+      if (TEXTURE.panelOpen) toggleTexturePanel(false);
       state.bubbleOutfit = { tex: TEXTURE.mode, cos: COS.active ? COS.active.id : null, cosTime: COS.time, acc: { ...accEquipped }, accTime: { ...ACC_TIME } };
       if (COS.active) { Object.values(COS.active.parts).forEach((g) => { g.visible = false; }); COS.active = null; }
       Object.keys(accEquipped).forEach((slot) => {

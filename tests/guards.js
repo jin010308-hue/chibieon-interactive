@@ -313,10 +313,10 @@ function serve() {
       // (사용자 보고 2026-12-14: 광복절 태극기 16%, 같은 점검에서 부산 바캉스·여행 브이로거 셀카봉 11%·7%)
       const libAll = {};
       const cosHandIds = await page.evaluate(() => COSTUMES.filter((d) => { buildCostume(d); return d.slotGroups.some((g) => g.slot === 'hand'); }).map((d) => d.id));
-      for (const cid of cosHandIds) libAll[cid] = await page.evaluate(async (cid) => {
+      const cosPen = async (cid, slot) => page.evaluate(async ([cid, slot]) => {
         stopEmote(); if (accEquipped.hand) equipAccessory(accEquipped.hand); setCostume(cid);
         await new Promise((res) => setTimeout(res, 300));
-        const roots = COS_BY_ID[cid].slotGroups.filter((g) => g.slot === 'hand').map((g) => g.group);
+        const roots = COS_BY_ID[cid].slotGroups.filter((g) => g.slot === slot).map((g) => g.group);
         scene.updateMatrixWorld(true);
         const heads = [];
         headModelGroup.traverse((o) => {
@@ -344,10 +344,14 @@ function serve() {
         heads.forEach((o, i) => { o.material.side = sides[i]; });
         setCostume(null);
         return { worst, tot };
-      }, cid);
+      }, [cid, slot]);
+      for (const cid of cosHandIds) libAll[cid] = await cosPen(cid, 'hand');
       const libBad = Object.entries(libAll).filter(([, r]) => !(r.tot > 5 && r.worst === 0));
       check(`코스튬 손 소품 ${cosHandIds.length}종(광복절 태극기·셀카봉 등): 움직이는 동안 칩 링·얼굴 관통 0%`, cosHandIds.includes('liberation') && libBad.length === 0,
         libBad.map(([id, r]) => `${id} ${(r.worst * 100).toFixed(1)}%`).join(' | ') || cosHandIds.join(','));
+      // 서울 여행자 모자: 칩 링 꼭대기 위에 얹힘 (사용자 보고 2026-12-14: 링 윗부분이 모자 아랫단을 뚫어 옆·뒤에서 모자가 잘려 보임, 모자 정점 15%)
+      const seoulCap = await cosPen('t_seoul', 'head');
+      check('서울 여행자 모자: 칩 링·머리 관통 0%', seoulCap.tot > 20 && seoulCap.worst === 0, `${(seoulCap.worst * 100).toFixed(1)}% · 점 ${seoulCap.tot}개`);
       await page.evaluate(() => { if (accEquipped.hand) equipAccessory(accEquipped.hand); });
     }
 
@@ -1480,6 +1484,19 @@ function serve() {
       check("터진 방울은 나갔다 와도 그대로, '원래대로'로만 복구", v.kept && v.reset);
       check('다른 패널을 열면 뽁뽁이 모드 종료', v.panelExit);
       check('찰흙 모드는 뽁뽁이 방울을 빚지 않음', v.clayClean);
+      // 뽁뽁이 모드 중엔 질감을 고를 수 없음 (사용자 결정 2026-12-14: 들어갈 때 다 벗는 컨셉과 충돌)
+      const tl = await pg.evaluate(async () => {
+        const o = {}; setTexture('glass', { silent: true });
+        document.getElementById('btn-clay').click(); document.querySelector('#touch-panel [data-touch="bubble"]').click();
+        o.inTex = TEXTURE.mode;
+        document.getElementById('btn-fur').click(); o.panelBlocked = !TEXTURE.panelOpen && document.getElementById('texture-panel').classList.contains('panel-hidden');
+        document.querySelector('#texture-grid [data-tex="fur"]').click(); document.querySelector('#texture-grid [data-tex="holo"]').click();
+        o.texKept = TEXTURE.mode === 'clay' && !FUR.on && !STYLE.id; o.stillBubble = BUBBLE.on;
+        document.getElementById('btn-bubble-done').click(); await new Promise((r) => setTimeout(r, 100));
+        o.back = TEXTURE.mode; setTexture('clay', { silent: true });
+        return o;
+      });
+      check('뽁뽁이 모드 중엔 질감을 고를 수 없음 (질감 버튼·선택 막힘, 나오면 원래 질감)', tl.inTex === 'clay' && tl.panelBlocked && tl.texKept && tl.stillBubble && tl.back === 'glass', JSON.stringify(tl));
       // 뽁뽁이 모드 = 질감·소품·코스튬 실제로 전부 벗기(숨기기만 하면 팔 자세·몸 띄움이 남았다), 나오면 그대로 다시 (사용자 요청 2026-12-14)
       const bo = await pg.evaluate(async () => {
         const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
