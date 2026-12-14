@@ -2883,6 +2883,7 @@
       targetRadius: 5.55,
       camTargetY: 1.18,
       targetCamY: 1.18,
+      lookPanY: 0,         // 두 손가락 위아래 끌기로 옮긴 시선 높이(확대가 정하는 높이에 더함)
       zoomLevel: 50,
       userZoomed: false,
 
@@ -2971,13 +2972,27 @@
       return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.floor(radiusToZoomLevel(fitRadius()))));
     }
 
+    // 시선 높이 범위: 발끝 ~ 정수리(칩 링 꼭대기). 이 밖으로는 끌어도 더 안 간다.
+    const LOOK_Y_MIN = 0.08, LOOK_Y_MAX = 2.45;
+    const clampLookY = (y) => Math.max(LOOK_Y_MIN, Math.min(LOOK_Y_MAX, y));
+    // 시선 높이 옮기기(px 단위 화면 이동). 손가락을 올리면 치비언이 따라 올라가고(시선은 아래로) 발·꼬리가 보인다.
+    function panLookY(dyPx) {
+      if (AR.mode) return;
+      const worldPerPx = 2 * state.targetRadius * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(1, window.innerHeight);
+      const base = state.targetCamY - state.lookPanY;
+      const next = clampLookY(state.targetCamY + dyPx * worldPerPx);
+      state.lookPanY = next - base;
+      state.targetCamY = next;
+    }
+
     function setZoomLevel(level, showPill = true) {
       state.zoomLevel = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, level));
       state.targetRadius = zoomLevelToRadius(state.zoomLevel);
       const k = (state.zoomLevel - ZOOM_MIN) / (ZOOM_MAX - ZOOM_MIN);
       // Aim shifts up toward the face only in the upper part of the range
       const aimK = Math.max(0, Math.min(1, (k - 0.55) / 0.4));
-      state.targetCamY = CAM_Y_FAR + (CAM_Y_NEAR - CAM_Y_FAR) * aimK * aimK * (3 - 2 * aimK);
+      const baseY = CAM_Y_FAR + (CAM_Y_NEAR - CAM_Y_FAR) * aimK * aimK * (3 - 2 * aimK);
+      state.targetCamY = clampLookY(baseY + state.lookPanY);
       zoomValueEl.textContent = Math.round(state.zoomLevel);
       if (showPill) {
         zoomIndicatorEl.classList.add('show');
@@ -6177,13 +6192,20 @@ float furHash(vec3 p) {
       }
       return 0.001;
     }
-    const sleeveR = (y, flare) => Math.max(0.03, armR(Math.min(y, 0.06)) + 0.026 + flare * Math.max(0, -0.06 - y));
-    function sleeveMesh(y0, y1, hex, flare = 0, closeTop = false) {
+    // round = 한복 배래: 어깨 밑에서 부드럽게(기울기 0으로) 부풀어 팔뚝 중간쯤 가장 넓고, 소맷부리로 가며
+    // 둥글게 다시 좁아진다(끝 기울기 0). 직선 flare는 소매가 깔때기처럼 꺾여 보였다(송편·벚꽃 한복, 2026-12-14).
+    const smooth01 = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+    const BAERAE = (t) => smooth01(t / 0.55) - 0.8 * smooth01((t - 0.55) / 0.45); // 가장 넓은 곳 1 → 소맷부리 0.2 (손목을 감싸듯)
+    const sleeveR = (y, flare, round = false) => {
+      const d = Math.max(0, -0.06 - y);
+      return Math.max(0.03, armR(Math.min(y, 0.06)) + 0.026 + (round ? flare * 0.25 * 1.25 * BAERAE(d / 0.25) : flare * d));
+    };
+    function sleeveMesh(y0, y1, hex, flare = 0, closeTop = false, round = false) {
       const pts = [];
-      const n = 10;
+      const n = round ? 24 : 10;
       for (let i = 0; i <= n; i++) {
         const y = y1 + (y0 - y1) * (i / n);
-        pts.push(new THREE.Vector2(sleeveR(y, flare), y));
+        pts.push(new THREE.Vector2(sleeveR(y, flare, round), y));
       }
       if (closeTop) { pts.push(new THREE.Vector2(0.06, 0.095)); pts.push(new THREE.Vector2(0.001, 0.105)); }
       const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), accMat(hex, 0.85, 0, { side: THREE.DoubleSide }));
@@ -6191,16 +6213,16 @@ float furHash(vec3 p) {
       return m;
     }
     // bands: [[yTop, yBottom, hex], ...] from shoulder downward
-    function partSleeves(bands, flare = 0) {
+    function partSleeves(bands, flare = 0, { round = false } = {}) {
       const L = new THREE.Group(), R = new THREE.Group();
       bands.forEach(([a, b, hex], i) => {
-        L.add(sleeveMesh(a, b, hex, flare, i === 0));
-        R.add(sleeveMesh(a, b, hex, flare, i === 0));
+        L.add(sleeveMesh(a, b, hex, flare, i === 0, round));
+        R.add(sleeveMesh(a, b, hex, flare, i === 0, round));
       });
       // 소맷부리 말단에 도톰한 단을 둘러 천 두께를 준다. 단이 없으면 넓은 소매 끝이 종잇장처럼
       // 얇아 팔을 들거나 앞으로 뻗을 때 손목 둘레에 투명한 고리가 떠 있는 것처럼 보였다.
       const [, yEnd, hexEnd] = bands[bands.length - 1];
-      const rEnd = sleeveR(yEnd, flare), tube = 0.009;
+      const rEnd = sleeveR(yEnd, flare, round), tube = 0.009;
       [L, R].forEach((g) => {
         const rim = new THREE.Mesh(new THREE.TorusGeometry(rEnd - tube * 0.4, tube, 8, 40), accMat(hexShade(hexEnd, 0.92), 0.85));
         rim.rotation.x = Math.PI / 2; rim.position.y = yEnd + tube * 0.3; rim.scale.set(1, 0.9, 1);
@@ -6481,7 +6503,9 @@ float furHash(vec3 p) {
     // ring radius ≈ 0.85, ±0.3 deep). Six panels with seams, perforated side vents, curved bill,
     // top button, sweatband edge, logo.
     // SZ: 크라운 앞뒤 깊이. 0.54일 땐 칩 링 뒷면 모서리가 크라운 옆뒤로 뿔처럼 뚫고 나왔다(2026-12-14).
-    const RUNCAP = { R: 0.58, Y0: 0.62, SY: 0.76, SZ: 0.62 };
+    // R: 아랫단 폭. 0.58일 땐 아랫단 양 끝(x ≈ ±0.58)이 칩 링 바깥 모서리(y 0.62에서 x ≈ 0.6)와 겹쳐 링 끝이
+    // 모자 옆으로 삐져나와 보였다(2026-12-14). 0.67로 넓혀 덮고, 높이(R·SY ≈ 0.44)는 SY로 그대로 맞춤.
+    const RUNCAP = { R: 0.67, Y0: 0.62, SY: 0.66, SZ: 0.62 };
     function headRunCap(hex = '#ffffff', trim = '#2ecc71') {
       const g = new THREE.Group();
       const { R, SY, SZ } = RUNCAP;
@@ -7239,7 +7263,8 @@ float furHash(vec3 p) {
             for (let k = 0; k <= 12; k++) {
               const a = k / 12 * Math.PI * 1.75, R = 0.13 * (1 - k / 17);
               const th = Math.PI - a;
-              pts.push([s * (0.55 + Math.cos(th) * R), 0.9 + Math.sin(th) * R, 0.02 + k * 0.008]);
+              // 뿔 뿌리가 모자 윗면에 박히도록 중심을 0.9 → 0.77로 내림 (예전엔 뿔 전체가 모자 위 0.04 허공에 떠 있었다)
+              pts.push([s * (0.55 + Math.cos(th) * R), 0.77 + Math.sin(th) * R, 0.02 + k * 0.008]);
             }
             const m = new THREE.MeshStandardMaterial({ map: bandTexture(['#e3a33a', '#c98a28'], 24), roughness: 0.45 });
             const t = taperTube(pts, lin(0.055, 0.02), m, { seg: 64 }); K._g.add(t);
@@ -7530,7 +7555,7 @@ float furHash(vec3 p) {
     // a jeogori worn over a chima (skirt top 0.66, r0 ≈ 0.28): its hem stays ~0.02 outside the skirt
     const JEOGORI_OVER_CHIMA = { y0: 0.69, r0: 0.305, k: 0.36 };
     // jeogori-style top with painted collar + 3D goreum bow at the collar crossing
-    function hanbokTop(c, { top, git, dong = '#ffffff', sleeve, cuff = null, bow = null, yb = 0.34, flare = null, sleeveFlare = 0.25, extra = null, hemHex = null, bands: customBands = null }) {
+    function hanbokTop(c, { top, git, dong = '#ffffff', sleeve, cuff = null, bow = null, yb = 0.34, flare = null, sleeveFlare = 0.25, roundSleeve = false, extra = null, hemHex = null, bands: customBands = null }) {
       const under = c.lastSdf(); // skirt / trousers already worn: the goreum tails drape over them too
       const mesh = partTop(top, { yb, flare, paint: (ctx, side, T) => {
         PT.fill(ctx, T, top);
@@ -7541,7 +7566,7 @@ float furHash(vec3 p) {
       c.body(mesh);
       const bands = customBands || [[0.08, cuff ? -0.235 : -0.31, sleeve]];
       if (cuff && !customBands) bands.push([-0.235, -0.31, cuff]);
-      c.sleeves(partSleeves(bands, sleeveFlare));
+      c.sleeves(partSleeves(bands, sleeveFlare, { round: roundSleeve }));
       if (bow) {
         const z = frontZ(mesh.userData.sdf, 0.06, 0.6);
         const top = mesh.userData.sdf;
@@ -7618,7 +7643,7 @@ float furHash(vec3 p) {
         build(c) {
           c.body(partPants('#5a6aa8', { puff: 0.04, paint: pantsPaint('#5a6aa8', { cuff: '#3f4d86' }) }));
           c.body(partShoes('#ffffff', { sole: '#c9c4d8' }));
-          hanbokTop(c, { top: '#b7a6e6', git: '#7f6cc4', sleeve: '#b7a6e6', cuff: '#ffffff', bow: '#7f6cc4' });
+          hanbokTop(c, { top: '#b7a6e6', git: '#7f6cc4', sleeve: '#b7a6e6', cuff: '#ffffff', bow: '#7f6cc4', roundSleeve: true });
           c.hand('R', { z: 0.15, x: -2.05 }, propSongpyeon('#f4a3c4'), V3(0, 1, 0), V3(0, 0, 1));
         } },
       { id: 'liberation', name: '광복절 한복', icon: '🇰🇷', group: 'season', speech: '대한독립 만세! 기억하겠습니다 🇰🇷',
@@ -7702,7 +7727,7 @@ float furHash(vec3 p) {
             }
             PT.hem(ctx, 0.02, 0.03, '#ef97a2');
           } }));
-          hanbokTop(c, { top: '#fde3e6', git: '#8fd1bd', sleeve: '#fff3e6', cuff: '#a7dccd', bow: '#7cc4b0', yb: 0.56, flare: JEOGORI_OVER_CHIMA });
+          hanbokTop(c, { top: '#fde3e6', git: '#8fd1bd', sleeve: '#fff3e6', cuff: '#a7dccd', bow: '#7cc4b0', yb: 0.56, flare: JEOGORI_OVER_CHIMA, roundSleeve: true });
           c.head(headHairFlower('#f7a8c0', '#7cc4b0'));
           c.body(partShoes('#f6b6c8'));
         } },
@@ -8287,6 +8312,8 @@ float furHash(vec3 p) {
     // Pointer Events on 3D Canvas (supports Mouse + Single-Touch Drag + Pinch Zoom)
     const activeTouches = new Map();
     let lastPinchDist = null;
+    let twoFinger = null;            // { mode: null | 'pinch' | 'pan', ... } 두 손가락 제스처 하나의 상태
+    const TWO_FINGER_LOCK = 12;      // 이만큼(px) 움직이면 확대/시선 이동 중 하나로 정한다
 
     function onPointerStart(x, y) {
       if (state.clayMode) { clayPointerStart(x, y); return; }
@@ -8332,6 +8359,7 @@ float furHash(vec3 p) {
     function resetView() {
       state.targetTheta = VIEW_HOME.theta;
       state.targetPhi = VIEW_HOME.phi;
+      state.lookPanY = 0;
       state.userZoomed = false;
       setZoomLevel(fitZoomLevel());
     }
@@ -8418,16 +8446,35 @@ float furHash(vec3 p) {
     // 터치 직후 브라우저가 흉내 내는 마우스 이벤트는 무시 (탭 반응 두 번·한 번 탭이 '두 번 탭'으로 잡히는 것 방지)
     let lastTouchAt = -1e9;
     const fromTouch = () => performance.now() - lastTouchAt < 800;
+    // PC: 오른쪽 버튼으로 위아래 끌기 = 시선 높이 이동 (두 손가락 위아래 끌기와 같음)
+    let rightDragY = null;
     container.addEventListener('mousedown', (e) => {
-      if (e.button !== 0 || fromTouch()) return;
+      if (fromTouch()) return;
+      if (e.button === 2) { if (!state.clayMode) { rightDragY = e.clientY; e.preventDefault(); } return; }
+      if (e.button !== 0) return;
       onPointerStart(e.clientX, e.clientY);
     });
-    window.addEventListener('mousemove', (e) => { if (!fromTouch()) onPointerMove(e.clientX, e.clientY); });
-    window.addEventListener('mouseup', (e) => { if (!fromTouch()) onPointerEnd(e.clientX, e.clientY); });
+    container.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('mousemove', (e) => {
+      if (fromTouch()) return;
+      if (rightDragY !== null) { panLookY(e.clientY - rightDragY); rightDragY = e.clientY; return; }
+      onPointerMove(e.clientX, e.clientY);
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (fromTouch()) return;
+      if (e.button === 2) { rightDragY = null; return; }
+      onPointerEnd(e.clientX, e.clientY);
+    });
 
     // Wheel Zoom
     container.addEventListener('wheel', (e) => {
       e.preventDefault();
+      // Shift + 휠 = 시선 높이 이동 (브라우저에 따라 Shift면 deltaY가 deltaX로 옮겨 온다)
+      if (e.shiftKey) {
+        const d = e.deltaY || e.deltaX;
+        panLookY(-(e.deltaMode === 1 ? d * 33 : d) * 0.5);
+        return;
+      }
       state.userZoomed = true;
       const notch = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY; // line-mode wheels (Firefox)
       setZoomLevel(state.zoomLevel - notch * 0.03);
@@ -8448,6 +8495,7 @@ float furHash(vec3 p) {
         state.bellyHolding = false;
         const pts = Array.from(activeTouches.values());
         lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        twoFinger = { mode: null, dist0: lastPinchDist, mid0: (pts[0].y + pts[1].y) / 2, midY: (pts[0].y + pts[1].y) / 2 };
       }
     }, { passive: true });
 
@@ -8464,11 +8512,24 @@ float furHash(vec3 p) {
       } else if (activeTouches.size === 2) {
         const pts = Array.from(activeTouches.values());
         const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-        if (lastPinchDist !== null) {
+        const midY = (pts[0].y + pts[1].y) / 2;
+        // 두 손가락: 벌리기/오므리기 = 확대, 함께 위아래로 끌기 = 시선 높이. 처음 움직임으로 하나를 고르고
+        // 손을 뗄 때까지 유지(섞이면 확대하다 시점이 흔들린다).
+        const tf = twoFinger;
+        if (tf && !tf.mode) {
+          const dd = Math.abs(dist - tf.dist0), dm = Math.abs(midY - tf.mid0);
+          // 정한 순간 손가락이 처음 닿은 때부터의 움직임을 모두 반영(처음 12px가 버려지지 않게)
+          if (dd >= TWO_FINGER_LOCK && dd >= dm * 0.8) { tf.mode = 'pinch'; lastPinchDist = tf.dist0; }
+          else if (dm >= TWO_FINGER_LOCK && dm > dd * 1.25) { tf.mode = 'pan'; tf.midY = tf.mid0; }
+        }
+        if (tf && tf.mode === 'pan') {
+          panLookY(midY - tf.midY);
+        } else if (tf && tf.mode === 'pinch' && lastPinchDist !== null) {
           const delta = lastPinchDist - dist;
           state.userZoomed = true;
           setZoomLevel(state.zoomLevel - delta * 0.22);
         }
+        if (tf) tf.midY = midY;
         lastPinchDist = dist;
       }
     }, { passive: false });
@@ -8481,6 +8542,7 @@ float furHash(vec3 p) {
         lastY = t.clientY;
         activeTouches.delete(t.identifier);
       }
+      if (activeTouches.size < 2) twoFinger = null;
       if (activeTouches.size === 0) {
         lastPinchDist = null;
         onPointerEnd(lastX, lastY);
@@ -8499,6 +8561,7 @@ float furHash(vec3 p) {
     });
     container.addEventListener('touchcancel', (e) => {
       for (const t of e.changedTouches) activeTouches.delete(t.identifier);
+      if (activeTouches.size < 2) twoFinger = null;
       if (activeTouches.size === 0) {
         lastPinchDist = null;
         state.bellyHolding = false;
@@ -8936,6 +8999,8 @@ float furHash(vec3 p) {
     async function enterAR() {
       if (AR.mode) return;
       if (state.clayMode) exitClayMode();
+      // AR은 늘 치비언 전체가 보이는 시선 높이로 (옮긴 시선 높이는 AR에서 쓰지 않음)
+      if (state.lookPanY) { state.lookPanY = 0; setZoomLevel(state.zoomLevel, false); }
       stopEmote();
       toggleEmotePanel(false);
       toggleColorStudio(false);

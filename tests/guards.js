@@ -384,7 +384,7 @@ function serve() {
               while (q.length) { const i = q.pop(); c++; for (const j of [i - 1, i + 1, i - W, i + W]) if (S.has(j) && !seen.has(j)) { seen.add(j); q.push(j); } }
               best = Math.max(best, c); } return best; };
           const res = {};
-          for (const cos of ['dealer', 't_kpop', 't_suit']) {
+          for (const cos of ['dealer', 't_kpop', 't_suit', 'songpyeon']) {
             stopEmote(); setCostume(null); setCostume(cos);
             state.turntableActive = false; turntableGroup.rotation.y = 0;
             state.targetTheta = 1.2; state.camTheta = 1.2; state.targetPhi = 1.45; state.camPhi = 1.45;
@@ -400,6 +400,60 @@ function serve() {
           return res;
         });
         check('레고 + 코스튬: 팔을 들어도 옆구리·팔에 구멍 없음 (가장 큰 구멍 100px 미만)', Object.values(holes).every((v) => v < 100), JSON.stringify(holes));
+      }
+      // 한복 배래(송편·벚꽃): 깔때기처럼 직선으로 벌어지지 않고 둥글게 부풀었다가 소맷부리로 다시 좁아진다 (2026-12-14)
+      // 러너 모자: 아랫단 양옆으로 칩 링이 삐져나오지 않는다 (2026-12-14) · 양 모자 뿔: 모자 위에 붙어 있다(뜨지 않음)
+      {
+        const fit = await page.evaluate(() => {
+          const out = {};
+          // 배래: 소매 회전체 윤곽(반지름)을 위→아래로 읽어 가장 넓은 곳이 중간에 있고 끝으로 갈수록 좁아지는지
+          out.sleeve = {};
+          for (const cos of ['songpyeon', 't_blossom']) {
+            setCostume(null); setCostume(cos);
+            // 한쪽 소매(같은 부모 그룹)의 띠 회전체를 모두 이어 어깨~소맷부리 윤곽을 만든다
+            let first = null;
+            characterRoot.traverse((o) => { if (!first && o.isMesh && o.geometry.type === 'LatheGeometry' && o.geometry.parameters.points.length > 20) {
+              let vis = true; for (let q = o; q; q = q.parent) if (q.visible === false) vis = false; if (vis) first = o; } });
+            let prof = null;
+            if (first) {
+              prof = [];
+              first.parent.children.forEach((o) => { if (o.isMesh && o.geometry.type === 'LatheGeometry' && o.geometry.parameters.points.length > 20)
+                o.geometry.parameters.points.forEach((v) => { if (v.y < 0.06) prof.push([v.y, v.x]); }); });
+              prof.sort((a, b) => b[0] - a[0]);
+              prof = prof.filter((p, i) => i === 0 || prof[i - 1][0] - p[0] > 1e-6);
+            }
+            if (!prof) { out.sleeve[cos] = null; continue; }
+            const rs = prof.map(([, r]) => r), top = rs[0], end = rs[rs.length - 1], peak = Math.max(...rs), pi = rs.indexOf(peak);
+            // 꺾임(기울기 급변) 없이 매끈한지: 이웃 기울기 차이의 최댓값
+            let kink = 0; for (let i = 1; i < prof.length - 1; i++) {
+              const s1 = (prof[i][1] - prof[i - 1][1]) / (prof[i - 1][0] - prof[i][0] || 1e-9), s2 = (prof[i + 1][1] - prof[i][1]) / (prof[i][0] - prof[i + 1][0] || 1e-9);
+              kink = Math.max(kink, Math.abs(s2 - s1)); }
+            out.sleeve[cos] = { peakMid: pi > 1 && pi < rs.length - 2, narrowEnd: end < peak - 0.03, top: +top.toFixed(3), peak: +peak.toFixed(3), end: +end.toFixed(3), kink: +kink.toFixed(2) };
+          }
+          // 러너 모자: 칩 링 정점 중 모자 아랫단(테두리 두께 0.012) 위에 있으면서 크라운 밖인 것 = 0
+          setCostume(null); setCostume('t_runner');
+          const { R, SY, SZ, Y0 } = RUNCAP; maneRing.updateMatrixWorld(true);
+          const inv = new THREE.Matrix4().copy(maneRing.parent.matrixWorld).invert(), P = maneRing.geometry.attributes.position, v = new THREE.Vector3();
+          let poke = 0, worst = 0;
+          for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(maneRing.matrixWorld).applyMatrix4(inv);
+            const y = v.y - Y0; if (y <= 0.012) continue;
+            if (Math.hypot(v.x / R, y / (R * SY), (v.z + 0.01) / (R * SZ)) > 1) { poke++; worst = Math.max(worst, y); } }
+          out.runner = { poke, worst: +worst.toFixed(3), height: +(R * SY).toFixed(3) };
+          setCostume(null);
+          // 양 모자: 모자 몸통 밖 장식(뿔·털뭉치·귀) 모두 모자 표면에서 0.01 안
+          const d = ACC_BY_ID.zh_sheep; ensureAccessoryBuilt(d); let hood = null;
+          d.group.traverse((o) => { if (!hood && o.isMesh && o.userData.sdf && o.geometry.attributes.aFront) hood = o; });
+          hood.updateMatrixWorld(true); const hinv = new THREE.Matrix4().copy(hood.matrixWorld).invert(); let far = 0;
+          hood.parent.children.forEach((ch) => { if (ch === hood) return; let mn = 9; ch.updateMatrixWorld(true);
+            ch.traverse((o) => { if (!o.isMesh) return; const Q = o.geometry.attributes.position;
+              for (let i = 0; i < Q.count; i += 2) { v.fromBufferAttribute(Q, i).applyMatrix4(o.matrixWorld).applyMatrix4(hinv); mn = Math.min(mn, hoodSdf(v.x, v.y, v.z)); } });
+            far = Math.max(far, mn); });
+          out.sheepFar = +far.toFixed(3);
+          return out;
+        });
+        for (const [cos, sv] of Object.entries(fit.sleeve)) check(`한복 배래(${cos}): 둥글게 부풀고 소맷부리로 좁아짐, 꺾임 없음`, !!sv && sv.peakMid && sv.narrowEnd && sv.kink < 1.5, JSON.stringify(sv));
+        check('러너 모자 아랫단 옆으로 칩 링이 안 삐져나옴 (높이 유지 ≈ 0.44)', fit.runner.poke === 0 && Math.abs(fit.runner.height - 0.44) < 0.02, JSON.stringify(fit.runner));
+        check('양 모자 뿔이 모자에 붙어 있음 (장식 뜬 거리 ≤ 0.02, 예전 뿔 0.043)', fit.sheepFar <= 0.02, `${fit.sheepFar}`);
       }
       // 레고 + 코스튬 상태로 찰흙 모드에 들어가면 옷이 숨겨지므로 몸 브릭이 다시 채워져야 한다 (사용자 보고 2026-12-13)
       const clayB = await page.evaluate(async () => {
@@ -812,11 +866,46 @@ function serve() {
         down(0, ...at.empty); for (let i = 1; i <= 20; i++) move([[0, at.empty[0], at.empty[1] + i * 40]]); const p1 = state.targetPhi; up(0);
         down(0, ...at.empty); for (let i = 1; i <= 20; i++) move([[0, at.empty[0], at.empty[1] - i * 40]]); const p2 = state.targetPhi; up(0);
         out.phiClamp = p1 >= 0.55 - 1e-9 && p2 <= 2.15 + 1e-9; out.phi = [p1, p2];
-        // 빈 곳 두 번 탭 → 처음 시점 (각도·확대 맞춤)
+        // 두 손가락 함께 위아래로 끌기 → 시선 높이 이동 (확대·각도는 그대로), 발끝~정수리 제한
+        setZoomLevel(85, false); state.lookPanY = 0; setZoomLevel(85, false);
+        const y0 = state.targetCamY, zp = state.zoomLevel, thp = state.targetTheta, php = state.targetPhi;
+        down(0, cx - 60, cy); down(1, cx + 60, cy);
+        for (let i = 1; i <= 10; i++) move([[0, cx - 60, cy - i * 15], [1, cx + 60, cy - i * 15]]);
+        out.panDown = state.targetCamY < y0 - 0.2 && state.zoomLevel === zp && state.targetTheta === thp && state.targetPhi === php;
+        out.pan = [y0, state.targetCamY];
+        for (let i = 1; i <= 40; i++) move([[0, cx - 60, cy - 150 - i * 80], [1, cx + 60, cy - 150 - i * 80]]);
+        out.panMin = state.targetCamY; up(0); up(1);
+        down(0, cx - 60, 200); down(1, cx + 60, 200);
+        for (let i = 1; i <= 40; i++) move([[0, cx - 60, 200 + i * 80], [1, cx + 60, 200 + i * 80]]);
+        out.panMax = state.targetCamY; up(0); up(1);
+        out.panClamp = Math.abs(out.panMin - LOOK_Y_MIN) < 1e-9 && Math.abs(out.panMax - LOOK_Y_MAX) < 1e-9
+          && LOOK_Y_MIN <= 0.15 && LOOK_Y_MAX >= 2.3 && LOOK_Y_MAX <= 2.5;
+        // 핀치는 시선 높이를 옮기지 않고, 시선 이동 중엔 확대가 안 바뀐다 (처음 움직임으로 하나만)
+        state.lookPanY = 0; setZoomLevel(60, false); const pz = state.zoomLevel;
+        down(0, cx - 40, cy); down(1, cx + 40, cy);
+        for (let i = 1; i <= 10; i++) move([[0, cx - 40 - i * 8, cy - i * 2], [1, cx + 40 + i * 8, cy - i * 2]]);
+        out.pinchNoPan = state.lookPanY === 0 && state.zoomLevel > pz + 5; up(0); up(1);
+        // 시선 높이를 옮긴 뒤 확대해도 옮긴 만큼 유지
+        panLookY(-200); const off = state.lookPanY; setZoomLevel(state.zoomLevel + 5, false);
+        out.panKeepsOnZoom = off < -0.1 && Math.abs(state.lookPanY - off) < 1e-9;
+        // PC: 오른쪽 버튼 끌기·Shift+휠 (바로 앞 터치 뒤 800ms 가짜 마우스 무시 창은 건너뜀 — 실제 PC엔 터치가 없음)
+        lastTouchAt = -1e9;
+        state.lookPanY = 0; setZoomLevel(85, false); const m0 = state.targetCamY;
+        el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 2, clientX: cx, clientY: cy }));
+        window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 2, clientX: cx, clientY: cy - 150 }));
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 2, clientX: cx, clientY: cy - 150 }));
+        out.rightDrag = state.targetCamY < m0 - 0.1 && state.pointerMode == null;
+        const m1 = state.targetCamY;
+        el.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, shiftKey: true, deltaY: -300 }));
+        out.shiftWheel = state.targetCamY > m1 + 0.05 && state.zoomLevel === 85;
+        const cm = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); el.dispatchEvent(cm); out.noMenu = cm.defaultPrevented;
+        // 빈 곳 두 번 탭 → 처음 시점 (각도·확대 맞춤 + 시선 높이 원래대로)
+        panLookY(-300);
         setZoomLevel(80); state.userZoomed = true; state.targetTheta = 2.0; state.targetPhi = 1.0;
         down(0, ...at.empty); up(0); out.singleKeeps = state.targetTheta === 2.0;
         down(0, ...at.empty); up(0);
-        out.dblReset = Math.abs(state.targetTheta - 0.08) < 1e-6 && Math.abs(state.targetPhi - 1.44) < 1e-6 && !state.userZoomed && state.zoomLevel === fitZoomLevel();
+        out.dblReset = Math.abs(state.targetTheta - 0.08) < 1e-6 && Math.abs(state.targetPhi - 1.44) < 1e-6 && !state.userZoomed && state.zoomLevel === fitZoomLevel()
+          && state.lookPanY === 0;
         return out;
       });
       check('손가락 조작 검사 위치 찾음 (머리·배·볼·빈 곳)', !r.found || r.found.length === 0, (r.found || []).join(','));
@@ -830,8 +919,15 @@ function serve() {
         check('핀치 후 남은 한 손가락으로 바로 회전', r.afterPinchOrbit);
         check('확대 범위 1~100 제한', r.zoomClamp);
         check('위아래 각도 0.55~2.15 제한', r.phiClamp, r.phi.map((v) => v.toFixed(2)).join(','));
+        check('두 손가락 함께 위로 끌면 시선이 아래로 (확대·각도 그대로)', r.panDown, r.pan.map((v) => v.toFixed(2)).join('→'));
+        check('시선 높이 발끝~정수리 제한', r.panClamp, `${r.panMin.toFixed(2)}~${r.panMax.toFixed(2)}`);
+        check('핀치는 시선 높이를 안 옮김 (확대만)', r.pinchNoPan);
+        check('시선 옮긴 뒤 확대해도 옮긴 높이 유지', r.panKeepsOnZoom);
+        check('PC 오른쪽 버튼 끌기 = 시선 높이 (회전 안 함)', r.rightDrag);
+        check('PC Shift+휠 = 시선 높이 (확대 안 함)', r.shiftWheel);
+        check('캔버스 오른쪽 클릭 메뉴 안 뜸', r.noMenu);
         check('빈 곳 한 번 탭은 시점 유지', r.singleKeeps);
-        check('빈 곳 두 번 탭 → 처음 시점 (각도·화면 맞춤 확대)', r.dblReset);
+        check('빈 곳 두 번 탭 → 처음 시점 (각도·화면 맞춤 확대·시선 높이)', r.dblReset);
       }
       await c.close();
     }
