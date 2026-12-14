@@ -3079,7 +3079,15 @@
     headPivot.add(headModelGroup);
 
     // 1. 16-Segment Casino-Chip Ring (8 Stripes / 8 Base Sectors, 50:50 Collar/Band)
-    const maneRingGeo = createCasinoChipRingGeometry(0.51, 0.85, 0.46, 0.056, 96);
+    // 칩 링 치수(링 좌표계: 축 = z). 모자처럼 링에 딱 맞춰야 하는 것들이 chipRingSdf로 같은 치수를 쓴다.
+    const CHIP_RING = { inner: 0.51, outer: 0.85, depth: 0.46, bevel: 0.056 };
+    function chipRingSdf(x, y, z) { // 링 표면까지 거리(밖 +, 안 −): 단면 = 모서리 둥근 직사각형을 z축으로 회전
+      const { inner, outer, depth, bevel } = CHIP_RING;
+      const qx = Math.abs(Math.hypot(x, y) - (outer + inner) / 2) - ((outer - inner) / 2 - bevel);
+      const qz = Math.abs(z) - (depth / 2 - bevel);
+      return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - bevel;
+    }
+    const maneRingGeo = createCasinoChipRingGeometry(CHIP_RING.inner, CHIP_RING.outer, CHIP_RING.depth, CHIP_RING.bevel, 96);
     const maneRing = new THREE.Mesh(maneRingGeo, matManeRing);
     maneRing.position.set(0, 0.0, -0.02);
     maneRing.rotation.x = -0.05;
@@ -6578,6 +6586,10 @@ float chibiNoise(vec3 x) {
     sOut = mix(hc, vec3(0.08, 0.18, 0.42), sDark);
     sA = max(clamp(0.5 + 0.45 * sFr * sFr + 0.3 * grid, 0.0, 0.95), sDark * 0.95);
 #endif
+#ifdef USE_MAP
+    // 글씨 판(SEOUL·RUN 등 투명 바탕 텍스처)의 투명한 곳은 투명하게 — 없으면 바탕이 검은 사각형으로 칠해졌다(2026-12-14)
+    sA *= texelColor.a;
+#endif
     gl_FragColor = vec4(pow(clamp(sOut, 0.0, 4.0), vec3(2.2)), sA);
   }
 #endif
@@ -7494,21 +7506,113 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       g.position.set(0, 0.9, -0.06); g.rotation.set(0.12, 0, -0.06);
       return g;
     }
-    function headCap(hex, text) {
-      const g = new THREE.Group();
-      const m = accMat(hex, 0.75);
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.34, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), m);
-      dome.scale.set(1, 0.72, 1); g.add(dome);
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.022, 32, 1, false, -Math.PI / 2, Math.PI), m);
-      brim.scale.set(0.9, 1, 1.05); brim.position.set(0, 0.01, 0.16); brim.rotation.x = 0.08; g.add(brim);
-      g.add(ball(0.035, hex, [0, 0.245, 0]));
-      if (text) {
-        const d = decal(textTexture(text, { fg: '#ffffff', size: 60, w: 256, h: 96 }), 0.30, 0.11, V3(0, 0.13, 0.31));
-        d.rotation.x = -0.45; g.add(d);
+    // 서울 여행자 모자 (사용자 요청 2026-12-14 '붕 뜬 모자를 딱 맞게, 이전처럼 겹치지도 않게'):
+    // 링 둘레를 따라 감싼 좌표(s = 링 바깥 둘레 호 길이, ρ = 바깥 반지름에서 바깥쪽, z = 앞뒤)에서 만들고 링 좌표로 감는다.
+    // 그래서 아랫단이 링 윗면 곡률(양옆)과 앞뒤 둥근 모서리를 그대로 따라가며 틈 rim(≈0.018)만 남기고 앉는다.
+    // 예전 1: 평평한 반구를 링 꼭대기 위(y 0.875)에 얹어 양옆 ~0.1·앞뒤로 떠 보였다(링 윗면은 둥글게 내려가고 링 깊이 0.46 < 모자 0.68).
+    // 예전 2: 0.80으로 내리면 링 윗부분이 아랫단을 뚫었다(모자 정점 15%).
+    // A: 둘레 방향 반폭, C: 앞뒤 반폭(링 앞뒤면 ±0.23 바로 바깥), n: 바닥 초타원 지수, D·p: 앞뒤 아랫단이 링 모서리를 덮도록 내려오는 양,
+    // top: 링 꼭대기 위 크라운 높이, roll: 링 축으로 비스듬히 돌려 쓴 각도(링이 원이라 돌려도 맞음).
+    // 크라운 안쪽은 링에서 0.03(털 길이) 넘게 떨어진다(아랫단 띠 근처 제외) — 털 질감에서 털이 크라운을 뚫지 않게.
+    const SEOUL_CAP = { A: 0.36, C: 0.245, n: 4, m: 2.6, rim: 0.018, D: 0.05, p: 6, top: 0.24, roll: -0.12 };
+    function seoulCapW(u, v) { // 크라운 표면 (s, ρ, z), u = 바닥 둘레 각(π/2 = 앞), v = 0 아랫단 … π/2 꼭대기
+      const { A, C, n, m, rim, D, p, top } = SEOUL_CAP;
+      const cu = Math.cos(u), su = Math.sin(u);
+      const k = Math.pow(Math.pow(Math.abs(cu), n) + Math.pow(Math.abs(su), n), -1 / n);
+      const S = Math.pow(Math.max(0, Math.cos(v)), 2 / m), h = Math.pow(Math.max(0, Math.sin(v)), 2 / m);
+      const r0 = rim - D * Math.pow(Math.abs(su), p);
+      return [A * k * cu * S, r0 + (top - r0) * h, C * k * su * S];
+    }
+    const ringWrap = (s, rho, z, out = new THREE.Vector3()) => { // 감싼 좌표 → 링 좌표
+      const R = CHIP_RING.outer, a = s / R, r = R + rho;
+      return out.set(r * Math.sin(a), r * Math.cos(a), z);
+    };
+    function seoulCapSdf(x, y, z) { // 크라운 안(−)/밖(+) 근사 거리 — 레고 옷 판정용(아랫단 아래는 항상 밖)
+      const { A, C, n, m, rim, D, p, top } = SEOUL_CAP, R = CHIP_RING.outer;
+      const s = R * Math.atan2(x, y), rho = Math.hypot(x, y) - R;
+      const F = Math.pow(Math.pow(Math.abs(s) / A, n) + Math.pow(Math.abs(z) / C, n), 1 / n);
+      const su = Math.sin(Math.atan2(z / C, s / A)), r0 = rim - D * Math.pow(Math.abs(su), p);
+      const t = (rho - r0) / (top - r0);
+      if (t < 0) return Math.max(0.03, r0 - rho);
+      return (Math.pow(Math.pow(F, m) + Math.pow(Math.min(t, 2), m), 1 / m) - 1) * 0.2;
+    }
+    // (u, v) 매개 곡면 → BufferGeometry. 법선은 감은 뒤 위치를 미분해 구한다(이음매에서 끊기지 않게). lift = 법선 방향으로 띄우기.
+    function wrappedSurfaceGeo(fn, nu, nv, u0, u1, v0, v1, lift = 0) {
+      const pos = [], nor = [], uvs = [], idx = [];
+      const P = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), N = new THREE.Vector3(), Q = new THREE.Vector3(0, CHIP_RING.outer, 0);
+      const at = (u, v, o) => ringWrap(...fn(u, v), o), e = 1e-4;
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+        const u = u0 + (u1 - u0) * i / nu, v = v0 + (v1 - v0) * j / nv;
+        at(u, v, P);
+        a.subVectors(at(u + e, v, a), at(u - e, v, N));
+        const vl = Math.max(0, v - e), vh = Math.min(Math.PI / 2, v + e);
+        b.subVectors(at(u, vh, b), at(u, vl, N));
+        N.crossVectors(a, b);
+        if (N.lengthSq() < 1e-16) N.set(P.x, P.y, 0); // 꼭대기(극점): 링 바깥 방향
+        N.normalize();
+        if (N.dot(Q.set(P.x, P.y - CHIP_RING.outer, P.z)) < 0 && v < Math.PI / 2 - 1e-6) N.negate();
+        if (lift) P.addScaledVector(N, lift);
+        pos.push(P.x, P.y, P.z); nor.push(N.x, N.y, N.z); uvs.push(i / nu, j / nv);
       }
-      // 서울 여행자 모자: 칩 링 꼭대기(y 0.85) 위에 얹는다. 0.80일 땐 링 윗부분이 모자 아랫단을 뚫고 지나가
-      // 옆·뒤에서 모자가 잘려 보였다(모자 정점 15%가 머리 안, 사용자 보고 2026-12-14). 0.87부터 0% — 링 위에 뜬 틈이 가장 작은 0.875.
-      g.position.set(0, 0.875, -0.02); g.rotation.set(0.05, 0.35, -0.12);
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+        const k0 = j * (nu + 1) + i, k1 = k0 + 1, k2 = k0 + nu + 1, k3 = k2 + 1;
+        idx.push(k0, k1, k3, k0, k3, k2);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(idx);
+      // 감김 방향을 법선과 맞춘다(앞면이 바깥)
+      const t0 = new THREE.Vector3().fromBufferAttribute(geo.attributes.position, idx[0]);
+      const t1 = new THREE.Vector3().fromBufferAttribute(geo.attributes.position, idx[1]).sub(t0);
+      const t2 = new THREE.Vector3().fromBufferAttribute(geo.attributes.position, idx[2]).sub(t0);
+      if (t1.cross(t2).dot(new THREE.Vector3().fromBufferAttribute(geo.attributes.normal, idx[0])) < 0) {
+        for (let i = 0; i < idx.length; i += 3) { const tmp = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = tmp; }
+        geo.setIndex(idx);
+      }
+      geo.computeBoundingBox(); geo.computeBoundingSphere();
+      return geo;
+    }
+    // 평평하게 만든 도형(x = s, y = ρ, z)을 링 둘레에 감는다 — 챙이 링 곡률을 따라 양옆으로 자연스럽게 휜다
+    function wrapFlatGeo(geo) {
+      const P = geo.attributes.position, v = new THREE.Vector3();
+      for (let i = 0; i < P.count; i++) { ringWrap(P.getX(i), P.getY(i), P.getZ(i), v); P.setXYZ(i, v.x, v.y, v.z); }
+      geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere();
+      return geo;
+    }
+    function headCap(hex, text) {
+      const g = new THREE.Group();        // 링 좌표계 (maneRing과 같은 위치·기울기, 링이 도는 회전은 따르지 않음 — 링은 원이라 무관)
+      g.position.set(0, 0, -0.02); g.rotation.x = -0.05;
+      const cap = new THREE.Group(); cap.rotation.z = SEOUL_CAP.roll; g.add(cap);
+      const m = accMat(hex, 0.75, 0.04, { side: THREE.DoubleSide }); // 안쪽 면도 그림(유리 링 너머·낮은 시점에서 속이 비어 보이지 않게)
+      const crown = new THREE.Mesh(wrappedSurfaceGeo(seoulCapW, 96, 20, 0, Math.PI * 2, 0, Math.PI / 2), m);
+      crown.userData.sdf = seoulCapSdf; crown.userData.seoulCrown = true;
+      cap.add(crown);
+      // 아랫단 띠: 틈(rim)을 눈에 안 띄게 닫는다. 반지름 < rim이라 링에 닿지 않는다.
+      const rimPts = [];
+      for (let i = 0; i < 128; i++) rimPts.push(ringWrap(...seoulCapW((i / 128) * Math.PI * 2, 0)));
+      const band = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPts, true), 160, 0.0125, 8, true), accMat(hexShade(hex, 0.82), 0.8));
+      cap.add(band);
+      // 꼭대기 단추
+      const topP = ringWrap(0, SEOUL_CAP.top, 0);
+      const btn = ball(0.035, hex, [topP.x, topP.y, topP.z], [1, 0.75, 1]); cap.add(btn);
+      // 챙: 앞쪽 아랫단에서 앞으로, 살짝 아래로. 평평하게 만든 뒤 링 둘레에 감아 양옆이 링 곡률을 따라 휜다.
+      // 챙 뿌리는 링 앞면(z 0.23) 바로 앞(0.237) — 더 안쪽이면 링 앞 모서리를 파고든다.
+      const fr = seoulCapW(Math.PI / 2, 0), billR = 0.27;
+      const billGeo = new THREE.CylinderGeometry(billR, billR, 0.022, 40, 1, false, -Math.PI / 2, Math.PI);
+      const bm = new THREE.Matrix4().makeRotationX(0.1).premultiply(new THREE.Matrix4().makeTranslation(0, fr[1] - 0.004, CHIP_RING.depth / 2 + 0.007));
+      billGeo.applyMatrix4(new THREE.Matrix4().makeScale(0.95, 1, 1.0)).applyMatrix4(bm);
+      const bill = new THREE.Mesh(wrapFlatGeo(billGeo), m);
+      cap.add(bill);
+      if (text) {
+        // 크라운 앞면에 붙인 글씨(크라운과 같은 곡면, 0.004 띄움)
+        const tex = textTexture(text, { fg: '#ffffff', size: 60, w: 256, h: 96 });
+        const dg = wrappedSurfaceGeo(seoulCapW, 24, 6, Math.PI / 2 + 0.62, Math.PI / 2 - 0.62, 0.34, 0.92, 0.004);
+        const d = new THREE.Mesh(dg, new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.8, metalness: 0,
+          polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+        cap.add(d);
+      }
       return g;
     }
     function headStrawHat(bandHex) {

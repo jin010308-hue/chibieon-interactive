@@ -58,6 +58,8 @@ check('시점 자유 이동(옆 이동) 코드 없음 — 사용자 요청으로
   !/lookPanX|camPanX|function panLook\(|LOOK_FREE/.test(src) && /const clampLookY = \(y\) => Math\.max\(LOOK_Y_MIN, Math\.min\(LOOK_Y_MAX, y\)\);/.test(src));
 check('찰흙 모드 아이콘 = 🪨 (상단 찰흙 버튼 · 촉감 패널 · 찰흙 도구줄, 사용자 요청 2026-12-14)',
   /id="btn-clay"[\s\S]{0,300}<span>🪨<\/span>/.test(src) && /data-touch="clay"[^\n]*🪨/.test(src) && /🪨 꾹 누른 곳은 움푹/.test(src));
+check('젤리·홀로그램: 글씨 판 텍스처의 투명한 바탕은 투명하게 (SEOUL·RUN 뒤 검은 사각형 방지, 2026-12-14)',
+  /#ifdef USE_MAP\n[^\n]*\n\s*sA \*= texelColor\.a;\n#endif\n\s*gl_FragColor = vec4\(pow\(clamp\(sOut/.test(src));
 check('하단 바 맨 오른쪽이 📷 캡처 버튼',
   (() => { const dock = src.slice(src.indexOf('id="action-dock"'), src.indexOf('</footer>'));
     const ids = [...dock.matchAll(/<button id="([^"]+)"/g)].map((m) => m[1]); return ids[ids.length - 1] === 'btn-capture'; })());
@@ -352,6 +354,29 @@ function serve() {
       // 서울 여행자 모자: 칩 링 꼭대기 위에 얹힘 (사용자 보고 2026-12-14: 링 윗부분이 모자 아랫단을 뚫어 옆·뒤에서 모자가 잘려 보임, 모자 정점 15%)
       const seoulCap = await cosPen('t_seoul', 'head');
       check('서울 여행자 모자: 칩 링·머리 관통 0%', seoulCap.tot > 20 && seoulCap.worst === 0, `${(seoulCap.worst * 100).toFixed(1)}% · 점 ${seoulCap.tot}개`);
+      // 서울 여행자 모자: 뜨지 않고 링에 딱 맞음 (사용자 요청 2026-12-14 '너무 붕 뜬 디자인, 겹치지도 않게 딱 맞게')
+      // 아랫단 둘레 전체가 링 표면에서 0.008~0.035 (예전 평평한 반구는 양옆 ~0.1 떠 있었다), 크라운 어느 점도 링 안에 없음.
+      // chipRingSdf가 실제 링 메시와 같은지도 함께 확인(링 정점 전부 표면에서 0.004 안).
+      const seoulFit = await page.evaluate(() => {
+        stopEmote(); setCostume('t_seoul'); scene.updateMatrixWorld(true);
+        const inv = new THREE.Matrix4().copy(maneRing.matrixWorld).invert(), v = new THREE.Vector3();
+        const RP = maneRing.geometry.attributes.position; let ringErr = 0;
+        for (let i = 0; i < RP.count; i++) { v.fromBufferAttribute(RP, i); ringErr = Math.max(ringErr, Math.abs(chipRingSdf(v.x, v.y, v.z))); }
+        let crown = null; COS_BY_ID.t_seoul.parts.head.traverse((o) => { if (o.userData.seoulCrown) crown = o; });
+        if (!crown) return { crown: false };
+        const P = crown.geometry.attributes.position, row = 97; // 아랫단 = 첫 줄(둘레 96칸 + 1)
+        let rimMin = 9, rimMax = -9, inside = 0;
+        for (let i = 0; i < P.count; i++) {
+          v.fromBufferAttribute(P, i).applyMatrix4(crown.matrixWorld).applyMatrix4(inv);
+          const d = chipRingSdf(v.x, v.y, v.z);
+          if (d < 0) inside++;
+          if (i < row) { rimMin = Math.min(rimMin, d); rimMax = Math.max(rimMax, d); }
+        }
+        setCostume(null);
+        return { crown: true, ringErr: +ringErr.toFixed(4), rimMin: +rimMin.toFixed(3), rimMax: +rimMax.toFixed(3), inside, n: P.count };
+      });
+      check('서울 여행자 모자: 아랫단이 링에 딱 맞음(둘레 전체 틈 0.008~0.035, 크라운이 링 안으로 안 들어감)',
+        seoulFit.crown && seoulFit.ringErr < 0.004 && seoulFit.rimMin >= 0.008 && seoulFit.rimMax <= 0.035 && seoulFit.inside === 0, JSON.stringify(seoulFit));
       await page.evaluate(() => { if (accEquipped.hand) equipAccessory(accEquipped.hand); });
     }
 
