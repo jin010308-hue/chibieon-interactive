@@ -6085,13 +6085,13 @@ float furHash(vec3 p) {
       }
       return 0.001;
     }
+    const sleeveR = (y, flare) => Math.max(0.03, armR(Math.min(y, 0.06)) + 0.026 + flare * Math.max(0, -0.06 - y));
     function sleeveMesh(y0, y1, hex, flare = 0, closeTop = false) {
       const pts = [];
       const n = 10;
       for (let i = 0; i <= n; i++) {
         const y = y1 + (y0 - y1) * (i / n);
-        const r = Math.max(0.03, armR(Math.min(y, 0.06)) + 0.026 + flare * Math.max(0, -0.06 - y));
-        pts.push(new THREE.Vector2(r, y));
+        pts.push(new THREE.Vector2(sleeveR(y, flare), y));
       }
       if (closeTop) { pts.push(new THREE.Vector2(0.06, 0.095)); pts.push(new THREE.Vector2(0.001, 0.105)); }
       const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), accMat(hex, 0.85, 0, { side: THREE.DoubleSide }));
@@ -6104,6 +6104,15 @@ float furHash(vec3 p) {
       bands.forEach(([a, b, hex], i) => {
         L.add(sleeveMesh(a, b, hex, flare, i === 0));
         R.add(sleeveMesh(a, b, hex, flare, i === 0));
+      });
+      // 소맷부리 말단에 도톰한 단을 둘러 천 두께를 준다. 단이 없으면 넓은 소매 끝이 종잇장처럼
+      // 얇아 팔을 들거나 앞으로 뻗을 때 손목 둘레에 투명한 고리가 떠 있는 것처럼 보였다.
+      const [, yEnd, hexEnd] = bands[bands.length - 1];
+      const rEnd = sleeveR(yEnd, flare), tube = 0.009;
+      [L, R].forEach((g) => {
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(rEnd - tube * 0.4, tube, 8, 40), accMat(hexShade(hexEnd, 0.92), 0.85));
+        rim.rotation.x = Math.PI / 2; rim.position.y = yEnd + tube * 0.3; rim.scale.set(1, 0.9, 1);
+        g.add(rim);
       });
       return { L, R };
     }
@@ -6188,13 +6197,30 @@ float furHash(vec3 p) {
       });
       return g;
     }
-    function partBelt(hex, y = 0.56, { rx = 0.40, rz = 0.29, tube = 0.028, studs = null } = {}) {
+    // fit: 옷의 SDF를 주면 띠가 고정 타원 대신 그 높이의 옷 표면을 따라 감긴다
+    // (고정 타원은 옆·뒤에서 몸에서 떠 훌라후프처럼 보였다).
+    function partBelt(hex, y = 0.56, { rx = 0.40, rz = 0.29, tube = 0.028, studs = null, fit = null } = {}) {
       const g = new THREE.Group();
-      g.add(ellipseTube(y, rx, rz, 0.04, tube, accMat(hex, 0.5, 0.15)));
+      const cz = 0.04;
+      const at = (a) => {
+        const sx = Math.sin(a), sz = Math.cos(a);
+        if (!fit) return [sx * rx, cz + sz * rz];
+        let lo = 0.02, hi = 0.9;
+        if (fit(sx * lo, y, cz + sz * lo) > 0) return [sx * rx, cz + sz * rz];
+        for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (fit(sx * m, y, cz + sz * m) < 0) lo = m; else hi = m; }
+        const r = lo + tube * 0.35; // 반쯤 옷에 묻혀 눌린 것처럼
+        return [sx * r, cz + sz * r];
+      };
+      if (fit) {
+        const pts = [];
+        for (let i = 0; i < 72; i++) { const [x, z] = at((i / 72) * Math.PI * 2); pts.push(V3(x, y, z)); }
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 96, tube, 8, true), accMat(hex, 0.5, 0.15)));
+      } else g.add(ellipseTube(y, rx, rz, cz, tube, accMat(hex, 0.5, 0.15)));
       if (studs) {
         for (let i = -3; i <= 3; i++) {
-          const a = i * 0.32;
-          g.add(ball(0.03, studs, [Math.sin(a) * rx, y, 0.04 + Math.cos(a) * rz + 0.01], [1.2, 0.8, 0.6], 0.25, 0.4));
+          const a = i * 0.32, [x, z] = at(a);
+          const b = ball(0.03, studs, [x + Math.sin(a) * 0.01, y, z + Math.cos(a) * 0.01], [1.2, 0.8, 0.6], 0.25, 0.4);
+          b.rotation.y = a; g.add(b);
         }
       }
       return g;
@@ -6362,7 +6388,8 @@ float furHash(vec3 p) {
     // running cap sized for the chip head: the crown straddles the top of the chip ring (head-space
     // ring radius ≈ 0.85, ±0.3 deep). Six panels with seams, perforated side vents, curved bill,
     // top button, sweatband edge, logo.
-    const RUNCAP = { R: 0.58, Y0: 0.62, SY: 0.76, SZ: 0.54 };
+    // SZ: 크라운 앞뒤 깊이. 0.54일 땐 칩 링 뒷면 모서리가 크라운 옆뒤로 뿔처럼 뚫고 나왔다(2026-12-14).
+    const RUNCAP = { R: 0.58, Y0: 0.62, SY: 0.76, SZ: 0.62 };
     function headRunCap(hex = '#ffffff', trim = '#2ecc71') {
       const g = new THREE.Group();
       const { R, SY, SZ } = RUNCAP;
@@ -6423,13 +6450,44 @@ float furHash(vec3 p) {
       return g;
     }
     // closed flat ribbon around the head (squircle path in xz), textured along its length
-    function ribbonLoop({ y = 0.46, h = 0.1, t = 0.024, a = 0.78, b = 0.32, cz = 0.0, n = 5, tex = null, hex = '#ffffff' } = {}) {
+    // wrap: [x, z] 점들(머리 뒤 갈기 등)을 주면 고리가 그 점들까지 팽팽하게 감싼다(볼록 껍질).
+    function ribbonLoop({ y = 0.46, h = 0.1, t = 0.024, a = 0.78, b = 0.32, cz = 0.0, n = 5, tex = null, hex = '#ffffff', wrap = null } = {}) {
       const N = 180;
-      const P = [];
+      let P = [];
       for (let i = 0; i <= N; i++) {
         const th = (i / N) * Math.PI * 2;
         const c = Math.cos(th), s = Math.sin(th);
         P.push([a * Math.sign(c) * Math.pow(Math.abs(c), 2 / n), cz + b * Math.sign(s) * Math.pow(Math.abs(s), 2 / n)]);
+      }
+      if (wrap && wrap.length) {
+        // 볼록 껍질(monotone chain) → 같은 각도로 다시 샘플링해 앞쪽 인쇄 위치(각도 π/2)는 그대로 둔다
+        const pts = P.slice(0, N).concat(wrap).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+        const cross = (o, p, q) => (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
+        const lo = [], hi = [];
+        pts.forEach((p) => { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); });
+        pts.slice().reverse().forEach((p) => { while (hi.length > 1 && cross(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); });
+        const hull = lo.slice(0, -1).concat(hi.slice(0, -1));
+        const ray = (dx, dz) => { // distance from (0, cz) along (dx, dz) to the hull edge
+          let best = 0;
+          for (let i = 0; i < hull.length; i++) {
+            const [x1, z1] = hull[i], [x2, z2] = hull[(i + 1) % hull.length];
+            const ex = x2 - x1, ez = z2 - z1, den = dx * ez - dz * ex;
+            if (Math.abs(den) < 1e-9) continue;
+            const ox = x1, oz = z1 - cz;
+            const tt = (ox * ez - oz * ex) / den, u = (ox * dz - oz * dx) / den;
+            if (tt > 0 && u >= -1e-6 && u <= 1 + 1e-6) best = Math.max(best, tt);
+          }
+          return best;
+        };
+        const R0 = [];
+        for (let i = 0; i < N; i++) { const th = (i / N) * Math.PI * 2; R0.push(ray(Math.cos(th), Math.sin(th))); }
+        // 껍질 꼭짓점(링 뒤 모서리)이 각지게 꺾이지 않게 반지름을 살짝 고르게 한다(천처럼 둥글게)
+        const RS = R0.map((_, i) => { let sum = 0; for (let k = -4; k <= 4; k++) sum += R0[(i + k + N) % N]; return Math.max(R0[i] - 0.012, sum / 9); });
+        P = [];
+        for (let i = 0; i <= N; i++) {
+          const th = (i / N) * Math.PI * 2, r = RS[i % N];
+          P.push([Math.cos(th) * r, cz + Math.sin(th) * r]);
+        }
       }
       // texture u by arc length (not by angle): the squircle's flat front would otherwise stretch the print
       const cum = [0];
@@ -6464,14 +6522,37 @@ float furHash(vec3 p) {
       geo.computeVertexNormals();
       const mat = new THREE.MeshStandardMaterial({ color: tex ? 0xffffff : srgbColor(hex), map: tex, roughness: 0.85, side: THREE.DoubleSide });
       const m = new THREE.Mesh(geo, mat); m.castShadow = true;
+      m.userData.loopLength = cum[N];
       return m;
     }
     // 부산 headband: wraps the whole head and the chip ring, front and back
     function headBand(hex, text) {
       const g = new THREE.Group();
-      // the loop is ~4.1 long and 0.17 high: a 3840x160 canvas keeps letters in true proportion
-      const W = 3840, H = 160;
-      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const Y = 0.46, HB = 0.17;
+      // 뒤통수 갈기까지 감싼다: 예전 고리는 칩 링만 둘러(뒤 깊이 0.325) 뒤쪽 갈기(깊이 약 0.82)를 뚫고 지나가고,
+      // 옆에서는 링 모서리와 갈기 사이 허공에 떠 보였다. 머리띠 높이의 머리 뒤쪽 정점으로 볼록 껍질을 만든다.
+      const wrap = [];
+      if (typeof headModelGroup !== 'undefined') {
+        headModelGroup.updateMatrixWorld(true);
+        const inv = new THREE.Matrix4().copy(headModelGroup.matrixWorld).invert(), v = new THREE.Vector3(), m = new THREE.Matrix4();
+        headModelGroup.traverse((o) => {
+          if (!o.isMesh || !o.geometry.attributes.position) return;
+          for (let q = o; q && q !== headModelGroup; q = q.parent) if (q === cosHead || q === accHeadGroup) return;
+          m.multiplyMatrices(inv, o.matrixWorld);
+          const p = o.geometry.attributes.position;
+          for (let i = 0; i < p.count; i += 2) {
+            v.fromBufferAttribute(p, i).applyMatrix4(m);
+            if (v.z < 0 && Math.abs(v.y - Y) < HB / 2) wrap.push([v.x * 1.02, v.z * 1.02 - 0.006]);
+          }
+        });
+      }
+      const W0 = 3840, H = 160; // 3840 px ≈ 4.1 길이 기준(글자 비율 유지)
+      const c = document.createElement('canvas'); c.height = H; c.width = W0;
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+      const loop = ribbonLoop({ y: Y, h: HB, t: 0.026, a: 0.79, b: 0.325, cz: 0.0, tex, wrap });
+      g.add(loop);
+      const W = Math.round(W0 * Math.min(1.6, Math.max(1, loop.userData.loopLength / 4.1)));
+      c.width = W;
       const ctx = c.getContext('2d');
       ctx.fillStyle = hex; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = 'rgba(0,0,0,0.07)'; ctx.fillRect(0, 0, W, 9); ctx.fillRect(0, H - 9, W, 9);
@@ -6485,8 +6566,7 @@ float furHash(vec3 p) {
         ctx.fillStyle = '#d8343a';
         [-1, 1].forEach((s) => { ctx.beginPath(); ctx.arc(cx + s * (tw / 2 + 48), H / 2, 19, 0, Math.PI * 2); ctx.fill(); });
       }
-      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
-      g.add(ribbonLoop({ y: 0.46, h: 0.17, t: 0.026, a: 0.79, b: 0.325, cz: 0.0, tex }));
+      tex.needsUpdate = true;
       // knot + two loose ends on the right side
       const km = accMat(hex, 0.8);
       const knot = ball(0.055, hex, [0.80, 0.47, 0.06], [0.8, 1, 1.1]); g.add(knot);
@@ -7377,7 +7457,7 @@ float furHash(vec3 p) {
               if (side === 'front') [-1, 1].forEach((s) => dragonEmblem(ctx, s * 0.29, 0.72, 0.065, '#f2c84b', '#9a6a12'));
             } }));
             c.sleeves(partSleeves([[0.08, -0.27, col], [-0.27, -0.31, dark]], 0.35));
-            c.body(partBelt('#2e7a5a', 0.6, { rx: 0.42, rz: 0.32, studs: '#e6f4dc' }));
+            c.body(partBelt('#2e7a5a', 0.6, { rx: 0.42, rz: 0.32, studs: '#e6f4dc', fit: c.lastSdf() }));
             c.body(partShoes('#1f1a17', { sole: '#ffffff' }));
             c.head(headCrown(), 'head');
           } };
@@ -7613,7 +7693,7 @@ float furHash(vec3 p) {
             } else if (side === 'back') PT.line(ctx, [[-0.15, 0.91], [0, 0.92], [0.15, 0.91]], 0.05, '#111111');
           } }));
           c.sleeves(partSleeves([[0.08, -0.30, '#f7f7f5']], 0.06));
-          c.body(partBelt('#111', 0.40, { rx: 0.42, rz: 0.32, tube: 0.035 }));
+          c.body(partBelt('#111', 0.40, { rx: 0.42, rz: 0.32, tube: 0.035, fit: c.lastSdf() }));
           const top = c.lastSdf();
           const kz = (frontZ(top, 0.03, 0.34) || 0.33) + 0.03;
           const k1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.2, 0.02), accMat('#111', 0.6)); k1.position.set(0.05, 0.30, kz); k1.rotation.z = 0.1; c.body(k1);

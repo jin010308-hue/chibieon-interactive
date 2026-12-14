@@ -57,6 +57,14 @@ check('하단 바 맨 오른쪽이 📷 캡처 버튼',
   (() => { const dock = src.slice(src.indexOf('id="action-dock"'), src.indexOf('</footer>'));
     const ids = [...dock.matchAll(/<button id="([^"]+)"/g)].map((m) => m[1]); return ids[ids.length - 1] === 'btn-capture'; })());
 
+// 코스튬 다듬기 (2026-12-14): 떠 있던 띠·머리띠, 종잇장 소맷부리, 모자를 뚫던 칩 링
+check('옥대·태권도 띠는 옷 표면을 따라 감김 (partBelt fit)',
+  (src.match(/partBelt\([^\n]*fit: c\.lastSdf\(\)/g) || []).length >= 2); // 곤룡포(홍·청)은 한 줄에서 만들어짐
+check('소맷부리 끝 도톰한 단 (partSleeves 테두리)', /function partSleeves[\s\S]{0,900}TorusGeometry\(rEnd/.test(src));
+check('부산 어부 머리띠가 뒤통수 갈기까지 감쌈 (ribbonLoop wrap)', /ribbonLoop\(\{ y: Y, h: HB[^\n]*wrap \}\)/.test(src));
+check('러너 모자 크라운 깊이 SZ ≥ 0.62 (칩 링이 뚫고 나오지 않게)',
+  (() => { const m = src.match(/const RUNCAP = \{[^}]*SZ: ([\d.]+)/); return !!m && +m[1] >= 0.62; })());
+
 function serve() {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
