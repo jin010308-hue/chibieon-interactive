@@ -21,7 +21,7 @@
       background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.62)); }
     #ui { position: fixed; z-index: 1; left: 0; right: 0; bottom: max(22px, env(safe-area-inset-bottom)); display: flex; flex-direction: column;
       align-items: center; gap: 10px; pointer-events: none; text-align: center; padding: 0 16px; }
-    .hint { font-size: 21px; letter-spacing: .02em; text-shadow: 0 2px 10px rgba(0,0,0,.75); transition: opacity .45s; }
+    .hint { white-space: pre-line; line-height: 1.35; font-size: 21px; letter-spacing: .02em; text-shadow: 0 2px 10px rgba(0,0,0,.75); transition: opacity .45s; }
     .hint.pulse { animation: pulse 1.8s ease-in-out infinite; }
     @keyframes pulse { 0%, 100% { opacity: .55; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
     .url { font-family: system-ui, -apple-system, sans-serif; font-size: 13px; color: rgba(255,233,176,.7); transition: opacity .45s; }
@@ -46,7 +46,7 @@
   <button id="flip-a11y" class="sr" type="button">칩 뒤집기</button>
   <div id="fallback">
     <a href="https://chibieon-interactive.vercel.app/" aria-label="치비언 사이트로 이동"><canvas id="fallback-qr" width="1024" height="1024"></canvas></a>
-    <div class="hint">카메라로 찍거나 QR을 눌러 주세요</div>
+    <div class="hint">휴대폰 카메라로 비추거나<br />QR을 눌러주세요</div>
     <a class="url" href="https://chibieon-interactive.vercel.app/" style="color:inherit">chibieon-interactive.vercel.app</a>
   </div>
   <noscript><p style="position:fixed;inset:auto 0 40% 0;text-align:center;color:#ffe9b0">
@@ -473,7 +473,7 @@
       if (st === 'flying') { hintEl.classList.add('off'); urlEl.classList.add('off'); againEl.classList.add('off'); return; }
       hintEl.classList.remove('off');
       if (st === 'qr') {
-        hintEl.textContent = '카메라로 찍거나 QR을 눌러 주세요'; hintEl.classList.remove('pulse');
+        hintEl.textContent = '휴대폰 카메라로 비추거나\nQR을 눌러주세요'; hintEl.classList.remove('pulse');
         urlEl.classList.remove('off'); againEl.classList.remove('off');
       } else {
         hintEl.textContent = '칩을 눌러 보세요'; hintEl.classList.add('pulse');
