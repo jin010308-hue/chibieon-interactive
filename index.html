@@ -8202,6 +8202,8 @@ float furHash(vec3 p) {
       state.pointerDown = true;
       state.lastX = x;
       state.lastY = y;
+      state.startX = x;
+      state.startY = y;
       state.dragDist = 0;
 
       const part = pickPart(x, y);
@@ -8221,6 +8223,37 @@ float furHash(vec3 p) {
       }
     }
 
+    // 한 손가락으로 끌면 어디를 잡든 시점 이동: 배를 누른 채 끌거나, 머리 위에서 한 방향으로
+    // 길게 끌면 회전으로 넘어간다. 머리를 왔다 갔다 문지르면(이동 경로 ≫ 순 이동) 계속 쓰다듬기.
+    const DRAG_TO_ORBIT = 16;        // 탭/누르기 ↔ 끌기 구분(px)
+    const PET_TO_ORBIT_NET = 44;     // 머리: 시작점에서 이만큼 멀어지고
+    const PET_TO_ORBIT_STRAIGHT = 1.5; // 경로가 순 이동의 1.5배 이하(거의 직선)면 회전
+    function switchToOrbit() {
+      if (state.pointerMode === 'belly') state.bellyHolding = false;
+      if (state.pointerMode === 'pet') state.pettingStrength = Math.min(state.pettingStrength, 0.3);
+      state.pointerMode = 'orbit';
+      state.turntableActive = false;
+      updateTurntableButtonUI();
+    }
+    // 빈 곳 두 번 탭(더블클릭) → 처음 시점으로 (각도·확대 초기화, 화면 맞춤 다시 켬)
+    const VIEW_HOME = { theta: 0.08, phi: 1.44 };
+    let lastEmptyTap = null;
+    function resetView() {
+      state.targetTheta = VIEW_HOME.theta;
+      state.targetPhi = VIEW_HOME.phi;
+      state.userZoomed = false;
+      setZoomLevel(fitZoomLevel());
+    }
+    function noteEmptyTap(x, y) {
+      const now = performance.now();
+      if (lastEmptyTap && now - lastEmptyTap.t < 360 && Math.hypot(x - lastEmptyTap.x, y - lastEmptyTap.y) < 40) {
+        lastEmptyTap = null;
+        if (!AR.mode) resetView();
+        return;
+      }
+      lastEmptyTap = { t: now, x, y };
+    }
+
     function onPointerMove(x, y) {
       if (state.clayMode) { clayPointerMove(x, y); return; }
       if (!state.pointerDown) {
@@ -8235,6 +8268,12 @@ float furHash(vec3 p) {
       state.lastY = y;
       const stepDist = Math.hypot(dx, dy);
       state.dragDist += stepDist;
+
+      if (state.pointerMode === 'belly' && state.dragDist > DRAG_TO_ORBIT) switchToOrbit();
+      else if (state.pointerMode === 'pet') {
+        const net = Math.hypot(x - state.startX, y - state.startY);
+        if (net > PET_TO_ORBIT_NET && state.dragDist < net * PET_TO_ORBIT_STRAIGHT) switchToOrbit();
+      }
 
       if (state.pointerMode === 'orbit') {
         state.turntableActive = false;
@@ -8257,11 +8296,9 @@ float furHash(vec3 p) {
           showSpeech(pickRandom(PET_LINES), 2000);
           addAffection(26, x, y);
         }
-      } else if (state.pointerMode === 'tap' && state.dragDist > 16) {
+      } else if (state.pointerMode === 'tap' && state.dragDist > DRAG_TO_ORBIT) {
         // If user starts dragging after touching mane/cheek/tail, smoothly switch to camera orbit
-        state.pointerMode = 'orbit';
-        state.turntableActive = false;
-        updateTurntableButtonUI();
+        switchToOrbit();
       }
     }
 
@@ -8273,10 +8310,12 @@ float furHash(vec3 p) {
         state.bellyHolding = false;
       } else if (state.pointerMode === 'pet' && state.dragDist < 14) {
         triggerHeadPat(x, y);
-      } else if (state.pointerMode === 'tap' && state.dragDist <= 16) {
+      } else if (state.pointerMode === 'tap' && state.dragDist <= DRAG_TO_ORBIT) {
         if (state.downPart === 'cheek') triggerCheekPoke(x, y);
         else if (state.downPart === 'mane') triggerManeSpin(x, y);
         else if (state.downPart === 'tail') triggerTailTap(x, y);
+      } else if (state.pointerMode === 'orbit' && !state.downPart && state.dragDist <= 10) {
+        noteEmptyTap(x, y);
       }
 
       state.pointerDown = false;
@@ -8285,12 +8324,15 @@ float furHash(vec3 p) {
     }
 
     // Mouse listeners
+    // 터치 직후 브라우저가 흉내 내는 마우스 이벤트는 무시 (탭 반응 두 번·한 번 탭이 '두 번 탭'으로 잡히는 것 방지)
+    let lastTouchAt = -1e9;
+    const fromTouch = () => performance.now() - lastTouchAt < 800;
     container.addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || fromTouch()) return;
       onPointerStart(e.clientX, e.clientY);
     });
-    window.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
-    window.addEventListener('mouseup', (e) => onPointerEnd(e.clientX, e.clientY));
+    window.addEventListener('mousemove', (e) => { if (!fromTouch()) onPointerMove(e.clientX, e.clientY); });
+    window.addEventListener('mouseup', (e) => { if (!fromTouch()) onPointerEnd(e.clientX, e.clientY); });
 
     // Wheel Zoom
     container.addEventListener('wheel', (e) => {
@@ -8302,6 +8344,7 @@ float furHash(vec3 p) {
 
     // Touch listeners (single-finger interact/orbit + two-finger pinch zoom)
     container.addEventListener('touchstart', (e) => {
+      lastTouchAt = performance.now();
       for (const t of e.changedTouches) {
         activeTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
       }
@@ -8340,6 +8383,7 @@ float furHash(vec3 p) {
     }, { passive: false });
 
     container.addEventListener('touchend', (e) => {
+      lastTouchAt = performance.now();
       let lastX = state.lastX, lastY = state.lastY;
       for (const t of e.changedTouches) {
         lastX = t.clientX;
@@ -8349,8 +8393,30 @@ float furHash(vec3 p) {
       if (activeTouches.size === 0) {
         lastPinchDist = null;
         onPointerEnd(lastX, lastY);
+      } else if (activeTouches.size === 1 && lastPinchDist !== null) {
+        // 핀치 후 한 손가락만 남으면 그 손가락으로 바로 회전을 이어 간다 (부위 반응은 다시 안 띄움)
+        lastPinchDist = null;
+        const p = activeTouches.values().next().value;
+        if (state.clayMode) return;
+        state.pointerDown = true;
+        state.pointerMode = 'orbit';
+        state.downPart = null;
+        state.lastX = state.startX = p.x;
+        state.lastY = state.startY = p.y;
+        state.dragDist = DRAG_TO_ORBIT + 1; // 손을 떼도 탭으로 치지 않음
       }
     });
+    container.addEventListener('touchcancel', (e) => {
+      for (const t of e.changedTouches) activeTouches.delete(t.identifier);
+      if (activeTouches.size === 0) {
+        lastPinchDist = null;
+        state.bellyHolding = false;
+        if (state.clayMode) clayPointerEnd();
+        state.pointerDown = false; state.pointerMode = null; state.downPart = null;
+      }
+    });
+    // iOS Safari: 페이지 자체 핀치 확대 막기 (캔버스 핀치는 치비언 확대로만)
+    ['gesturestart', 'gesturechange'].forEach((ev) => document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }));
 
     // ==========================================================================
     // 8. UI BUTTON BINDINGS

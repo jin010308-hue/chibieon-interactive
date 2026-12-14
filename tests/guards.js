@@ -638,6 +638,84 @@ function serve() {
     }
     await ctx.close();
 
+    console.log('\n[실행 가드] 손가락 조작: 한 손가락 끌기 = 시점 이동, 두 손가락 = 확대/축소, 두 번 탭 = 처음 시점');
+    {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const pg = await c.newPage();
+      await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+      await pg.goto(url);
+      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      const r = await pg.evaluate(() => {
+        // 실제 터치 이벤트를 캔버스 컨테이너에 바로 쏜다 (헤드리스 렌더 지연 없이 두 번 탭 간격 유지)
+        const el = container;
+        const mk = (id, x, y) => new Touch({ identifier: id, target: el, clientX: x, clientY: y });
+        let cur = [];
+        const fire = (type, changed) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: cur, changedTouches: changed }));
+        const down = (id, x, y) => { const t = mk(id, x, y); cur = cur.filter((q) => q.identifier !== id).concat(t); fire('touchstart', [t]); };
+        const move = (pts) => { const ch = pts.map(([id, x, y]) => mk(id, x, y)); cur = cur.map((q) => ch.find((t) => t.identifier === q.identifier) || q); fire('touchmove', ch); };
+        const up = (id) => { const t = cur.find((q) => q.identifier === id); cur = cur.filter((q) => q.identifier !== id); fire('touchend', [t]); };
+        const find = (want) => { for (let y = 120; y < 800; y += 8) for (let x = 12; x < 380; x += 8) { const p = pickPart(x, y); if (want === null ? (!p && document.elementFromPoint(x, y)?.tagName === 'CANVAS') : p === want) return [x, y]; } return null; };
+        const out = {};
+        const at = { head: find('head'), belly: find('belly'), cheek: find('cheek'), empty: find(null) };
+        out.found = Object.entries(at).filter(([, v]) => !v).map(([k]) => k);
+        if (out.found.length) return out;
+        const line = (id, [x, y], dx, dy, n = 10) => { down(id, x, y); for (let i = 1; i <= n; i++) move([[id, x + dx * i / n, y + dy * i / n]]); };
+        // 머리 위에서 한 방향으로 끌기 → 회전
+        let th = state.targetTheta; line(0, at.head, 120, 0); out.headOrbit = state.pointerMode === 'orbit' && Math.abs(state.targetTheta - th) > 0.3; up(0);
+        // 배 누른 채 끌기 → 회전, 배 누름 해제
+        th = state.targetTheta; line(0, at.belly, -120, 0); out.bellyOrbit = state.pointerMode === 'orbit' && !state.bellyHolding && Math.abs(state.targetTheta - th) > 0.3; up(0);
+        // 머리 왔다 갔다 문지르기 → 쓰다듬기 유지, 시점 그대로
+        th = state.targetTheta; down(0, ...at.head); for (let i = 0; i < 24; i++) move([[0, at.head[0] + (i % 2 ? 22 : -22), at.head[1]]]);
+        out.rubPet = state.pointerMode === 'pet' && Math.abs(state.targetTheta - th) < 1e-6; up(0);
+        // 볼 탭 → 반응 1번 (터치 뒤 브라우저가 흉내 내는 마우스 이벤트로 두 번 안 남)
+        let pokes = 0; const orig = triggerCheekPoke; window.triggerCheekPoke = (...a) => { pokes++; return orig(...a); };
+        down(0, ...at.cheek); up(0);
+        el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: at.cheek[0], clientY: at.cheek[1] }));
+        window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0, clientX: at.cheek[0], clientY: at.cheek[1] }));
+        window.triggerCheekPoke = orig; out.cheekOnce = pokes === 1; out.pokes = pokes;
+        // 두 손가락 벌리기 → 확대, 한 손가락 남으면 그대로 회전
+        const z0 = state.zoomLevel, cx = 195, cy = 420;
+        down(0, cx - 40, cy); down(1, cx + 40, cy);
+        for (let i = 1; i <= 10; i++) move([[0, cx - 40 - i * 8, cy], [1, cx + 40 + i * 8, cy]]);
+        out.pinchIn = state.zoomLevel > z0 + 10; out.z = [z0, state.zoomLevel];
+        up(0); th = state.targetTheta;
+        for (let i = 1; i <= 8; i++) move([[1, cx + 120 - i * 12, cy]]);
+        out.afterPinchOrbit = Math.abs(state.targetTheta - th) > 0.3; up(1);
+        const z1 = state.zoomLevel; down(0, cx - 120, cy); down(1, cx + 120, cy);
+        for (let i = 1; i <= 10; i++) move([[0, cx - 120 + i * 8, cy], [1, cx + 120 - i * 8, cy]]);
+        out.pinchOut = state.zoomLevel < z1 - 10; up(0); up(1);
+        // 확대 범위 제한
+        setZoomLevel(9999, false); const hi = state.zoomLevel; setZoomLevel(-9999, false); const lo = state.zoomLevel;
+        out.zoomClamp = hi === ZOOM_MAX && lo === ZOOM_MIN;
+        // 각도 제한 (위·아래로 끝까지 끌어도 0.55~2.15)
+        down(0, ...at.empty); for (let i = 1; i <= 20; i++) move([[0, at.empty[0], at.empty[1] + i * 40]]); const p1 = state.targetPhi; up(0);
+        down(0, ...at.empty); for (let i = 1; i <= 20; i++) move([[0, at.empty[0], at.empty[1] - i * 40]]); const p2 = state.targetPhi; up(0);
+        out.phiClamp = p1 >= 0.55 - 1e-9 && p2 <= 2.15 + 1e-9; out.phi = [p1, p2];
+        // 빈 곳 두 번 탭 → 처음 시점 (각도·확대 맞춤)
+        setZoomLevel(80); state.userZoomed = true; state.targetTheta = 2.0; state.targetPhi = 1.0;
+        down(0, ...at.empty); up(0); out.singleKeeps = state.targetTheta === 2.0;
+        down(0, ...at.empty); up(0);
+        out.dblReset = Math.abs(state.targetTheta - 0.08) < 1e-6 && Math.abs(state.targetPhi - 1.44) < 1e-6 && !state.userZoomed && state.zoomLevel === fitZoomLevel();
+        return out;
+      });
+      check('손가락 조작 검사 위치 찾음 (머리·배·볼·빈 곳)', !r.found || r.found.length === 0, (r.found || []).join(','));
+      if (!r.found || !r.found.length) {
+        check('머리 위에서 한 방향으로 끌면 시점 회전', r.headOrbit);
+        check('배를 누른 채 끌면 시점 회전 (배 누름 풀림)', r.bellyOrbit);
+        check('머리 문지르기는 쓰다듬기 그대로 (시점 안 돌아감)', r.rubPet);
+        check('볼 탭 반응 1번 (터치 뒤 가짜 마우스 이벤트 무시)', r.cheekOnce, `${r.pokes}회`);
+        check('두 손가락 벌리면 확대', r.pinchIn, r.z.map((v) => v.toFixed(1)).join('→'));
+        check('두 손가락 모으면 축소', r.pinchOut);
+        check('핀치 후 남은 한 손가락으로 바로 회전', r.afterPinchOrbit);
+        check('확대 범위 1~100 제한', r.zoomClamp);
+        check('위아래 각도 0.55~2.15 제한', r.phiClamp, r.phi.map((v) => v.toFixed(2)).join(','));
+        check('빈 곳 한 번 탭은 시점 유지', r.singleKeeps);
+        check('빈 곳 두 번 탭 → 처음 시점 (각도·화면 맞춤 확대)', r.dblReset);
+      }
+      await c.close();
+    }
+
     // ---- 사진 저장 경로: 기기·브라우저별 ----
     const UA = {
       chromeAndroid: 'Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
