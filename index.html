@@ -2146,7 +2146,7 @@
     // Compact 2-head chibi silhouette with guaranteed front & back clearance
     // strictly inside the lower rim of the casino-chip mane ring.
     // --------------------------------------------------------------------------
-    const torsoSdf = (x, y, z) => {
+    const torsoSdf = (x, y, z, withNeck = true) => {
       const belly = sdEllipsoid(x, y, z, 0, 0.45, 0.042, 0.360, 0.300, 0.230);
       const chest = sdEllipsoid(x, y, z, 0, 0.74, 0.045, 0.250, 0.170, 0.135);
       const neck = sdRoundCone(x, y, z, 0, 0.78, 0.045, 0, 1.06, 0.045, 0.150, 0.120);
@@ -2154,7 +2154,7 @@
       const legR = sdRoundCone(x, y, z,  0.170, 0.115, 0.040,  0.180, 0.31, 0.042, 0.148, 0.172);
 
       let d = smin(belly, chest, 0.08);
-      d = smin(d, neck, 0.065);
+      if (withNeck) d = smin(d, neck, 0.065);
       d = smin(d, legL, 0.075);
       d = smin(d, legR, 0.075);
 
@@ -2174,11 +2174,40 @@
       (x, y, z, nx, ny, nz) => 0.35 + ny * 0.32 + nz * 0.22 + (y / 1.05) * 0.18
     );
 
-    const torsoMesh = new THREE.Mesh(torsoGeo, matClayVertex);
+    // 몸통 전용 재질(복제): 유리 질감일 때만 목을 접어 넣는 셰이더를 몸통에만 건다 (얼굴 matFace와 같은 방식)
+    const matTorso = matClayVertex.clone();
+    const torsoMesh = new THREE.Mesh(torsoGeo, matTorso);
     characterRoot.add(torsoMesh);
     tagInteractive(torsoMesh, 'belly');
     const torsoRestPos = new Float32Array(torsoGeo.attributes.position.array);
     const torsoRestNormals = new Float32Array(torsoGeo.attributes.normal.array);
+
+    // 유리 질감 = 목 없음 (사용자 결정, 2026-12-14). 목은 칩 링 안을 지나 얼굴 밑까지 올라가는데, 찰흙에선 링에 가려
+    // 안 보이지만 유리에선 링·얼굴·뒤통수 너머로 기둥처럼 비쳤다. 목이 만든 표면(목 없는 몸통 SDF 바깥 정점)을
+    // 목 없는 몸통 표면으로 접어 넣을 오프셋·법선을 미리 구해 두고, 유리일 때만 셰이더에서 더한다.
+    // 구멍 없이 닫힌 표면 그대로라 배 누름·찰흙 빚기(정점 위치 변경)도 그대로 동작한다.
+    {
+      const P = torsoGeo.attributes.position, n = P.count;
+      const off = new Float32Array(n * 3), nrm = new Float32Array(torsoRestNormals);
+      const f = (x, y, z) => torsoSdf(x, y, z, false), e = 1e-3;
+      const grad = (x, y, z) => {
+        const g = [f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)];
+        const l = Math.hypot(...g) || 1; return [g[0] / l, g[1] / l, g[2] / l];
+      };
+      let moved = 0;
+      for (let i = 0; i < n; i++) {
+        let x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+        if (y < 0.6 || f(x, y, z) < 0.003) continue;
+        const x0 = x, y0 = y, z0 = z;
+        for (let k = 0; k < 8; k++) { const d = f(x, y, z); if (Math.abs(d) < 1e-4) break; const g = grad(x, y, z); x -= g[0] * d; y -= g[1] * d; z -= g[2] * d; }
+        off[i * 3] = x - x0; off[i * 3 + 1] = y - y0; off[i * 3 + 2] = z - z0;
+        const g = grad(x, y, z); nrm[i * 3] = g[0]; nrm[i * 3 + 1] = g[1]; nrm[i * 3 + 2] = g[2];
+        moved++;
+      }
+      torsoGeo.setAttribute('aGlassOff', new THREE.BufferAttribute(off, 3));
+      torsoGeo.setAttribute('aGlassN', new THREE.BufferAttribute(nrm, 3));
+      torsoGeo.userData.glassNeckMoved = moved;
+    }
 
     // --------------------------------------------------------------------------
     // B. PLUMP TEARDROP ARMS (Outward normals & correct outward Z-rotation)
@@ -5242,7 +5271,7 @@
       shells: [],           // { mesh, base, layer }
       built: false
     };
-    const FUR_SKIN = new Set([matClayVertex, matFace, matYellow, matTailTip, matManeRing, matEarOuter, matEarInner]);
+    const FUR_SKIN = new Set([matClayVertex, matTorso, matFace, matYellow, matTailTip, matManeRing, matEarOuter, matEarInner]);
     // fur length per material (face/ears shorter so features stay readable)
     function furLengthFor(mat) {
       if (mat === matFace) return 0.022;
@@ -5707,6 +5736,13 @@ float furHash(vec3 p) {
     // 유리: tinted, see-through skin with bright fresnel edges (shader switched on by a define)
     FUR_SKIN.forEach((m) => {
       m.onBeforeCompile = (sh) => {
+        if (m === matTorso) {
+          // 유리: 목을 접어 넣은 위치·법선 (aGlassOff / aGlassN, 위 몸통 생성부 참고)
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nattribute vec3 aGlassOff;\nattribute vec3 aGlassN;')
+            .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n#ifdef CHIBI_GLASS\nobjectNormal = aGlassN;\n#endif')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef CHIBI_GLASS\ntransformed += aGlassOff;\n#endif');
+        }
         sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', `#ifdef CHIBI_GLASS
   {
     vec3 gv = normalize(vViewPosition);
@@ -5722,7 +5758,7 @@ float furHash(vec3 p) {
 #endif
 #include <tonemapping_fragment>`);
       };
-      m.customProgramCacheKey = () => (m.defines && 'CHIBI_GLASS' in m.defines ? 'chibi-glass' : 'chibi-skin');
+      m.customProgramCacheKey = () => (m.defines && 'CHIBI_GLASS' in m.defines ? 'chibi-glass' : 'chibi-skin') + (m === matTorso ? '-torso' : '');
     });
     function setGlass(on) {
       FUR_SKIN.forEach((m) => {

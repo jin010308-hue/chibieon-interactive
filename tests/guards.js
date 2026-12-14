@@ -638,6 +638,52 @@ function serve() {
     }
     await ctx.close();
 
+    console.log('\n[실행 가드] 유리 질감 = 목 없음 (다른 질감은 목 그대로)');
+    {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const pg = await c.newPage();
+      await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+      await pg.goto(url + '?test=1');
+      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      const n = await pg.evaluate(() => {
+        const g = torsoMesh.geometry, P = g.attributes.position, O = g.attributes.aGlassOff, out = {};
+        out.ownMat = torsoMesh.material === matTorso && matTorso !== matClayVertex && FUR_SKIN.has(matTorso);
+        let topClay = -9, topGlass = -9, onSurf = 0, moved = 0;
+        for (let i = 0; i < P.count; i++) {
+          const y = P.getY(i), oy = O ? O.getY(i) : 0;
+          topClay = Math.max(topClay, y); topGlass = Math.max(topGlass, y + oy);
+          if (O && Math.hypot(O.getX(i), oy, O.getZ(i)) > 1e-6) { moved++; if (Math.abs(torsoSdf(P.getX(i) + O.getX(i), y + oy, P.getZ(i) + O.getZ(i), false)) < 0.01) onSurf++; }
+        }
+        Object.assign(out, { topClay, topGlass, moved, onSurf });
+        // GPU에서 실제로 그려지는지: 몸통만 보이게 하고 옆에서 목 높이 한 점을 읽는다
+        const hidden = []; scene.traverse((o) => { if (o.isMesh && o !== torsoMesh && o.visible) { o.visible = false; hidden.push(o); } });
+        const bg = scene.background; scene.background = new THREE.Color(0, 0, 0);
+        const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50); cam.position.set(6, 1.0, 0.045); cam.lookAt(0, 1.0, 0.045);
+        const rt = new THREE.WebGLRenderTarget(64, 64), px = new Uint8Array(4);
+        const probe = (tex, wy) => {
+          setTexture(tex, { silent: true }); characterRoot.updateMatrixWorld(true);
+          const w = new THREE.Vector3(0, wy, 0.045); characterRoot.localToWorld(w);
+          cam.position.set(w.x + 6, w.y, w.z); cam.lookAt(w); cam.updateMatrixWorld(true);
+          renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.readRenderTargetPixels(rt, 32, 32, 1, 1, px); renderer.setRenderTarget(null);
+          return px[0] + px[1] + px[2];
+        };
+        out.neckClay = probe('clay', 1.0); out.neckGlass = probe('glass', 1.0); out.neckFur = probe('fur', 1.0);
+        out.chestGlass = probe('glass', 0.62);
+        out.glassDefine = 'CHIBI_GLASS' in (matTorso.defines || {}) && /torso/.test(matTorso.customProgramCacheKey());
+        setTexture('clay', { silent: true }); out.clayDefine = 'CHIBI_GLASS' in (matTorso.defines || {});
+        scene.background = bg; hidden.forEach((o) => { o.visible = true; }); rt.dispose();
+        return out;
+      });
+      check('몸통 전용 재질(matTorso)이 질감 목록(FUR_SKIN)에 있음', n.ownMat);
+      check('유리: 목 정점을 목 없는 몸통 표면으로 접음 (전부 표면 위)', n.moved > 50 && n.onSurf === n.moved, `${n.onSurf}/${n.moved}`);
+      check('유리: 몸통 맨 위가 가슴 높이(≤ 0.95), 찰흙은 목 그대로(> 1.1)', n.topGlass <= 0.95 && n.topClay > 1.1, `유리 ${n.topGlass.toFixed(3)} · 찰흙 ${n.topClay.toFixed(3)}`);
+      check('실제 렌더: 유리에선 목 높이(y 1.0)에 몸통 없음, 찰흙·털은 있음', n.neckGlass === 0 && n.neckClay > 30 && n.neckFur > 30, `유리 ${n.neckGlass} · 찰흙 ${n.neckClay} · 털 ${n.neckFur}`);
+      check('실제 렌더: 유리에서도 가슴(y 0.62)은 그대로', n.chestGlass > 30, `${n.chestGlass}`);
+      check('유리 셰이더는 유리일 때만 켜짐', n.glassDefine && !n.clayDefine);
+      await c.close();
+    }
+
     console.log('\n[실행 가드] 십이지 모자 무늬: 앞→둘레→뒤가 같은 각도로 이어짐, 원숭이 얼굴이 구멍 안쪽으로 안 흘러내림');
     {
       const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
