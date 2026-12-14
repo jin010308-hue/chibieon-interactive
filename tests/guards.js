@@ -439,6 +439,33 @@ function serve() {
       });
       check('레고 + 찰흙 모드: 빚는 대로 브릭이 바로 바뀌고, 끄면 원래 모양으로 복귀',
         sculpt.hit && sculpt.followsSculpt && sculpt.restored && sculpt.staysRestored, JSON.stringify(sculpt));
+      // 레고: 칩 링 옆면(바깥 테두리)과 앞면도 기본 질감과 같은 자리에 포인트 색 (사용자 보고 2026-12-14).
+      // 예전엔 텍스처 v = 1.0이 0으로 감겨 옆면이 전부 바탕색, 앞면 띠는 주황→빨강으로 번졌다. 컬러 스튜디오 색도 따라가야 한다.
+      {
+        const chip = await page.evaluate(() => {
+          const out = {};
+          for (const th of [COLOR_THEMES[0], COLOR_THEMES[3]]) {
+            applyColorTheme(th.id, true); setTexture('brick', { silent: true }); buildBricks();
+            const t = TEXTURE.bricks.find((x) => x.mesh === maneRing), m = new THREE.Matrix4(), p = new THREE.Vector3(), c = new THREE.Color();
+            const S = new THREE.Color(th.stripeHex).convertSRGBToLinear(), Bc = new THREE.Color(th.baseHex).convertSRGBToLinear();
+            const d = (a, b) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+            const z = { rimS: [0, 0], rimB: [0, 0], frontS: [0, 0] };
+            for (let i = 0; i < t.inst.count; i++) {
+              t.inst.getMatrixAt(i, m); p.setFromMatrixPosition(m); t.inst.getColorAt(i, c);
+              const r = Math.hypot(p.x, p.y), k = ((Math.atan2(p.y, p.x) / (Math.PI * 2) * 8) % 1 + 1) % 1;
+              const isS = k < 0.18 || k > 0.82, isB = k > 0.32 && k < 0.68, nearS = d(c, S) < d(c, Bc);
+              const key = r > 0.8 && Math.abs(p.z) < 0.14 ? (isS ? 'rimS' : isB ? 'rimB' : null) : (p.z > 0.15 && r > 0.72 && r < 0.78 && isS ? 'frontS' : null);
+              if (!key) continue;
+              z[key][0]++; if (key === 'rimB' ? !nearS : nearS) z[key][1]++;
+            }
+            out[th.id] = Object.fromEntries(Object.entries(z).map(([k, [n, ok]]) => [k, n ? Math.round(ok / n * 100) : -1]));
+          }
+          applyColorTheme('original', true); setTexture('clay', { silent: true });
+          return out;
+        });
+        check('레고: 칩 옆면·앞면 포인트 색이 기본 질감과 같은 자리 (컬러 스튜디오 색 포함, 95% 이상)',
+          Object.values(chip).every((z) => z.rimS >= 95 && z.rimB >= 95 && z.frontS >= 95), JSON.stringify(chip));
+      }
       check('레고: 앞머리 밑 얼굴 브릭 없음 (위에서 봐도 피부색이 삐져나오지 않음)', r.underBangs === 0, `${r.underBangs}개`);
       check('유리 켜기/끄기 + 레고 정리', r.glassOn && r.bricksGone && r.glassOff, JSON.stringify(r));
       check("질감 저장 필드(texture) · 첫 칸 이름 '기본'", r.saved === 'glass' && r.label === '기본', `${r.saved} · ${r.label}`);
