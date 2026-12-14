@@ -804,7 +804,7 @@
     </div>
   </aside>
 
-  <!-- 배경 선택창 (테스트 페이지): Dragon · Lotte · Coex · 스튜디오 -->
+  <!-- 배경 선택창 (테스트 페이지): DRAGON · LOTTE · COEX · 스튜디오 -->
   <aside id="bg-panel"
          class="panel-hidden fixed top-16 right-3 sm:top-20 sm:right-5 z-30 w-[min(92vw,300px)] glass-panel rounded-3xl p-4 shadow-2xl">
     <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-amber-900/10">
@@ -817,9 +817,9 @@
               aria-label="배경 닫기">✕</button>
     </div>
     <div class="mt-3 grid grid-cols-2 gap-2">
-      <button type="button" data-bg="casino" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🐉</span><span class="text-xs font-bold text-amber-950">Dragon</span></button>
-      <button type="button" data-bg="lotte" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">✨</span><span class="text-xs font-bold text-amber-950">Lotte</span></button>
-      <button type="button" data-bg="coex" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🏙️</span><span class="text-xs font-bold text-amber-950">Coex</span></button>
+      <button type="button" data-bg="casino" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🐉</span><span class="text-xs font-bold text-amber-950">DRAGON</span></button>
+      <button type="button" data-bg="lotte" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">✨</span><span class="text-xs font-bold text-amber-950">LOTTE</span></button>
+      <button type="button" data-bg="coex" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🏙️</span><span class="text-xs font-bold text-amber-950">COEX</span></button>
       <button type="button" data-bg="studio" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🏛️</span><span class="text-xs font-bold text-amber-950">스튜디오</span></button>
     </div>
   </aside>
@@ -2047,7 +2047,7 @@
       g.traverse((o) => { if (o.isMesh || o.isSprite) { o.castShadow = false; o.receiveShadow = false; o.raycast = () => {}; } });
       return g;
     }
-    // 배경: casino(= 'Dragon') · lotte · coex · studio. 홀은 처음 보일 때 한 번만 만든다.
+    // 배경: casino(= 'DRAGON') · lotte · coex · studio. 홀은 처음 보일 때 한 번만 만든다.
     // Lotte·Coex는 테스트 페이지(?test=1)에서만 고를 수 있다.
     const HALL_BUILDERS = { casino: buildCasinoHall, lotte: buildLotteHall, coex: buildCoexHall };
     const BG = { mode: 'casino', hall: null, halls: {} };
@@ -6759,11 +6759,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
     // 배경: 카지노 홀 ↔ 스튜디오(기존 그라데이션). 일반 화면에서만 보이고 AR에서는 항상 숨김.
     const bgIconEl = document.getElementById('btn-bg-icon');
-    // 배경 이름(테스트 페이지 선택창): 기존 카지노 홀 = 'Dragon'(내부 id·저장값 casino 그대로)
+    // 배경 이름(테스트 페이지 선택창): 기존 카지노 홀 = 'DRAGON'(내부 id·저장값 casino 그대로)
     const BG_MODES = {
-      casino: { icon: '🐉', name: 'Dragon', toast: 'Dragon 홀로 이동했어요' },
-      lotte: { icon: '✨', name: 'Lotte', toast: 'Lotte 홀로 이동했어요' },
-      coex: { icon: '🏙️', name: 'Coex', toast: 'Coex 홀로 이동했어요' },
+      casino: { icon: '🐉', name: 'DRAGON', toast: 'DRAGON 홀로 이동했어요' },
+      lotte: { icon: '✨', name: 'LOTTE', toast: 'LOTTE 홀로 이동했어요' },
+      coex: { icon: '🏙️', name: 'COEX', toast: 'COEX 홀로 이동했어요' },
       studio: { icon: '🏛️', name: '스튜디오', toast: '스튜디오 배경으로 바꿨어요' }
     };
     function setBackground(mode, { silent = false } = {}) {
@@ -6786,7 +6786,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         saveProgress();
       }
     }
-    // 테스트 페이지: 배경 버튼 = 선택창(Dragon · Lotte · Coex · 스튜디오). 일반 주소는 카지노 ↔ 스튜디오 전환 그대로.
+    // 테스트 페이지: 배경 버튼 = 선택창(DRAGON · LOTTE · COEX · 스튜디오). 일반 주소는 카지노 ↔ 스튜디오 전환 그대로.
     const bgPanelEl = document.getElementById('bg-panel');
     function toggleBgPanel(force) {
       const open = typeof force === 'boolean' ? force : bgPanelEl.classList.contains('panel-hidden');
@@ -6804,7 +6804,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (TEST_MODE) { toggleBgPanel(); return; }
       setBackground(BG.mode === 'casino' ? 'studio' : 'casino');
     });
-    if (TEST_MODE) document.getElementById('btn-bg').title = '배경 고르기 (Dragon · Lotte · Coex · 스튜디오)';
+    if (TEST_MODE) document.getElementById('btn-bg').title = '배경 고르기 (DRAGON · LOTTE · COEX · 스튜디오)';
     document.querySelectorAll('#bg-panel .bg-opt').forEach((b) => b.addEventListener('click', () => {
       toggleBgPanel(false);
       setBackground(b.dataset.bg);
@@ -7771,6 +7771,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       g.add(accRod(V3(0.02, 0.05, 0), V3(0.04, 0.24, 0), 0.008, accMat('#222', 0.5)));
       return g;
     }
+    // 셀카봉(부산 바캉스·여행 브이로거 왼손): 바깥·앞으로 기울여 끝의 카메라가 칩 링 옆을 비켜 가게 한다.
+    // 예전 V3(-0.3, 1, 0.3)은 카메라가 칩 링 가장자리를 파고들었다(정점 7~11%, 2026-12-14).
+    const GIMBAL_UP = V3(-0.6, 1, 0.45);
     function propGimbal() {
       const g = new THREE.Group();
       g.add(accRod(V3(0, -0.06, 0), V3(0, 0.30, 0), 0.02, accMat('#2b2b2f', 0.5, 0.2)));
@@ -8908,7 +8911,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           c.sleeves(partSleeves([[0.08, -0.12, '#2f6fc4']], 0.05));
           // perched on the free (right) shoulder, beside the neck, facing forward
           const gull = propSeagull(); gull.scale.setScalar(1.05); gull.position.set(0.5, 0.86, 0.14); gull.rotation.y = 0.3; c.body(gull);
-          c.hand('L', { z: -1.7, x: -0.35 }, propGimbal(), V3(-0.3, 1, 0.3), V3(0, 0, 1));
+          c.hand('L', { z: -1.7, x: -0.35 }, propGimbal(), GIMBAL_UP, V3(0, 0, 1));
         } },
       { id: 't_vlog', name: '여행 브이로거', icon: '🎬', group: 'travel', speech: '구독, 좋아요 부탁해요~ 🎬',
         arms: { l: { z: -1.7, x: -0.35 }, r: { z: 0.6, x: -1.1 } },
@@ -8927,7 +8930,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           c.sleeves(partSleeves([[0.08, -0.12, '#fbfbf8']], 0.05));
           c.body(partBackpack('#2a2a2e', '#3a3a40', c.lastSdf()));
           const g = buildGlasses(true); g.position.set(0, 0.60, 0.24); g.rotation.x = -0.85; c.head(g, 'eyes');
-          c.hand('L', { z: -1.7, x: -0.35 }, propGimbal(), V3(-0.3, 1, 0.3), V3(0, 0, 1));
+          c.hand('L', { z: -1.7, x: -0.35 }, propGimbal(), GIMBAL_UP, V3(0, 0, 1));
           c.hand('R', { z: 0.6, x: -1.1 }, propCup(), V3(0, 1, 0), V3(0, 0, 1));
         } },
       { id: 't_runner', name: '러너', icon: '🏃', group: 'travel', speech: '한강 러닝 10km 완주 도전! 🏃💦', hideEars: true,
@@ -9714,12 +9717,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           unlockedAccessories: state.unlockedAccessories,
           unlockedFur: state.unlockedFur,
           activeThemeId: state.activeThemeId,
-          accessories: { ...accEquipped },
-          accessoryTimes: { ...ACC_TIME },
-          costumeId: COS.active ? COS.active.id : null,
-          costumeTime: COS.time,
-          furOn: FUR.on,
-          texture: TEXTURE.mode,
+          // 뽁뽁이 모드 중엔 잠깐 벗겨 둔 상태가 아니라 나오면 다시 입을 원래 상태를 저장한다
+          accessories: { ...(state.bubbleOutfit ? state.bubbleOutfit.acc : accEquipped) },
+          accessoryTimes: { ...(state.bubbleOutfit ? state.bubbleOutfit.accTime : ACC_TIME) },
+          costumeId: state.bubbleOutfit ? state.bubbleOutfit.cos : (COS.active ? COS.active.id : null),
+          costumeTime: state.bubbleOutfit ? state.bubbleOutfit.cosTime : COS.time,
+          furOn: state.bubbleOutfit ? state.bubbleOutfit.tex === 'fur' : FUR.on,
+          texture: state.bubbleOutfit ? state.bubbleOutfit.tex : TEXTURE.mode,
           background: BG.mode,
           badgeVisible: badgeGroup.visible,
           badgeName
@@ -11346,8 +11350,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       stopEmote();
       state.turntableActive = false;
       updateTurntableButtonUI();
+      stripForBubble();
       setAccessoriesHidden(true);
-      FUR.suppressed = true; syncFur();   // 털 가닥이 방울을 뚫고 덮지 않게 뽁뽁이 중엔 숨김(옷·소품처럼), 나오면 다시
+      FUR.suppressed = true; syncFur();   // 털 가닥이 방울을 뚫고 덮지 않게 뽁뽁이 중엔 숨김, 나오면 다시
       if (!BUBBLE.sets) buildBubbles();
       setBubblesVisible(true);
       BUBBLE.on = true;
@@ -11365,8 +11370,41 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       container.style.cursor = 'grab';
       setAccessoriesHidden(false);
       FUR.suppressed = false; syncFur();
+      dressAfterBubble();
       if (TEXTURE.mode === 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
       showSpeech('뽁뽁이 포장을 벗었어요! ✨', 2200);
+    }
+    // 뽁뽁이 모드(사용자 요청 2026-12-14): 들어가면 질감·소품·코스튬을 실제로 전부 벗기고(질감 = 기본),
+    // 나오면 들어가기 전 그대로 다시 입힌다(겹치는 부위의 우선순위 시간까지). 숨기기만 하면 숨긴 코스튬의 팔 자세·몸 띄움·
+    // 탈것 높이가 남았다. 소리·말풍선·반짝이 없이 조용히 바꾼다.
+    function stripForBubble() {
+      state.bubbleOutfit = { tex: TEXTURE.mode, cos: COS.active ? COS.active.id : null, cosTime: COS.time, acc: { ...accEquipped }, accTime: { ...ACC_TIME } };
+      if (COS.active) { Object.values(COS.active.parts).forEach((g) => { g.visible = false; }); COS.active = null; }
+      Object.keys(accEquipped).forEach((slot) => {
+        const d = accEquipped[slot] && ACC_BY_ID[accEquipped[slot]];
+        if (d) d.group.visible = false;
+        accEquipped[slot] = null;
+      });
+      resetItemAction();
+      if (TEXTURE.mode !== 'clay') setTexture('clay', { silent: true });
+      applyTailVisibility(); renderCostumeGrid(); renderAccessoryGrid(); updateItemActionButton();
+    }
+    function dressAfterBubble() {
+      const sv = state.bubbleOutfit; state.bubbleOutfit = null;
+      if (!sv) return;
+      if (sv.cos && !COS.active && COS_BY_ID[sv.cos]) {
+        const def = COS_BY_ID[sv.cos]; buildCostume(def);
+        Object.values(def.parts).forEach((g) => { g.visible = true; });
+        COS.active = def; COS.time = sv.cosTime;
+      }
+      Object.entries(sv.acc).forEach(([slot, id]) => {
+        const d = id && ACC_BY_ID[id];
+        if (!d || accEquipped[slot]) return;
+        ensureAccessoryBuilt(d); accEquipped[slot] = id; d.group.visible = true;
+        if (sv.accTime[slot] !== undefined) ACC_TIME[slot] = sv.accTime[slot];
+      });
+      applyTailVisibility(); renderCostumeGrid(); renderAccessoryGrid(); updateItemActionButton();
+      if (sv.tex !== 'clay' && TEXTURE.mode === 'clay') setTexture(sv.tex, { silent: true });
     }
     function popBubble(set, i) {
       set.popped[i] = 1; BUBBLE.popped++;

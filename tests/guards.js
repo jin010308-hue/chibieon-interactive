@@ -309,10 +309,14 @@ function serve() {
         if (r.idle > 0 || r.bad.length) fails.push(`${id} 기본 ${(r.idle * 100).toFixed(1)}% ${r.bad.join(' ')}`);
       }
       check('손 소품 5종: 머리 관통 0% (기본 자세 · 상호작용 전 구간)', fails.length === 0, fails.join(' | '));
-      // 광복절 한복 태극기(코스튬 손 소품): 깃발이 펄럭이는 한 주기 내내 칩 링·얼굴을 뚫지 않음 (사용자 보고 2026-12-14, 예전 16%)
-      const lib = await page.evaluate(async () => {
-        stopEmote(); if (accEquipped.hand) equipAccessory(accEquipped.hand); setCostume('liberation');
-        const roots = COS_BY_ID.liberation.slotGroups.filter((g) => g.slot === 'hand').map((g) => g.group);
+      // 코스튬 손 소품 전부: 움직이는(깃발 펄럭임 등) 한 주기 내내 칩 링·얼굴을 뚫지 않음
+      // (사용자 보고 2026-12-14: 광복절 태극기 16%, 같은 점검에서 부산 바캉스·여행 브이로거 셀카봉 11%·7%)
+      const libAll = {};
+      const cosHandIds = await page.evaluate(() => COSTUMES.filter((d) => { buildCostume(d); return d.slotGroups.some((g) => g.slot === 'hand'); }).map((d) => d.id));
+      for (const cid of cosHandIds) libAll[cid] = await page.evaluate(async (cid) => {
+        stopEmote(); if (accEquipped.hand) equipAccessory(accEquipped.hand); setCostume(cid);
+        await new Promise((res) => setTimeout(res, 300));
+        const roots = COS_BY_ID[cid].slotGroups.filter((g) => g.slot === 'hand').map((g) => g.group);
         scene.updateMatrixWorld(true);
         const heads = [];
         headModelGroup.traverse((o) => {
@@ -340,8 +344,10 @@ function serve() {
         heads.forEach((o, i) => { o.material.side = sides[i]; });
         setCostume(null);
         return { worst, tot };
-      });
-      check('광복절 한복 태극기: 펄럭이는 동안 칩 링·얼굴 관통 0%', lib.tot > 20 && lib.worst === 0, `${(lib.worst * 100).toFixed(1)}% (정점 ${lib.tot})`);
+      }, cid);
+      const libBad = Object.entries(libAll).filter(([, r]) => !(r.tot > 5 && r.worst === 0));
+      check(`코스튬 손 소품 ${cosHandIds.length}종(광복절 태극기·셀카봉 등): 움직이는 동안 칩 링·얼굴 관통 0%`, cosHandIds.includes('liberation') && libBad.length === 0,
+        libBad.map(([id, r]) => `${id} ${(r.worst * 100).toFixed(1)}%`).join(' | ') || cosHandIds.join(','));
       await page.evaluate(() => { if (accEquipped.hand) equipAccessory(accEquipped.hand); });
     }
 
@@ -1236,34 +1242,45 @@ function serve() {
       const hc = await pg.evaluate(async () => {
         const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
         const gd = clock.getDelta.bind(clock); clock.getDelta = () => 0; state.turntableActive = false;
-        resetView(); state.camRadius = state.targetRadius; state.camTheta = state.targetTheta; state.camPhi = state.targetPhi; state.camTargetY = state.targetCamY;
-        // 칩 링 양옆(귀·얼굴이 안 겹치는 곳)을 따라 색을 읽어 가장 다른 두 점의 색 차 = 줄무늬 대비. 홀로그램은 비치므로 단색 스튜디오 배경에서.
+        // 스튜디오·홀로그램을 먼저 켜고 카메라를 맞춘다. 홀(DRAGON 등)은 보이지 않는 벽이 카메라 거리를 줄이므로, 홀에서 맞춘 뒤 스튜디오로
+        // 바꾸면 카메라가 재는 도중에 뒤로 물러나 점 위치가 어긋났다(2026-12-14: 줄무늬 화면과 단색 화면이 다른 시점에서 찍혀 값이 흔들림).
+        const bg0 = BG.mode; setBackground('studio', { silent: true });
+        setTexture('holo', { silent: true });
+        const snap = () => { state.camRadius = state.targetRadius; state.camTheta = state.targetTheta; state.camPhi = state.targetPhi; state.camTargetY = state.targetCamY; };
+        resetView(); snap(); await frames(3); snap(); await frames(2);
+        const camAt = camera.position.clone();
+        // 재는 점: 칩 링 앞면 띠 가운데(링 좌표, 머리 기울기와 무관). 카메라에서 처음 맞는 면이 칩 링인 점만(귀·소품에 가린 점 제외).
+        const pts = []; { renderer.render(scene, camera); const rc = new THREE.Raycaster(); const meshes = []; scene.traverseVisible((q) => { if (q.isMesh && !q.isInstancedMesh) meshes.push(q); });
+          for (let k = 0; k <= 96; k++) { const a = (k < 49 ? -0.33 + 0.55 * k / 48 : 1.33 - 0.55 * (k - 49) / 47) * Math.PI;
+            const wp = maneRing.localToWorld(new THREE.Vector3(0.68 * Math.cos(a), 0.68 * Math.sin(a), 0.23)); const p2 = wp.clone().project(camera);
+            rc.setFromCamera({ x: p2.x, y: p2.y }, camera); const h = rc.intersectObjects(meshes, false)[0];
+            if (h && h.object === maneRing && h.point.distanceTo(wp) < 0.06) pts.push(p2); } }
         const ring = () => { renderer.render(scene, camera);
           maneRing.updateWorldMatrix(true, false); const w = new THREE.Vector3(); maneRing.getWorldPosition(w);
           const r = renderer.domElement, cv = document.createElement('canvas'); cv.width = 1; cv.height = 1; const x = cv.getContext('2d');
           const out = [];
-          for (let k = 0; k <= 24; k++) { const a = (k < 13 ? -0.33 + 0.55 * k / 12 : 1.33 - 0.55 * (k - 13) / 11) * Math.PI;
-            const p2 = w.clone().add(new THREE.Vector3(0.76 * Math.cos(a), 0.76 * Math.sin(a), 0.1)).project(camera);
+          for (const p2 of pts) {
             const px = (p2.x + 1) / 2 * r.width, py = (1 - p2.y) / 2 * r.height;
-            x.clearRect(0, 0, 1, 1); x.drawImage(r, px - 7, py - 7, 14, 14, 0, 0, 1, 1); out.push([...x.getImageData(0, 0, 1, 1).data.slice(0, 3)]); }
-          let con = 0; for (const p of out) for (const q of out) con = Math.max(con, Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]));
+            x.clearRect(0, 0, 1, 1); x.drawImage(r, px - 3, py - 3, 6, 6, 0, 0, 1, 1); out.push([...x.getImageData(0, 0, 1, 1).data.slice(0, 3)]); }
           const mean = [0, 1, 2].map((i) => Math.round(out.reduce((s, p) => s + p[i], 0) / out.length));
-          return { con, mean }; };
-        const bg0 = BG.mode; setBackground('studio', { silent: true });
-        setTexture('holo', { silent: true });
+          return { out, mean }; };
         const o = { con: {}, mean: {} };
-        // 줄무늬 대비 = (줄무늬 링의 둘레 색 차) − (같은 링을 바탕색 한 가지로 칠했을 때의 색 차: 윤곽 발광·스캔라인 등 줄무늬 아닌 차이)
+        // 줄무늬 대비 = 같은 자세·같은 순간에 링을 바탕색 한 가지로 칠한 화면과 점마다 비교한 색 차의 상위 20% 값(줄무늬 칸 자리).
+        // 홀로그램은 비치므로 링 뒤(귀·갈기·배경)가 섞이지만 두 화면에서 같아 상쇄된다. 예전 '둘레에서 가장 다른 두 점' 방식은
+        // 귀·반사점 한두 점이 값을 좌우해 실행마다 -35~160으로 흔들렸다(2026-12-14). 수정 전 코드(테마 무시 하늘색)는 이 방식으로 0.
         for (const t of COLOR_THEMES) { applyColorTheme(t.id, true); await frames(3); const v = ring();
           const map = matManeRing.map, cv = document.createElement('canvas'); cv.width = 4; cv.height = 4;
           const cx = cv.getContext('2d'); cx.fillStyle = t.baseHex; cx.fillRect(0, 0, 4, 4);
           matManeRing.map = new THREE.CanvasTexture(cv); matManeRing.map.encoding = map.encoding; matManeRing.needsUpdate = true; await frames(2);
           const flat = ring(); matManeRing.map.dispose(); matManeRing.map = map; matManeRing.needsUpdate = true;
-          o.con[t.id] = v.con - flat.con; o.mean[t.id] = v.mean; }
+          const dif = v.out.map((p, i) => Math.abs(p[0] - flat.out[i][0]) + Math.abs(p[1] - flat.out[i][1]) + Math.abs(p[2] - flat.out[i][2])).sort((m, n) => m - n);
+          o.con[t.id] = dif.length >= 40 ? dif[Math.round((dif.length - 1) * 0.8)] : -1; o.n = dif.length; o.mean[t.id] = v.mean; }
+        o.camMoved = +camera.position.distanceTo(camAt).toFixed(4);
         applyColorTheme('original', true); setTexture('clay', { silent: true }); setBackground(bg0, { silent: true }); await frames(2);
         clock.getDelta = gd;
         return o;
       });
-      check('홀로그램: 컬러 스튜디오 8테마 모두 칩 링 줄무늬가 보임 (단색 링보다 둘레 색 차 ≥ 40 큼)', Object.values(hc.con).every((v) => v >= 40), JSON.stringify(hc.con));
+      check('홀로그램: 컬러 스튜디오 8테마 모두 칩 링 줄무늬가 보임 (같은 자리 단색 링과 색 차 ≥ 40, 재는 동안 카메라 고정)', Object.values(hc.con).every((v) => v >= 40) && hc.camMoved < 0.001, JSON.stringify(hc.con) + ` 점 ${hc.n}개 · 카메라 이동 ${hc.camMoved}`);
       // 테마끼리 비교: 오리지널은 주황빛, 클로버는 초록이 가장 큼, 코발트는 클로버보다 파랑 쪽(예전엔 하늘색으로 똑같았다)
       check('홀로그램: 컬러 스튜디오 색이 반영됨 (오리지널 주황빛 · 클로버 초록빛 · 코발트는 클로버보다 파란빛)',
         hc.mean.original[0] > hc.mean.original[2] + 30 && hc.mean.clover[1] > hc.mean.clover[0] && hc.mean.clover[1] > hc.mean.clover[2]
@@ -1331,7 +1348,7 @@ function serve() {
       check('🎯 시점 원상복귀 → 처음 시점과 같은 카메라 위치 (옮긴 시선 높이까지 0)',
         rv.pan.every((v) => v === 0) && rv.home.every((v, i) => Math.abs(v - rv.back[i]) < 0.02), JSON.stringify(rv));
 
-      // 배경 선택창: Dragon · Lotte · Coex · 스튜디오. 홀은 처음 고를 때 만들고, AR에서는 전부 숨김.
+      // 배경 선택창: DRAGON · LOTTE · COEX · 스튜디오. 홀은 처음 고를 때 만들고, AR에서는 전부 숨김.
       const bg = await pg.evaluate(async () => {
         const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
         const o = {};
@@ -1358,7 +1375,7 @@ function serve() {
         setBackground('casino', { silent: true });
         return o;
       });
-      check("배경 버튼 → 선택창 'Dragon'·'Lotte'·'Coex'·'스튜디오'", bg.panel && ['Dragon', 'Lotte', 'Coex', '스튜디오'].every((n) => bg.names.some((x) => x.includes(n))), bg.names.join(','));
+      check("배경 버튼 → 선택창 'DRAGON'·'LOTTE'·'COEX'·'스튜디오' (영문 이름 대문자)", bg.panel && ['DRAGON', 'LOTTE', 'COEX', '스튜디오'].every((n) => bg.names.some((x) => x.includes(n))), bg.names.join(','));
       check('Lotte·Coex 홀은 고르기 전엔 만들지 않음(첫 로딩 그대로)', t.lazyHalls);
       check('고른 홀 하나만 보임 · 스튜디오는 홀 없음 · 고르면 창 닫힘',
         bg.halls.lotte.vis === 'lotte' && bg.halls.coex.vis === 'coex' && bg.halls.casino.vis === 'casino' && bg.halls.studio.vis === ''
@@ -1395,20 +1412,37 @@ function serve() {
       // 진짜 손가락 탭으로 하나씩, 문지르면 연달아
       // 누를 자리 = 화면 가운데쯤 방울 하나의 중심(화면 좌표). 방울 경계 근처를 누르면 몸이 살짝 움직이는 사이 가장 가까운 방울이
       // 옆 방울로 바뀌어 '다시 눌렀는데 옆이 터짐'처럼 보였다(부하가 클 때 가끔 실패, 2026-12-14). 앱 동작은 그대로, 누르는 자리만 방울 중심으로.
-      const bc = await pg.evaluate(([x, y]) => {
+      // 앞 검사(AR 들어갔다 나오기 등)에서 카메라가 아직 돌아오는 중이면 계산한 자리와 누르는 순간의 화면이 달라진다 → 먼저 목표 위치에 맞춤
+      const bc = await pg.evaluate(async ([x, y]) => {
+        state.camRadius = state.targetRadius; state.camTheta = state.targetTheta; state.camPhi = state.targetPhi; state.camTargetY = state.targetCamY;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         const rect = renderer.domElement.getBoundingClientRect();
         const rc = new THREE.Raycaster(); rc.setFromCamera({ x: ((x - rect.left) / rect.width) * 2 - 1, y: -((y - rect.top) / rect.height) * 2 + 1 }, camera);
-        const hit = rc.intersectObjects(BUBBLE.sets.map((s2) => s2.mesh), false)[0]; if (!hit) return [x, y];
-        let best = null, bd = Infinity; const w = new THREE.Vector3();
+        const hit = rc.intersectObjects(BUBBLE.sets.map((s2) => s2.mesh), false)[0]; if (!hit) return null;
+        // 방울 중심 후보를 누른 자리에서 가까운 순으로: 화면 위 그 점에 실제로 캔버스가 있고(UI 버튼이 덮지 않음 — 테스트는 Tailwind 없이
+        // 돌아 상단 버튼이 문서 흐름에 놓여 화면 가운데까지 내려오기도 한다, 2026-12-14 전체 실행에서 배경 버튼을 누름) 앞에서 보이는 방울만.
+        const w = new THREE.Vector3(), cand = [];
         BUBBLE.sets.forEach((set) => { for (let i = 0; i < set.count; i++) { w.set(set.p[i * 3], set.p[i * 3 + 1], set.p[i * 3 + 2]).applyMatrix4(set.mesh.matrixWorld);
-          const d = w.distanceToSquared(hit.point); if (d < bd) { bd = d; best = w.clone(); } } });
-        const v = best.project(camera); return [rect.left + (v.x + 1) / 2 * rect.width, rect.top + (1 - v.y) / 2 * rect.height];
+          cand.push([w.distanceToSquared(hit.point), w.clone()]); } });
+        cand.sort((a, b) => a[0] - b[0]);
+        // 두 번째 탭 = 첫 방울에서 방울 4개 이상 떨어진 다른 방울(같은 조건).
+        const pts = [];
+        for (const [, c] of cand.slice(0, 1500)) {
+          if (pts.length && pts[0][2].distanceTo(c) < BUBBLE_GAP * 4) continue;
+          const v = c.clone().project(camera); const sx = rect.left + (v.x + 1) / 2 * rect.width, sy = rect.top + (1 - v.y) / 2 * rect.height;
+          if (document.elementFromPoint(sx, sy) !== renderer.domElement) continue;
+          rc.setFromCamera({ x: v.x, y: v.y }, camera); const h2 = rc.intersectObjects(BUBBLE.sets.map((s2) => s2.mesh), false)[0];
+          if (h2 && h2.point.distanceTo(c) < BUBBLE_GAP) { pts.push([sx, sy, c]); if (pts.length === 2) return pts.map((q) => [q[0], q[1]]); }
+        }
+        return null;
       }, [u.cx, u.cy]);
-      await pg.mouse.click(bc[0], bc[1]); await pg.waitForTimeout(80);
+      check('뽁뽁이 탭 검사: 누를 방울 중심이 캔버스 위에 있음 (UI에 가리지 않음)', !!bc, JSON.stringify(bc));
+      const tap = bc ? bc[0] : [u.cx, u.cy], tap2 = bc ? bc[1] : [u.cx + 45, u.cy + 20];
+      await pg.mouse.click(tap[0], tap[1]); await pg.waitForTimeout(80);
       const one = await pg.evaluate(() => BUBBLE.popped);
-      await pg.mouse.click(bc[0], bc[1]); await pg.waitForTimeout(80);
+      await pg.mouse.click(tap[0], tap[1]); await pg.waitForTimeout(80);
       const same = await pg.evaluate(() => BUBBLE.popped); // 이미 터진 방울을 다시 누르면 옆 방울이 대신 터지지 않음
-      await pg.mouse.click(u.cx + 45, u.cy + 20); await pg.waitForTimeout(80);
+      await pg.mouse.click(tap2[0], tap2[1]); await pg.waitForTimeout(80);
       const two = await pg.evaluate(() => BUBBLE.popped);
       await pg.mouse.move(u.cx - 70, u.cy + 30); await pg.mouse.down();
       for (let i = 0; i < 24; i++) await pg.mouse.move(u.cx - 70 + i * 6, u.cy + 30);
@@ -1440,6 +1474,31 @@ function serve() {
       check("터진 방울은 나갔다 와도 그대로, '원래대로'로만 복구", v.kept && v.reset);
       check('다른 패널을 열면 뽁뽁이 모드 종료', v.panelExit);
       check('찰흙 모드는 뽁뽁이 방울을 빚지 않음', v.clayClean);
+      // 뽁뽁이 모드 = 질감·소품·코스튬 실제로 전부 벗기(숨기기만 하면 팔 자세·몸 띄움이 남았다), 나오면 그대로 다시 (사용자 요청 2026-12-14)
+      const bo = await pg.evaluate(async () => {
+        const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
+        const snap = () => JSON.stringify({ cos: COS.active && COS.active.id, cosTime: COS.time, acc: accEquipped, accTime: ACC_TIME, tex: TEXTURE.mode, fur: FUR.on });
+        const out = {};
+        for (const [name, cos, acc, tex] of [['witch', 'witch', [], 'glass'], ['liberation', 'liberation', ['hammer'], 'brick'], ['dealer', 'dealer', ['hat', 'hammer'], 'fur'], ['bike', null, ['bike'], 'jelly']]) {
+          if (BUBBLE.on) exitBubbleMode(); setCostume(null);
+          Object.keys(accEquipped).forEach((sl) => { if (accEquipped[sl]) equipAccessory(accEquipped[sl]); });
+          setTexture('clay', { silent: true });
+          acc.forEach((id) => equipAccessory(id)); if (cos) setCostume(cos); setTexture(tex, { silent: true }); await frames(3);
+          const before = snap(), armsBefore = !!costumeArms(COS.t), liftBefore = getAccessoryLift();
+          enterBubbleMode(); await frames(3);
+          const inn = { cos: COS.active, acc: Object.values(accEquipped).filter(Boolean).length, tex: TEXTURE.mode, fur: FUR.on, arms: costumeArms(COS.t), lift: getAccessoryLift(),
+            bricks: TEXTURE.bricks.length, style: STYLE.id, glass: characterRoot.getObjectByProperty('isMesh', true) && textureTargets().some((m) => m.material.defines && 'CHIBI_GLASS' in m.material.defines) };
+          exitBubbleMode(); await frames(3);
+          out[name] = { stripped: !inn.cos && inn.acc === 0 && inn.tex === 'clay' && !inn.fur && !inn.arms && inn.lift === 0 && inn.bricks === 0 && !inn.glass && !inn.style,
+            restored: snap() === before, styleOff: !inn.style, effects: (!!costumeArms(COS.t)) === armsBefore && (getAccessoryLift() > 0) === (liftBefore > 0), inn: { ...inn, cos: !!inn.cos, arms: !!inn.arms } };
+        }
+        if (BUBBLE.on) exitBubbleMode(); setCostume(null);
+        Object.keys(accEquipped).forEach((sl) => { if (accEquipped[sl]) equipAccessory(accEquipped[sl]); });
+        setTexture('clay', { silent: true });
+        return out;
+      });
+      check('뽁뽁이 들어가면 질감(기본으로)·소품·코스튬 전부 벗음 — 팔 자세·몸 띄움·탈것 높이·레고·유리·털·젤리도 없음', Object.values(bo).every((r) => r.stripped), JSON.stringify(bo));
+      check('뽁뽁이 나오면 질감·소품·코스튬·겹침 우선순위 그대로 다시 (팔 자세·띄움 포함)', Object.values(bo).every((r) => r.restored && r.effects), JSON.stringify(Object.fromEntries(Object.entries(bo).map(([k, r]) => [k, [r.restored, r.effects]]))));
       await c.close();
     }
 
