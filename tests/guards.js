@@ -342,11 +342,57 @@ function serve() {
         let inside = 0; const w = new THREE.Vector3(), m = new THREE.Matrix4(), lp = new THREE.Vector3();
         scene.updateMatrixWorld(true);
         TEXTURE.bricks.forEach(({ inst, mesh }) => { for (let i = 0; i < inst.count; i++) { inst.getMatrixAt(i, m); w.setFromMatrixPosition(m); mesh.localToWorld(w);
-          for (const t of TEXTURE.covers) if (t.cloth) { lp.copy(w).applyMatrix4(t.inv); if (t.bb.containsPoint(lp) && t.f(lp) < 0) { inside++; break; } } } });
+          for (const t of TEXTURE.covers) if (t.cloth && t.anchor === rigidAnchor(mesh)) { lp.copy(w).applyMatrix4(t.inv); if (t.bb.containsPoint(lp) && t.f(lp) < 0) { inside++; break; } } } });
         setCostume(null); setTexture('clay', { silent: true });
         return { bare, dressed, covers, inside };
       });
       check('레고 + 코스튬: 옷이 덮는 자리 몸 브릭 제거 (옷 밖으로 삐져나오지 않음)', cov.covers > 3 && cov.dressed < cov.bare && cov.inside === 0, JSON.stringify(cov));
+      // 레고 + 코스튬: 옷 판정이 다른 부위(팔·손) 브릭까지 지우지 않는다 → 팔을 들어도 옆구리·팔에 구멍이 안 보인다
+      // (사용자 보고 2026-12-14). 같은 자세에서 기본 질감과 레고의 깊이 지도를 비교해 '뒤가 비쳐 보이는' 가장 큰 구멍 크기를 잰다.
+      {
+        const holes = await page.evaluate(async () => {
+          const depthMap = (W, H) => {
+            const rt = new THREE.WebGLRenderTarget(W, H), dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+            const swaps = [], others = [];
+            const under = (o) => { for (let q = o; q; q = q.parent) if (q === characterRoot) return true; return false; };
+            const holds = (c) => { for (let q = characterRoot; q; q = q.parent) if (q === c) return true; return false; };
+            scene.children.forEach((c) => { if (!holds(c) && c.visible && !c.isLight) { others.push(c); c.visible = false; } });
+            characterRoot.traverse((o) => { if (o.isMesh && o.material !== HIDDEN_MAT) { swaps.push([o, o.material]); o.material = dm; } });
+            const bg = scene.background; scene.background = null;
+            const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+            renderer.setClearColor(0xffffff, 1); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
+            const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px);
+            swaps.forEach(([o, m]) => { o.material = m; }); others.forEach((c) => { c.visible = true; }); scene.background = bg; rt.dispose();
+            const n = camera.near, f = camera.far, out = new Float32Array(W * H);
+            for (let i = 0; i < W * H; i++) {
+              if (px[i * 4] === 255 && px[i * 4 + 1] === 255 && px[i * 4 + 2] === 255 && px[i * 4 + 3] === 255) { out[i] = Infinity; continue; }
+              const d = px[i * 4] / 255 / 16777216 + px[i * 4 + 1] / 255 / 65536 + px[i * 4 + 2] / 255 / 256 + px[i * 4 + 3] / 255;
+              out[i] = (2 * n * f) / (f + n - (d * 2 - 1) * (f - n));
+            }
+            return out;
+          };
+          const biggest = (mask, W) => { const S = new Set(mask), seen = new Set(); let best = 0;
+            for (const s0 of S) { if (seen.has(s0)) continue; const q = [s0]; seen.add(s0); let c = 0;
+              while (q.length) { const i = q.pop(); c++; for (const j of [i - 1, i + 1, i - W, i + W]) if (S.has(j) && !seen.has(j)) { seen.add(j); q.push(j); } }
+              best = Math.max(best, c); } return best; };
+          const res = {};
+          for (const cos of ['dealer', 't_kpop', 't_suit']) {
+            stopEmote(); setCostume(null); setCostume(cos);
+            state.turntableActive = false; turntableGroup.rotation.y = 0;
+            state.targetTheta = 1.2; state.camTheta = 1.2; state.targetPhi = 1.45; state.camPhi = 1.45;
+            setTexture('clay', { silent: true }); await new Promise((r) => setTimeout(r, 600));
+            const W = 195, H = 422, raise = () => { leftArmPivot.rotation.set(0, 0, -2.3); rightArmPivot.rotation.set(0, 0, 2.3); scene.updateMatrixWorld(true); };
+            setTexture('brick', { silent: true }); raise(); const brick = depthMap(W, H);
+            setTexture('clay', { silent: true }); raise(); const clay = depthMap(W, H);
+            const tol = BRICK * characterRoot.getWorldScale(new THREE.Vector3()).x * 1.1, mask = [];
+            for (let i = 0; i < W * H; i++) if (isFinite(clay[i]) && brick[i] - clay[i] > tol) mask.push(i);
+            res[cos] = biggest(mask, W);
+          }
+          setCostume(null); state.targetTheta = 0; state.camTheta = 0;
+          return res;
+        });
+        check('레고 + 코스튬: 팔을 들어도 옆구리·팔에 구멍 없음 (가장 큰 구멍 100px 미만)', Object.values(holes).every((v) => v < 100), JSON.stringify(holes));
+      }
       // 레고 + 코스튬 상태로 찰흙 모드에 들어가면 옷이 숨겨지므로 몸 브릭이 다시 채워져야 한다 (사용자 보고 2026-12-13)
       const clayB = await page.evaluate(async () => {
         const torso = () => { const t = TEXTURE.bricks.find((x) => x.mesh === torsoMesh); return t ? t.inst.count : 0; };

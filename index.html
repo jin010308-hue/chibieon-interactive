@@ -5484,6 +5484,12 @@ float furHash(vec3 p) {
     }
     // 옷이 덮는 자리 판정: 코스튬·착용 소품의 천(SDF 메시)·소매(회전체)·구형 파츠 안쪽이면 그 자리 몸 브릭은
     // 만들지 않는다(얇은 옷 밖으로 브릭이 삐져나오던 문제). 손에 든 소품·탈것은 몸을 덮는 옷이 아니므로 제외.
+    // 같이 움직이는 덩어리(팔 둘·머리·몸)가 같은 옷만 그 부위 브릭을 지운다. 몸에 입힌 조끼·셔츠가 옆에 붙은
+    // 팔·손 브릭을, 소매가 옆구리 브릭을 지우면 팔이 움직일 때 구멍이 보였다(사용자 보고 2026-12-14).
+    function rigidAnchor(o) {
+      for (let q = o; q; q = q.parent) if (q === leftArmPivot || q === rightArmPivot || q === headPivot) return q;
+      return characterRoot;
+    }
     function clothCoverTests() {
       const tests = [];
       const skip = new Set(ACCESSORIES.filter((d) => d.slot === 'hand' || d.slot === 'ride').map((d) => d.group));
@@ -5494,12 +5500,30 @@ float furHash(vec3 p) {
         if (!g.boundingBox) g.computeBoundingBox();
         o.updateMatrixWorld(true);
         const inv = new THREE.Matrix4().copy(o.matrixWorld).invert(), bb = g.boundingBox;
-        if (o.userData.sdf) { const f = o.userData.sdf; tests.push({ inv, bb, f: (p) => f(p.x, p.y, p.z), cloth: true }); }
+        const anchor = rigidAnchor(o);
+        if (o.userData.sdf) { const f = o.userData.sdf; tests.push({ inv, bb, f: (p) => f(p.x, p.y, p.z), cloth: true, anchor, src: o }); }
         else if (g.type === 'LatheGeometry') {
-          const r = Math.max(Math.abs(bb.min.x), Math.abs(bb.max.x), Math.abs(bb.min.z), Math.abs(bb.max.z));
-          tests.push({ inv, bb, f: (p) => Math.hypot(p.x, p.z) - r });
+          // 높이별 실제 반지름(회전체 단면)으로 판정한다. 예전엔 가장 넓은 반지름의 원기둥으로 봐서
+          // 소매 끝·허리띠 같은 좁은 띠가 위아래 손·몸 브릭까지 지웠다.
+          const prof = (g.parameters.points || []).map((v) => [v.y, v.x]).sort((a, b) => a[0] - b[0]);
+          const rAt = (y) => {
+            if (!prof.length || y < prof[0][0] || y > prof[prof.length - 1][0]) return -1;
+            let r = 0;
+            for (let i = 1; i < prof.length; i++) {
+              const [y0, r0] = prof[i - 1], [y1, r1] = prof[i];
+              if (y >= y0 && y <= y1) r = Math.max(r, y1 > y0 ? r0 + (r1 - r0) * (y - y0) / (y1 - y0) : Math.max(r0, r1));
+            }
+            return r;
+          };
+          // 브릭 위아래 끝까지 소매 안에 들어와야 지운다. 소매 끝이 브릭 격자 줄과 정확히 겹치면(딜러 소맷부리 y −0.31 = 브릭 5칸)
+          // 소수점 오차로 손목 브릭 한 줄(약 20개)이 지워졌다 말았다 해서, 팔을 들면 손목에 구멍이 보였다.
+          const h = BRICK * 0.4;
+          tests.push({ inv, bb, f: (p) => {
+            const r = rAt(p.y), r0 = rAt(p.y - h), r1 = rAt(p.y + h);
+            return r < 0 || r0 < 0 || r1 < 0 ? 1 : Math.hypot(p.x, p.z) - Math.min(r, r0, r1);
+          }, anchor, src: o });
         } else if (g.type === 'SphereGeometry') {
-          const r = g.parameters.radius; tests.push({ inv, bb, f: (p) => p.length() - r });
+          const r = g.parameters.radius; tests.push({ inv, bb, f: (p) => p.length() - r, anchor, src: o });
         }
       }));
       return tests;
@@ -5511,11 +5535,13 @@ float furHash(vec3 p) {
       const c = new THREE.Color();
       // brick size in this mesh's own units (meshes can be scaled); the face uses half-size
       // bricks so the eyes, brows and mouth stay readable as a brick mosaic
-      const ws = mesh.getWorldScale(new THREE.Vector3()), rs = characterRoot.getWorldScale(new THREE.Vector3());
+      // 캐릭터 기준 크기는 조상들의 scale.x 곱으로 구한다. 월드 행렬에서 뽑으면 몸 전체가 숨쉬며 납작해질 때(비균일 스케일)
+      // 팔 각도에 따라 값이 흔들려, 브릭을 만들 때마다 팔 브릭 격자가 달라지고 옷 판정 결과도 달라졌다.
+      let relScale = 1; for (let q = mesh; q && q !== characterRoot; q = q.parent) relScale *= q.scale.x;
       // 머리(칩 링·귀·앞머리·뒷갈기)는 0.7배 작은 브릭으로 모양을 더 정확히, 얼굴은 0.5배로 이목구비까지
       let onHead = false; for (let q = mesh; q; q = q.parent) if (q === headModelGroup) onHead = true;
       const BK = isFace ? 0.5 : onHead ? 0.7 : 1;
-      const B = BRICK * (rs.x / Math.max(1e-4, ws.x)) * BK;
+      const B = BRICK / Math.max(1e-4, relScale) * BK;
       const cells = new Map();
       // per-vertex colours once, then sample every triangle's surface densely (big flat faces too)
       const vc = new Float32Array(pos.count * 3);
@@ -5585,10 +5611,11 @@ float furHash(vec3 p) {
       if (TEXTURE.covers && TEXTURE.covers.length) {
         const wB = BRICK * BK; // brick size in character units (the clothes' own units)
         const w = new THREE.Vector3(), lp = new THREE.Vector3(), box = new THREE.Box3();
-        cells.forEach((e, key) => {
+        const anchor = rigidAnchor(mesh), covers = TEXTURE.covers.filter((t) => t.anchor === anchor);
+        if (covers.length) cells.forEach((e, key) => {
           const [ix, iy, iz] = key.split(',').map(Number);
           w.set(ix * B, iy * B, iz * B); mesh.localToWorld(w);
-          for (const t of TEXTURE.covers) {
+          for (const t of covers) {
             lp.copy(w).applyMatrix4(t.inv);
             box.copy(t.bb).expandByScalar(wB);
             if (!box.containsPoint(lp)) continue;
@@ -5608,6 +5635,9 @@ float furHash(vec3 p) {
       });
       inst.instanceMatrix.needsUpdate = true; if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
       inst.userData.isBrick = true; inst.castShadow = true; inst.raycast = () => {};
+      // three r128은 InstancedMesh를 브릭 하나 크기의 경계구(부위 원점)로 화면 밖 판정을 해서, 원점이 화면 밖이면
+      // 부위 브릭 전체가 사라졌다(팔을 들었을 때 손 쪽이 비는 현상). 브릭 수가 적어 판정을 끈다.
+      inst.frustumCulled = false;
       mesh.add(inst);
       mesh.userData.texOrig = mat; mesh.material = HIDDEN_MAT; // still tappable (raycast uses geometry)
       return { inst, mesh, isFace, ver: pos.version };
