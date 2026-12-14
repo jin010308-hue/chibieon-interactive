@@ -49,7 +49,7 @@ check('상호작용: 카메라·선물·잠자리채·돋보기·뿅망치·광�
   ['camera', 'gift', 'net', 'magnifier', 'hammer', 'sword'].every((id) => new RegExp(`\\b${id}: \\{[^\\n]*dur:`).test(src.slice(src.indexOf('const ITEM_ACTIONS'), src.indexOf('const ITEM_ACTIONS') + 3000))));
 check("광선검 상호작용 대사 \"I'm your father\"", /showSpeech\("I'm your father"/.test(src));
 check("딜러 코스튬 = Lv.4 '세븐럭 크루' 그룹", /\{ level: 4, key: 'crew'/.test(src) && /id: 'dealer', name: '딜러'[^\n]*group: 'crew'/.test(src));
-check("질감 4종 이름: 기본 · 털 · 레고 · 유리",
+check("질감 기본 4칸 이름: 기본 · 털 · 레고 · 유리 (젤리·홀로그램은 스크립트가 덧붙임)",
   ['clay"[^\\n]*>기본<', 'fur"[^\\n]*>털<', 'brick"[^\\n]*>레고<', 'glass"[^\\n]*>유리<'].every((r) => new RegExp('data-tex="' + r).test(src)));
 check('카지노(Dragon·Lotte·Coex) 배경은 AR에서 숨김 (updateBackground가 AR.mode 확인, animate에서 매 프레임 호출)',
   /const want = AR\.mode \? null : /.test(src) && /for \(const k in BG\.halls\) BG\.halls\[k\]\.visible = k === want;/.test(src)
@@ -649,19 +649,22 @@ function serve() {
     }
 
     // ---- 카지노 배경 ----
-    console.log('\n[실행 가드] 배경: 카지노 홀 ↔ 스튜디오 전환 · 저장 유지');
+    console.log('\n[실행 가드] 배경: 카지노 홀 → 선택창에서 스튜디오 · 저장 유지');
     {
       const r = await page.evaluate(async () => {
         setBackground('casino', { silent: true }); await new Promise((res) => setTimeout(res, 300));
         const on = !!BG.hall && BG.hall.visible;
-        document.getElementById('btn-bg').click(); await new Promise((res) => setTimeout(res, 300));
-        const off = BG.mode === 'studio' && !BG.hall.visible;
+        // 배경 버튼 = 선택창(본 서버 정식 반영 2026-12-14) → '스튜디오' 고르기
+        document.getElementById('btn-bg').click();
+        const panel = !document.getElementById('bg-panel').classList.contains('panel-hidden') && BG.mode === 'casino';
+        document.querySelector('#bg-panel [data-bg="studio"]').click(); await new Promise((res) => setTimeout(res, 300));
+        const off = panel && BG.mode === 'studio' && !BG.hall.visible && document.getElementById('bg-panel').classList.contains('panel-hidden');
         const saved = JSON.parse(localStorage.getItem('chibion-progress-v1')).background;
         let tappable = true; BG.hall.traverse((o) => { if (o.isMesh) { const hits = []; o.raycast(new THREE.Raycaster(), hits); if (hits.length) tappable = false; } });
         setBackground('casino', { silent: true });
         return { on, off, saved, tappable };
       });
-      check('카지노 배경 기본 표시 → 버튼으로 스튜디오 전환 + 저장', r.on && r.off && r.saved === 'studio', JSON.stringify(r));
+      check('카지노 배경 기본 표시 → 배경 버튼 선택창에서 스튜디오 + 저장', r.on && r.off && r.saved === 'studio', JSON.stringify(r));
     }
 
     // ---- 사원증 이름 ----
@@ -954,7 +957,10 @@ function serve() {
         for (let i = 1; i <= 10; i++) move([[0, cx - 120 + i * 8, cy], [1, cx + 120 - i * 8, cy]]);
         out.pinchOut = state.zoomLevel < z1 - 10; up(0); up(1);
         // 확대 범위 제한
+        // (홀 배경은 보이지 않는 벽이 축소를 벽에서 멈추므로 — 별도 가드 — 범위 자체는 벽 없는 스튜디오에서 확인)
+        const bgKeep = BG.mode; setBackground('studio', { silent: true });
         setZoomLevel(9999, false); const hi = state.zoomLevel; setZoomLevel(-9999, false); const lo = state.zoomLevel;
+        setBackground(bgKeep, { silent: true }); setZoomLevel(-9999, false); // 원래 배경에서 최대한 축소한 상태로(이전 흐름과 같게)
         out.zoomClamp = hi === ZOOM_MAX && lo === ZOOM_MIN;
         // 각도 제한 (위·아래로 끝까지 끌어도 0.55~2.15)
         down(0, ...at.empty); for (let i = 1; i <= 20; i++) move([[0, at.empty[0], at.empty[1] + i * 40]]); const p1 = state.targetPhi; up(0);
@@ -1011,7 +1017,7 @@ function serve() {
         check('두 손가락 벌리면 확대', r.pinchIn, r.z.map((v) => v.toFixed(1)).join('→'));
         check('두 손가락 모으면 축소', r.pinchOut);
         check('핀치 후 남은 한 손가락으로 바로 회전', r.afterPinchOrbit);
-        check('확대 범위 1~100 제한', r.zoomClamp);
+        check('확대 범위 1~100 제한 (스튜디오)', r.zoomClamp);
         check('위아래 각도 0.55~2.15 제한', r.phiClamp, r.phi.map((v) => v.toFixed(2)).join(','));
         check('두 손가락 함께 위로 끌면 시선이 아래로 (확대·각도 그대로)', r.panDown, r.pan.map((v) => v.toFixed(2)).join('→'));
         check('시선 높이 발끝~정수리 제한', r.panClamp, `${r.panMin.toFixed(2)}~${r.panMax.toFixed(2)}`);
@@ -1549,20 +1555,32 @@ function serve() {
         b.withFur === b.skins && b.inBubble === 0 && b.after === b.shells && b.bubbleThenFur === 0 && b.bubbleThenFurExit === b.shells, JSON.stringify(b));
     }
 
-    console.log('\n[실행 가드] 일반 주소: 새 질감·촉감·배경 선택 없음 (테스트 페이지에만)');
+    console.log('\n[실행 가드] 일반 주소(본 서버): 테스트 페이지 기능 정식 반영 — 질감 6칸·촉감·배경 선택창·보이지 않는 벽 (사용자 결정 2026-12-14)');
     {
       const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
-      await pg.goto(url); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      const ready = () => pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      await pg.goto(url); await ready();
       const n = await pg.evaluate(() => {
-        const btn = document.getElementById('btn-clay'); const o = { label: btn.textContent.replace(/\s+/g, ' ').trim(), opts: document.querySelectorAll('#texture-grid .tex-opt').length };
-        btn.click(); o.clayDirect = state.clayMode; o.panelHidden = document.getElementById('touch-panel').classList.contains('panel-hidden');
-        exitClayMode(); o.noBubble = !BUBBLE.on && !BUBBLE.sets;
+        const btn = document.getElementById('btn-clay');
+        const o = { label: btn.textContent.replace(/\s+/g, ' ').trim(), opts: [...document.querySelectorAll('#texture-grid .tex-opt')].map((b) => b.dataset.tex) };
+        o.level = state.level; o.tag = !!document.getElementById('test-mode-tag');
+        btn.click(); o.touchPanel = !document.getElementById('touch-panel').classList.contains('panel-hidden'); o.notClayYet = !state.clayMode;
+        document.querySelector('#touch-panel [data-touch="bubble"]').click(); o.bubble = BUBBLE.on && BUBBLE.total > 1000;
+        btn.click(); o.bubbleOff = !BUBBLE.on;
+        btn.click(); document.querySelector('#touch-panel [data-touch="clay"]').click(); o.clay = state.clayMode; exitClayMode();
+        const m0 = BG.mode;
+        document.getElementById('btn-bg').click(); o.bgPanel = !document.getElementById('bg-panel').classList.contains('panel-hidden') && BG.mode === m0;
+        o.bgNames = [...document.querySelectorAll('#bg-panel .bg-opt')].map((b) => b.textContent.trim());
+        document.querySelector('#bg-panel [data-bg="lotte"]').click(); o.lotte = BG.mode === 'lotte';
         return o;
       });
-      check("일반 주소: '찰흙' 버튼 그대로 바로 찰흙 모드, 질감 4칸", /찰흙/.test(n.label) && n.opts === 4 && n.clayDirect && n.panelHidden && n.noBubble, JSON.stringify(n));
+      check("일반 주소: 상단 '촉감' 버튼 → 찰흙 / 뽁뽁이 모드", /촉감/.test(n.label) && n.touchPanel && n.notClayYet && n.bubble && n.bubbleOff && n.clay, JSON.stringify(n));
+      check('일반 주소: 질감 6칸(기본·털·레고·유리·젤리·홀로그램)', ['clay', 'fur', 'brick', 'glass', 'jelly', 'holo'].every((id) => n.opts.includes(id)) && n.opts.length === 6, n.opts.join(','));
+      check("일반 주소: 배경 버튼 → 선택창 DRAGON·LOTTE·COEX·스튜디오, LOTTE 선택", n.bgPanel && n.lotte && ['DRAGON', 'LOTTE', 'COEX', '스튜디오'].every((x) => n.bgNames.some((y) => y.includes(x))), JSON.stringify(n.bgNames));
+      check("일반 주소: 레벨은 실제 진행 그대로(Lv.40 고정·'테스트' 표시 없음)", n.level < 40 && !n.tag, `Lv.${n.level}`);
       const n2 = await pg.evaluate(async () => {
         const frames = async (k) => { for (let i = 0; i < k; i++) await new Promise((r) => requestAnimationFrame(r)); };
         const o = {};
@@ -1573,15 +1591,61 @@ function serve() {
         o.noSide = typeof panLook === 'undefined';
         panLookY(5000); o.maxY = state.targetCamY;
         resetView();
-        const m0 = BG.mode;
-        document.getElementById('btn-bg').click(); o.toggled = BG.mode !== m0; o.noPanel = document.getElementById('bg-panel').classList.contains('panel-hidden');
-        document.getElementById('btn-bg').click(); o.back = BG.mode === m0;
-        setBackground('lotte', { silent: true }); o.noLotte = BG.mode === 'casino'; setBackground(m0, { silent: true });
+        // 보이지 않는 벽: 홀에서 끝까지 축소해도 카메라가 벽 안
+        setBackground('casino', { silent: true }); state.turntableActive = false;
+        state.targetRadius = 40; await frames(40); // 벽이 없으면 카메라가 반지름 40 쪽으로 홀 밖까지 나간다
+        o.camR = Math.hypot(camera.position.x, camera.position.z); o.wallR = CASINO_R;
+        resetViewFull(); await frames(2);
+        // 저장: 새 질감·새 배경도 진행 저장에 남아 새로고침 뒤 그대로(필드 추가 없이 기존 texture·background 필드)
+        state.level = 7; state.unlockedFur = true; setTexture('holo', { silent: true }); setBackground('coex', { silent: true }); saveProgress();
+        const raw = JSON.parse(localStorage.getItem('chibion-progress-v1') || '{}');
+        o.saved = { texture: raw.texture, background: raw.background, version: raw.version, format: raw.format };
         return o;
       });
       check('일반 주소: 유리는 진한 유리 그대로', n2.darkGlass, JSON.stringify(n2));
       check('일반 주소: 시선은 위아래만(옆 이동 없음, 정수리 2.45까지)', n2.noSide && n2.maxY <= 2.4501 && n2.maxY > 2.3, JSON.stringify(n2));
-      check('일반 주소: 배경 버튼은 카지노 ↔ 스튜디오 전환 그대로 (Lotte·Coex 없음)', n2.toggled && n2.noPanel && n2.back && n2.noLotte, JSON.stringify(n2));
+      check('일반 주소: 보이지 않는 벽 — 홀에서 끝까지 축소해도 카메라가 벽 안', n2.camR < n2.wallR, `${n2.camR.toFixed(2)} < ${n2.wallR}`);
+      check("일반 주소: 진행 저장 키·형식 그대로(chibion-progress-v1, version 1)에 새 질감·배경 저장", n2.saved.texture === 'holo' && n2.saved.background === 'coex' && n2.saved.version === 1 && n2.saved.format === 'chibion-progress', JSON.stringify(n2.saved));
+      // 보이지 않는 벽은 각도·축소를 멈출 뿐 확대 단계를 스스로 바꾸지 않는다 (사용자 보고 2026-12-14: 시점을 옮기면 저절로 확대,
+      // 두 손가락 확대·축소가 렉). 예전엔 천장·바닥에 닿으면 확대 단계를 올려(되돌아와도 그대로) 저절로 확대됐고, 핀치 축소와 매 프레임 밀고 당겼다.
+      const free = await pg.evaluate(async () => {
+        const frames = async (k) => { for (let i = 0; i < k; i++) await new Promise((r) => requestAnimationFrame(r)); };
+        window.__bg0 = BG.mode; setBackground('casino', { silent: true }); resetViewFull(); await frames(30);
+        const r = renderer.domElement.getBoundingClientRect(); let pt = null;
+        for (let y = r.bottom - 120; y > r.top + 80 && !pt; y -= 20) for (const x of [12, r.width - 12, 40, r.width - 40]) {
+          if (document.elementFromPoint(x, y) === renderer.domElement && !pickPart(x, y)) { pt = [x, y]; break; } }
+        return { pt, z0: state.zoomLevel, ceil: CASINO_FLOOR_Y + 7.4, floor: CASINO_FLOOR_Y };
+      });
+      const zs = []; const camYs = [];
+      const sample = async () => { const q = await pg.evaluate(() => [state.zoomLevel, camera.position.y]); zs.push(q[0]); camYs.push(q[1]); };
+      if (free.pt) {
+        const [x0, y0] = free.pt;
+        for (const dir of [1, -1, 1, -1]) { // 위아래로 끝까지 넘겼다가 되돌리기
+          await pg.mouse.move(x0, y0); await pg.mouse.down();
+          for (let i = 1; i <= 12; i++) { await pg.mouse.move(x0, y0 + dir * i * 30); await sample(); }
+          await pg.mouse.up(); await pg.waitForTimeout(250); await sample();
+        }
+      }
+      const pinch = await pg.evaluate(async () => {
+        const frames = async (k) => { for (let i = 0; i < k; i++) await new Promise((r) => requestAnimationFrame(r)); };
+        resetViewFull(); await frames(20); const seq = [];
+        // 두 손가락 축소를 계속: 입력 직후의 목표 거리를 다음 프레임이 바꾸면(벽 코드가 되돌림) 밀고 당기는 것 = 렉
+        let fights = 0;
+        for (let i = 0; i < 40; i++) { setZoomLevel(state.zoomLevel - 2.2, false); const want = state.targetRadius; await frames(1);
+          if (Math.abs(state.targetRadius - want) > 1e-6) fights++; seq.push(state.zoomLevel); }
+        await frames(40);
+        let ups = 0; for (let i = 1; i < seq.length; i++) if (seq[i] > seq[i - 1] + 1e-6) ups++;
+        const camR = Math.hypot(camera.position.x, camera.position.z);
+        resetViewFull(); setBackground(window.__bg0, { silent: true }); saveProgress(); await frames(5); // 앞에서 저장한 배경으로 되돌림(아래 새로고침 검사용)
+        return { ups, fights, end: +seq[seq.length - 1].toFixed(2), camR: +camR.toFixed(2), wall: CASINO_R };
+      });
+      check('보이지 않는 벽: 위아래로 시점을 옮겨도 저절로 확대되지 않음 (확대 단계 그대로, 카메라는 천장·바닥 안)',
+        !!free.pt && zs.length > 40 && zs.every((z) => Math.abs(z - free.z0) < 1e-6) && camYs.every((y) => y < free.ceil && y > free.floor),
+        `시작 ${free.z0} · 범위 ${Math.min(...zs)}~${Math.max(...zs)} · 카메라 높이 ${Math.min(...camYs).toFixed(2)}~${Math.max(...camYs).toFixed(2)}`);
+      check('보이지 않는 벽: 두 손가락 축소가 벽에서 멈춤 (확대 단계가 다시 올라가며 밀고 당기지 않음)', pinch.ups === 0 && pinch.fights === 0 && pinch.camR < pinch.wall, JSON.stringify(pinch));
+      await pg.reload(); await ready(); await pg.waitForTimeout(300);
+      const n3 = await pg.evaluate(() => ({ tex: TEXTURE.mode, bg: BG.mode, style: STYLE.id }));
+      check('일반 주소: 새로고침해도 홀로그램 질감·COEX 배경 그대로', n3.tex === 'holo' && n3.bg === 'coex' && n3.style === 3, JSON.stringify(n3));
       await c.close();
     }
 

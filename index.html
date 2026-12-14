@@ -665,7 +665,7 @@
     <button id="btn-fur"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="질감 고르기 (기본 · 털 · 레고 · 유리)">
+            title="질감 고르기 (기본 · 털 · 레고 · 유리 · 젤리 · 홀로그램)">
       <span id="btn-fur-icon">🧱</span>
       <span class="hidden sm:inline">질감</span>
     </button>
@@ -673,7 +673,7 @@
     <button id="btn-bg"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="배경 바꾸기 (카지노 · 스튜디오)">
+            title="배경 고르기 (DRAGON · LOTTE · COEX · 스튜디오)">
       <span id="btn-bg-icon">🎰</span>
       <span class="hidden sm:inline">배경</span>
     </button>
@@ -1045,6 +1045,9 @@
     // 시연용 테스트 모드 (사용자 결정, 2026-12-14): 주소에 ?test=1 → 친밀도 Lv.40(모든 기능 해금)으로 보인다.
     // 실제 진행 저장(chibion-progress-v1)은 읽지도 쓰지도 않는다. 일반 주소로 열면 원래 레벨·설정 그대로.
     const TEST_MODE = (() => { try { return new URLSearchParams(location.search).get('test') === '1'; } catch (e) { return false; } })();
+    // 테스트 페이지에서 먼저 선보인 기능(질감 젤리·홀로그램, 촉감 찰흙·뽁뽁이, 배경 선택창 DRAGON·LOTTE·COEX·스튜디오, 보이지 않는 벽)을
+    // 본 서버에도 연다 (사용자 결정 2026-12-14 '본 서버에 배포 — 전부 다'). TEST_MODE는 Lv.40 고정·진행 저장 안 함·'테스트' 표시에만 쓴다.
+    const LAB = true;
     const TEST_LEVEL = 40;
 
     // 8 official-inspired color palettes (including the 7 from user's images + VIP Black)
@@ -3583,6 +3586,31 @@
       if (dy < -1e-6) t = Math.min(t, (L.y0 - ty) / dy);
       return Math.max(0.3, t);
     }
+    // 보이지 않는 벽은 '확대'가 아니라 '각도·축소'를 멈춘다 (사용자 보고 2026-12-14: 시점을 위아래로 옮기면 저절로 확대되고,
+    // 두 손가락 축소가 렉 걸림). 예전엔 카메라가 천장·바닥에 닿으면 확대 단계를 올려 버려(되돌아와도 그대로) 저절로 확대됐고,
+    // 핀치 축소가 내린 단계를 매 프레임 다시 올려 서로 밀고 당겼다. 이제:
+    //  - 위아래 회전은 지금 거리에서 천장·바닥에 닿는 각도에서 멈춘다(확대 단계는 그대로).
+    //  - 축소(핀치·휠)는 지금 방향에서 벽·천장·바닥에 닿는 거리에서 멈춘다.
+    const PHI_MIN = 0.55, PHI_MAX = 2.15;
+    // AR은 뒤에서 선언되므로(진행 복원 중 호출될 수 있음) 읽기 실패 = 벽 없음으로 둔다. 매 프레임 animate가 다시 맞춘다.
+    function wallsOn() { if (!LAB) return false; try { return !AR.mode; } catch (e) { return false; } }
+    function phiRange(r, ty) {
+      let lo = PHI_MIN, hi = PHI_MAX;
+      if (!wallsOn()) return [lo, hi];
+      const L = cameraBounds();
+      if (isFinite(L.y1) && r > L.y1 - ty) lo = Math.max(lo, Math.acos(Math.max(-1, Math.min(1, (L.y1 - ty) / r))));
+      if (r > ty - L.y0) hi = Math.min(hi, Math.acos(Math.max(-1, Math.min(1, (L.y0 - ty) / r))));
+      return lo <= hi ? [lo, hi] : [(lo + hi) / 2, (lo + hi) / 2];
+    }
+    function clampPhi(phi) {
+      const [lo, hi] = phiRange(state.targetRadius, state.targetCamY);
+      return Math.max(lo, Math.min(hi, phi));
+    }
+    function maxRadiusAt(phi, ty) {
+      if (!wallsOn()) return Infinity;
+      const sP = Math.sin(phi);
+      return boundsReach(0, ty, 0, sP * Math.sin(state.targetTheta), Math.cos(phi), sP * Math.cos(state.targetTheta), cameraBounds());
+    }
     const clampLookY = (y) => Math.max(LOOK_Y_MIN, Math.min(LOOK_Y_MAX, y));
     // 시선 높이 옮기기(px 단위 화면 이동). 손가락을 올리면 치비언이 따라 올라가고(시선은 아래로) 발·꼬리가 보인다.
     function panLookY(dyPx) {
@@ -3595,13 +3623,21 @@
     }
 
     function setZoomLevel(level, showPill = true) {
-      state.zoomLevel = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, level));
+      const aimY = (lv) => {
+        const k = (lv - ZOOM_MIN) / (ZOOM_MAX - ZOOM_MIN);
+        // Aim shifts up toward the face only in the upper part of the range
+        const aimK = Math.max(0, Math.min(1, (k - 0.55) / 0.4));
+        return clampLookY(CAM_Y_FAR + (CAM_Y_NEAR - CAM_Y_FAR) * aimK * aimK * (3 - 2 * aimK) + state.lookPanY);
+      };
+      let lv = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, level));
+      // 보이지 않는 벽: 지금 방향으로 벽·천장·바닥에 닿는 거리보다 멀리 축소하지 않는다(축소는 거기서 멈춤)
+      for (let i = 0; i < 2; i++) {
+        const rMax = maxRadiusAt(state.targetPhi, aimY(lv));
+        if (zoomLevelToRadius(lv) > rMax) lv = Math.min(ZOOM_MAX, Math.max(lv, radiusToZoomLevel(rMax)));
+      }
+      state.zoomLevel = lv;
       state.targetRadius = zoomLevelToRadius(state.zoomLevel);
-      const k = (state.zoomLevel - ZOOM_MIN) / (ZOOM_MAX - ZOOM_MIN);
-      // Aim shifts up toward the face only in the upper part of the range
-      const aimK = Math.max(0, Math.min(1, (k - 0.55) / 0.4));
-      const baseY = CAM_Y_FAR + (CAM_Y_NEAR - CAM_Y_FAR) * aimK * aimK * (3 - 2 * aimK);
-      state.targetCamY = clampLookY(baseY + state.lookPanY);
+      state.targetCamY = aimY(state.zoomLevel);
       zoomValueEl.textContent = Math.round(state.zoomLevel);
       if (showPill) {
         zoomIndicatorEl.classList.add('show');
@@ -3730,7 +3766,7 @@
           toggleColorStudio(true);
         } else if (state.level >= FUR_UNLOCK_LEVEL && !state.unlockedFur) {
           unlockFur();
-          showToast('🧱', `친밀도 Lv.${FUR_UNLOCK_LEVEL} 달성! 질감 4종(기본·털·레고·유리)이 해금되었어요!`, 4200);
+          showToast('🧱', `친밀도 Lv.${FUR_UNLOCK_LEVEL} 달성! 질감 6종(기본·털·레고·유리·젤리·홀로그램)이 해금되었어요!`, 4200);
           showSpeech('Lv.6 달성! 🧱 질감 버튼으로 털·레고·유리 치비언이 될 수 있어요~', 3600);
           renderColorStudioGrid();
         } else if (state.level >= ACCESSORY_UNLOCK_LEVEL && !state.unlockedAccessories) {
@@ -6721,10 +6757,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function setTextureButtonIcon(mode) {
       const el = document.getElementById('btn-fur-icon');
-      if (TEST_MODE && mode === 'clay') el.replaceChildren(badgeIconEl(18));
+      if (LAB && mode === 'clay') el.replaceChildren(badgeIconEl(18));
       else el.textContent = mode === 'clay' ? '🧱' : TEX_MODES[mode].icon;
     }
-    if (TEST_MODE) {
+    if (LAB) {
       const grid = document.getElementById('texture-grid');
       grid.querySelector('[data-tex="clay"] .text-2xl').replaceChildren(badgeIconEl(28));
       STYLE_TEX.forEach((id) => {
@@ -6740,7 +6776,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function toggleTexturePanel(force) {
       if (!furUnlocked()) {
         SoundFX.locked();
-        showToast('🔒', `친밀도 Lv.${FUR_UNLOCK_LEVEL}이 되면 질감(기본·털·레고·유리)을 고를 수 있어요!`);
+        showToast('🔒', `친밀도 Lv.${FUR_UNLOCK_LEVEL}이 되면 질감(기본·털·레고·유리·젤리·홀로그램)을 고를 수 있어요!`);
         return;
       }
       TEXTURE.panelOpen = typeof force === 'boolean' ? force : !TEXTURE.panelOpen;
@@ -6767,13 +6803,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       studio: { icon: '🏛️', name: '스튜디오', toast: '스튜디오 배경으로 바꿨어요' }
     };
     function setBackground(mode, { silent = false } = {}) {
-      BG.mode = mode === 'studio' ? 'studio' : (TEST_MODE && (mode === 'lotte' || mode === 'coex')) ? mode : 'casino';
-      bgIconEl.textContent = TEST_MODE ? BG_MODES[BG.mode].icon : (BG.mode === 'casino' ? '🎰' : '🏛️');
+      BG.mode = mode === 'studio' ? 'studio' : (LAB && (mode === 'lotte' || mode === 'coex')) ? mode : 'casino';
+      bgIconEl.textContent = LAB ? BG_MODES[BG.mode].icon : (BG.mode === 'casino' ? '🎰' : '🏛️');
       document.querySelectorAll('#bg-panel .bg-opt').forEach((b) => b.classList.toggle('ring-2', b.dataset.bg === BG.mode));
       // 실제 표시/숨김은 animate()의 updateBackground()가 매 프레임 처리한다.
       // (진행 복원은 AR 상태가 만들어지기 전에 실행되므로 여기서 AR을 읽으면 안 된다)
       if (!silent) {
-        if (TEST_MODE) {
+        if (LAB) {
           showToast(BG_MODES[BG.mode].icon, BG_MODES[BG.mode].toast);
           showSpeech(BG.mode === 'studio' ? '조용한 스튜디오도 좋아요~ ✨' : `${BG_MODES[BG.mode].name}에 오신 걸 환영해요! 🎰`, 2200);
         } else if (BG.mode === 'casino') {
@@ -6801,10 +6837,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       bgPanelEl.classList.toggle('panel-hidden', !open);
     }
     document.getElementById('btn-bg').addEventListener('click', () => {
-      if (TEST_MODE) { toggleBgPanel(); return; }
+      if (LAB) { toggleBgPanel(); return; }
       setBackground(BG.mode === 'casino' ? 'studio' : 'casino');
     });
-    if (TEST_MODE) document.getElementById('btn-bg').title = '배경 고르기 (DRAGON · LOTTE · COEX · 스튜디오)';
+    if (LAB) document.getElementById('btn-bg').title = '배경 고르기 (DRAGON · LOTTE · COEX · 스튜디오)';
     document.querySelectorAll('#bg-panel .bg-opt').forEach((b) => b.addEventListener('click', () => {
       toggleBgPanel(false);
       setBackground(b.dataset.bg);
@@ -9430,7 +9466,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         state.turntableActive = false;
         updateTurntableButtonUI();
         state.targetTheta -= dx * 0.0085;
-        state.targetPhi = Math.max(0.55, Math.min(2.15, state.targetPhi - dy * 0.007));
+        state.targetPhi = clampPhi(state.targetPhi - dy * 0.007);
       } else if (state.pointerMode === 'pet') {
         // Rubbing back and forth on Chibion's head triggers affectionate petting
         state.pettingStrength = Math.min(1.0, state.pettingStrength + stepDist * 0.015);
@@ -9841,7 +9877,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           if (state.unlockedFur) setTexture(TEX_MODES[saved.texture] ? saved.texture : (saved.furOn ? 'fur' : 'clay'), { silent: true });
         }],
         ['background', () => {
-          if (saved.background === 'studio' || saved.background === 'casino') setBackground(saved.background, { silent: true });
+          if (saved.background === 'studio' || saved.background === 'casino' || (LAB && (saved.background === 'lotte' || saved.background === 'coex'))) setBackground(saved.background, { silent: true });
         }],
         ['badge', () => {
           badgeGroup.visible = !!saved.badgeVisible;
@@ -11079,7 +11115,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       state.lastX = x; state.lastY = y;
       if (CLAY.orbiting) {
         state.targetTheta -= dx * 0.0085;
-        state.targetPhi = Math.max(0.55, Math.min(2.15, state.targetPhi - dy * 0.007));
+        state.targetPhi = clampPhi(state.targetPhi - dy * 0.007);
       }
     }
 
@@ -11107,7 +11143,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     document.getElementById('btn-clay').addEventListener('click', () => {
       if (state.clayMode) exitClayMode();
       else if (BUBBLE.on) exitBubbleMode();
-      else if (TEST_MODE) toggleTouchPanel();
+      else if (LAB) toggleTouchPanel();
       else enterClayMode();
     });
     // ==========================================================================
@@ -11133,7 +11169,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (TEXTURE.panelOpen) toggleTexturePanel(false);
       }
     }
-    if (TEST_MODE) {
+    if (LAB) {
       const b = document.getElementById('btn-clay');
       b.title = '촉감: 찰흙 모드 · 뽁뽁이 모드';
       b.children[0].textContent = '✋';
@@ -11461,7 +11497,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (BUBBLE.drag === 'pop') bubblePopAt(x, y);
       else if (BUBBLE.drag === 'orbit') {
         state.targetTheta -= dx * 0.0085;
-        state.targetPhi = Math.max(0.55, Math.min(2.15, state.targetPhi - dy * 0.007));
+        state.targetPhi = clampPhi(state.targetPhi - dy * 0.007);
       }
     }
     function bubblePointerEnd() { state.pointerDown = false; BUBBLE.drag = null; }
@@ -11594,24 +11630,19 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         state.camTargetY + state.camRadius * Math.cos(state.camPhi),
         state.camRadius * sinPhi * Math.cos(state.camTheta)
       );
-      if (TEST_MODE && !AR.mode) {
-        // 보이지 않는 벽(테스트 페이지, 사용자 요청 2026-12-14): 카메라는 홀의 바닥·벽·천장 안에서만 움직인다.
-        // 시선 중심에서 카메라 쪽으로 쏜 선이 경계에 닿으면 거기서 멈춘다(방향은 그대로, 거리만 줄임).
-        // 축소를 계속해도 경계 너머로 안 나가고, 줄어든 거리만큼 확대 단계도 맞춰 둔다(다시 확대할 때 헛도는 구간 없음).
+      if (LAB && !AR.mode) {
+        // 보이지 않는 벽: 카메라는 홀의 바닥·벽·천장 안(스튜디오는 바닥 위)에서만 움직인다.
+        // 목표 시점이 경계를 넘으면(배경을 바꿨거나 시선 높이를 옮긴 경우) 각도를 먼저 안쪽으로 당기고, 그래도 넘으면 그 거리까지만 축소된 상태로 둔다.
+        // 확대 단계를 자동으로 올리지 않는다(예전엔 회전만 해도 저절로 확대·핀치와 밀고 당김, 사용자 보고 2026-12-14).
+        const ph = clampPhi(state.targetPhi);
+        if (ph !== state.targetPhi) state.targetPhi = ph;
+        if (state.targetRadius > maxRadiusAt(state.targetPhi, state.targetCamY) + 0.01) setZoomLevel(state.zoomLevel, false);
+        // 움직이는 중(각도·거리가 목표로 다가가는 동안)에도 화면 카메라는 경계 밖으로 안 나간다
         const L = cameraBounds();
         const tx = 0, ty = state.camTargetY, tz = 0;
         const dx = sinPhi * Math.sin(state.camTheta), dy = Math.cos(state.camPhi), dz = sinPhi * Math.cos(state.camTheta);
         const tMax = boundsReach(tx, ty, tz, dx, dy, dz, L);
         if (tMax < state.camRadius) camera.position.set(tx + dx * tMax, ty + dy * tMax, tz + dz * tMax);
-        // 확대 단계는 '움직이는 중인' 카메라가 아니라 목표 시점 기준으로 맞춘다
-        // (현재 값으로 하면 🎯 복귀처럼 천장 근처를 지나가는 동안 확대 단계가 올라가 처음 시점으로 못 돌아왔다)
-        const sT = Math.sin(state.targetPhi);
-        const tGoal = boundsReach(0, state.targetCamY, 0,
-          sT * Math.sin(state.targetTheta), Math.cos(state.targetPhi), sT * Math.cos(state.targetTheta), L);
-        if (state.targetRadius > tGoal + 0.05) {
-          const lvl = Math.min(ZOOM_MAX, Math.ceil(radiusToZoomLevel(tGoal)));
-          if (lvl > state.zoomLevel) { state.zoomLevel = lvl; state.targetRadius = zoomLevelToRadius(lvl); zoomValueEl.textContent = lvl; }
-        }
       }
       camera.lookAt(0, state.camTargetY, 0);
 
