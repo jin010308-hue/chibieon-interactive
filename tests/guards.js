@@ -638,6 +638,85 @@ function serve() {
     }
     await ctx.close();
 
+    console.log('\n[실행 가드] 십이지 모자 무늬: 앞→둘레→뒤가 같은 각도로 이어짐, 원숭이 얼굴이 구멍 안쪽으로 안 흘러내림');
+    {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const pg = await c.newPage();
+      await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+      await pg.goto(url + '?test=1');
+      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      const z = await pg.evaluate(() => {
+        const hood = (id) => { const d = ACC_BY_ID['zh_' + id]; ensureAccessoryBuilt(d); let m = null; d.group.traverse((o) => { if (!m && o.isMesh && o.userData.sdf && o.geometry.attributes.aFront) m = o; }); return m; };
+        const N = (g) => (g.attributes.aTop ? 4 : 3);
+        // 셰이더와 같은 규칙으로 정점의 무늬 색을 읽는다 (둘레 가중치 > 0.5 → polar 칸)
+        const colorAt = (m, i) => {
+          const g = m.geometry, n = N(g), uv = g.attributes.uv, out = new THREE.Color();
+          const side = g.attributes.aSide.getX(i) > 0.5;
+          const u = side ? g.attributes.aSideU.getX(i) / n + 2 / n : uv.getX(i) / n + (g.attributes.aFront.getX(i) > 0.5 ? 0 : 1 / n);
+          const v = side && g.attributes.aSideV ? g.attributes.aSideV.getX(i) : uv.getY(i);
+          // 원본 해상도로 읽는다 (texelAt의 256px 축소본은 가는 줄·곱슬 선이 뭉개짐)
+          const img = m.material.map.image, W = img.width, H = img.height;
+          if (!img.__px) img.__px = img.getContext('2d').getImageData(0, 0, W, H).data;
+          const k = (Math.min(H - 1, Math.floor((1 - Math.min(0.999, Math.max(0.001, v))) * H)) * W + Math.min(W - 1, Math.floor(Math.min(0.999, Math.max(0.001, u)) * W))) * 4;
+          return out.setRGB(img.__px[k] / 255, img.__px[k + 1] / 255, img.__px[k + 2] / 255).convertSRGBToLinear();
+        };
+        const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+        const out = {};
+        // 호랑이: 둘레(polar) 정점 — 줄무늬 각도 안쪽이면 검정, 줄 사이 가운데면 주황
+        const t = hood('tiger'), g = t.geometry, P = g.attributes.position;
+        out.tigerPolar = !!g.attributes.aSideV && /V$/.test(t.material.customProgramCacheKey());
+        let inS = 0, inOk = 0, outS = 0, outOk = 0;
+        for (let i = 0; i < P.count; i++) {
+          if (g.attributes.aSide.getX(i) < 0.9) continue;
+          const x = P.getX(i), y = P.getY(i), zz = P.getZ(i), a = Math.atan2(y, x);
+          if (y < 0.02 || zz > 0.0) continue; // 둘레 옆·뒤쪽 (정수리 줄이 뾰족하게 끝나는 앞 모서리 제외)
+          const near = TIGER_STRIPE.map((s) => Math.abs(a - s.a) / s.half).reduce((p, q) => Math.min(p, q), 9);
+          const dark = lum(colorAt(t, i)) < 0.05;
+          if (near < 0.6) { inS++; if (dark) inOk++; } else if (near > 1.6) { outS++; if (!dark) outOk++; }
+        }
+        out.tiger = { inS, inR: inOk / Math.max(1, inS), outS, outR: outOk / Math.max(1, outS) };
+        out.tigerEven = TIGER_STRIPE.length === 11 && TIGER_STRIPE.every((s, k) => Math.abs(s.a + TIGER_STRIPE[10 - k].a - Math.PI) < 1e-9)
+          && TIGER_STRIPE.every((s, k) => !k || Math.abs((s.a - TIGER_STRIPE[k - 1].a) - (TIGER_STRIPE[1].a - TIGER_STRIPE[0].a)) < 1e-9);
+        // 양: 둘레·앞·뒤 어디든 촘촘한 곱슬 (각 정점 주변 0.12 안에 곱슬 선 색이 있는 비율)
+        const sh = hood('sheep'), sg = sh.geometry, SP = sg.attributes.position;
+        out.sheepPolar = !!sg.attributes.aSideV;
+        const curlCol = new THREE.Color(SHEEP_CURL.hex).convertSRGBToLinear(), base = new THREE.Color('#f7f3ea').convertSRGBToLinear();
+        const cells = new Map();
+        for (let i = 0; i < SP.count; i++) {
+          const x = SP.getX(i), y = SP.getY(i), zz = SP.getZ(i);
+          if (y < 0.15 || (Math.hypot(x, y) < 0.52 && zz > -0.3)) continue; // 밑단·얼굴 뒤에 가려지는 구멍 안쪽 제외
+          if (sg.attributes.aFront.getX(i) > 0.5 && sg.attributes.aSide.getX(i) < 0.5 && Math.abs(x) < 0.3 && y > 0.45) continue; // 얼굴 자리
+          const key = [Math.floor(x / 0.12), Math.floor(y / 0.12), Math.floor(zz / 0.12)].join(',');
+          const c = colorAt(sh, i), isCurl = Math.abs(lum(c) - lum(curlCol)) < Math.abs(lum(c) - lum(base));
+          cells.set(key, (cells.get(key) || false) || isCurl);
+        }
+        const vals = [...cells.values()]; out.sheep = { cells: vals.length, withCurl: vals.filter(Boolean).length / Math.max(1, vals.length) };
+        // 원숭이: 얼굴색(살구)이 구멍 안쪽 모서리(r < 0.54)의 앞면 정점에 없음
+        const mk = hood('monkey'), mg = mk.geometry, MP = mg.attributes.position, face = new THREE.Color('#f5cf9a').convertSRGBToLinear(), fur = new THREE.Color('#a35e2b').convertSRGBToLinear();
+        let lip = 0, lipFace = 0, faceAbove = 0;
+        for (let i = 0; i < MP.count; i++) {
+          const x = MP.getX(i), y = MP.getY(i), r = Math.hypot(x, y);
+          if (mg.attributes.aFront.getX(i) < 0.5 || mg.attributes.aSide.getX(i) > 0.5 || Math.abs(x) > 0.2 || y < 0.3) continue;
+          const c = colorAt(mk, i), isFace = Math.abs(c.r - face.r) + Math.abs(c.g - face.g) < Math.abs(c.r - fur.r) + Math.abs(c.g - fur.g);
+          if (r < 0.54) { lip++; if (isFace) lipFace++; } else if (r > 0.6 && r < 0.7 && isFace) faceAbove++;
+        }
+        out.monkey = { lip, lipFace, faceAbove };
+        // 용·뱀: 둘레 polar 비늘 (예전 옆 투영 + 정수리 투영의 이음매 없음)
+        out.scales = ['dragon', 'snake'].map((id) => { const m = hood(id); return !!m.geometry.attributes.aSideV && !m.geometry.attributes.aTop; });
+        return out;
+      });
+      check('호랑이 모자: 둘레는 각도(polar) 투영', z.tigerPolar);
+      check('호랑이 줄무늬 11개 고른 간격·좌우 대칭', z.tigerEven);
+      check('호랑이: 옆·뒤 둘레 줄무늬 자리는 검정 95% 이상, 줄 사이는 주황 95% 이상 (앞→둘레→뒤 같은 각도)',
+        z.tiger.inS > 30 && z.tiger.outS > 30 && z.tiger.inR >= 0.95 && z.tiger.outR >= 0.95,
+        `줄 ${z.tiger.inS}점 ${(z.tiger.inR * 100).toFixed(0)}% · 사이 ${z.tiger.outS}점 ${(z.tiger.outR * 100).toFixed(0)}%`);
+      check('양 모자: 둘레 polar + 0.12 칸마다 곱슬 90% 이상 (듬성듬성 없음)', z.sheepPolar && z.sheep.withCurl >= 0.9, `${(z.sheep.withCurl * 100).toFixed(0)}% / ${z.sheep.cells}칸`);
+      check('원숭이 모자: 얼굴색이 구멍 안쪽 모서리로 안 흘러내림 (얼굴 자체는 있음)', z.monkey.lip > 5 && z.monkey.lipFace === 0 && z.monkey.faceAbove > 0, JSON.stringify(z.monkey));
+      check('용·뱀 모자: 비늘이 둘레를 따라 이어짐 (polar, 정수리 투영 없음)', z.scales.every(Boolean));
+      await c.close();
+    }
+
     console.log('\n[실행 가드] 손가락 조작: 한 손가락 끌기 = 시점 이동, 두 손가락 = 확대/축소, 두 번 탭 = 처음 시점');
     {
       const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
