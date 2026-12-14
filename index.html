@@ -5431,20 +5431,33 @@ float furHash(vec3 p) {
       const col = geo.attributes.color;
       if (mat.vertexColors && col) out.multiply(new THREE.Color(col.getX(i), col.getY(i), col.getZ(i)));
       if (mat.map && mat.map.image && geo.attributes.uv) {
-        let px = _texelCache.get(mat.map);
-        if (!px) {
-          const img = mat.map.image, c = document.createElement('canvas');
-          c.width = Math.min(256, img.width); c.height = Math.min(256, img.height);
-          const cx = c.getContext('2d'); cx.drawImage(img, 0, 0, c.width, c.height);
-          px = { w: c.width, h: c.height, d: cx.getImageData(0, 0, c.width, c.height).data };
-          _texelCache.set(mat.map, px);
-        }
         const uv = geo.attributes.uv;
-        const u = ((uv.getX(i) % 1) + 1) % 1, v = ((uv.getY(i) % 1) + 1) % 1;
-        const k = (Math.floor((1 - v) * (px.h - 1)) * px.w + Math.floor(u * (px.w - 1))) * 4;
-        out.multiply(new THREE.Color(px.d[k] / 255, px.d[k + 1] / 255, px.d[k + 2] / 255).convertSRGBToLinear());
+        texelAt(mat.map, uv.getX(i), uv.getY(i), _texelTmp);
+        out.multiply(_texelTmp);
       }
       return out;
+    }
+    // 텍스처 한 점의 색(선형). Clamp 텍스처는 좌표를 감싸지 않는다: 예전엔 v = 1.0(칩 링 바깥 테두리)이
+    // `% 1`로 0이 되어 반대쪽 끝(바탕 깃 색)을 읽었고, 레고에서 칩 옆면에 포인트 색이 하나도 안 칠해졌다.
+    const _texelTmp = new THREE.Color();
+    const _srgbLin = Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+    function texelPixels(map) {
+      let px = _texelCache.get(map);
+      if (!px) {
+        const img = map.image, c = document.createElement('canvas');
+        c.width = Math.min(256, img.width); c.height = Math.min(256, img.height);
+        const cx = c.getContext('2d'); cx.drawImage(img, 0, 0, c.width, c.height);
+        px = { w: c.width, h: c.height, d: cx.getImageData(0, 0, c.width, c.height).data };
+        _texelCache.set(map, px);
+      }
+      return px;
+    }
+    function texelAt(map, u, v, out) {
+      const px = texelPixels(map);
+      const wrap = (t, mode) => (mode === THREE.ClampToEdgeWrapping ? Math.min(1, Math.max(0, t)) : ((t % 1) + 1) % 1);
+      u = wrap(u, map.wrapS); v = wrap(v, map.wrapT);
+      const k = (Math.min(px.h - 1, Math.floor((1 - v) * px.h)) * px.w + Math.min(px.w - 1, Math.floor(u * px.w))) * 4;
+      return out.setRGB(_srgbLin[px.d[k]], _srgbLin[px.d[k + 1]], _srgbLin[px.d[k + 2]]);
     }
     function clearBricks() {
       TEXTURE.bricks.forEach(({ inst, mesh }) => {
@@ -5544,8 +5557,15 @@ float furHash(vec3 p) {
       const B = BRICK / Math.max(1e-4, relScale) * BK;
       const cells = new Map();
       // per-vertex colours once, then sample every triangle's surface densely (big flat faces too)
+      // 텍스처가 있으면 꼭짓점 색끼리 섞지 않고 샘플 점마다 텍스처를 읽는다(UV 보간). 칩 링 앞면처럼 큰 면 하나에
+      // 바탕·포인트 색이 함께 있으면 꼭짓점 색을 섞어 띠 경계가 번졌다(주황→빨강 그라데이션).
+      const uvA = mat.map && mat.map.image && geo.attributes.uv ? geo.attributes.uv : null;
       const vc = new Float32Array(pos.count * 3);
-      for (let i = 0; i < pos.count; i++) { skinColorAt(mat, geo, i, c); vc[i * 3] = c.r; vc[i * 3 + 1] = c.g; vc[i * 3 + 2] = c.b; }
+      for (let i = 0; i < pos.count; i++) {
+        if (uvA) { c.copy(mat.color || new THREE.Color(1, 1, 1)); const col = geo.attributes.color; if (mat.vertexColors && col) c.multiply(new THREE.Color(col.getX(i), col.getY(i), col.getZ(i))); }
+        else skinColorAt(mat, geo, i, c);
+        vc[i * 3] = c.r; vc[i * 3 + 1] = c.g; vc[i * 3 + 2] = c.b;
+      }
       const idx = geo.index ? geo.index.array : null, triN = (idx ? idx.length : pos.count) / 3;
       const A = new THREE.Vector3(), Bv = new THREE.Vector3(), C = new THREE.Vector3(), fn = new THREE.Vector3();
       const e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
@@ -5571,8 +5591,13 @@ float furHash(vec3 p) {
           const x = A.x * l + Bv.x * u + C.x * w - fn.x * B * 0.55;
           const y = A.y * l + Bv.y * u + C.y * w - fn.y * B * 0.55;
           const z = A.z * l + Bv.z * u + C.z * w - fn.z * B * 0.55;
-          add(x, y, z, vc[ia * 3] * l + vc[ib * 3] * u + vc[ic * 3] * w, vc[ia * 3 + 1] * l + vc[ib * 3 + 1] * u + vc[ic * 3 + 1] * w,
-            vc[ia * 3 + 2] * l + vc[ib * 3 + 2] * u + vc[ic * 3 + 2] * w);
+          let cr = vc[ia * 3] * l + vc[ib * 3] * u + vc[ic * 3] * w, cg = vc[ia * 3 + 1] * l + vc[ib * 3 + 1] * u + vc[ic * 3 + 1] * w,
+            cb = vc[ia * 3 + 2] * l + vc[ib * 3 + 2] * u + vc[ic * 3 + 2] * w;
+          if (uvA) {
+            texelAt(mat.map, uvA.getX(ia) * l + uvA.getX(ib) * u + uvA.getX(ic) * w, uvA.getY(ia) * l + uvA.getY(ib) * u + uvA.getY(ic) * w, _texelTmp);
+            cr *= _texelTmp.r; cg *= _texelTmp.g; cb *= _texelTmp.b;
+          }
+          add(x, y, z, cr, cg, cb);
         }
       }
       // face: a brick takes the colour of the eye / brow / mouth / blush in front of it.
