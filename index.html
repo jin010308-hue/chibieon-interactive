@@ -6980,7 +6980,6 @@ float furHash(vec3 p) {
     const HOOD_BOUNDS = { min: [-1.0, -0.12, -0.96], max: [1.0, 0.98, 0.34] };
     // 호랑이 줄무늬 각도: 0.08 ~ π-0.08 사이 11개 고른 간격, 좌우 대칭
     const TIGER_STRIPE = Array.from({ length: 11 }, (_, k) => ({ a: 0.08 + k * (Math.PI - 0.16) / 10, long: k % 2 === 0, half: k % 2 === 0 ? 0.07 : 0.055 }));
-    const SHEEP_CURL = { rad: 0.034, gap: 0.075, lw: 0.011, hex: '#ddd3bf' };
     const HOOD_POLAR = { a0: -0.4, a1: Math.PI + 0.4 }; // 모자 고리 둘레 각도 범위 (밑면 y ≈ -0.045 양 끝 포함)
     const hoodFrontZ = (x, y) => { const z = frontZ(hoodSdf, x, y, 0.45, -0.1); return z === null ? 0.255 : z; };
 
@@ -7230,30 +7229,9 @@ float furHash(vec3 p) {
         }
       },
       sheep: {
-        name: '양', icon: '🐑', color: '#f7f3ea', polar: true,
-        // 양털 곱슬: 앞·뒤는 고리 모양 줄(반지름별 고른 간격, 줄마다 반 칸 엇갈림), 둘레는 (각도, z) 격자.
-        // 간격 SHEEP_CURL.gap ≈ 곱슬 지름이라 빈틈 없이 촘촘하다. 앞면 얼굴(눈·코·털뭉치) 자리는 비운다.
-        paint(ctx, side) {
-          const { rad, gap, lw, hex } = SHEEP_CURL;
-          ctx.strokeStyle = hex; ctx.lineWidth = lw; ctx.lineCap = 'round';
-          const curl = (x, y, sxScale = 1) => { ctx.save(); ctx.translate(x, y); ctx.scale(sxScale, 1); ctx.beginPath(); ctx.arc(0, 0, rad, 0.2, Math.PI * 1.65); ctx.stroke(); ctx.restore(); };
-          if (side === 'polar') {
-            const R = 0.86, dA = gap / R; // 둘레 반지름에서 world 간격 → 각도 간격
-            for (let z = -0.95, row = 0; z < 0.36; z += gap * 0.87, row++)
-              for (let a = -0.4 + (row % 2) * dA * 0.5; a < Math.PI + 0.4; a += dA) curl(a, z, 1 / R);
-            return;
-          }
-          const rings = side === 'front' ? [0.575, 0.65, 0.725, 0.8, 0.865] : [0.2, 0.275, 0.35, 0.425, 0.5, 0.575, 0.65, 0.725, 0.8, 0.875];
-          rings.forEach((r, j) => {
-            const n = Math.max(3, Math.round(Math.PI * 2 * r / gap)), off = (j % 2) * 0.5;
-            for (let i = 0; i < n; i++) {
-              const a = (i + off) / n * Math.PI * 2, x = Math.cos(a) * r, y = Math.sin(a) * r;
-              if (y < -0.1) continue;
-              if (side === 'front' && Math.abs(x) < 0.27 && y > 0.56) continue; // 얼굴·털뭉치 자리
-              curl(x, y);
-            }
-          });
-        },
+        name: '양', icon: '🐑', color: '#f7f3ea',
+        // 무늬 없는 단색 양털 (사용자 결정, 2026-12-14: 곱슬 무늬 없앰). 뿔·털뭉치·귀·얼굴로 양을 알아본다.
+        paint() {},
         features(K) {
           const gold = '#e3a33a';
           [-1, 1].forEach((s) => {

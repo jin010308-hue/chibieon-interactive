@@ -520,7 +520,9 @@ function serve() {
     console.log("\n[실행 가드] '이름' 버튼 → 사원증 이름 입력 · 저장 · 재접속 유지");
     {
       await page.evaluate(() => document.getElementById('btn-badge-name').click());
-      await page.waitForTimeout(150);
+      // 앱은 30ms 타이머로 포커스를 준다. 고정 150ms 대기는 헤드리스 렌더가 한 프레임에 150ms를 넘으면
+      // 타이머 전에 검사·입력해 첫 글자가 빠지는 불안정 실패를 냈다. 검사 기준은 그대로, 포커스될 때까지(최대 3초) 기다린다.
+      await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'name-input', null, { timeout: 3000 }).catch(() => {});
       const focused = await page.evaluate(() => document.activeElement && document.activeElement.id);
       check('이름 입력창 열림 + 포커스', focused === 'name-input', focused);
       await page.keyboard.press('Control+A');
@@ -684,7 +686,7 @@ function serve() {
       await c.close();
     }
 
-    console.log('\n[실행 가드] 십이지 모자 무늬: 앞→둘레→뒤가 같은 각도로 이어짐, 원숭이 얼굴이 구멍 안쪽으로 안 흘러내림');
+    console.log('\n[실행 가드] 십이지 모자 무늬: 앞→둘레→뒤가 같은 각도로 이어짐, 양은 무늬 없음, 원숭이 얼굴이 구멍 안쪽으로 안 흘러내림');
     {
       const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const pg = await c.newPage();
@@ -724,20 +726,12 @@ function serve() {
         out.tiger = { inS, inR: inOk / Math.max(1, inS), outS, outR: outOk / Math.max(1, outS) };
         out.tigerEven = TIGER_STRIPE.length === 11 && TIGER_STRIPE.every((s, k) => Math.abs(s.a + TIGER_STRIPE[10 - k].a - Math.PI) < 1e-9)
           && TIGER_STRIPE.every((s, k) => !k || Math.abs((s.a - TIGER_STRIPE[k - 1].a) - (TIGER_STRIPE[1].a - TIGER_STRIPE[0].a)) < 1e-9);
-        // 양: 둘레·앞·뒤 어디든 촘촘한 곱슬 (각 정점 주변 0.12 안에 곱슬 선 색이 있는 비율)
-        const sh = hood('sheep'), sg = sh.geometry, SP = sg.attributes.position;
-        out.sheepPolar = !!sg.attributes.aSideV;
-        const curlCol = new THREE.Color(SHEEP_CURL.hex).convertSRGBToLinear(), base = new THREE.Color('#f7f3ea').convertSRGBToLinear();
-        const cells = new Map();
-        for (let i = 0; i < SP.count; i++) {
-          const x = SP.getX(i), y = SP.getY(i), zz = SP.getZ(i);
-          if (y < 0.15 || (Math.hypot(x, y) < 0.52 && zz > -0.3)) continue; // 밑단·얼굴 뒤에 가려지는 구멍 안쪽 제외
-          if (sg.attributes.aFront.getX(i) > 0.5 && sg.attributes.aSide.getX(i) < 0.5 && Math.abs(x) < 0.3 && y > 0.45) continue; // 얼굴 자리
-          const key = [Math.floor(x / 0.12), Math.floor(y / 0.12), Math.floor(zz / 0.12)].join(',');
-          const c = colorAt(sh, i), isCurl = Math.abs(lum(c) - lum(curlCol)) < Math.abs(lum(c) - lum(base));
-          cells.set(key, (cells.get(key) || false) || isCurl);
-        }
-        const vals = [...cells.values()]; out.sheep = { cells: vals.length, withCurl: vals.filter(Boolean).length / Math.max(1, vals.length) };
+        // 양: 무늬 없음 (사용자 결정) — 모자 표면 모든 정점의 무늬 색이 바탕 흰색 하나뿐, 뿔·털뭉치·귀는 그대로
+        const sh = hood('sheep'), sg = sh.geometry, SP = sg.attributes.position, base = new THREE.Color('#f7f3ea').convertSRGBToLinear();
+        let maxDiff = 0;
+        for (let i = 0; i < SP.count; i++) { const c = colorAt(sh, i); maxDiff = Math.max(maxDiff, Math.abs(c.r - base.r), Math.abs(c.g - base.g), Math.abs(c.b - base.b)); }
+        let parts = 0; ACC_BY_ID.zh_sheep.group.traverse((o) => { if (o.isMesh && o !== sh) parts++; });
+        out.sheep = { maxDiff, parts };
         // 원숭이: 얼굴색(살구)이 구멍 안쪽 모서리(r < 0.54)의 앞면 정점에 없음
         const mk = hood('monkey'), mg = mk.geometry, MP = mg.attributes.position, face = new THREE.Color('#f5cf9a').convertSRGBToLinear(), fur = new THREE.Color('#a35e2b').convertSRGBToLinear();
         let lip = 0, lipFace = 0, faceAbove = 0;
@@ -757,7 +751,8 @@ function serve() {
       check('호랑이: 옆·뒤 둘레 줄무늬 자리는 검정 95% 이상, 줄 사이는 주황 95% 이상 (앞→둘레→뒤 같은 각도)',
         z.tiger.inS > 30 && z.tiger.outS > 30 && z.tiger.inR >= 0.95 && z.tiger.outR >= 0.95,
         `줄 ${z.tiger.inS}점 ${(z.tiger.inR * 100).toFixed(0)}% · 사이 ${z.tiger.outS}점 ${(z.tiger.outR * 100).toFixed(0)}%`);
-      check('양 모자: 둘레 polar + 0.12 칸마다 곱슬 90% 이상 (듬성듬성 없음)', z.sheepPolar && z.sheep.withCurl >= 0.9, `${(z.sheep.withCurl * 100).toFixed(0)}% / ${z.sheep.cells}칸`);
+      check('양 모자: 무늬 없음 (표면 전체가 바탕 흰색 하나, 차이 ≤ 0.01)', z.sheep.maxDiff <= 0.01, `최대 차이 ${z.sheep.maxDiff.toFixed(4)}`);
+      check('양 모자: 뿔·털뭉치·귀·얼굴 같은 양 모양 요소는 그대로', z.sheep.parts >= 10, `${z.sheep.parts}개`);
       check('원숭이 모자: 얼굴색이 구멍 안쪽 모서리로 안 흘러내림 (얼굴 자체는 있음)', z.monkey.lip > 5 && z.monkey.lipFace === 0 && z.monkey.faceAbove > 0, JSON.stringify(z.monkey));
       check('용·뱀 모자: 비늘이 둘레를 따라 이어짐 (polar, 정수리 투영 없음)', z.scales.every(Boolean));
       await c.close();
