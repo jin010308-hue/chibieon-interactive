@@ -129,7 +129,7 @@
       const font = (px) => `${Math.round(px)}px Jua, system-ui, sans-serif`;
       ctx.fillStyle = '#b5462f'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.font = font(R * 0.085); ctx.fillText('SCAN ME', c, c - side / 2 - R * 0.105);
-      ctx.font = font(R * 0.075); ctx.fillText('치비언 만나러 가기', c, c + side / 2 + R * 0.105);
+      ctx.fillText('CLICK ME', c, c + side / 2 + R * 0.105);
     }
 
     const stageCanvas = document.getElementById('stage');
