@@ -1358,7 +1358,7 @@ function serve() {
       check('🎯 시점 원상복귀 → 처음 시점과 같은 카메라 위치 (옮긴 시선 높이까지 0)',
         rv.pan.every((v) => v === 0) && rv.home.every((v, i) => Math.abs(v - rv.back[i]) < 0.02), JSON.stringify(rv));
 
-      // 배경 선택창: DRAGON · LOTTE · COEX · 스튜디오. 홀은 처음 고를 때 만들고, AR에서는 전부 숨김.
+      // 배경 선택창: DRAGON · LOTTE · COEX · STUDIO. 홀은 처음 고를 때 만들고, AR에서는 전부 숨김.
       const bg = await pg.evaluate(async () => {
         const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
         const o = {};
@@ -1385,7 +1385,7 @@ function serve() {
         setBackground('casino', { silent: true });
         return o;
       });
-      check("배경 버튼 → 선택창 'DRAGON'·'LOTTE'·'COEX'·'스튜디오' (영문 이름 대문자)", bg.panel && ['DRAGON', 'LOTTE', 'COEX', '스튜디오'].every((n) => bg.names.some((x) => x.includes(n))), bg.names.join(','));
+      check("배경 버튼 → 선택창 'DRAGON'·'LOTTE'·'COEX'·'STUDIO' (이름 모두 대문자 영문)", bg.panel && ['DRAGON', 'LOTTE', 'COEX', 'STUDIO'].every((n) => bg.names.some((x) => x.includes(n))), bg.names.join(','));
       check('Lotte·Coex 홀은 고르기 전엔 만들지 않음(첫 로딩 그대로)', t.lazyHalls);
       check('고른 홀 하나만 보임 · 스튜디오는 홀 없음 · 고르면 창 닫힘',
         bg.halls.lotte.vis === 'lotte' && bg.halls.coex.vis === 'coex' && bg.halls.casino.vis === 'casino' && bg.halls.studio.vis === ''
@@ -1410,6 +1410,29 @@ function serve() {
         btn.click(); document.querySelector('#touch-panel [data-touch="bubble"]').click();
         o.bubble = BUBBLE.on && document.documentElement.classList.contains('bubble-mode');
         o.wornIn = worn(); o.total = BUBBLE.total; o.costume = state.costumeId || null;
+        // 빈자리(사용자 요청 2026-12-14 '빈 자리에 더'): 피부 표면 점에서 가장 가까운 방울 중심까지 거리
+        o.gap = (() => {
+          characterRoot.updateMatrixWorld(true);
+          const C = [], v = new THREE.Vector3(), h = 0.1, grid = new Map(), key = (x, y, z) => Math.floor(x / h) + ',' + Math.floor(y / h) + ',' + Math.floor(z / h);
+          BUBBLE.sets.forEach((s) => { for (let i = 0; i < s.count; i++) { v.set(s.p[i * 3], s.p[i * 3 + 1], s.p[i * 3 + 2]).applyMatrix4(s.mesh.matrixWorld); const k = key(v.x, v.y, v.z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(C.length / 3); C.push(v.x, v.y, v.z); } });
+          let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+          const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(); let n = 0, far = 0, max = 0;
+          textureTargets().filter((m) => shownInChain(m) && m.geometry.attributes.position).forEach((mesh) => {
+            const g = mesh.geometry, pos = g.attributes.position, idx = g.index ? g.index.array : null, tn = idx ? idx.length / 3 : pos.count / 3, vi = (t, j) => (idx ? idx[t * 3 + j] : t * 3 + j);
+            const cum = []; let area = 0;
+            for (let t = 0; t < tn; t++) { A.fromBufferAttribute(pos, vi(t, 0)).applyMatrix4(mesh.matrixWorld); B.fromBufferAttribute(pos, vi(t, 1)).applyMatrix4(mesh.matrixWorld); D.fromBufferAttribute(pos, vi(t, 2)).applyMatrix4(mesh.matrixWorld); area += B.sub(A).cross(D.sub(A)).length() / 2; cum.push(area); }
+            for (let k = 0, m = Math.ceil(area / 0.0004); k < m; k++) {
+              const rr = rnd() * area; let lo = 0, hi = tn - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < rr) lo = mid + 1; else hi = mid; }
+              let a = rnd(), b = rnd(); if (a + b > 1) { a = 1 - a; b = 1 - b; }
+              A.fromBufferAttribute(pos, vi(lo, 0)); B.fromBufferAttribute(pos, vi(lo, 1)); D.fromBufferAttribute(pos, vi(lo, 2));
+              A.multiplyScalar(1 - a - b).addScaledVector(B, a).addScaledVector(D, b).applyMatrix4(mesh.matrixWorld);
+              const bx = Math.floor(A.x / h), by = Math.floor(A.y / h), bz = Math.floor(A.z / h); let bd = 1;
+              for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) { const l = grid.get((bx + x) + ',' + (by + y) + ',' + (bz + z)); if (l) for (const j of l) bd = Math.min(bd, Math.hypot(C[j * 3] - A.x, C[j * 3 + 1] - A.y, C[j * 3 + 2] - A.z)); }
+              n++; if (bd > BUBBLE_R * 1.4) far++; max = Math.max(max, bd);
+            }
+          });
+          return { farPct: +(far / n * 100).toFixed(2), max: +max.toFixed(4), n };
+        })();
         o.toolbar = getComputedStyle(document.getElementById('bubble-toolbar')).display !== 'none' && getComputedStyle(document.getElementById('action-dock')).display === 'none';
         const r = renderer.domElement.getBoundingClientRect();
         return { ...o, cx: r.left + r.width / 2, cy: r.top + r.height * 0.42 };
@@ -1418,6 +1441,8 @@ function serve() {
       check("촉감 → 패널 → '찰흙 모드' 들어가기, 다시 누르면 나가기", u.panel && u.clay && u.panelClosed && u.clayOff);
       check('뽁뽁이 모드 들어감 (도구줄 표시·하단 바 숨김)', u.bubble && u.toolbar);
       check('뽁뽁이 방울이 몸 전체를 덮음 (> 1000개)', u.total > 1000, `${u.total}`);
+      // 메우기 전(펴기만): 1.4R 넘게 빈 표면 1.4%·가장 큰 빈틈 0.083 → 메운 뒤 0.15%·0.072
+      check('뽁뽁이 빈자리 메움: 방울에서 1.4R 넘게 떨어진 피부 < 0.5%, 가장 큰 빈틈 < 0.078', u.gap.farPct < 0.5 && u.gap.max < 0.078, JSON.stringify(u.gap));
       check('뽁뽁이 모드: 코스튬·소품 전부 벗음', u.wornBefore.some((n) => n > 0) && u.wornIn.every((n) => n === 0), `${u.wornBefore} → ${u.wornIn}`);
       // 진짜 손가락 탭으로 하나씩, 문지르면 연달아
       // 누를 자리 = 화면 가운데쯤 방울 하나의 중심(화면 좌표). 방울 경계 근처를 누르면 몸이 살짝 움직이는 사이 가장 가까운 방울이
@@ -1596,7 +1621,7 @@ function serve() {
       });
       check("일반 주소: 상단 '촉감' 버튼 → 찰흙 / 뽁뽁이 모드", /촉감/.test(n.label) && n.touchPanel && n.notClayYet && n.bubble && n.bubbleOff && n.clay, JSON.stringify(n));
       check('일반 주소: 질감 6칸(기본·털·레고·유리·젤리·홀로그램)', ['clay', 'fur', 'brick', 'glass', 'jelly', 'holo'].every((id) => n.opts.includes(id)) && n.opts.length === 6, n.opts.join(','));
-      check("일반 주소: 배경 버튼 → 선택창 DRAGON·LOTTE·COEX·스튜디오, LOTTE 선택", n.bgPanel && n.lotte && ['DRAGON', 'LOTTE', 'COEX', '스튜디오'].every((x) => n.bgNames.some((y) => y.includes(x))), JSON.stringify(n.bgNames));
+      check("일반 주소: 배경 버튼 → 선택창 DRAGON·LOTTE·COEX·STUDIO, LOTTE 선택", n.bgPanel && n.lotte && ['DRAGON', 'LOTTE', 'COEX', 'STUDIO'].every((x) => n.bgNames.some((y) => y.includes(x))), JSON.stringify(n.bgNames));
       check("일반 주소: 레벨은 실제 진행 그대로(Lv.40 고정·'테스트' 표시 없음)", n.level < 40 && !n.tag, `Lv.${n.level}`);
       const n2 = await pg.evaluate(async () => {
         const frames = async (k) => { for (let i = 0; i < k; i++) await new Promise((r) => requestAnimationFrame(r)); };

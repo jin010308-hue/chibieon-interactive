@@ -673,7 +673,7 @@
     <button id="btn-bg"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="배경 고르기 (DRAGON · LOTTE · COEX · 스튜디오)">
+            title="배경 고르기 (DRAGON · LOTTE · COEX · STUDIO)">
       <span id="btn-bg-icon">🎰</span>
       <span class="hidden sm:inline">배경</span>
     </button>
@@ -804,7 +804,7 @@
     </div>
   </aside>
 
-  <!-- 배경 선택창 (테스트 페이지): DRAGON · LOTTE · COEX · 스튜디오 -->
+  <!-- 배경 선택창: DRAGON · LOTTE · COEX · STUDIO -->
   <aside id="bg-panel"
          class="panel-hidden fixed top-16 right-3 sm:top-20 sm:right-5 z-30 w-[min(92vw,300px)] glass-panel rounded-3xl p-4 shadow-2xl">
     <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-amber-900/10">
@@ -820,7 +820,7 @@
       <button type="button" data-bg="casino" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🐉</span><span class="text-xs font-bold text-amber-950">DRAGON</span></button>
       <button type="button" data-bg="lotte" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">✨</span><span class="text-xs font-bold text-amber-950">LOTTE</span></button>
       <button type="button" data-bg="coex" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🏙️</span><span class="text-xs font-bold text-amber-950">COEX</span></button>
-      <button type="button" data-bg="studio" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🏛️</span><span class="text-xs font-bold text-amber-950">스튜디오</span></button>
+      <button type="button" data-bg="studio" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🏛️</span><span class="text-xs font-bold text-amber-950">STUDIO</span></button>
     </div>
   </aside>
 
@@ -3667,6 +3667,10 @@
     function showToast(icon, message, duration = 3000) {
       toastIconEl.textContent = icon;
       toastTextEl.textContent = message;
+      // 줄바꿈(\n)이 있는 안내만 여러 줄로(가운데 정렬). 나머지 토스트는 예전처럼 한 줄.
+      const multi = message.includes('\n');
+      toastTextEl.style.whiteSpace = multi ? 'pre' : ''; // pre: 정해 둔 줄바꿈에서만 나눔(폭이 좁아도 단어 중간에서 안 끊김) toastTextEl.style.textAlign = multi ? 'center' : '';
+      toastBannerEl.style.borderRadius = multi ? '1.25rem' : '';
       toastBannerEl.classList.remove('toast-hidden');
       if (toastTimeout) clearTimeout(toastTimeout);
       toastTimeout = setTimeout(() => {
@@ -6794,7 +6798,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function bubbleTextureLocked() {
       SoundFX.locked();
-      showToast('🫧', '뽁뽁이 모드에서는 질감을 바꿀 수 없어요. 뽁뽁이 모드를 나가면 원래 질감으로 돌아와요');
+      showToast('🫧', '뽁뽁이 모드에서는 질감을 바꿀 수 없어요.\n뽁뽁이 모드를 나가면 원래 질감으로 돌아와요');
     }
     document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.addEventListener('click', () => {
       if (BUBBLE.on) { bubbleTextureLocked(); return; }
@@ -6810,7 +6814,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       casino: { icon: '🐉', name: 'DRAGON', toast: 'DRAGON 홀로 이동했어요' },
       lotte: { icon: '✨', name: 'LOTTE', toast: 'LOTTE 홀로 이동했어요' },
       coex: { icon: '🏙️', name: 'COEX', toast: 'COEX 홀로 이동했어요' },
-      studio: { icon: '🏛️', name: '스튜디오', toast: '스튜디오 배경으로 바꿨어요' }
+      studio: { icon: '🏛️', name: 'STUDIO', toast: 'STUDIO 배경으로 바꿨어요' }
     };
     function setBackground(mode, { silent = false } = {}) {
       BG.mode = mode === 'studio' ? 'studio' : (LAB && (mode === 'lotte' || mode === 'coex')) ? mode : 'casino';
@@ -6850,7 +6854,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (LAB) { toggleBgPanel(); return; }
       setBackground(BG.mode === 'casino' ? 'studio' : 'casino');
     });
-    if (LAB) document.getElementById('btn-bg').title = '배경 고르기 (DRAGON · LOTTE · COEX · 스튜디오)';
+    if (LAB) document.getElementById('btn-bg').title = '배경 고르기 (DRAGON · LOTTE · COEX · STUDIO)';
     document.querySelectorAll('#bg-panel .bg-opt').forEach((b) => b.addEventListener('click', () => {
       toggleBgPanel(false);
       setBackground(b.dataset.bg);
@@ -11324,8 +11328,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         P.push(x, y, z);
       }
       // 3) 서로 밀어내며 고르게 펴기 → 표면(가장 가까운 점의 접평면)으로 되돌리기
-      const N = P.length / 3, own = new Int32Array(N), F = new Float32Array(N * 3), RI = D * 1.12, relaxH = RI;
-      for (let it = 0; it < 18; it++) {
+      let N = P.length / 3, own = new Int32Array(N), F = new Float32Array(N * 3);
+      const RI = D * 1.12, relaxH = RI;
+      const relax = (iters, stepA, stepB) => { for (let it = 0; it < iters; it++) {
         const h = new Map();
         for (let i = 0; i < N; i++) { const k = hkey(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], relaxH); let a = h.get(k); if (!a) h.set(k, (a = [])); a.push(i); }
         F.fill(0);
@@ -11344,7 +11349,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             }
           }
         }
-        const step = D * (it < 12 ? 0.28 : 0.16), maxMove = D * 0.25;
+        const step = D * (it < iters * 2 / 3 ? stepA : stepB), maxMove = D * 0.25;
         for (let i = 0; i < N; i++) {
           let fx = F[i * 3] * step, fy = F[i * 3 + 1] * step, fz = F[i * 3 + 2] * step;
           const m = Math.sqrt(fx * fx + fy * fy + fz * fz); if (m > maxMove) { fx *= maxMove / m; fy *= maxMove / m; fz *= maxMove / m; }
@@ -11357,6 +11362,38 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           }
           P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z;
         }
+      } };
+      relax(18, 0.28, 0.16);
+      // 3-1) 빈자리 메우기(사용자 요청 2026-12-14: 빈 자리에 뽁뽁이를 더): 표면 점마다 가장 가까운 방울까지 거리를 재서,
+      // 방울 하나가 더 들어갈 만큼(0.75D 넘게) 빈 곳의 가운데에 새 방울을 넣고 → 살짝 다시 펴서 자리를 고른다. 두 번 반복.
+      for (let round = 0; round < 2; round++) {
+        const gh = D, g = new Map();
+        for (let i = 0; i < N; i++) { const k = hkey(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], gh); let a = g.get(k); if (!a) g.set(k, (a = [])); a.push(i); }
+        const near = (x, y, z) => {
+          const bx = Math.floor(x / gh), by = Math.floor(y / gh), bz = Math.floor(z / gh); let bd = Infinity;
+          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+            const list = g.get((bx + a + 512) + (by + b + 512) * 1024 + (bz + c + 512) * 1048576);
+            if (list) for (const j of list) { const dx = P[j * 3] - x, dy = P[j * 3 + 1] - y, dz = P[j * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz; if (d < bd) bd = d; }
+          }
+          return Math.sqrt(bd);
+        };
+        const TH = D * 0.75, cand = [];
+        for (let i = 0; i < S; i++) { const d = near(cw[i * 3], cw[i * 3 + 1], cw[i * 3 + 2]); if (d > TH) cand.push([d, i]); }
+        if (!cand.length) break;
+        cand.sort((a, b) => b[0] - a[0]);
+        const add = [];
+        for (const [, i] of cand) {
+          const x = cw[i * 3], y = cw[i * 3 + 1], z = cw[i * 3 + 2];
+          if (near(x, y, z) <= TH) continue;
+          let ok = true;
+          for (const q of add) { const dx = cw[q * 3] - x, dy = cw[q * 3 + 1] - y, dz = cw[q * 3 + 2] - z; if (dx * dx + dy * dy + dz * dz < TH * TH * 1.4) { ok = false; break; } }
+          if (ok) add.push(i);
+        }
+        if (!add.length) break;
+        const own2 = new Int32Array(N + add.length); own2.set(own);
+        add.forEach((i, k) => { P.push(cw[i * 3], cw[i * 3 + 1], cw[i * 3 + 2]); own2[N + k] = i; });
+        own = own2; N += add.length; F = new Float32Array(N * 3);
+        relax(4, 0.12, 0.08);
       }
       // 4) 부위별 InstancedMesh(그 부위의 자식이라 같이 움직임)
       const per = meshes.map(() => ({ P: [], N: [] }));
