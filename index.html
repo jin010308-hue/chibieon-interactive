@@ -634,7 +634,7 @@
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
             title="찰흙 모드: 눌러서 모양 바꾸기">
-      <span>🧱</span>
+      <span>🪨</span>
       <span class="hidden sm:inline">찰흙</span>
     </button>
 
@@ -799,7 +799,7 @@
               aria-label="촉감 닫기">✕</button>
     </div>
     <div class="mt-3 grid grid-cols-2 gap-2">
-      <button type="button" data-touch="clay" class="touch-opt action-btn rounded-2xl bg-white/70 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🧱</span><span class="text-xs font-bold text-amber-950">찰흙 모드</span></button>
+      <button type="button" data-touch="clay" class="touch-opt action-btn rounded-2xl bg-white/70 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🪨</span><span class="text-xs font-bold text-amber-950">찰흙 모드</span></button>
       <button type="button" data-touch="bubble" class="touch-opt action-btn rounded-2xl bg-white/70 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🫧</span><span class="text-xs font-bold text-amber-950">뽁뽁이 모드</span></button>
     </div>
   </aside>
@@ -945,7 +945,7 @@
     <!-- Clay Sculpt Toolbar (replaces the dock while clay mode is on) -->
     <div id="clay-toolbar" class="glass-panel rounded-3xl p-2.5 flex-col gap-2 w-full">
       <div class="text-[11px] font-bold text-amber-900/85 text-center">
-        🧱 꾹 누른 곳은 움푹, 몸은 고른 모양으로 뭉쳐져요 · 빈 곳 드래그 = 회전
+        🪨 꾹 누른 곳은 움푹, 몸은 고른 모양으로 뭉쳐져요 · 빈 곳 드래그 = 회전
       </div>
       <div class="flex gap-1.5">
         <button type="button" class="clay-seg on flex-1 rounded-xl py-2 text-sm font-bold" data-clay-form="cube">🟧 네모나게</button>
@@ -1174,6 +1174,40 @@
         gain.connect(ctx.destination);
         osc.start(now);
         osc.stop(now + duration + 0.02);
+      },
+      // 뽁뽁이(에어캡) 터지는 소리 (사용자 요청 2026-12-14 '더 실감나게'): 합성음 대신 잡음으로
+      // ① 공기가 터지는 아주 짧은 '탁'(넓은 대역 잡음, 1~2ms 만에 최대 → 30ms 안에 사라짐)
+      // ② 얇은 비닐이 울리는 '뽁'(좁은 대역 공명, 방울마다 음높이 다름)
+      // ③ 손끝에 눌리는 낮은 '퍽'  ④ 터진 비닐이 구겨지는 잔 바스락 2~3번
+      bubblePop() {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const now = ctx.currentTime + 0.005;
+        if (!this.noiseBuf) {
+          const len = Math.floor(ctx.sampleRate * 0.5), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+          this.noiseBuf = buf;
+        }
+        const v = 0.82 + Math.random() * 0.36;   // 방울마다 크기·팽팽함이 달라 음높이도 다르게
+        const out = ctx.createGain(); out.gain.value = 0.9; out.connect(ctx.destination);
+        const burst = (t0, dur, peak, type, freq, q) => {
+          const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
+          const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(peak, t0 + 0.0015);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          src.connect(f); f.connect(g); g.connect(out);
+          src.start(t0, Math.random() * 0.4, dur + 0.02);
+        };
+        burst(now, 0.03, 0.5, 'highpass', 1100 * v, 0.7);           // ① 탁
+        burst(now, 0.07, 0.42, 'bandpass', 2300 * v, 5.5);          // ② 뽁(비닐 울림)
+        burst(now + 0.002, 0.05, 0.18, 'bandpass', 4600 * v, 3);    //    위쪽 배음
+        const osc = ctx.createOscillator(), og = ctx.createGain();   // ③ 퍽
+        osc.type = 'sine'; osc.frequency.setValueAtTime(230 * v, now); osc.frequency.exponentialRampToValueAtTime(70, now + 0.05);
+        og.gain.setValueAtTime(0.0001, now); og.gain.linearRampToValueAtTime(0.28, now + 0.003); og.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+        osc.connect(og); og.connect(out); osc.start(now); osc.stop(now + 0.08);
+        const n = 2 + (Math.random() < 0.5 ? 1 : 0);                 // ④ 바스락
+        for (let i = 0; i < n; i++) burst(now + 0.025 + Math.random() * 0.07, 0.012, 0.05 + Math.random() * 0.05, 'highpass', 3500, 0.7);
       },
       boing() {
         this.playTone(320, 580, 0.14, 'sine', 0.13);
@@ -1768,7 +1802,7 @@
         x.fillStyle = gr; x.fillRect(0, 0, W, H);
       });
       ceilTex.repeat.set(1 / (2 * R), 1 / (2 * R)); ceilTex.offset.set(0.5, 0.5);
-      const ceil = new THREE.Mesh(new THREE.ShapeGeometry(ceilShape, 48), hallBasic({ map: ceilTex, side: THREE.DoubleSide }));
+      const ceil = new THREE.Mesh(new THREE.ShapeGeometry(ceilShape, 48), hallBasic({ map: ceilTex })); // 아래에서만 보이는 면(위에서는 안 가림)
       ceil.rotation.x = Math.PI / 2; ceil.position.y = F + HT; g.add(ceil);
       // 금빛 층층 원형 천장(바깥 → 안쪽으로 한 단씩 올라감)
       const domeTex = casinoCanvas(512, 512, (x, W, H) => {
@@ -1793,7 +1827,7 @@
         band.position.y = yy + h / 2; recess.add(band);
         yy += h;
         const inner = i < steps.length - 1 ? steps[i + 1][0] : 0;
-        const ring = new THREE.Mesh(inner ? new THREE.RingGeometry(inner, r, 64) : new THREE.CircleGeometry(r, 64), hallBasic({ map: domeTex, side: THREE.DoubleSide }));
+        const ring = new THREE.Mesh(inner ? new THREE.RingGeometry(inner, r, 64) : new THREE.CircleGeometry(r, 64), hallBasic({ map: domeTex }));
         ring.rotation.x = Math.PI / 2; ring.position.y = yy; recess.add(ring);
         const lip = new THREE.Mesh(new THREE.TorusGeometry(r, 0.05, 6, 64), hallBasic({ color: 0xfff0c4 })); lip.rotation.x = Math.PI / 2; lip.position.y = yy - h; recess.add(lip);
       });
@@ -1941,7 +1975,7 @@
         for (let i = 0; i <= n; i++) { x.fillRect(i * c - 2, 0, 4, H); x.fillRect(0, i * c - 2, W, 4); }
       });
       louvreTex.wrapS = louvreTex.wrapT = THREE.RepeatWrapping; louvreTex.repeat.set(0.55, 0.55);
-      const louvreM = hallBasic({ map: louvreTex, side: THREE.DoubleSide });
+      const louvreM = hallBasic({ map: louvreTex }); // 천장 면은 아래에서만 보인다
       const sq = (h) => { const p = new THREE.Path(); p.moveTo(-h, SZ - h); p.lineTo(h, SZ - h); p.lineTo(h, SZ + h); p.lineTo(-h, SZ + h); p.closePath(); return p; };
       const ceilShape = new THREE.Shape(); ceilShape.absarc(0, 0, R, 0, Math.PI * 2, false); ceilShape.holes.push(sq(8.2));
       const ceil = new THREE.Mesh(new THREE.ShapeGeometry(ceilShape, 48), louvreM);
@@ -3534,7 +3568,26 @@
     const LOOK_Y_MIN = 0.08, LOOK_Y_MAX = 2.45;
     // 테스트 페이지 자유 시선(사용자 요청 2026-12-14): 시선 중심을 치비언 밖으로도 옮겨 머리·발·배경(천장·벽)까지 본다.
     // 높이는 바닥 ~ 천장 아래, 바닥 방향은 홀 안(반지름 LOOK_FREE_R)까지.
-    const LOOK_FREE_Y_MAX = 6.6, LOOK_FREE_R = 12;
+    const LOOK_FREE_Y_MAX = 5.6, LOOK_FREE_R = 12;
+    // 카메라가 못 나가는 구역(테스트 페이지): 홀이면 바닥 위 · 벽 안 · 천장 아래, 스튜디오는 바닥 위만.
+    const HALL_CEIL = { casino: 7.4, lotte: 7.4, coex: 7.1 };   // 바닥에서 천장까지(각 홀 모델과 같은 값)
+    function cameraBounds() {
+      const h = HALL_CEIL[BG.mode];
+      return { r: h ? CASINO_R - 0.7 : Infinity, y0: CASINO_FLOOR_Y + 0.2, y1: h ? CASINO_FLOOR_Y + h - 0.4 : Infinity };
+    }
+    // 점 (tx,ty,tz)에서 단위 방향 (dx,dy,dz)로 갈 수 있는 최대 거리(원기둥 벽·바닥·천장)
+    function boundsReach(tx, ty, tz, dx, dy, dz, L) {
+      let t = Infinity;
+      const a = dx * dx + dz * dz;
+      if (a > 1e-8 && isFinite(L.r)) {
+        const b = 2 * (tx * dx + tz * dz), c = tx * tx + tz * tz - L.r * L.r;
+        const disc = b * b - 4 * a * c;
+        if (disc > 0) t = Math.min(t, (-b + Math.sqrt(disc)) / (2 * a));
+      }
+      if (dy > 1e-6) t = Math.min(t, (L.y1 - ty) / dy);
+      if (dy < -1e-6) t = Math.min(t, (L.y0 - ty) / dy);
+      return Math.max(0.3, t);
+    }
     const clampLookY = (y) => Math.max(LOOK_Y_MIN, Math.min(TEST_MODE ? LOOK_FREE_Y_MAX : LOOK_Y_MAX, y));
     // 시선 높이 옮기기(px 단위 화면 이동). 손가락을 올리면 치비언이 따라 올라가고(시선은 아래로) 발·꼬리가 보인다.
     function panLook(dxPx, dyPx) {
@@ -6024,12 +6077,11 @@ float furHash(vec3 p) {
       fur: { icon: '🧸', name: '털', speech: '보송보송~ 인형이 됐어요! 🧸' },
       brick: { icon: '🧱', name: '레고', speech: '딸깍딸깍~ 브릭으로 조립 완료! 🧱' },
       glass: { icon: '🔮', name: '유리', speech: '반짝반짝~ 투명한 유리 치비언! 🔮' },
-      // 화풍 질감 5종 (테스트 페이지 ?test=1에서만 선택창에 보임, 2026-12-14 사용자 요청 그림 기준)
+      // 화풍 질감 (테스트 페이지 ?test=1에서만 선택창에 보임, 2026-12-14 사용자 요청 그림 기준)
       jelly: { icon: '🍮', name: '젤리', speech: '탱글탱글~ 과즙 가득 젤리 치비언! 🍮', style: 1 },
-      holo: { icon: '💠', name: '홀로그램', speech: '삐빅~ 홀로그램 치비언 접속 완료! 💠', style: 3 },
-      pearl: { icon: '🐚', name: '자개', speech: '영롱영롱~ 나전칠기 자개 치비언! 🐚', style: 4 }
+      holo: { icon: '💠', name: '홀로그램', speech: '삐빅~ 홀로그램 치비언 접속 완료! 💠', style: 3 }
     };
-    const STYLE_TEX = ['jelly', 'holo', 'pearl']; // 수묵화·지브리는 사용자 요청으로 삭제(2026-12-14)
+    const STYLE_TEX = ['jelly', 'holo']; // 수묵화·지브리·자개는 사용자 요청으로 삭제(2026-12-14)
     const TEXTURE = { mode: 'clay', bricks: [], key: '', keyAt: 0, pendingKey: '', panelOpen: false, features: null, faceKey: '', pendingFace: '' };
     const BRICK = 0.062;
     const brickMat = new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.0, envMapIntensity: 0.55 });
@@ -6342,19 +6394,7 @@ float furHash(vec3 p) {
             .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n#if defined(CHIBI_GLASS) || defined(CHIBI_NECKLESS)\nobjectNormal = aGlassN;\n#endif')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\n#if defined(CHIBI_GLASS) || defined(CHIBI_NECKLESS)\ntransformed += aGlassOff;\n#endif');
         }
-        sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', `#if defined(CHIBI_GLASS) && defined(CHIBI_GLASS_CLEAR)
-  {
-    // 비치는 유리(테스트 페이지, 사용자 요청 2026-12-14 '기존처럼 비치는 형태로'): 맑게 비치고 색은 옅게 물든 정도,
-    // 가장자리만 밝게 반사. 진한 색유리는 일반 주소에 그대로.
-    vec3 gv = normalize(vViewPosition);
-    float fr = pow(1.0 - abs(dot(normalize(vNormal), gv)), 2.2);
-    vec3 gc = gl_FragColor.rgb;
-    float gl = dot(gc, vec3(0.299, 0.587, 0.114));
-    gc = max(mix(vec3(gl), gc, 1.15), 0.0) * 0.95;
-    gl_FragColor.rgb = gc + vec3(0.42) * fr;
-    gl_FragColor.a = mix(0.3, 0.9, fr);
-  }
-#elif defined(CHIBI_GLASS)
+        sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', `#ifdef CHIBI_GLASS
   {
     vec3 gv = normalize(vViewPosition);
     float fr = pow(1.0 - abs(dot(normalize(vNormal), gv)), 2.0);
@@ -6377,7 +6417,6 @@ float furHash(vec3 p) {
         if (u.glassBase === undefined) u.glassBase = { rough: m.roughness, metal: m.metalness, env: m.envMapIntensity };
         m.defines = m.defines || {};
         if (on) m.defines.CHIBI_GLASS = ''; else delete m.defines.CHIBI_GLASS;
-        if (on && TEST_MODE) m.defines.CHIBI_GLASS_CLEAR = ''; else delete m.defines.CHIBI_GLASS_CLEAR;
         m.transparent = on;
         m.roughness = on ? 0.08 : u.glassBase.rough;
         m.metalness = on ? 0.0 : u.glassBase.metal;
@@ -6387,11 +6426,11 @@ float furHash(vec3 p) {
     }
 
     // ==========================================================================
-    // 화풍 질감(젤리·홀로그램·자개): 치비언(characterRoot 아래 몸·옷·소품) 재질의 마지막 색을
+    // 화풍 질감(젤리·홀로그램): 치비언(characterRoot 아래 몸·옷·소품) 재질의 마지막 색을
     // 셰이더에서 바꾼다. 단상·바닥 소품·배경은 그대로(STYLE_SKIP). 재질마다 onBeforeCompile을 감싸고
     // CHIBI_STYLE 정의(1~5)로 켜고 끈다. 새로 입힌 옷·소품도 applyStyleTree()가 주기적으로 따라 칠한다.
     // ==========================================================================
-    const STYLE = { mode: null, id: 0, checkAt: 0, time: { value: 0 }, frame: { value: new THREE.Matrix4() }, frameInv: { value: new THREE.Matrix4() }, featureMats: new Set() };
+    const STYLE = { mode: null, id: 0, checkAt: 0, time: { value: 0 }, frame: { value: new THREE.Matrix4() }, frameInv: { value: new THREE.Matrix4() } };
     const STYLE_GLSL_COMMON = `
 varying vec3 vChibiP;
 varying vec3 vChibiW;
@@ -6403,7 +6442,6 @@ float chibiNoise(vec3 x) {
   return mix(mix(mix(chibiHash(i), chibiHash(i + vec3(1,0,0)), f.x), mix(chibiHash(i + vec3(0,1,0)), chibiHash(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(chibiHash(i + vec3(0,0,1)), chibiHash(i + vec3(1,0,1)), f.x), mix(chibiHash(i + vec3(0,1,1)), chibiHash(i + vec3(1,1,1)), f.x), f.y), f.z);
 }`;
-    // CHIBI_PART: 1 칩 링 · 2 얼굴 · 3 머리 뒤·앞머리 · 4 옷·소품·사원증 · 5 이목구비(눈·입·볼) · 6 몸·팔다리·귀·꼬리
     // CHIBI_FLATN: 법선이 없는 재질(Basic·Lambert)은 화면 미분으로 면 법선을 구한다(소품·코스튬 장식까지 같은 화풍)
     const STYLE_GLSL_MAIN = `#ifdef CHIBI_STYLE
   {
@@ -6439,23 +6477,20 @@ float chibiNoise(vec3 x) {
     float sHi = pow(max(dot(sNv, normalize(sL1 + sVv)), 0.0), 90.0);
     float sHi2 = pow(max(dot(sNv, normalize(normalize(vec3(0.6, 0.15, 0.78)) + sVv)), 0.0), 22.0);
 #if CHIBI_STYLE == 1
-    // 젤리·슬라임(사진 1, 사용자 요청 2026-12-14 '더 슬라임 느낌'): 진한 호박·주황 반투명 덩어리.
-    // 빛이 지나가는 가운데는 안에서 빛나듯 밝은 귤색, 두꺼운 가장자리는 짙은 붉은 주황(속 산란).
+    // 젤리·슬라임(사진 1, 사용자 요청 2026-12-14 '더 슬라임 느낌'): 반투명 덩어리.
+    // 빛이 지나가는 가운데는 안에서 빛나듯 밝고, 두꺼운 가장자리는 같은 색이 짙어진다(속 산란).
     // 표면은 젖은 슬라임처럼 창문 반사가 곡면을 따라 길게 휘고, 윤곽에 얇은 흰 반사 테두리.
     // 안에는 세 깊이의 노란 과즙 알갱이 + 큰 공기방울(시점 따라 어긋나 보임). 몸 전체는 천천히 출렁인다(정점 셰이더).
-    float sRedJ = (1.0 - smoothstep(0.38, 0.6, sAlb.g / max(sAlb.r, 0.01))) * step(0.3, sAlb.r); // 주황빛 빨강까지
-    sRed = max(sRed, sRedJ);
-    // 톤 매핑(ACES)이 밝은 색을 바래게 하므로 진하고 채도 높게 잡는다
-    vec3 amber = vec3(0.98, 0.42, 0.02) * (0.9 + 0.1 * sAl);
-    vec3 ruby = vec3(0.8, 0.03, 0.02);
-    vec3 milk = vec3(1.0, 0.93, 0.82);
-    vec3 jc = mix(mix(amber, ruby, sRed), milk, sWhite);
-    vec3 core = mix(mix(vec3(1.0, 0.6, 0.08), vec3(0.98, 0.22, 0.1), sRed), vec3(1.0, 0.96, 0.9), sWhite);
-    vec3 deep = mix(mix(vec3(0.56, 0.1, 0.0), vec3(0.4, 0.0, 0.02), sRed), vec3(0.82, 0.62, 0.48), sWhite);
+    // 색은 부위의 실제 색(컬러 스튜디오 테마 포함)에서 만든다(사용자 보고 2026-12-14: 고정 호박색이라 컬러 스튜디오가 안 먹었음).
+    // 채도를 올린 원래 색 = 젤리 색, 정면(얇은 곳)은 밝게, 윤곽(두꺼운 곳)은 같은 색을 진하게 졸인 색.
+    // 기본 테마의 노랑은 가장자리에서 호박색, 빨간 칸은 루비색이 된다. 흰 셔츠·소매는 우윳빛.
+    vec3 jc = clamp(mix(vec3(sAl), sAlb, 1.45), 0.0, 1.0);
+    vec3 core = mix(min(jc * 1.05 + vec3(0.05), 1.0), vec3(1.0, 0.97, 0.92), sWhite);
+    vec3 deep = mix(pow(jc, vec3(2.8)) * 0.8, vec3(0.82, 0.74, 0.68), sWhite);
     // 속 산란: 정면(얇게 보이는 곳)은 core, 윤곽 쪽(두꺼운 곳)은 deep. 아래쪽은 살짝 더 짙게(고인 듯)
     float thickJ = smoothstep(0.0, 0.9, sFr) * 0.85 + 0.15 * (1.0 - clamp(sNv.y * 0.5 + 0.5, 0.0, 1.0));
     vec3 col = mix(core, deep, thickJ);
-    col = mix(col, jc, 0.25);
+    col = mix(col, jc, 0.2);
     col *= 0.72 + 0.3 * clamp(sShade, 0.0, 1.3);
     float bits = 0.0, bub = 0.0;
     for (int k = 0; k < 3; k++) {
@@ -6480,8 +6515,8 @@ float chibiNoise(vec3 x) {
       bub += on * (1.0 - smoothstep(rad * 0.1, rad * 0.24, length(dv + vec3(rad * 0.4, -rad * 0.4, 0.0)))) * 1.4;
       col = mix(col, core * 1.08, on * (1.0 - smoothstep(rad * 0.5, rad, d)) * 0.55);
     }
-    vec3 pulp = mix(vec3(1.0, 0.78, 0.1), vec3(1.0, 0.97, 0.85), sWhite);
-    col = mix(col, pulp, clamp(bits, 0.0, 1.0) * mix(0.8, 0.4, sRed));
+    vec3 pulp = min(mix(core, vec3(1.0), 0.3) * 1.12, 1.0);                // 과즙 알갱이 = 같은 색의 밝은 알갱이
+    col = mix(col, pulp, clamp(bits, 0.0, 1.0) * 0.7);
     col += vec3(1.0, 0.9, 0.7) * clamp(bub, 0.0, 1.4) * 0.38;
     // 젖은 슬라임 광택: 반사 방향으로 보는 창문(왼쪽 위 큰 사각 + 오른쪽 작은 띠)이 곡면 따라 휘어 길게 비친다
     vec3 sR = reflect(-sVv, sNv);
@@ -6504,98 +6539,6 @@ float chibiNoise(vec3 x) {
     vec3 hc = base * (0.95 + 1.1 * sFr * sFr + 0.5 * grid) * scan * flick;
     sOut = mix(hc, vec3(0.08, 0.18, 0.42), sDark);
     sA = max(clamp(0.5 + 0.45 * sFr * sFr + 0.3 * grid, 0.0, 0.95), sDark * 0.95);
-#elif CHIBI_STYLE == 4
-    // 자개·나전칠기(사진 2, 사용자 요청 2026-12-14 '더 자연스럽게 빛나게 + 궁중 무늬'):
-    // 몸·얼굴은 조각 모자이크가 아니라 한 장의 진주층 — 가늘게 물결치는 성장 결 + 얇은 막 간섭 무지갯빛이
-    // 빛을 받는 쪽에서 은은하게 번지고(보는 각도 따라 천천히 바뀜), 그 위에 옻칠 투명 코팅 반사.
-    // 칩 링: 분홍 자개 칸 · 아이보리 칸(검은 꽃살 격자 + 네 잎 꽃) · 금선 · 안쪽 검은 옻칠 띠(물결 자개 상감).
-    // 붉은 옻칠 조끼, 검은 옻칠 + 전복 조각(옷의 검은 부분). 링 칸 자리는 UV(u = 둘레, v = 안→밖)로 맞춘다.
-    float warp = chibiNoise(vChibiP * 2.3) * 2.0 + chibiNoise(vChibiP * 6.0 + 4.0) * 0.7;
-    float grain = 0.5 + 0.5 * sin(dot(vChibiP, vec3(0.35, 1.0, 0.2)) * 55.0 + warp * 8.5);
-    float grain2 = 0.5 + 0.5 * sin(dot(vChibiP, vec3(-0.8, 0.3, 0.5)) * 90.0 + warp * 9.0);
-    float thick = 0.45 + 0.4 * chibiNoise(vChibiP * 1.7 + 2.0) + 0.04 * grain + 0.02 * grain2;
-    float ph = thick * (1.35 + 0.65 * sNV);
-    vec3 iri = mix(vec3(0.82, 0.68, 0.48), 0.5 + 0.5 * cos(6.2832 * (ph + vec3(0.0, 0.33, 0.67))), 0.62); // 파스텔 진주 빛
-    // 빛을 받는 넓은 자리(왼쪽 위)와 윤곽에서 무지갯빛이 살아난다 — 그 밖은 차분한 금빛 아이보리
-    float lobe = pow(max(dot(sNv, normalize(sL1 + sVv)), 0.0), 6.0);
-    float shimmer = clamp(0.06 + 0.34 * lobe + 0.26 * sFr * sFr + 0.05 * grain, 0.0, 0.62);
-    vec3 baseN = vec3(0.76, 0.57, 0.32) * (0.92 + 0.08 * grain) * (0.96 + 0.06 * grain2);
-    vec3 nacre = mix(baseN, iri * vec3(1.0, 0.84, 0.74) * (0.78 + 0.28 * lobe), shimmer);
-    vec3 pinkN = mix(vec3(0.86, 0.34, 0.44) * (0.9 + 0.1 * grain), iri * vec3(1.0, 0.55, 0.68), clamp(0.18 + 0.45 * lobe + 0.2 * sFr, 0.0, 0.7));
-    vec3 abal = mix(vec3(0.06, 0.48, 0.52), iri * vec3(0.7, 1.0, 1.0), 0.55) * (0.75 + 0.35 * grain);
-    vec3 blackL = vec3(0.022, 0.02, 0.028);
-    vec3 redL = vec3(0.52, 0.04, 0.07);
-    vec3 gold = vec3(0.9, 0.72, 0.38) * (0.85 + 0.25 * lobe);
-    vec3 c = nacre;
-#if CHIBI_PART == 1 && defined(USE_MAP)
-    float u = fract(vUv.x), v = vUv.y;
-    float bs = u * 16.0 + 0.5; float bfr = fract(bs);
-    float isPink = 1.0 - mod(floor(bs), 2.0);                 // 빨간 칸 자리 = 분홍 자개
-    if (v > 0.5) {
-      float t = (v - 0.5) / 0.5;
-      if (isPink > 0.5) {
-        // 분홍 자개 칸: 결을 따라 끊어 붙인 띠(나전 끊음질) — 가는 검은 틈
-        float cut = smoothstep(0.9, 0.95, fract(t * 3.0 + 0.4 * sin(bfr * 5.0 + floor(bs)))) * (1.0 - smoothstep(0.95, 0.99, fract(t * 3.0 + 0.4 * sin(bfr * 5.0 + floor(bs)))));
-        c = mix(pinkN, pinkN * 0.45, cut);
-        c = mix(c, gold, max(1.0 - smoothstep(0.015, 0.04, bfr), smoothstep(0.96, 0.985, bfr)));
-      } else {
-        // 아이보리 자개 칸 + 검은 꽃살 격자(궁궐 창살 무늬): 마름모 격자, 마름모마다 네 잎 꽃 + 금 꽃술
-        vec2 lp = vec2((bfr - 0.5) * 2.0, (t - 0.45) * 1.6);
-        vec2 dg = vec2(lp.x + lp.y, lp.x - lp.y) + 0.5;
-        vec2 fd = abs(fract(dg) - 0.5);
-        float line = smoothstep(0.44, 0.465, max(fd.x, fd.y));
-        float line2 = (1.0 - smoothstep(0.012, 0.026, abs(max(fd.x, fd.y) - 0.4))); // 안쪽 겹선
-        vec2 pc = fract(dg) - 0.5; float pr = length(pc); float pa = atan(pc.y, pc.x);
-        float pet = 0.17 + 0.11 * pow(abs(cos(2.0 * pa)), 0.6);
-        float petal = (1.0 - smoothstep(pet - 0.01, pet + 0.01, pr)) * smoothstep(0.035, 0.05, pr);
-        float vein = (1.0 - smoothstep(0.006, 0.014, abs(sin(2.0 * pa)) * pr)) * step(pr, pet);
-        float dotc = 1.0 - smoothstep(0.03, 0.045, pr);
-        vec3 ivory = mix(vec3(0.9, 0.8, 0.6), nacre, 0.4);
-        c = mix(ivory, vec3(0.08, 0.065, 0.05), clamp(max(line, line2 * 0.9), 0.0, 1.0));
-        c = mix(c, mix(pinkN, ivory, 0.35), petal * (1.0 - vein * 0.6));   // 꽃잎은 분홍 자개
-        c = mix(c, gold, dotc);
-        c = mix(c, gold, max(1.0 - smoothstep(0.02, 0.05, bfr), smoothstep(0.95, 0.98, bfr)));
-      }
-      c = mix(c, gold, 1.0 - smoothstep(0.015, 0.04, abs(v - 0.515)));
-    } else {
-      // 안쪽 띠: 검은 옻칠 + 청해파(물결) 자개 상감, 위아래 금선
-      float t = clamp((v - 0.06) / 0.42, 0.0, 1.0);
-      vec2 wp = vec2(u * 44.0, t * 2.0);
-      float row = floor(wp.y);
-      vec2 cp = vec2(fract(wp.x + 0.5 * row), fract(wp.y));
-      float d = length((cp - vec2(0.5, 0.0)) * vec2(1.0, 1.15));
-      float arc = smoothstep(0.36, 0.46, abs(fract(d * 3.0) - 0.5)) * (1.0 - smoothstep(0.48, 0.52, d));
-      c = mix(blackL, mix(abal, nacre, 0.45) * 1.1, arc);
-      c = mix(c, gold, max(1.0 - smoothstep(0.02, 0.05, t), smoothstep(0.95, 0.98, t)));
-      c = mix(c, blackL, 1.0 - step(0.06, v));
-    }
-#else
-#if CHIBI_PART == 5
-    c = mix(pinkN, blackL, max(sDark, 1.0 - sPink));          // 볼 = 분홍 자개, 눈·입 = 검은 옻칠
-#elif CHIBI_PART == 4
-    c = mix(c, redL * (0.9 + 0.15 * lobe), sRed);             // 조끼 = 붉은 옻칠(매끈)
-    // 검은 옷 = 옻칠 위에 잘게 깨뜨려 붙인 전복 조각(할패법)
-    vec3 vp = vChibiP * 22.0; vec3 vi = floor(vp); vec3 vf = fract(vp);
-    float f1 = 9.0, f2 = 9.0; vec3 vid = vi;
-    for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
-      vec3 gg = vec3(float(x), float(y), float(z));
-      vec3 rr = gg + vec3(chibiHash(vi + gg + 0.3), chibiHash(vi + gg + 1.7), chibiHash(vi + gg + 2.9)) - vf;
-      float dd = dot(rr, rr);
-      if (dd < f1) { f2 = f1; f1 = dd; vid = vi + gg; } else if (dd < f2) { f2 = dd; }
-    }
-    float shard = step(0.55, chibiHash(vid * 1.31 + 0.7)) * smoothstep(0.03, 0.08, sqrt(f2) - sqrt(f1));
-    c = mix(c, mix(blackL, abal, shard), sDark * (1.0 - sRed));
-#ifdef USE_MAP
-    c = mix(sAlb, c * mix(vec3(1.0), sAlb * 1.2, 0.5), 0.45);  // 그림이 있는 소품(사원증 등)은 그림을 살린다
-#endif
-#elif CHIBI_PART == 3
-    c = mix(c, gold, smoothstep(0.2, 0.45, sCurvG(sN)) * step(0.21, vChibiP.z)); // 앞머리 금테
-#endif
-#endif
-    c *= 0.52 + 0.44 * clamp(sShade, 0.0, 1.3);
-    // 옻칠 투명 코팅: 또렷한 반사점 + 넓고 부드러운 광택(무지갯빛이 살짝 묻어남)
-    float coat = pow(max(dot(sNv, normalize(sL1 + sVv)), 0.0), 28.0);
-    sOut = c + sSpec * 0.3 + vec3(1.0) * (sHi * 0.9 + sHi2 * 0.08) + mix(vec3(1.0), iri, 0.4) * coat * 0.18;
 #endif
     gl_FragColor = vec4(pow(clamp(sOut, 0.0, 4.0), vec3(2.2)), sA);
   }
@@ -6612,7 +6555,6 @@ float chibiNoise(vec3 x) {
         for (let q = o; q; q = q.parent) if (roots.includes(q)) return;
         (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m && STYLE_SKIP.add(m));
       });
-      STYLE.featureMats = new Set(faceFeatureMeshes().map((o) => o.userData.texOrig || o.material));
     }
     function patchStyleMaterial(m) {
       if (m.userData.stylePatched) return;
@@ -6645,7 +6587,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 { vec3 wd = cameraPosition - vChibiW; vec3 m0 = modelMatrix[0].xyz, m1 = modelMatrix[1].xyz, m2 = modelMatrix[2].xyz;
   vChibiVD = normalize(vec3(dot(wd, m0) / dot(m0, m0), dot(wd, m1) / dot(m1, m1), dot(wd, m2) / dot(m2, m2))); }`);
         sh.fragmentShader = sh.fragmentShader
-          .replace('#include <common>', '#include <common>\n' + STYLE_GLSL_COMMON + '\nfloat sCurvG(vec3 n) { return length(fwidth(n)); }')
+          .replace('#include <common>', '#include <common>\n' + STYLE_GLSL_COMMON)
           .replace('#include <tonemapping_fragment>', STYLE_GLSL_MAIN + '#include <tonemapping_fragment>');
       };
       m.customProgramCacheKey = () => (ownKey ? ownKey.call(m) : prevStr) + '|chibi-style';
@@ -6656,38 +6598,29 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         && !STYLE_SKIP.has(m) && m.visible !== false && m !== HIDDEN_MAT
         && !o.userData.isFurShell && !o.userData.isBrick && !o.userData.isBubble && !m.userData.noStyle;
     }
-    function stylePartOf(m) {
-      if (m === matManeRing) return 1;
-      if (m === matFace) return 2;
-      if (m === matClayVertex) return 3;
-      if (FUR_SKIN.has(m)) return 6;
-      if (STYLE.featureMats.has(m)) return 5;
-      return 4;
-    }
     function applyStyleToMaterial(m, id) {
       const u = m.userData;
       if (!u.styleBase) u.styleBase = { transparent: m.transparent, depthWrite: m.depthWrite, roughness: m.roughness, metalness: m.metalness, env: m.envMapIntensity };
-      const part = stylePartOf(m);
-      if ((u.styleId || 0) === id && u.stylePart === part) return;
+      if ((u.styleId || 0) === id) return;
       patchStyleMaterial(m);
       const b = u.styleBase;
       m.defines = m.defines || {};
       if (id) {
-        m.defines.CHIBI_STYLE = id; m.defines.CHIBI_PART = part;
+        m.defines.CHIBI_STYLE = id;
         if (!(m.isMeshStandardMaterial || m.isMeshPhongMaterial)) m.defines.CHIBI_FLATN = ''; else delete m.defines.CHIBI_FLATN;
         // 젤리·홀로그램은 비치므로 목(칩 링 안을 지나 얼굴 밑까지 올라감)을 유리처럼 접어 넣는다
         if (m === matTorso && (id === 1 || id === 3)) m.defines.CHIBI_NECKLESS = ''; else delete m.defines.CHIBI_NECKLESS;
       } else {
-        delete m.defines.CHIBI_STYLE; delete m.defines.CHIBI_PART; delete m.defines.CHIBI_FLATN; delete m.defines.CHIBI_NECKLESS;
+        delete m.defines.CHIBI_STYLE; delete m.defines.CHIBI_FLATN; delete m.defines.CHIBI_NECKLESS;
       }
       m.transparent = id === 1 || id === 3 ? true : b.transparent;
       m.depthWrite = id === 3 ? false : b.depthWrite;
       if (m.isMeshStandardMaterial) {
-        m.roughness = id === 1 ? 0.1 : id === 4 ? 0.16 : b.roughness;
-        m.metalness = id === 1 ? 0.0 : id === 4 ? 0.0 : b.metalness;
-        m.envMapIntensity = id === 1 ? 1.1 : id === 4 ? 1.0 : b.env;
+        m.roughness = id === 1 ? 0.1 : b.roughness;
+        m.metalness = id === 1 ? 0.0 : b.metalness;
+        m.envMapIntensity = id === 1 ? 1.1 : b.env;
       }
-      u.styleId = id; u.stylePart = part;
+      u.styleId = id;
       m.needsUpdate = true;
     }
     // 치비언 전체(몸·옷·착용 소품·사원증·코스튬 바닥 소품)에 지금 화풍을 칠한다. id 0 = 원래대로.
@@ -6760,9 +6693,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if ((mode === 'fur') !== FUR.on) setFur(mode === 'fur');
       if (prev === 'brick' && mode !== 'brick') { clearBricks(); TEXTURE.key = ''; }
       if (mode === 'brick' && prev !== 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
-      // 화풍을 먼저 풀고 유리를 켠다(반대 순서면 화풍 해제가 재질 투명도·광택을 원래 값으로 덮어써 유리가 불투명해졌다)
+      // 유리와 화풍은 서로의 재질 값(투명도·광택)을 저장·복원하므로 겹치지 않게 순서를 지킨다:
+      // 유리를 끄는 중이면 유리를 먼저 끄고 화풍을, 유리를 켜는 중이면 화풍을 먼저 풀고 유리를 켠다.
+      // (예전엔 유리 → 젤리에서 화풍이 유리 값을 '원래 값'으로 저장해, 기본으로 돌아와도 투명·광택이 남았다)
+      const glassChange = (prev === 'glass') !== (mode === 'glass');
+      if (glassChange && mode !== 'glass') setGlass(false);
       if (STYLE_TEX.includes(prev) || STYLE_TEX.includes(mode)) setStyle(mode);
-      if ((prev === 'glass') !== (mode === 'glass')) setGlass(mode === 'glass');
+      if (glassChange && mode === 'glass') setGlass(true);
       furBtnEl.classList.toggle('fur-on', mode !== 'clay');
       setTextureButtonIcon(mode);
       document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.classList.toggle('active', b.dataset.tex === mode));
@@ -6793,7 +6730,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         b.innerHTML = `<span class="text-2xl">${TEX_MODES[id].icon}</span><span class="text-[11px] font-bold text-amber-950">${TEX_MODES[id].name}</span>`;
         grid.appendChild(b);
       });
-      furBtnEl.title = '질감 고르기 (기본 · 털 · 레고 · 유리 · 젤리 · 홀로그램 · 자개)';
+      furBtnEl.title = '질감 고르기 (기본 · 털 · 레고 · 유리 · 젤리 · 홀로그램)';
     }
     const texturePanelEl = document.getElementById('texture-panel');
     function toggleTexturePanel(force) {
@@ -9440,6 +9377,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       state.userZoomed = false;
       setZoomLevel(fitZoomLevel());
     }
+    // 🎯 시점 원상복귀 = 처음 열었을 때 시점(각도 · 화면 맞춤 확대 · 시선 높이/옆 이동 0 · 턴테이블 정지·정면)
+    // (사용자 보고 2026-12-14: 예전엔 각도·확대만 되돌려 옮긴 시선이 그대로 남았다)
+    function resetViewFull() {
+      state.turntableActive = false;
+      updateTurntableButtonUI();
+      resetView();
+      turntableGroup.rotation.y = 0;
+    }
     function noteEmptyTap(x, y) {
       const now = performance.now();
       if (lastEmptyTap && now - lastEmptyTap.t < 360 && Math.hypot(x - lastEmptyTap.x, y - lastEmptyTap.y) < 40) {
@@ -9688,13 +9633,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     });
 
     document.getElementById('btn-reset-view').addEventListener('click', () => {
-      state.turntableActive = false;
-      updateTurntableButtonUI();
-      state.targetTheta = 0.08;
-      state.targetPhi = 1.44;
-      state.userZoomed = false;
-      setZoomLevel(fitZoomLevel());
-      turntableGroup.rotation.y = 0;
+      resetViewFull();
       showSpeech('정면 짠! 치비언 여기 있어요~ 📷', 1800);
     });
 
@@ -10473,7 +10412,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       requestAnimationFrame(() => requestAnimationFrame(() => shutterFlashEl.classList.remove('flash')));
       SoundFX.playTone(1400, 900, 0.06, 'square', 0.05);
       SoundFX.playTone(900, 600, 0.08, 'square', 0.04, 0.06);
-      stampPhoto(canvas, isClay ? '🧱 찰흙 치비언' : isStage ? '🦁 치비언' : '🦁 치비언과 함께');
+      stampPhoto(canvas, isClay ? '🪨 찰흙 치비언' : isStage ? '🦁 치비언' : '🦁 치비언과 함께');
       showPhoto(canvas, isClay ? 'chibion-clay' : isStage ? 'chibion' : 'chibion-ar');
     }
 
@@ -10835,7 +10774,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function enterClayMode() {
       if (state.clayMode) return;
       if (AR.mode) {
-        showToast('🧱', 'AR 모드를 종료한 뒤 찰흙 모드를 사용할 수 있어요');
+        showToast('🪨', 'AR 모드를 종료한 뒤 찰흙 모드를 사용할 수 있어요');
         return;
       }
       toggleEmotePanel(false);
@@ -10859,7 +10798,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (TEXTURE.mode === 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
       document.documentElement.classList.add('clay-mode');
       SoundFX.squish();
-      showSpeech('찰흙 모드! 꾹 누르면 뭉쳐져요~ 나가면 원래대로 돌아와요 🧱', 3000);
+      showSpeech('찰흙 모드! 꾹 누르면 뭉쳐져요~ 나가면 원래대로 돌아와요 🪨', 3000);
     }
 
     function exitClayMode() {
@@ -11463,7 +11402,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (best && !best[0].popped[best[1]]) {
         popBubble(best[0], best[1]);
         const now = performance.now();
-        if (now - BUBBLE.soundAt > 45) { BUBBLE.soundAt = now; SoundFX.playTone(1400, 260, 0.06, 'square', 0.05); }
+        if (now - BUBBLE.soundAt > 30) { BUBBLE.soundAt = now; SoundFX.bubblePop(); }
         if (Math.random() < 0.35) spawnParticles(['💥', '✨'], x, y, 1);
         addAffection(4, x, y);
       }
@@ -11616,13 +11555,23 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         state.camPanZ + state.camRadius * sinPhi * Math.cos(state.camTheta)
       );
       if (TEST_MODE && !AR.mode) {
-        // 자유 시선: 시선 중심을 홀 가장자리로 옮겨도 카메라는 홀(벽·천장·바닥) 안에 둔다.
-        // 단, 시선을 안 옮겼을 때 이미 홀 밖인 먼 축소 시점은 예전 그대로 둔다(시선 이동이 더 밀어내지만 않게).
-        const hr = Math.hypot(camera.position.x, camera.position.z);
-        const lim = Math.max(CASINO_R - 0.6, state.camRadius * sinPhi);
-        if (hr > lim) { camera.position.x *= lim / hr; camera.position.z *= lim / hr; }
-        const yLim = Math.max(CASINO_FLOOR_Y + 7.0, LOOK_Y_MAX + state.camRadius * Math.cos(state.camPhi));
-        if (camera.position.y > yLim) camera.position.y = yLim;
+        // 보이지 않는 벽(테스트 페이지, 사용자 요청 2026-12-14): 카메라는 홀의 바닥·벽·천장 안에서만 움직인다.
+        // 시선 중심에서 카메라 쪽으로 쏜 선이 경계에 닿으면 거기서 멈춘다(방향은 그대로, 거리만 줄임).
+        // 축소를 계속해도 경계 너머로 안 나가고, 줄어든 거리만큼 확대 단계도 맞춰 둔다(다시 확대할 때 헛도는 구간 없음).
+        const L = cameraBounds();
+        const tx = state.camPanX, ty = state.camTargetY, tz = state.camPanZ;
+        const dx = sinPhi * Math.sin(state.camTheta), dy = Math.cos(state.camPhi), dz = sinPhi * Math.cos(state.camTheta);
+        const tMax = boundsReach(tx, ty, tz, dx, dy, dz, L);
+        if (tMax < state.camRadius) camera.position.set(tx + dx * tMax, ty + dy * tMax, tz + dz * tMax);
+        // 확대 단계는 '움직이는 중인' 카메라가 아니라 목표 시점 기준으로 맞춘다
+        // (현재 값으로 하면 🎯 복귀처럼 천장 근처를 지나가는 동안 확대 단계가 올라가 처음 시점으로 못 돌아왔다)
+        const sT = Math.sin(state.targetPhi);
+        const tGoal = boundsReach(state.lookPanX, state.targetCamY, state.lookPanZ,
+          sT * Math.sin(state.targetTheta), Math.cos(state.targetPhi), sT * Math.cos(state.targetTheta), L);
+        if (state.targetRadius > tGoal + 0.05) {
+          const lvl = Math.min(ZOOM_MAX, Math.ceil(radiusToZoomLevel(tGoal)));
+          if (lvl > state.zoomLevel) { state.zoomLevel = lvl; state.targetRadius = zoomLevelToRadius(lvl); zoomValueEl.textContent = lvl; }
+        }
       }
       camera.lookAt(state.camPanX, state.camTargetY, state.camPanZ);
 

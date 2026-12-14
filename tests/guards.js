@@ -55,6 +55,8 @@ check('카지노(Dragon·Lotte·Coex) 배경은 AR에서 숨김 (updateBackgroun
   /const want = AR\.mode \? null : /.test(src) && /for \(const k in BG\.halls\) BG\.halls\[k\]\.visible = k === want;/.test(src)
   && /updateBackground\(\);\n\n\s*\/\/ 1\. Smooth Orbit/.test(src));
 check('AR 들어갈 때 시선 이동(위아래·옆) 0으로', /function enterAR[\s\S]{0,3000}state\.lookPanX = 0; state\.lookPanZ = 0; state\.camPanX = 0; state\.camPanZ = 0;/.test(src));
+check('찰흙 모드 아이콘 = 🪨 (상단 찰흙 버튼 · 촉감 패널 · 찰흙 도구줄, 사용자 요청 2026-12-14)',
+  /id="btn-clay"[\s\S]{0,300}<span>🪨<\/span>/.test(src) && /data-touch="clay"[^\n]*🪨/.test(src) && /🪨 꾹 누른 곳은 움푹/.test(src));
 check('하단 바 맨 오른쪽이 📷 캡처 버튼',
   (() => { const dock = src.slice(src.indexOf('id="action-dock"'), src.indexOf('</footer>'));
     const ids = [...dock.matchAll(/<button id="([^"]+)"/g)].map((m) => m[1]); return ids[ids.length - 1] === 'btn-capture'; })());
@@ -1027,7 +1029,7 @@ function serve() {
       await c.close();
     }
 
-    console.log('\n[실행 가드] 테스트 페이지(?test=1): 질감 3종(젤리·홀로그램·자개) · 맑은 유리 · 기본 아이콘 · 촉감(찰흙·뽁뽁이) · 자유 시선 · 배경 3종');
+    console.log('\n[실행 가드] 테스트 페이지(?test=1): 질감 2종(젤리·홀로그램) · 유리 원래대로 · 기본 아이콘 · 촉감(찰흙·뽁뽁이) · 자유 시선 · 보이지 않는 벽 · 배경 3종');
     {
       const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const pg = await c.newPage();
@@ -1042,7 +1044,8 @@ function serve() {
         const o = {};
         const opts = [...document.querySelectorAll('#texture-grid .tex-opt')];
         o.names = opts.map((b) => b.textContent.trim());
-        o.gone = !TEX_MODES.ink && !TEX_MODES.ghibli && STYLE_TEX.length === 3;
+        o.lazyHalls = !BG.halls.lotte && !BG.halls.coex;
+        o.gone = !TEX_MODES.ink && !TEX_MODES.ghibli && !TEX_MODES.pearl && STYLE_TEX.length === 2;
         const clayBtn = document.querySelector('#texture-grid [data-tex="clay"]');
         o.gridBadge = !!clayBtn.querySelector('canvas.badge-icon') && !/✨/.test(clayBtn.textContent);
         setTexture('clay', { silent: true });
@@ -1064,7 +1067,7 @@ function serve() {
         const pedestalMats = []; pedestalGroup.traverse((q) => { if (q.isMesh) [].concat(q.material).forEach((m) => pedestalMats.push(m)); });
         await frames(3); const base = grab();
         o.diff = {}; o.pedestalClean = true; o.bodyStyled = {};
-        for (const id of ['jelly', 'holo', 'pearl']) {
+        for (const id of ['jelly', 'holo']) {
           o.picked = (o.picked || 0) + (opts.some((b) => b.dataset.tex === id) ? 1 : 0);
           document.querySelector(`#texture-grid [data-tex="${id}"]`).click();
           STYLE.checkAt = 0; await frames(4);
@@ -1080,28 +1083,62 @@ function serve() {
         clock.getDelta = gd;
         return o;
       });
-      check("질감 칸에 '젤리'·'홀로그램'·'자개' (수묵화·지브리 삭제)", ['젤리', '홀로그램', '자개'].every((n) => t.names.some((x) => x.includes(n))) && t.picked === 3
-        && !t.names.some((x) => /수묵화|지브리/.test(x)) && t.gone, t.names.join(','));
+      check("질감 칸에 '젤리'·'홀로그램' (수묵화·지브리·자개 삭제)", ['젤리', '홀로그램'].every((n) => t.names.some((x) => x.includes(n))) && t.picked === 2
+        && !t.names.some((x) => /수묵화|지브리|자개/.test(x)) && t.gone, t.names.join(','));
       check("'기본' 아이콘 = 사원증 치비언 얼굴 (선택창 · 상단 버튼)", t.gridBadge && t.topBadge);
-      check('질감 3종 각각 기본과 확연히 다르게 그려짐 (평균 색 차 > 18)', Object.values(t.diff).every((v) => v > 18), JSON.stringify(t.diff));
-      check('질감 3종 선택 시 몸 재질에 해당 화풍 적용', Object.values(t.bodyStyled).every(Boolean), JSON.stringify(t.bodyStyled));
+      check('질감 2종 각각 기본과 확연히 다르게 그려짐 (평균 색 차 > 18)', Object.values(t.diff).every((v) => v > 18), JSON.stringify(t.diff));
+      check('질감 2종 선택 시 몸 재질에 해당 화풍 적용', Object.values(t.bodyStyled).every(Boolean), JSON.stringify(t.bodyStyled));
       check('단상(받침대)은 어떤 질감에서도 그대로', t.pedestalClean);
       check("'기본'으로 돌아오면 화풍 해제 (화면도 원래대로)", t.backClean && t.backDiff < 3, `${t.backDiff} (정지 화면 잡음 ${t.noise})`);
       check('화풍 셰이더 컴파일 오류 없음', glErr.length === 0, glErr.slice(0, 2).join(' | '));
 
-      // 맑은 유리(테스트 페이지): 비치는 유리, 일반 주소는 진한 유리 그대로(아래 일반 주소 가드)
+      // 유리 = 젤리·자개 추가 전 그대로(사용자 요청 2026-12-14: 롤백). 화풍을 거쳐도 유리·기본 재질 값이 바뀌지 않는다.
       const gl = await pg.evaluate(async () => {
         const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
+        const gd = clock.getDelta.bind(clock); clock.getDelta = () => 0; state.turntableActive = false;
+        const grab = () => { renderer.render(scene, camera); const cv = document.createElement('canvas'); cv.width = 64; cv.height = 96;
+          const r = renderer.domElement; cv.getContext('2d').drawImage(r, r.width * 0.2, r.height * 0.15, r.width * 0.6, r.height * 0.6, 0, 0, 64, 96);
+          return cv.getContext('2d').getImageData(0, 0, 64, 96).data; };
+        const diff = (a, b) => { let d = 0; for (let i = 0; i < a.length; i += 4) d += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return d / (a.length / 4); };
+        const snap = (m) => JSON.stringify([m.transparent, m.roughness, m.metalness, m.envMapIntensity, Object.keys(m.defines || {}).filter((k) => /CHIBI/.test(k)).sort()]);
+        setTexture('clay', { silent: true }); await frames(3);
+        const clay0 = grab(), clayMat = snap(matTorso);
         setTexture('glass', { silent: true }); await frames(3);
-        const o = { clear: !!(matTorso.defines && 'CHIBI_GLASS_CLEAR' in matTorso.defines && 'CHIBI_GLASS' in matTorso.defines), transparent: matTorso.transparent };
-        // 젤리 → 유리로 바로 바꿔도 투명(예전엔 화풍 해제가 투명을 덮어써 불투명하게 그려졌다)
-        setTexture('jelly', { silent: true }); await frames(2); setTexture('glass', { silent: true }); await frames(3);
-        o.afterStyle = matTorso.transparent && 'CHIBI_GLASS_CLEAR' in matTorso.defines && !('CHIBI_STYLE' in matTorso.defines);
+        const glass0 = grab(), glassMat = snap(matTorso);
+        const o = { dark: 'CHIBI_GLASS' in matTorso.defines && !('CHIBI_GLASS_CLEAR' in matTorso.defines), noClearCode: !/CHIBI_GLASS_CLEAR/.test(document.documentElement.innerHTML) };
+        // 유리 → 젤리 → 유리 → 홀로그램 → 기본 → 젤리 → 기본 → 유리
+        for (const id of ['jelly', 'glass', 'holo', 'clay', 'jelly', 'clay']) { setTexture(id, { silent: true }); STYLE.checkAt = 0; await frames(3); }
+        o.clayMat = snap(matTorso) === clayMat; o.clayDiff = +diff(grab(), clay0).toFixed(2);
+        setTexture('glass', { silent: true }); await frames(3);
+        o.glassMat = snap(matTorso) === glassMat; o.glassDiff = +diff(grab(), glass0).toFixed(2);
         setTexture('clay', { silent: true }); await frames(2);
-        o.off = !('CHIBI_GLASS_CLEAR' in (matTorso.defines || {}));
+        clock.getDelta = gd;
         return o;
       });
-      check('테스트 페이지 유리 = 맑게 비치는 유리 (젤리에서 바로 바꿔도), 기본으로 돌아오면 해제', gl.clear && gl.transparent && gl.afterStyle && gl.off, JSON.stringify(gl));
+      check('유리 = 진한 유리 원래대로 (맑은 유리 코드 없음)', gl.dark && gl.noClearCode, JSON.stringify(gl));
+      check('젤리·홀로그램을 거쳐도 기본·유리 모습 그대로 (재질 값 같음, 화면 차 < 1)', gl.clayMat && gl.glassMat && gl.clayDiff < 1 && gl.glassDiff < 1, JSON.stringify(gl));
+
+      // 젤리는 컬러 스튜디오 색을 따른다(사용자 보고 2026-12-14: 고정 호박색이라 테마가 안 먹었음)
+      const jc = await pg.evaluate(async () => {
+        const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
+        const gd = clock.getDelta.bind(clock); clock.getDelta = () => 0; state.turntableActive = false;
+        const ringColor = () => { renderer.render(scene, camera); 
+          // 칩 링 오른쪽 칸 자리 주변 평균 색
+          maneRing.updateWorldMatrix(true, false); const w = new THREE.Vector3(0, 0, 0); maneRing.getWorldPosition(w);
+          const r = renderer.domElement, p2 = w.clone().add(new THREE.Vector3(0.68, 0, 0.1)).project(camera);
+          const cv = document.createElement('canvas'); cv.width = 1; cv.height = 1; const x = cv.getContext('2d');
+          const px = (p2.x + 1) / 2 * r.width, py = (1 - p2.y) / 2 * r.height;
+          x.drawImage(r, px - 12, py - 12, 24, 24, 0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data.slice(0, 3)]; };
+        setTexture('jelly', { silent: true }); STYLE.checkAt = 0;
+        applyColorTheme('original', true); await frames(3); const a = ringColor();
+        applyColorTheme('cobalt', true); await frames(3); const b = ringColor();
+        applyColorTheme('clover', true); await frames(3); const c = ringColor();
+        applyColorTheme('original', true); setTexture('clay', { silent: true }); await frames(2);
+        clock.getDelta = gd;
+        return { a, b, c };
+      });
+      check('젤리: 컬러 스튜디오 테마 색이 칩 링에 반영 (오리지널 → 코발트는 파랑↑, 클로버는 초록↑)',
+        jc.b[2] - jc.b[0] > (jc.a[2] - jc.a[0]) + 40 && jc.c[1] - jc.c[0] > (jc.a[1] - jc.a[0]) + 30, JSON.stringify(jc));
 
       // 홀로그램: 착용 소품·코스튬 장식·손 소품·바닥 소품까지 전부 같은 화풍(Basic·Lambert 재질 포함)
       const hv = await pg.evaluate(async () => {
@@ -1149,13 +1186,76 @@ function serve() {
         return o;
       });
       check('자유 시선: 옆으로 이동 · 위로 천장 쪽(> 정수리 2.45)까지 · 아래 발끝까지', fl.side > 0.3 && fl.up > 4 && fl.down <= 0.1, JSON.stringify(fl));
-      check('자유 시선: 시선 중심은 홀 안(≤ 12), 카메라도 홀 벽 안쪽', fl.clampR <= 12.001 && fl.camR < 16, JSON.stringify(fl));
+      check('자유 시선: 시선 중심은 홀 안(≤ 12), 카메라도 홀 벽 안쪽', fl.clampR <= 12.001 && fl.camR < 15.4, JSON.stringify(fl));
       check('자유 시선: 빈 곳 두 번 탭(처음 시점) → 원래 시선', fl.reset);
+
+      // 보이지 않는 벽: 어느 홀에서든 위로 넘기거나(위에서 내려다보기) 끝까지 축소·벽 쪽으로 옮겨도 카메라는 바닥·벽·천장 안
+      const wall = await pg.evaluate(async () => {
+        const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
+        const st = clock.getDelta.bind(clock); clock.getDelta = () => 0.05;
+        const res = {};
+        for (const bgId of ['casino', 'lotte', 'coex', 'studio']) {
+          setBackground(bgId, { silent: true }); resetView(); await frames(30);
+          const ceil = CASINO_FLOOR_Y + ({ casino: 7.4, lotte: 7.4, coex: 7.1 }[bgId] || 99);
+          let worst = { up: -99, side: -99, low: 99 };
+          const poses = [[0.08, 0.15, 1], [1.2, 0.3, 1], [0.08, 1.44, 1], [2.0, 1.44, 1], [0.08, 2.6, 1]];
+          for (const [th, ph, lvl] of poses) {
+            state.targetTheta = th; state.targetPhi = ph; setZoomLevel(lvl, false);
+            for (let i = 0; i < 20; i++) panLook(-500 * Math.sin(th), 0);
+            await frames(40);
+            worst.up = Math.max(worst.up, camera.position.y - ceil);
+            worst.side = Math.max(worst.side, Math.hypot(camera.position.x, camera.position.z) - CASINO_R);
+            worst.low = Math.min(worst.low, camera.position.y - CASINO_FLOOR_Y);
+            resetView(); await frames(10);
+          }
+          // 위에서 내려다볼 때 천장이 치비언을 가리지 않음: 카메라 → 치비언 사이에 홀 메시 없음
+          state.targetPhi = 0.15; setZoomLevel(1, false); await frames(40);
+          let blocked = false;
+          if (BG.halls[bgId]) {
+            const rc = new THREE.Raycaster(); const head = new THREE.Vector3(0, 1.6, 0);
+            rc.set(camera.position, head.clone().sub(camera.position).normalize()); rc.far = camera.position.distanceTo(head);
+            const saved = []; BG.halls[bgId].traverse((q) => { if (q.isMesh && q.raycast !== THREE.Mesh.prototype.raycast) { saved.push([q, q.raycast]); delete q.raycast; } });
+            // 그려지는 면에 맞을 때만 가림: 앞면 재질은 카메라를 향한 면, 뒷면 재질(벽)은 반대쪽 면, 양면은 언제나
+            blocked = rc.intersectObject(BG.halls[bgId], true).some((h) => {
+              if (!h.face) return false; for (let p = h.object; p; p = p.parent) if (!p.visible) return false;
+              const side = [].concat(h.object.material)[0].side, facing = h.face.normal.clone().transformDirection(h.object.matrixWorld).dot(rc.ray.direction);
+              return side === THREE.DoubleSide || (side === THREE.FrontSide ? facing < 0 : facing > 0);
+            });
+            saved.forEach(([q, f]) => { q.raycast = f; });
+          }
+          res[bgId] = { up: +worst.up.toFixed(2), side: +worst.side.toFixed(2), low: +worst.low.toFixed(2), blocked };
+          resetView(); await frames(10);
+        }
+        clock.getDelta = st; setBackground('casino', { silent: true }); resetView();
+        return res;
+      });
+      check('보이지 않는 벽: 홀마다 카메라가 천장 아래 · 벽 안 · 바닥 위 (스튜디오는 바닥 위)',
+        ['casino', 'lotte', 'coex'].every((k) => wall[k].up < 0 && wall[k].side < 0 && wall[k].low > 0) && wall.studio.low > 0, JSON.stringify(wall));
+      check('위로 넘겨 내려다봐도 천장이 치비언을 가리지 않음', Object.values(wall).every((w) => !w.blocked), JSON.stringify(wall));
+
+      // 🎯 시점 원상복귀 = 처음 시점(각도·확대·시선 이동 전부)
+      const rv = await pg.evaluate(async () => {
+        const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
+        const st = clock.getDelta.bind(clock); clock.getDelta = () => 0.05;
+        resetView(); await frames(60);
+        const home = [camera.position.x, camera.position.y, camera.position.z].map((v) => +v.toFixed(3));
+        state.targetTheta = 1.3; state.targetPhi = 0.9; setZoomLevel(20, false); state.userZoomed = true;
+        panLook(300, 200); panLook(0, 400); await frames(40);
+        document.getElementById('btn-reset-view').click(); await frames(80);
+        const back = [camera.position.x, camera.position.y, camera.position.z].map((v) => +v.toFixed(3));
+        clock.getDelta = st;
+        // 다음 검사(같은 화면 자리를 두 번 탭)를 위해 카메라를 목표 시점에 바로 맞춰 둔다
+        state.camTheta = state.targetTheta; state.camPhi = state.targetPhi; state.camRadius = state.targetRadius;
+        state.camTargetY = state.targetCamY; state.camPanX = state.lookPanX; state.camPanZ = state.lookPanZ; await frames(2);
+        return { home, back, pan: [state.lookPanX, state.lookPanY, state.lookPanZ] };
+      });
+      check('🎯 시점 원상복귀 → 처음 시점과 같은 카메라 위치 (옮긴 시선까지 0)',
+        rv.pan.every((v) => v === 0) && rv.home.every((v, i) => Math.abs(v - rv.back[i]) < 0.02), JSON.stringify(rv));
 
       // 배경 선택창: Dragon · Lotte · Coex · 스튜디오. 홀은 처음 고를 때 만들고, AR에서는 전부 숨김.
       const bg = await pg.evaluate(async () => {
         const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
-        const o = { lazy: !BG.halls.lotte && !BG.halls.coex };
+        const o = {};
         document.getElementById('btn-bg').click();
         const panel = document.getElementById('bg-panel');
         o.panel = !panel.classList.contains('panel-hidden');
@@ -1180,7 +1280,7 @@ function serve() {
         return o;
       });
       check("배경 버튼 → 선택창 'Dragon'·'Lotte'·'Coex'·'스튜디오'", bg.panel && ['Dragon', 'Lotte', 'Coex', '스튜디오'].every((n) => bg.names.some((x) => x.includes(n))), bg.names.join(','));
-      check('Lotte·Coex 홀은 고르기 전엔 만들지 않음(첫 로딩 그대로)', bg.lazy);
+      check('Lotte·Coex 홀은 고르기 전엔 만들지 않음(첫 로딩 그대로)', t.lazyHalls);
       check('고른 홀 하나만 보임 · 스튜디오는 홀 없음 · 고르면 창 닫힘',
         bg.halls.lotte.vis === 'lotte' && bg.halls.coex.vis === 'coex' && bg.halls.casino.vis === 'casino' && bg.halls.studio.vis === ''
         && Object.values(bg.halls).every((h) => h.closed), JSON.stringify(bg.halls));
@@ -1225,6 +1325,8 @@ function serve() {
       await pg.mouse.up(); await pg.waitForTimeout(100);
       const rub = await pg.evaluate(() => ({ n: BUBBLE.popped, label: document.getElementById('bubble-count').textContent }));
       check('탭 한 번에 방울 하나씩 터짐 (터진 자리 다시 눌러도 그대로)', one === 1 && same === 1 && two === 2, `${one}, ${same}, ${two}`);
+      const snd = await pg.evaluate(() => { try { SoundFX.bubblePop(); return typeof SoundFX.bubblePop === 'function' && !!SoundFX.noiseBuf; } catch (e) { return 'err ' + e.message; } });
+      check('뽁뽁이 소리: 잡음 기반 터지는 소리(탁·뽁·퍽·바스락)로 재생, 오류 없음', snd === true && /SoundFX\.bubblePop\(\)/.test(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')), String(snd));
       check('문지르면 연달아 터짐 + 개수 표시', rub.n > 5 && rub.label.includes(`${rub.n} /`), `${rub.n} '${rub.label}'`);
       const v = await pg.evaluate(() => {
         const o = {}; const shown = (q) => { for (let p = q; p; p = p.parent) if (!p.visible) return false; return true; };
