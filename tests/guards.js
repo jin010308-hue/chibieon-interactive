@@ -716,6 +716,49 @@ function serve() {
       await c.close();
     }
 
+    console.log('\n[실행 가드] 테스트 모드(?test=1): 항상 Lv.40, 진행 저장은 읽지도 쓰지도 않음');
+    {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const pg = await c.newPage();
+      await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+      const ready = () => pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      const KEY = 'chibion-progress-v1';
+      const SAVED = JSON.stringify({ format: 'chibion-progress', version: 1, level: 7, affection: 42, unlockedStudio: true, unlockedEmotes: true,
+        unlockedAccessories: true, unlockedFur: true, activeThemeId: 'snow', texture: 'clay', background: 'casino', badgeVisible: false, badgeName: '진' });
+      await pg.goto(url); await ready();
+      await pg.evaluate(([k, v]) => { progressStorageReady = false; localStorage.setItem(k, v); }, [KEY, SAVED]);
+      // 들어가기
+      await pg.goto(url + '?test=1'); await ready();
+      const t = await pg.evaluate((k) => {
+        const o = { level: state.level, label: levelLabelEl.textContent.trim(), tag: !!document.getElementById('test-mode-tag'),
+          unlocks: [state.unlockedEmotes, state.unlockedAccessories, state.unlockedFur, state.unlockedStudio].every(Boolean),
+          costumesOpen: COS_GROUPS.every((g) => state.level >= g.level), theme: state.activeThemeId };
+        addAffection(99999, 10, 10); o.afterGain = state.level; o.afterLabel = levelLabelEl.textContent.trim();
+        setTexture('brick', { silent: true }); setBackground('studio', { silent: true });
+        saveProgress(); window.dispatchEvent(new Event('pagehide'));
+        o.raw = localStorage.getItem(k);
+        return o;
+      }, KEY);
+      check('?test=1 → 친밀도 Lv.40 표시', t.level === 40 && t.label === 'Lv. 40', `${t.level} '${t.label}'`);
+      check('?test=1 → 감정·소품·질감·컬러·코스튬 전부 해금', t.unlocks && t.costumesOpen);
+      check("?test=1 → '테스트' 표시", t.tag);
+      check('?test=1 → 저장된 진행을 읽지 않음 (저장 컬러 snow 안 씀)', t.theme === 'original', t.theme);
+      check('?test=1 → 친밀도를 아무리 올려도 Lv.40 그대로', t.afterGain === 40 && t.afterLabel === 'Lv. 40', `${t.afterGain}`);
+      check('?test=1 → 진행 저장(chibion-progress-v1) 한 글자도 안 바뀜', t.raw === SAVED);
+      // 나가기: 일반 주소 → 원래 레벨·설정
+      await pg.goto(url); await ready();
+      const n = await pg.evaluate(() => ({ level: state.level, label: levelLabelEl.textContent.trim(), tag: !!document.getElementById('test-mode-tag'), theme: state.activeThemeId, tex: TEXTURE.mode }));
+      check('일반 주소로 다시 열면 원래 Lv.7·컬러·질감 그대로', n.level === 7 && n.label === 'Lv. 7' && n.theme === 'snow' && n.tex === 'clay', JSON.stringify(n));
+      check("일반 주소엔 '테스트' 표시 없음", !n.tag);
+      // 다시 테스트 모드 + 새로고침
+      await pg.goto(url + '?test=1'); await ready(); await pg.reload(); await ready();
+      const r2 = await pg.evaluate((k) => ({ level: state.level, raw: localStorage.getItem(k) }), KEY);
+      const savedNow = await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).level, KEY);
+      check('?test=1 새로고침해도 Lv.40, 저장 레벨은 7 그대로', r2.level === 40 && savedNow === 7, `${r2.level} / 저장 ${savedNow}`);
+      await c.close();
+    }
+
     // ---- 사진 저장 경로: 기기·브라우저별 ----
     const UA = {
       chromeAndroid: 'Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
