@@ -133,3 +133,11 @@ npm test             # = test:ar(AR 캐릭터 표시, 먼저) → test:guards(�
 - 빌드 없음. `index.html` 한 파일. 외부: Tailwind Play CDN, three.js r128(cdnjs), Google Fonts.
 - 하단 바: 애교 · 인사 · 이름 · (찰칵) · 360° · 🎯 정면 보기 · 📷 캡처(맨 오른쪽, 일반/찰흙/AR 모두 동작).
 - 상단 도구: 모드 · AR · 찰흙 · 감정표현 · 소품 · 코스튬 · 질감 · 배경 · 컬러 스튜디오 · 사원증.
+
+## QR 페이지 `qr.html` (→ https://chibieon-interactive.vercel.app/qr, 2026-12-14)
+- 카지노 테이블 위 치비언 얼굴 칩을 누르면 튕겨 올라 3번 반바퀴 돌고 → 한 번 통 → 빙글 흔들리다 멈추며 뒷면 QR이 보이고,
+  카메라가 위에서 정면으로 내려다본다(QR이 비스듬하면 폰이 잘 못 읽음). '다시 뒤집기'로 얼굴 면으로 돌아간다.
+- 칩 앞면 그림 = 본 사이트 3D 머리(칩 링 + 얼굴)를 정면 직교 카메라로 렌더한 JPEG(data URI). 캐릭터 얼굴이 바뀌면 다시 렌더한다.
+- `QR_ROWS` = `SITE_URL`을 npm `qrcode`의 `QRCode.create(url, { errorCorrectionLevel: 'Q' })`로 만든 33×33 모듈. 주소를 바꾸면 다시 만든다.
+- 주인공 칩 재질은 `toneMapped = false` + 색 0.8(톤 매핑을 켜면 노랑·빨강이 하얗게 바램). QR 대비를 떨어뜨리는 조명 변경 금지.
+- WebGL/three.js가 없으면 같은 칩 뒷면 그림(QR)을 2D로 보여 준다. 변경 후엔 클릭 → 착지 화면을 캡처해 QR이 해독되는지 확인한다.
