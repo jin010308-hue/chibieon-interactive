@@ -1025,6 +1025,146 @@ function serve() {
       await c.close();
     }
 
+    console.log('\n[실행 가드] 테스트 페이지(?test=1): 질감 5종(젤리·수묵화·홀로그램·자개·지브리) · 기본 아이콘 · 촉감(찰흙·뽁뽁이)');
+    {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const pg = await c.newPage();
+      const glErr = [];
+      pg.on('console', (m) => { const t = m.text(); if (/shader|WebGLProgram|THREE\.WebGLProgram/i.test(t)) glErr.push(t.slice(0, 200)); });
+      pg.on('pageerror', (e) => glErr.push('pageerror: ' + e.message));
+      await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+      const ready = () => pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      await pg.goto(url + '?test=1'); await ready();
+      const t = await pg.evaluate(async () => {
+        const o = {};
+        const opts = [...document.querySelectorAll('#texture-grid .tex-opt')];
+        o.names = opts.map((b) => b.textContent.trim());
+        const clayBtn = document.querySelector('#texture-grid [data-tex="clay"]');
+        o.gridBadge = !!clayBtn.querySelector('canvas.badge-icon') && !/✨/.test(clayBtn.textContent);
+        setTexture('clay', { silent: true });
+        o.topBadge = !!furBtnEl.querySelector('canvas.badge-icon') && !/🧱/.test(furBtnEl.textContent);
+        // 그림이 실제로 그려졌는지(빈 캔버스 아님)
+        { const cv = clayBtn.querySelector('canvas.badge-icon'); const d = cv.getContext('2d').getImageData(0, 0, 96, 96).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; o.gridBadge = o.gridBadge && n > 3000; }
+        // 화면: 치비언 몸 영역을 작게 읽어 질감마다 비교
+        const grab = () => {
+          state.turntableActive = false; renderer.render(scene, camera);
+          const cv = document.createElement('canvas'); cv.width = 48; cv.height = 64;
+          const r = renderer.domElement, x = cv.getContext('2d');
+          x.drawImage(r, r.width * 0.2, r.height * 0.2, r.width * 0.6, r.height * 0.5, 0, 0, 48, 64);
+          return x.getImageData(0, 0, 48, 64).data;
+        };
+        const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
+        // 숨쉬기·깜빡임 등 시간에 따라 움직이는 것을 멈춰 질감 차이만 비교한다
+        const gd = clock.getDelta.bind(clock); clock.getDelta = () => 0;
+        await frames(3); o.noise = (() => { const a = grab(), b = grab(); let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); return d; })();
+        const pedestalMats = []; pedestalGroup.traverse((q) => { if (q.isMesh) [].concat(q.material).forEach((m) => pedestalMats.push(m)); });
+        await frames(3); const base = grab();
+        o.diff = {}; o.pedestalClean = true; o.bodyStyled = {};
+        for (const id of ['jelly', 'ink', 'holo', 'pearl', 'ghibli']) {
+          o.picked = (o.picked || 0) + (opts.some((b) => b.dataset.tex === id) ? 1 : 0);
+          document.querySelector(`#texture-grid [data-tex="${id}"]`).click();
+          STYLE.checkAt = 0; await frames(4);
+          const px = grab(); let d = 0; for (let i = 0; i < px.length; i += 4) d += Math.abs(px[i] - base[i]) + Math.abs(px[i + 1] - base[i + 1]) + Math.abs(px[i + 2] - base[i + 2]);
+          o.diff[id] = Math.round(d / (px.length / 4));
+          o.bodyStyled[id] = TEXTURE.mode === id && matTorso.defines && matTorso.defines.CHIBI_STYLE === TEX_MODES[id].style;
+          if (pedestalMats.some((m) => (m.defines && m.defines.CHIBI_STYLE) || m.userData.styleId)) o.pedestalClean = false;
+        }
+        document.querySelector('#texture-grid [data-tex="clay"]').click(); STYLE.checkAt = 0; await frames(4);
+        o.backClean = !(matTorso.defines && matTorso.defines.CHIBI_STYLE) && !matTorso.transparent;
+        const back = grab(); let d2 = 0; for (let i = 0; i < back.length; i += 4) d2 += Math.abs(back[i] - base[i]) + Math.abs(back[i + 1] - base[i + 1]) + Math.abs(back[i + 2] - base[i + 2]);
+        o.backDiff = Math.round(d2 / (back.length / 4));
+        clock.getDelta = gd;
+        return o;
+      });
+      check("질감 칸에 '젤리'·'수묵화'·'홀로그램'·'자개'·'지브리'", ['젤리', '수묵화', '홀로그램', '자개', '지브리'].every((n) => t.names.some((x) => x.includes(n))) && t.picked === 5, t.names.join(','));
+      check("'기본' 아이콘 = 사원증 치비언 얼굴 (선택창 · 상단 버튼)", t.gridBadge && t.topBadge);
+      check('질감 5종 각각 기본과 확연히 다르게 그려짐 (평균 색 차 > 18)', Object.values(t.diff).every((v) => v > 18), JSON.stringify(t.diff));
+      check('질감 5종 선택 시 몸 재질에 해당 화풍 적용', Object.values(t.bodyStyled).every(Boolean), JSON.stringify(t.bodyStyled));
+      check('단상(받침대)은 어떤 질감에서도 그대로', t.pedestalClean);
+      check("'기본'으로 돌아오면 화풍 해제 (화면도 원래대로)", t.backClean && t.backDiff < 3, `${t.backDiff} (정지 화면 잡음 ${t.noise})`);
+      check('화풍 셰이더 컴파일 오류 없음', glErr.length === 0, glErr.slice(0, 2).join(' | '));
+
+      // 촉감 → 찰흙 / 뽁뽁이
+      await pg.evaluate(() => { setCostume('dealer'); equipAccessory(ACCESSORIES.find((a) => a.slot === 'head').id); });
+      await pg.waitForTimeout(300);
+      const u = await pg.evaluate(() => {
+        const o = {}; const btn = document.getElementById('btn-clay');
+        o.label = btn.textContent.replace(/\s+/g, ' ').trim();
+        btn.click(); o.panel = !document.getElementById('touch-panel').classList.contains('panel-hidden');
+        document.querySelector('#touch-panel [data-touch="clay"]').click();
+        o.clay = state.clayMode; o.panelClosed = document.getElementById('touch-panel').classList.contains('panel-hidden');
+        btn.click(); o.clayOff = !state.clayMode;
+        const shown = (q) => { for (let p = q; p; p = p.parent) if (!p.visible) return false; return true; };
+        const worn = () => [...COS_CONTAINERS, accHeadGroup].map((g) => { let n = 0; g.traverse((q) => { if (q.isMesh && shown(q)) n++; }); return n; });
+        o.wornBefore = worn();
+        btn.click(); document.querySelector('#touch-panel [data-touch="bubble"]').click();
+        o.bubble = BUBBLE.on && document.documentElement.classList.contains('bubble-mode');
+        o.wornIn = worn(); o.total = BUBBLE.total; o.costume = state.costumeId || null;
+        o.toolbar = getComputedStyle(document.getElementById('bubble-toolbar')).display !== 'none' && getComputedStyle(document.getElementById('action-dock')).display === 'none';
+        const r = renderer.domElement.getBoundingClientRect();
+        return { ...o, cx: r.left + r.width / 2, cy: r.top + r.height * 0.42 };
+      });
+      check("상단 '찰흙' 버튼 → '촉감'", /촉감/.test(u.label) && !/찰흙/.test(u.label), u.label);
+      check("촉감 → 패널 → '찰흙 모드' 들어가기, 다시 누르면 나가기", u.panel && u.clay && u.panelClosed && u.clayOff);
+      check('뽁뽁이 모드 들어감 (도구줄 표시·하단 바 숨김)', u.bubble && u.toolbar);
+      check('뽁뽁이 방울이 몸 전체를 덮음 (> 1000개)', u.total > 1000, `${u.total}`);
+      check('뽁뽁이 모드: 코스튬·소품 전부 벗음', u.wornBefore.some((n) => n > 0) && u.wornIn.every((n) => n === 0), `${u.wornBefore} → ${u.wornIn}`);
+      // 진짜 손가락 탭으로 하나씩, 문지르면 연달아
+      await pg.mouse.click(u.cx, u.cy); await pg.waitForTimeout(80);
+      const one = await pg.evaluate(() => BUBBLE.popped);
+      await pg.mouse.click(u.cx, u.cy); await pg.waitForTimeout(80);
+      const same = await pg.evaluate(() => BUBBLE.popped); // 이미 터진 자리를 다시 누르면 옆 방울이 대신 터지지 않음
+      await pg.mouse.click(u.cx + 45, u.cy + 20); await pg.waitForTimeout(80);
+      const two = await pg.evaluate(() => BUBBLE.popped);
+      await pg.mouse.move(u.cx - 70, u.cy + 30); await pg.mouse.down();
+      for (let i = 0; i < 24; i++) await pg.mouse.move(u.cx - 70 + i * 6, u.cy + 30);
+      await pg.mouse.up(); await pg.waitForTimeout(100);
+      const rub = await pg.evaluate(() => ({ n: BUBBLE.popped, label: document.getElementById('bubble-count').textContent }));
+      check('탭 한 번에 방울 하나씩 터짐 (터진 자리 다시 눌러도 그대로)', one === 1 && same === 1 && two === 2, `${one}, ${same}, ${two}`);
+      check('문지르면 연달아 터짐 + 개수 표시', rub.n > 5 && rub.label.includes(`${rub.n} /`), `${rub.n} '${rub.label}'`);
+      const v = await pg.evaluate(() => {
+        const o = {}; const shown = (q) => { for (let p = q; p; p = p.parent) if (!p.visible) return false; return true; };
+        const worn = () => [...COS_CONTAINERS, accHeadGroup].map((g) => { let n = 0; g.traverse((q) => { if (q.isMesh && shown(q)) n++; }); return n; });
+        const n = BUBBLE.popped;
+        // 빈 곳 끌기 = 회전(터지지 않음)
+        const th = state.targetTheta; bubblePointerStart(5, 5); bubblePointerMove(60, 5); bubblePointerEnd();
+        o.orbit = state.targetTheta !== th && BUBBLE.popped === n;
+        document.getElementById('btn-bubble-done').click();
+        o.off = !BUBBLE.on && BUBBLE.sets.every((s) => !s.inst.visible); o.wornAfter = worn();
+        document.getElementById('btn-clay').click(); document.querySelector('#touch-panel [data-touch="bubble"]').click();
+        o.kept = BUBBLE.popped === n && n > 0;
+        document.getElementById('btn-bubble-reset').click();
+        o.reset = BUBBLE.popped === 0 && BUBBLE.sets.every((s) => s.popped.every((x) => x === 0));
+        toggleCostumePanel(true); o.panelExit = !BUBBLE.on; toggleCostumePanel(false);
+        o.clayClean = (enterClayMode(), CLAY.entries.every((e) => !e.mesh.userData.isBubble)); exitClayMode();
+        return o;
+      });
+      check('뽁뽁이 모드: 빈 곳 끌기는 회전 (터지지 않음)', v.orbit);
+      check('뽁뽁이 나가기 → 방울 숨김 + 코스튬·소품 다시 입음', v.off && JSON.stringify(v.wornAfter) === JSON.stringify(u.wornBefore), `${v.wornAfter}`);
+      check("터진 방울은 나갔다 와도 그대로, '원래대로'로만 복구", v.kept && v.reset);
+      check('다른 패널을 열면 뽁뽁이 모드 종료', v.panelExit);
+      check('찰흙 모드는 뽁뽁이 방울을 빚지 않음', v.clayClean);
+      await c.close();
+    }
+
+    console.log('\n[실행 가드] 일반 주소: 새 질감·촉감 UI 없음 (테스트 페이지에만)');
+    {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const pg = await c.newPage();
+      await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+      await pg.goto(url); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      const n = await pg.evaluate(() => {
+        const btn = document.getElementById('btn-clay'); const o = { label: btn.textContent.replace(/\s+/g, ' ').trim(), opts: document.querySelectorAll('#texture-grid .tex-opt').length };
+        btn.click(); o.clayDirect = state.clayMode; o.panelHidden = document.getElementById('touch-panel').classList.contains('panel-hidden');
+        exitClayMode(); o.noBubble = !BUBBLE.on && !BUBBLE.sets;
+        return o;
+      });
+      check("일반 주소: '찰흙' 버튼 그대로 바로 찰흙 모드, 질감 4칸", /찰흙/.test(n.label) && n.opts === 4 && n.clayDirect && n.panelHidden && n.noBubble, JSON.stringify(n));
+      await c.close();
+    }
+
     // ---- 사진 저장 경로: 기기·브라우저별 ----
     const UA = {
       chromeAndroid: 'Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',

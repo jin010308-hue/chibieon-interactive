@@ -184,7 +184,7 @@
       transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    #color-studio-panel.panel-hidden, #emote-panel.panel-hidden, #accessory-panel.panel-hidden, #costume-panel.panel-hidden, #texture-panel.panel-hidden {
+    #color-studio-panel.panel-hidden, #emote-panel.panel-hidden, #accessory-panel.panel-hidden, #costume-panel.panel-hidden, #texture-panel.panel-hidden, #touch-panel.panel-hidden {
       opacity: 0;
       pointer-events: none;
       transform: translateY(-12px) scale(0.96);
@@ -289,6 +289,10 @@
     html.clay-mode #clay-toolbar { display: flex; }
     html.clay-mode #action-dock { display: none; }
     html.clay-mode #btn-clay { background: #f59e0b; color: #fff; }
+    #bubble-toolbar { display: none; }
+    html.bubble-mode #bubble-toolbar { display: flex; }
+    html.bubble-mode #action-dock { display: none; }
+    html.bubble-mode #btn-clay { background: #38bdf8; color: #fff; }
     #btn-fur.fur-on { background: #f59e0b; color: #fff; }
     #texture-panel { transition: opacity 0.2s ease, transform 0.25s ease; }
     .tex-opt { transition: transform 0.15s ease, background 0.15s ease; }
@@ -782,6 +786,24 @@
     </div>
   </aside>
 
+  <!-- 촉감 패널 (테스트 페이지): 찰흙 모드 · 뽁뽁이 모드 -->
+  <aside id="touch-panel"
+         class="panel-hidden fixed top-16 right-3 sm:top-20 sm:right-5 z-30 w-[min(92vw,300px)] glass-panel rounded-3xl p-4 shadow-2xl">
+    <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-amber-900/10">
+      <div>
+        <h2 class="font-cute text-lg text-amber-950 flex items-center gap-1.5 leading-tight"><span>✋</span><span>촉감</span></h2>
+        <p class="text-[11px] font-semibold text-amber-800/80 mt-0.5">치비언을 손으로 만져 볼까요?</p>
+      </div>
+      <button id="btn-close-touch" type="button"
+              class="w-8 h-8 rounded-full bg-amber-950/10 hover:bg-amber-950/20 flex items-center justify-center text-amber-950 font-bold text-sm"
+              aria-label="촉감 닫기">✕</button>
+    </div>
+    <div class="mt-3 grid grid-cols-2 gap-2">
+      <button type="button" data-touch="clay" class="touch-opt action-btn rounded-2xl bg-white/70 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🧱</span><span class="text-xs font-bold text-amber-950">찰흙 모드</span></button>
+      <button type="button" data-touch="bubble" class="touch-opt action-btn rounded-2xl bg-white/70 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🫧</span><span class="text-xs font-bold text-amber-950">뽁뽁이 모드</span></button>
+    </div>
+  </aside>
+
   <!-- Texture Panel (Lv.6): 기본 · 털 · 레고 · 유리 -->
   <aside id="texture-panel"
          class="panel-hidden fixed top-16 right-3 sm:top-20 sm:right-5 z-30 w-[min(92vw,320px)] glass-panel rounded-3xl p-4 shadow-2xl">
@@ -918,6 +940,19 @@
         <button id="btn-clay-reset" type="button" class="clay-seg flex-1 rounded-xl py-1.5 text-xs font-bold">🔄 원래대로</button>
         <button id="btn-clay-photo" type="button" class="clay-seg flex-1 rounded-xl py-1.5 text-xs font-bold">📸 사진</button>
         <button id="btn-clay-done" type="button" class="action-btn flex-1 rounded-xl py-1.5 text-xs font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md">✕ 나가기</button>
+      </div>
+    </div>
+
+    <!-- 뽁뽁이 모드 도구줄 (테스트 페이지): 눌러서 하나씩 터뜨리기, '원래대로'로만 복구 -->
+    <div id="bubble-toolbar" class="glass-panel rounded-3xl p-2.5 flex-col gap-2 w-full">
+      <div class="text-[11px] font-bold text-sky-900/90 text-center">
+        🫧 뽁뽁이를 눌러 하나씩 톡! 터뜨려요 · 문지르면 연달아 · 빈 곳 드래그 = 회전
+      </div>
+      <div id="bubble-count" class="text-xs font-bold text-sky-950 text-center">터뜨린 뽁뽁이 0 / 0</div>
+      <div class="flex gap-1.5">
+        <button id="btn-bubble-reset" type="button" class="clay-seg flex-1 rounded-xl py-1.5 text-xs font-bold">🔄 원래대로</button>
+        <button id="btn-bubble-photo" type="button" class="clay-seg flex-1 rounded-xl py-1.5 text-xs font-bold">📸 사진</button>
+        <button id="btn-bubble-done" type="button" class="action-btn flex-1 rounded-xl py-1.5 text-xs font-bold bg-gradient-to-r from-sky-400 to-cyan-500 text-white shadow-md">✕ 나가기</button>
       </div>
     </div>
 
@@ -3251,10 +3286,12 @@
       state.studioOpen = (typeof forceState === 'boolean') ? forceState : !state.studioOpen;
       if (state.studioOpen && state.emotePanelOpen) toggleEmotePanel(false);
       if (state.studioOpen && state.clayMode) exitClayMode();
+      if (state.studioOpen && BUBBLE.on) exitBubbleMode();
       if (state.studioOpen && state.accessoryPanelOpen) toggleAccessoryPanel(false);
       if (state.studioOpen && state.costumePanelOpen) toggleCostumePanel(false);
       studioPanelEl.classList.toggle('panel-hidden', !state.studioOpen);
       if (state.studioOpen) {
+        closeTouchPanel();
         renderColorStudioGrid();
       }
     }
@@ -3707,6 +3744,7 @@
       const def = EMOTES.find((e) => e.id === id);
       if (!def) return;
       if (state.clayMode) exitClayMode();
+      if (BUBBLE.on) exitBubbleMode();
       if (state.emote) hideAllEmoteProps();
       // Clear competing reactions so the emote reads cleanly
       state.aegyoTimer = 0;
@@ -3802,6 +3840,8 @@
       emotePanelEl.classList.toggle('panel-hidden', !state.emotePanelOpen);
       if (state.emotePanelOpen) {
         if (state.clayMode) exitClayMode();
+        closeTouchPanel();
+        if (BUBBLE.on) exitBubbleMode();
         if (state.studioOpen) toggleColorStudio(false);
         if (state.accessoryPanelOpen) toggleAccessoryPanel(false);
         if (state.costumePanelOpen) toggleCostumePanel(false);
@@ -5252,6 +5292,8 @@
       accPanelEl.classList.toggle('panel-hidden', !state.accessoryPanelOpen);
       if (state.accessoryPanelOpen) {
         if (state.clayMode) exitClayMode();
+        closeTouchPanel();
+        if (BUBBLE.on) exitBubbleMode();
         if (state.studioOpen) toggleColorStudio(false);
         if (state.emotePanelOpen) toggleEmotePanel(false);
         if (state.costumePanelOpen) toggleCostumePanel(false);
@@ -5444,8 +5486,15 @@ float furHash(vec3 p) {
       clay: { icon: '✨', name: '기본', speech: '원래 모습으로 돌아왔어요! ✨' },
       fur: { icon: '🧸', name: '털', speech: '보송보송~ 인형이 됐어요! 🧸' },
       brick: { icon: '🧱', name: '레고', speech: '딸깍딸깍~ 브릭으로 조립 완료! 🧱' },
-      glass: { icon: '🔮', name: '유리', speech: '반짝반짝~ 투명한 유리 치비언! 🔮' }
+      glass: { icon: '🔮', name: '유리', speech: '반짝반짝~ 투명한 유리 치비언! 🔮' },
+      // 화풍 질감 5종 (테스트 페이지 ?test=1에서만 선택창에 보임, 2026-12-14 사용자 요청 그림 기준)
+      jelly: { icon: '🍮', name: '젤리', speech: '말랑말랑~ 투명한 젤리 치비언! 🍮', style: 1 },
+      ink: { icon: '🖌️', name: '수묵화', speech: '먹선 한 획~ 수묵화 치비언이에요 🖌️', style: 2 },
+      holo: { icon: '💠', name: '홀로그램', speech: '삐빅~ 홀로그램 치비언 접속 완료! 💠', style: 3 },
+      pearl: { icon: '🐚', name: '자개', speech: '영롱영롱~ 나전칠기 자개 치비언! 🐚', style: 4 },
+      ghibli: { icon: '🌿', name: '지브리', speech: '바람이 따뜻해요~ 손그림 치비언 🌿', style: 5 }
     };
+    const STYLE_TEX = ['jelly', 'ink', 'holo', 'pearl', 'ghibli'];
     const TEXTURE = { mode: 'clay', bricks: [], key: '', keyAt: 0, pendingKey: '', panelOpen: false, features: null, faceKey: '', pendingFace: '' };
     const BRICK = 0.062;
     const brickMat = new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.0, envMapIntensity: 0.55 });
@@ -5788,6 +5837,181 @@ float furHash(vec3 p) {
         m.needsUpdate = true;
       });
     }
+
+    // ==========================================================================
+    // 화풍 질감(젤리·수묵화·홀로그램·자개·지브리): 치비언(characterRoot 아래 몸·옷·소품) 재질의 마지막 색을
+    // 셰이더에서 바꾼다. 단상·바닥 소품·배경은 그대로(STYLE_SKIP). 재질마다 onBeforeCompile을 감싸고
+    // CHIBI_STYLE 정의(1~5)로 켜고 끈다. 새로 입힌 옷·소품도 applyStyleTree()가 주기적으로 따라 칠한다.
+    // ==========================================================================
+    const STYLE = { mode: null, id: 0, checkAt: 0, time: { value: 0 } };
+    const STYLE_GLSL_COMMON = `
+varying vec3 vChibiP;
+varying vec3 vChibiW;
+uniform float uChibiTime;
+float chibiHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float chibiNoise(vec3 x) {
+  vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(chibiHash(i), chibiHash(i + vec3(1,0,0)), f.x), mix(chibiHash(i + vec3(0,1,0)), chibiHash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(chibiHash(i + vec3(0,0,1)), chibiHash(i + vec3(1,0,1)), f.x), mix(chibiHash(i + vec3(0,1,1)), chibiHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}`;
+    const STYLE_GLSL_MAIN = `#ifdef CHIBI_STYLE
+  {
+    // 색 계산은 화면 색공간(감마)에서 하고 마지막에 선형으로 되돌린다(선형에서 섞으면 전부 바래 보였다)
+    vec3 sN = normalize(normal);
+    vec3 sV = normalize(vViewPosition);
+    float sNV = clamp(abs(dot(sN, sV)), 0.0, 1.0);
+    float sFr = 1.0 - sNV;                                                  // 0 정면 → 1 윤곽
+    vec3 sAlb = pow(max(diffuseColor.rgb, 0.0), vec3(0.4545));
+    float sAl = dot(sAlb, vec3(0.299, 0.587, 0.114));
+    float sLinAl = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+    float sShade = sqrt(clamp(dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114)) / max(sLinAl, 0.004), 0.0, 3.0));
+    vec3 sSpec = pow(max(reflectedLight.directSpecular + reflectedLight.indirectSpecular, 0.0), vec3(0.4545));
+    float sDark = 1.0 - smoothstep(0.16, 0.3, sAl);                         // 눈·입 같은 짙은 이목구비
+    float sRed = (1.0 - smoothstep(0.28, 0.5, sAlb.g / max(sAlb.r, 0.01))) * step(0.3, sAlb.r); // 칩 링 빨간 칸·조끼
+    vec3 sOut = sAlb; float sA = gl_FragColor.a;
+    // 셀 그늘용 고정 조명(화면 기준 왼쪽 위 앞) · 윤곽선은 굽은 면의 실루엣에서만(평평한 옆면이 통째로 검어지지 않게)
+    float sNdl = dot(sN, normalize(vec3(-0.45, 0.6, 0.66)));
+    float sCurv = length(fwidth(sN));
+    float sEdge = smoothstep(0.62, 0.78, sFr) * smoothstep(0.04, 0.12, sCurv);
+#if CHIBI_STYLE == 1
+    // 젤리: 진하고 맑은 색이 안쪽에서 비치고 가장자리로 갈수록 짙어지며, 작은 기포가 떠 있다
+    vec3 c = clamp(mix(vec3(sAl), sAlb, 1.6), 0.0, 1.0);
+    c = mix(c, c * vec3(1.0, 0.55, 0.45), sRed * 0.4);                     // 빨강은 더 진한 빨강 젤리
+    vec3 deep = pow(c, vec3(2.4)) * vec3(1.0, 0.62, 0.45);
+    vec3 jc = mix(pow(c, vec3(1.45)), deep, smoothstep(0.15, 0.85, sFr));
+    jc *= 0.6 + 0.28 * clamp(sShade, 0.0, 1.3);
+    vec3 bp = vChibiP * 26.0; vec3 bc = floor(bp);
+    vec3 bo = vec3(chibiHash(bc + 1.7), chibiHash(bc + 3.1), chibiHash(bc + 5.3)) * 0.5 + 0.25;
+    float bub = step(0.8, chibiHash(bc)) * smoothstep(0.16, 0.08, length(fract(bp) - bo));
+    jc = mix(jc, min(c * 1.35 + 0.15, 1.0), bub * 0.8);
+    sOut = jc + sSpec * 1.1;
+    sOut = mix(sOut, sAlb * 0.6, sDark);
+    sA = max(mix(0.88, 0.98, smoothstep(0.3, 0.9, sFr)), sDark);
+#elif CHIBI_STYLE == 2
+    // 수묵화: 맑은 담채 + 번짐 농담 + 두 단계 그늘 + 굵은 윤곽 먹선
+    float n = chibiNoise(vChibiP * 6.0) * 0.6 + chibiNoise(vChibiP * 17.0) * 0.4;
+    vec3 c = mix(vec3(sAl), sAlb, 0.9);
+    c = mix(c, vec3(0.97, 0.94, 0.87), 0.1);
+    c *= 0.9 + 0.16 * n;
+    c *= mix(0.8, 1.02, smoothstep(-0.15, 0.1, sNdl + (n - 0.5) * 0.25));
+    float ink = max(sEdge, smoothstep(0.25, 0.5, sCurv));
+    sOut = mix(c, vec3(0.1, 0.09, 0.08), max(ink * 0.95, sDark));
+#elif CHIBI_STYLE == 3
+    // 홀로그램: 하늘색 빛(빨간 부분은 붉은 빛), 가장자리 발광, 흐르는 스캔라인과 격자, 살짝 깜빡임
+    vec3 base = mix(vec3(0.55, 0.85, 1.0), vec3(1.0, 0.35, 0.42), sRed);
+    base = mix(base, vec3(1.0, 0.62, 0.7), (1.0 - sRed) * smoothstep(0.08, 0.2, sAlb.r - sAlb.g - 0.05) * 0.6); // 볼
+    float scan = 0.82 + 0.18 * smoothstep(0.6, 1.0, sin(vChibiW.y * 160.0 - uChibiTime * 4.0));
+    vec3 g = fract(vChibiP * 12.0);
+    float grid = max(max(smoothstep(0.95, 0.99, g.x), smoothstep(0.95, 0.99, g.y)), smoothstep(0.95, 0.99, g.z));
+    float flick = 0.95 + 0.05 * sin(uChibiTime * 19.0 + vChibiW.y * 3.0);
+    vec3 hc = base * (0.95 + 1.1 * sFr * sFr + 0.5 * grid) * scan * flick;
+    sOut = mix(hc, vec3(0.08, 0.18, 0.42), sDark);
+    sA = max(clamp(0.5 + 0.45 * sFr * sFr + 0.3 * grid, 0.0, 0.95), sDark * 0.95);
+#elif CHIBI_STYLE == 4
+    // 자개(나전칠기): 조각마다 결이 다른 진주빛 무지개, 조각 이음선, 옻칠 광택, 이목구비는 검은 옻칠
+    vec3 pearl = mix(sAlb, vec3(0.97, 0.94, 0.88), 0.3);
+    pearl = mix(pearl, vec3(0.78, 0.18, 0.28), sRed * 0.45);
+    float t = sNV * 2.2 + chibiNoise(vChibiP * 2.5) * 1.3 + chibiNoise(vChibiP * 11.0) * 0.35;
+    vec3 iri = 0.5 + 0.5 * cos(6.2832 * (t + vec3(0.0, 0.33, 0.67)));
+    vec3 c = pearl * mix(vec3(1.0), 0.5 + 0.75 * iri, 0.32);
+    float fl = chibiNoise(vChibiP * 30.0);
+    c += vec3(0.9, 0.95, 1.0) * 0.14 * smoothstep(0.7, 0.95, fl);                 // 자개 조각의 잔 반짝임
+    c = min(c, 1.0) * (0.52 + 0.42 * clamp(sShade, 0.0, 1.3));
+    sOut = mix(c, vec3(0.02), sDark) + sSpec * 0.35;
+#elif CHIBI_STYLE == 5
+    // 지브리풍: 따뜻한 3단 셀 그늘(그늘은 보랏빛), 부드러운 갈색 윤곽선, 종이 결
+    vec3 c = clamp(mix(vec3(sAl), sAlb, 1.1), 0.0, 1.0);
+    float pn = chibiNoise(vChibiP * 9.0);
+    float band = 0.5 * smoothstep(-0.2, -0.12, sNdl + (pn - 0.5) * 0.15) + 0.5 * smoothstep(0.45, 0.53, sNdl);
+    vec3 cc = c * mix(vec3(0.76, 0.7, 0.86), vec3(1.04, 1.01, 0.96), band);
+    cc += vec3(1.0, 0.93, 0.78) * 0.05 * smoothstep(0.75, 0.9, sNdl);
+    cc = mix(cc, c * vec3(0.42, 0.3, 0.22), max(max(sEdge, smoothstep(0.3, 0.55, sCurv)) * 0.85, sDark * 0.5));
+    cc *= 0.97 + 0.05 * chibiNoise(vChibiP * 40.0);
+    sOut = cc;
+#endif
+    gl_FragColor = vec4(pow(clamp(sOut, 0.0, 4.0), vec3(2.2)), sA);
+  }
+#endif
+`;
+    // 단상·배경·바닥 소품 재질은 화풍에서 뺀다(같은 재질을 치비언 부품이 같이 써도 그 부품은 원래대로)
+    const STYLE_SKIP = new Set();
+    function collectStyleSkip() {
+      STYLE_SKIP.clear();
+      scene.traverse((o) => {
+        if (!o.isMesh) return;
+        for (let q = o; q; q = q.parent) if (q === characterRoot) return;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m && STYLE_SKIP.add(m));
+      });
+    }
+    function patchStyleMaterial(m) {
+      if (m.userData.stylePatched) return;
+      m.userData.stylePatched = true;
+      const prev = m.onBeforeCompile;
+      const ownKey = Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey : null;
+      const prevStr = prev ? prev.toString() : '';
+      m.onBeforeCompile = function (sh, r) {
+        if (prev) prev.call(this, sh, r);
+        sh.uniforms.uChibiTime = STYLE.time;
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vChibiP;\nvarying vec3 vChibiW;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvChibiP = transformed;\nvChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', '#include <common>\n' + STYLE_GLSL_COMMON)
+          .replace('#include <tonemapping_fragment>', STYLE_GLSL_MAIN + '#include <tonemapping_fragment>');
+      };
+      m.customProgramCacheKey = () => (ownKey ? ownKey.call(m) : prevStr) + '|chibi-style';
+      m.needsUpdate = true;
+    }
+    function styleable(o, m) {
+      return m && (m.isMeshStandardMaterial || m.isMeshPhongMaterial) && !STYLE_SKIP.has(m) && m.visible !== false
+        && !o.userData.isFurShell && !o.userData.isBrick && !m.userData.noStyle;
+    }
+    function applyStyleToMaterial(m, id) {
+      const u = m.userData;
+      if (!u.styleBase) u.styleBase = { transparent: m.transparent, depthWrite: m.depthWrite, roughness: m.roughness, metalness: m.metalness, env: m.envMapIntensity };
+      if ((u.styleId || 0) === id) return;
+      patchStyleMaterial(m);
+      const b = u.styleBase;
+      m.defines = m.defines || {};
+      if (id) m.defines.CHIBI_STYLE = id; else delete m.defines.CHIBI_STYLE;
+      m.transparent = id === 1 || id === 3 ? true : b.transparent;
+      m.depthWrite = id === 3 ? false : b.depthWrite;
+      if (m.isMeshStandardMaterial) {
+        m.roughness = id === 1 ? 0.12 : id === 4 ? 0.22 : b.roughness;
+        m.metalness = id === 1 ? 0.0 : id === 4 ? 0.0 : b.metalness;
+        m.envMapIntensity = id === 1 ? 1.0 : id === 4 ? 0.8 : b.env;
+      }
+      u.styleId = id;
+      m.needsUpdate = true;
+    }
+    // 치비언 전체(몸·옷·착용 소품·사원증)에 지금 화풍을 칠한다. id 0 = 원래대로.
+    const styledMats = new Set();
+    function applyStyleTree() {
+      const id = STYLE.id;
+      characterRoot.traverse((o) => {
+        if (!o.isMesh) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => { if (styleable(o, m)) { applyStyleToMaterial(m, id); if (id) styledMats.add(m); } });
+        const orig = o.userData.texOrig; // 레고가 숨겨 둔 원래 피부 재질
+        if (orig && styleable(o, orig)) { applyStyleToMaterial(orig, id); if (id) styledMats.add(orig); }
+      });
+      if (!id) { styledMats.forEach((m) => applyStyleToMaterial(m, 0)); styledMats.clear(); }
+    }
+    function setStyle(mode) {
+      const def = mode && TEX_MODES[mode];
+      STYLE.mode = def && def.style ? mode : null;
+      STYLE.id = def && def.style ? def.style : 0;
+      collectStyleSkip();
+      applyStyleTree();
+    }
+    function updateStyle(dt) {
+      if (!STYLE.id) return;
+      STYLE.time.value += dt;
+      const now = performance.now();
+      if (now - STYLE.checkAt < 300) return;   // 새로 입힌 옷·소품도 따라 칠하기
+      STYLE.checkAt = now;
+      applyStyleTree();
+    }
     // 찰흙 모드에서 빚는 동안: 모양이 바뀐 부위의 브릭만 바로바로 다시 조립한다(전체 재조립 + 안정 대기 없이).
     // 예전에는 레고 상태에서 찰흙으로 빚어도 브릭이 그대로라 아무 변화가 안 보였다.
     function refreshSculptedBricks() {
@@ -5828,12 +6052,38 @@ float furHash(vec3 p) {
       if (prev === 'brick' && mode !== 'brick') { clearBricks(); TEXTURE.key = ''; }
       if (mode === 'brick' && prev !== 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
       if ((prev === 'glass') !== (mode === 'glass')) setGlass(mode === 'glass');
+      if (STYLE_TEX.includes(prev) || STYLE_TEX.includes(mode)) setStyle(mode);
       furBtnEl.classList.toggle('fur-on', mode !== 'clay');
-      document.getElementById('btn-fur-icon').textContent = mode === 'clay' ? '🧱' : TEX_MODES[mode].icon;
+      setTextureButtonIcon(mode);
       document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.classList.toggle('active', b.dataset.tex === mode));
       if (furUnlocked()) furShortcutTextEl.textContent = `질감: ${TEX_MODES[mode].name}`;
       if (!silent) { SoundFX.pop(); showSpeech(TEX_MODES[mode].speech, 2200); }
       saveProgress();
+    }
+    // '기본' 아이콘 = 사원증 속 치비언 얼굴 (테스트 페이지). 선택창·상단 버튼 썸네일 모두 같은 그림.
+    // 이미지 파일(데이터 URL)로 만들지 않고 캔버스에 바로 그린다(사진 저장 규칙의 PNG 금지와 섞이지 않게).
+    function badgeIconEl(px) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 96; cv.className = 'badge-icon';
+      cv.style.cssText = `width:${px}px;height:${px}px;display:inline-block;vertical-align:middle;border-radius:50%`;
+      drawBadgePortrait(cv.getContext('2d'), 48, 48, 40);
+      return cv;
+    }
+    function setTextureButtonIcon(mode) {
+      const el = document.getElementById('btn-fur-icon');
+      if (TEST_MODE && mode === 'clay') el.replaceChildren(badgeIconEl(18));
+      else el.textContent = mode === 'clay' ? '🧱' : TEX_MODES[mode].icon;
+    }
+    if (TEST_MODE) {
+      const grid = document.getElementById('texture-grid');
+      grid.querySelector('[data-tex="clay"] .text-2xl').replaceChildren(badgeIconEl(28));
+      STYLE_TEX.forEach((id) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.dataset.tex = id;
+        b.className = 'tex-opt action-btn rounded-2xl bg-white/70 py-2 flex flex-col items-center gap-0.5';
+        b.innerHTML = `<span class="text-2xl">${TEX_MODES[id].icon}</span><span class="text-[11px] font-bold text-amber-950">${TEX_MODES[id].name}</span>`;
+        grid.appendChild(b);
+      });
+      furBtnEl.title = '질감 고르기 (기본 · 털 · 레고 · 유리 · 젤리 · 수묵화 · 홀로그램 · 자개 · 지브리)';
     }
     const texturePanelEl = document.getElementById('texture-panel');
     function toggleTexturePanel(force) {
@@ -5845,6 +6095,7 @@ float furHash(vec3 p) {
       TEXTURE.panelOpen = typeof force === 'boolean' ? force : !TEXTURE.panelOpen;
       texturePanelEl.classList.toggle('panel-hidden', !TEXTURE.panelOpen);
       if (TEXTURE.panelOpen) {
+        closeTouchPanel();
         if (state.studioOpen) toggleColorStudio(false);
         if (state.emotePanelOpen) toggleEmotePanel(false);
         if (state.accessoryPanelOpen) toggleAccessoryPanel(false);
@@ -8224,6 +8475,8 @@ float furHash(vec3 p) {
       cosPanelEl.classList.toggle('panel-hidden', !state.costumePanelOpen);
       if (state.costumePanelOpen) {
         if (state.clayMode) exitClayMode();
+        closeTouchPanel();
+        if (BUBBLE.on) exitBubbleMode();
         if (state.studioOpen) toggleColorStudio(false);
         if (state.emotePanelOpen) toggleEmotePanel(false);
         if (state.accessoryPanelOpen) toggleAccessoryPanel(false);
@@ -8398,6 +8651,7 @@ float furHash(vec3 p) {
 
     function onPointerStart(x, y) {
       if (state.clayMode) { clayPointerStart(x, y); return; }
+      if (BUBBLE.on) { bubblePointerStart(x, y); return; }
       state.pointerDown = true;
       state.lastX = x;
       state.lastY = y;
@@ -8456,6 +8710,7 @@ float furHash(vec3 p) {
 
     function onPointerMove(x, y) {
       if (state.clayMode) { clayPointerMove(x, y); return; }
+      if (BUBBLE.on) { bubblePointerMove(x, y); return; }
       if (!state.pointerDown) {
         const hoverPart = pickPart(x, y);
         container.style.cursor = hoverPart ? 'pointer' : 'grab';
@@ -8504,6 +8759,7 @@ float furHash(vec3 p) {
 
     function onPointerEnd(x, y) {
       if (state.clayMode) { clayPointerEnd(); return; }
+      if (BUBBLE.on) { bubblePointerEnd(); return; }
       if (!state.pointerDown) return;
 
       if (state.pointerMode === 'belly') {
@@ -8632,6 +8888,7 @@ float furHash(vec3 p) {
         lastPinchDist = null;
         const p = activeTouches.values().next().value;
         if (state.clayMode) return;
+        if (BUBBLE.on) { state.pointerDown = true; BUBBLE.drag = 'orbit'; state.lastX = p.x; state.lastY = p.y; return; }
         state.pointerDown = true;
         state.pointerMode = 'orbit';
         state.downPart = null;
@@ -8647,6 +8904,7 @@ float furHash(vec3 p) {
         lastPinchDist = null;
         state.bellyHolding = false;
         if (state.clayMode) clayPointerEnd();
+        if (BUBBLE.on) bubblePointerEnd();
         state.pointerDown = false; state.pointerMode = null; state.downPart = null;
       }
     });
@@ -9080,6 +9338,7 @@ float furHash(vec3 p) {
     async function enterAR() {
       if (AR.mode) return;
       if (state.clayMode) exitClayMode();
+      if (BUBBLE.on) exitBubbleMode();
       // AR은 늘 치비언 전체가 보이는 시선 높이로 (옮긴 시선 높이는 AR에서 쓰지 않음)
       if (state.lookPanY) { state.lookPanY = 0; setZoomLevel(state.zoomLevel, false); }
       stopEmote();
@@ -9764,7 +10023,7 @@ float furHash(vec3 p) {
       const exclude = new Set();
       [badgeGroup, accHeadGroup, accBodyGroup, accArmGroup, ...COS_CONTAINERS, ...ALL_PROPS].forEach((o) => o.traverse((c) => exclude.add(c)));
       const meshes = [];
-      characterRoot.traverse((o) => { if (o.isMesh && !exclude.has(o) && !o.userData.isFurShell && !o.userData.isBrick) meshes.push(o); });
+      characterRoot.traverse((o) => { if (o.isMesh && !exclude.has(o) && !o.userData.isFurShell && !o.userData.isBrick && !o.userData.isBubble) meshes.push(o); });
 
       // Each mesh needs its own geometry to be reshaped independently
       const owners = new Set();
@@ -10155,8 +10414,330 @@ float furHash(vec3 p) {
     syncClaySpeed();
 
     document.getElementById('btn-clay').addEventListener('click', () => {
-      if (state.clayMode) exitClayMode(); else enterClayMode();
+      if (state.clayMode) exitClayMode();
+      else if (BUBBLE.on) exitBubbleMode();
+      else if (TEST_MODE) toggleTouchPanel();
+      else enterClayMode();
     });
+    // ==========================================================================
+    // 촉감 (테스트 페이지 ?test=1): 상단 '찰흙' 버튼 → '촉감'. 그 안에 찰흙 모드 · 뽁뽁이 모드.
+    // 뽁뽁이 모드: 치비언 피부(칩 링·얼굴·몸·팔·다리·귀·꼬리)를 에어캡 방울로 덮고, 누르면 하나씩 터진다.
+    // 터진 방울은 '원래대로'를 누르기 전까지 그대로(모드를 나갔다 와도). 들어가면 소품·코스튬을 벗고, 나가면 다시 입는다.
+    // ==========================================================================
+    const touchPanelEl = document.getElementById('touch-panel');
+    // 다른 패널이 열릴 때 닫기(함수 선언이라 어디서든 호출 가능, 상태는 DOM 클래스 하나로만 관리)
+    function closeTouchPanel() { const el = document.getElementById('touch-panel'); if (el) el.classList.add('panel-hidden'); }
+    function toggleTouchPanel(force) {
+      const touchPanelOpen = typeof force === 'boolean' ? force : touchPanelEl.classList.contains('panel-hidden');
+      touchPanelEl.classList.toggle('panel-hidden', !touchPanelOpen);
+      if (touchPanelOpen) {
+        if (state.studioOpen) toggleColorStudio(false);
+        if (state.emotePanelOpen) toggleEmotePanel(false);
+        if (state.accessoryPanelOpen) toggleAccessoryPanel(false);
+        if (state.costumePanelOpen) toggleCostumePanel(false);
+        if (TEXTURE.panelOpen) toggleTexturePanel(false);
+      }
+    }
+    if (TEST_MODE) {
+      const b = document.getElementById('btn-clay');
+      b.title = '촉감: 찰흙 모드 · 뽁뽁이 모드';
+      b.children[0].textContent = '✋';
+      b.children[1].textContent = '촉감';
+    }
+    document.querySelectorAll('#touch-panel .touch-opt').forEach((b) => b.addEventListener('click', () => {
+      toggleTouchPanel(false);
+      if (b.dataset.touch === 'clay') { if (BUBBLE.on) exitBubbleMode(); enterClayMode(); }
+      else { if (state.clayMode) exitClayMode(); enterBubbleMode(); }
+    }));
+    document.getElementById('btn-close-touch').addEventListener('click', () => toggleTouchPanel(false));
+
+    const BUBBLE = { on: false, sets: null, total: 0, popped: 0, drag: null, soundAt: 0 };
+    // 방울끼리 맞닿게(지름 ≈ 간격) 촘촘히 깔아 몸 전체를 덮는다 (사용자 요청 2026-12-14: 더 크고 촘촘하게)
+    const BUBBLE_R = 0.046, BUBBLE_GAP = 0.086;
+    // 에어캡 방울: 가운데는 투명, 가장자리 테두리와 반사점만 밝게(시선 기준 조명이라 어느 각도에서든 반짝임이 보인다).
+    // 터진 방울(인스턴스 색 회색)은 납작하게 구겨진 반투명 비닐.
+    const bubbleMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `
+        varying vec3 vN; varying vec3 vV; varying vec3 vC; varying vec3 vL;
+        void main() {
+          vec4 p = vec4(position, 1.0); vec3 n = normal; vC = vec3(1.0);
+          #ifdef USE_INSTANCING
+            mat3 im = mat3(instanceMatrix);
+            vec3 s2 = vec3(dot(im[0], im[0]), dot(im[1], im[1]), dot(im[2], im[2]));
+            p = instanceMatrix * p; n = im * (normal / s2); // 납작한 타원체의 실제 법선
+          #endif
+          #ifdef USE_INSTANCING_COLOR
+            vC = instanceColor;
+          #endif
+          vL = position;
+          vec4 mv = modelViewMatrix * p;
+          vN = normalize(normalMatrix * n); vV = -mv.xyz;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        varying vec3 vN; varying vec3 vV; varying vec3 vC; varying vec3 vL;
+        void main() {
+          vec3 n = normalize(vN); vec3 v = normalize(vV);
+          if (!gl_FrontFacing) n = -n;
+          float ndv = clamp(dot(n, v), 0.0, 1.0);
+          float rim = pow(1.0 - ndv, 2.0);
+          float spec = pow(max(dot(n, normalize(normalize(vec3(-0.45, 0.75, 0.6)) + v)), 0.0), 70.0);
+          float spec2 = pow(max(dot(n, normalize(normalize(vec3(0.6, -0.3, 0.7)) + v)), 0.0), 18.0);
+          float popped = step(vC.r, 0.95);
+          vec3 col; float a;
+          if (popped > 0.5) {
+            if (!gl_FrontFacing) discard; // 납작해진 앞뒷면이 겹쳐 무늬(모아레)가 생기지 않게
+            // 터진 자리: 가운데서 퍼지는 주름 몇 가닥 + 바깥 테두리
+            float r = length(vL.xz);
+            float wr = pow(abs(sin(atan(vL.z, vL.x) * 3.5 + r * 4.0)), 6.0) * smoothstep(0.15, 0.6, r);
+            col = vec3(0.88, 0.9, 0.94) + wr * 0.1;
+            a = 0.22 + 0.3 * wr + 0.35 * smoothstep(0.75, 1.0, r);
+          } else {
+            col = mix(vec3(0.9, 0.96, 1.0), vec3(1.0), spec);
+            a = 0.07 + rim * 0.6 + spec * 0.95 + spec2 * 0.18;
+          }
+          gl_FragColor = vec4(col, clamp(a, 0.0, 0.95));
+        }`
+    });
+    bubbleMat.userData.noStyle = true;
+    const bubbleGeo = new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2);
+    const _bq = new THREE.Quaternion(), _bUp = new THREE.Vector3(0, 1, 0), _bm = new THREE.Matrix4(), _bv = new THREE.Vector3(), _bs = new THREE.Vector3();
+    const BUBBLE_FULL = new THREE.Color(1, 1, 1), BUBBLE_FLAT = new THREE.Color(0.72, 0.74, 0.78);
+    function bubbleMatrix(set, i, popped) {
+      const k = i * 3, s = set.scale;
+      _bv.set(set.n[k], set.n[k + 1], set.n[k + 2]);
+      _bq.setFromUnitVectors(_bUp, _bv);
+      if (popped) _bq.multiply(new THREE.Quaternion().setFromAxisAngle(_bUp, set.spin[i]));
+      _bs.set(s * (popped ? 1.0 : 1), s * (popped ? 0.12 : 0.72), s * (popped ? 0.9 : 1));
+      _bm.compose(new THREE.Vector3(set.p[k], set.p[k + 1], set.p[k + 2]), _bq, _bs);
+      return _bm;
+    }
+    // 실제 에어캡처럼 같은 간격으로 빈틈없이(사용자 요청 2026-12-14: 촘촘하게, 빈 자리 없이, 정교한 패턴):
+    // 1) 피부 표면을 촘촘한 점 구름으로 샘플 → 2) 간격보다 약간 좁게 방울 씨앗을 뿌림 →
+    // 3) 방울끼리 서로 밀어내며(표면 접평면 위로 되돌림) 고르게 펴서 육각 배열에 가깝게 맞춘다.
+    // 부위(칩 링·얼굴·몸·팔다리·귀·꼬리) 경계도 한 판으로 같이 펴서 이음매에 틈·겹침이 없다.
+    function buildBubbles() {
+      characterRoot.updateMatrixWorld(true);
+      const D = BUBBLE_GAP;
+      let seed = 12345; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const meshes = textureTargets().filter((m) => shownInChain(m) && m.geometry.attributes.position && m.geometry.attributes.normal);
+      // 1) 점 구름: 월드 위치·월드 법선·부위 번호·부위 안 좌표/법선
+      const cw = [], cn = [], cm = [], cl = [], cln = [];
+      const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), p = new THREE.Vector3(), n = new THREE.Vector3(), t3 = new THREE.Vector3();
+      meshes.forEach((mesh, mi) => {
+        const geo = mesh.geometry, pos = geo.attributes.position, nor = geo.attributes.normal;
+        const idx = geo.index ? geo.index.array : null, triN = idx ? idx.length / 3 : pos.count / 3;
+        const M = mesh.matrixWorld, NM = new THREE.Matrix3().getNormalMatrix(M);
+        const vi = (t, j) => (idx ? idx[t * 3 + j] : t * 3 + j);
+        const cum = new Float64Array(triN); let area = 0;
+        for (let t = 0; t < triN; t++) {
+          A.fromBufferAttribute(pos, vi(t, 0)).applyMatrix4(M); B.fromBufferAttribute(pos, vi(t, 1)).applyMatrix4(M); C.fromBufferAttribute(pos, vi(t, 2)).applyMatrix4(M);
+          area += B.sub(A).cross(C.sub(A)).length() * 0.5; cum[t] = area;
+        }
+        const nS = Math.ceil(area / (D * D) * 30);
+        for (let k = 0; k < nS; k++) {
+          const r = rnd() * area; let lo = 0, hi = triN - 1;
+          while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < r) lo = mid + 1; else hi = mid; }
+          let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+          const i0 = vi(lo, 0), i1 = vi(lo, 1), i2 = vi(lo, 2);
+          p.fromBufferAttribute(pos, i0).multiplyScalar(1 - u - v).add(t3.fromBufferAttribute(pos, i1).multiplyScalar(u)).add(t3.fromBufferAttribute(pos, i2).multiplyScalar(v));
+          n.fromBufferAttribute(nor, i0).multiplyScalar(1 - u - v).add(t3.fromBufferAttribute(nor, i1).multiplyScalar(u)).add(t3.fromBufferAttribute(nor, i2).multiplyScalar(v)).normalize();
+          cl.push(p.x, p.y, p.z); cln.push(n.x, n.y, n.z); cm.push(mi);
+          p.applyMatrix4(M); n.applyMatrix3(NM).normalize();
+          cw.push(p.x, p.y, p.z); cn.push(n.x, n.y, n.z);
+        }
+      });
+      const S = cm.length;
+      const hkey = (x, y, z, h) => (Math.floor(x / h) + 512) + (Math.floor(y / h) + 512) * 1024 + (Math.floor(z / h) + 512) * 1048576;
+      const cloudH = D * 0.5, cloud = new Map();
+      for (let i = 0; i < S; i++) { const k = hkey(cw[i * 3], cw[i * 3 + 1], cw[i * 3 + 2], cloudH); let a = cloud.get(k); if (!a) cloud.set(k, (a = [])); a.push(i); }
+      const nearestSample = (x, y, z) => {
+        const bx = Math.floor(x / cloudH), by = Math.floor(y / cloudH), bz = Math.floor(z / cloudH);
+        let best = -1, bd = Infinity;
+        for (let ring = 1; ring <= 3 && best < 0; ring++) {
+          for (let a = -ring; a <= ring; a++) for (let b = -ring; b <= ring; b++) for (let c = -ring; c <= ring; c++) {
+            const list = cloud.get((bx + a + 512) + (by + b + 512) * 1024 + (bz + c + 512) * 1048576);
+            if (!list) continue;
+            for (const j of list) { const dx = cw[j * 3] - x, dy = cw[j * 3 + 1] - y, dz = cw[j * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; best = j; } }
+          }
+        }
+        return best;
+      };
+      // 2) 씨앗: 점 구름을 섞은 순서로 훑으며 0.86D보다 가까운 건 버림(조금 빽빽하게 시작해야 펴졌을 때 빈자리가 없다)
+      const order = Array.from({ length: S }, (_, i) => i);
+      for (let i = S - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = order[i]; order[i] = order[j]; order[j] = t; }
+      const R0 = D * 0.86, seedH = R0, seeds = new Map(), P = [];
+      for (const i of order) {
+        const x = cw[i * 3], y = cw[i * 3 + 1], z = cw[i * 3 + 2];
+        const bx = Math.floor(x / seedH), by = Math.floor(y / seedH), bz = Math.floor(z / seedH);
+        let ok = true;
+        for (let a = -1; a <= 1 && ok; a++) for (let b = -1; b <= 1 && ok; b++) for (let c = -1; c <= 1 && ok; c++) {
+          const list = seeds.get((bx + a + 512) + (by + b + 512) * 1024 + (bz + c + 512) * 1048576);
+          if (list) for (const q of list) { const dx = P[q * 3] - x, dy = P[q * 3 + 1] - y, dz = P[q * 3 + 2] - z; if (dx * dx + dy * dy + dz * dz < R0 * R0) { ok = false; break; } }
+        }
+        if (!ok) continue;
+        const k = hkey(x, y, z, seedH); let a = seeds.get(k); if (!a) seeds.set(k, (a = [])); a.push(P.length / 3);
+        P.push(x, y, z);
+      }
+      // 3) 서로 밀어내며 고르게 펴기 → 표면(가장 가까운 점의 접평면)으로 되돌리기
+      const N = P.length / 3, own = new Int32Array(N), F = new Float32Array(N * 3), RI = D * 1.12, relaxH = RI;
+      for (let it = 0; it < 18; it++) {
+        const h = new Map();
+        for (let i = 0; i < N; i++) { const k = hkey(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], relaxH); let a = h.get(k); if (!a) h.set(k, (a = [])); a.push(i); }
+        F.fill(0);
+        for (let i = 0; i < N; i++) {
+          const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+          const bx = Math.floor(x / relaxH), by = Math.floor(y / relaxH), bz = Math.floor(z / relaxH);
+          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+            const list = h.get((bx + a + 512) + (by + b + 512) * 1024 + (bz + c + 512) * 1048576);
+            if (!list) continue;
+            for (const j of list) {
+              if (j === i) continue;
+              const dx = x - P[j * 3], dy = y - P[j * 3 + 1], dz = z - P[j * 3 + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+              if (d >= RI || d < 1e-6) continue;
+              const f = (1 - d / RI) / d;
+              F[i * 3] += dx * f; F[i * 3 + 1] += dy * f; F[i * 3 + 2] += dz * f;
+            }
+          }
+        }
+        const step = D * (it < 12 ? 0.28 : 0.16), maxMove = D * 0.25;
+        for (let i = 0; i < N; i++) {
+          let fx = F[i * 3] * step, fy = F[i * 3 + 1] * step, fz = F[i * 3 + 2] * step;
+          const m = Math.sqrt(fx * fx + fy * fy + fz * fz); if (m > maxMove) { fx *= maxMove / m; fy *= maxMove / m; fz *= maxMove / m; }
+          let x = P[i * 3] + fx, y = P[i * 3 + 1] + fy, z = P[i * 3 + 2] + fz;
+          const s2 = nearestSample(x, y, z);
+          if (s2 >= 0) {
+            const nx = cn[s2 * 3], ny = cn[s2 * 3 + 1], nz = cn[s2 * 3 + 2];
+            const dd = (x - cw[s2 * 3]) * nx + (y - cw[s2 * 3 + 1]) * ny + (z - cw[s2 * 3 + 2]) * nz;
+            x -= nx * dd; y -= ny * dd; z -= nz * dd; own[i] = s2;
+          }
+          P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z;
+        }
+      }
+      // 4) 부위별 InstancedMesh(그 부위의 자식이라 같이 움직임)
+      const per = meshes.map(() => ({ P: [], N: [] }));
+      const inv = meshes.map((m) => new THREE.Matrix4().copy(m.matrixWorld).invert());
+      for (let i = 0; i < N; i++) {
+        const s2 = own[i], mi = cm[s2], o = per[mi];
+        p.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyMatrix4(inv[mi]);
+        o.P.push(p.x, p.y, p.z); o.N.push(cln[s2 * 3], cln[s2 * 3 + 1], cln[s2 * 3 + 2]);
+      }
+      const sets = [];
+      meshes.forEach((mesh, mi) => {
+        const { P: LP, N: LN } = per[mi], count = LP.length / 3;
+        if (!count) return;
+        const ws = mesh.getWorldScale(new THREE.Vector3()), wsc = (Math.abs(ws.x) + Math.abs(ws.y) + Math.abs(ws.z)) / 3;
+        const lift = BUBBLE_R * 0.12 / wsc;
+        for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) LP[i * 3 + k] += LN[i * 3 + k] * lift;
+        const inst = new THREE.InstancedMesh(bubbleGeo, bubbleMat, count);
+        inst.userData.isBubble = true; inst.raycast = () => {}; inst.frustumCulled = false; inst.renderOrder = 2;
+        const set = { mesh, inst, p: new Float32Array(LP), n: new Float32Array(LN), popped: new Uint8Array(count), spin: new Float32Array(count).map(() => rnd() * 6.28), scale: BUBBLE_R / wsc, count };
+        for (let i = 0; i < count; i++) { inst.setMatrixAt(i, bubbleMatrix(set, i, false)); inst.setColorAt(i, BUBBLE_FULL); }
+        inst.instanceMatrix.needsUpdate = true; inst.instanceColor.needsUpdate = true;
+        mesh.add(inst);
+        sets.push(set);
+      });
+      BUBBLE.sets = sets;
+      BUBBLE.total = sets.reduce((a, s2) => a + s2.count, 0);
+      BUBBLE.popped = 0;
+    }
+    function updateBubbleCount() {
+      document.getElementById('bubble-count').textContent = `터뜨린 뽁뽁이 ${BUBBLE.popped} / ${BUBBLE.total}`;
+    }
+    function setBubblesVisible(v) { if (BUBBLE.sets) BUBBLE.sets.forEach((s2) => { s2.inst.visible = v; }); }
+    function enterBubbleMode() {
+      if (BUBBLE.on) return;
+      if (AR.mode) { showToast('🫧', 'AR 모드를 종료한 뒤 뽁뽁이 모드를 사용할 수 있어요'); return; }
+      if (state.clayMode) exitClayMode();
+      toggleEmotePanel(false);
+      toggleColorStudio(false);
+      stopEmote();
+      state.turntableActive = false;
+      updateTurntableButtonUI();
+      setAccessoriesHidden(true);
+      if (!BUBBLE.sets) buildBubbles();
+      setBubblesVisible(true);
+      BUBBLE.on = true;
+      if (TEXTURE.mode === 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
+      document.documentElement.classList.add('bubble-mode');
+      updateBubbleCount();
+      SoundFX.pop();
+      showSpeech('뽁뽁이 모드! 하나씩 눌러서 톡톡 터뜨려 봐요 🫧', 3000);
+    }
+    function exitBubbleMode() {
+      if (!BUBBLE.on) return;
+      BUBBLE.on = false; BUBBLE.drag = null; state.pointerDown = false;
+      setBubblesVisible(false);
+      document.documentElement.classList.remove('bubble-mode');
+      container.style.cursor = 'grab';
+      setAccessoriesHidden(false);
+      if (TEXTURE.mode === 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
+      showSpeech('뽁뽁이 포장을 벗었어요! ✨', 2200);
+    }
+    function popBubble(set, i) {
+      set.popped[i] = 1; BUBBLE.popped++;
+      set.inst.setMatrixAt(i, bubbleMatrix(set, i, true)); set.inst.setColorAt(i, BUBBLE_FLAT);
+      set.inst.instanceMatrix.needsUpdate = true; set.inst.instanceColor.needsUpdate = true;
+      updateBubbleCount();
+    }
+    function resetBubbles() {
+      if (!BUBBLE.sets) return;
+      BUBBLE.sets.forEach((set) => {
+        for (let i = 0; i < set.count; i++) { set.popped[i] = 0; set.inst.setMatrixAt(i, bubbleMatrix(set, i, false)); set.inst.setColorAt(i, BUBBLE_FULL); }
+        set.inst.instanceMatrix.needsUpdate = true; set.inst.instanceColor.needsUpdate = true;
+      });
+      BUBBLE.popped = 0; updateBubbleCount();
+      SoundFX.chipSpin();
+      showSpeech('새 뽁뽁이로 다시 포장했어요! 🫧', 2000);
+    }
+    // 누른 곳: 피부에 광선을 쏴 맞은 점에서 가장 가까운 안 터진 방울(방울 하나 거리 안)을 터뜨린다.
+    // 반환: 피부를 맞혔는지(맞혔으면 끌어도 회전 대신 계속 터뜨리기)
+    const _bw = new THREE.Vector3();
+    function bubblePopAt(x, y) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNDC.x = ((x - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((y - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(BUBBLE.sets.map((s2) => s2.mesh), false);
+      if (!hits.length) return false;
+      // 누른 자리에서 가장 가까운 방울 하나(터진 것 포함). 이미 터진 방울이면 아무 일도 없다(옆 방울이 대신 터지지 않게).
+      const hp = hits[0].point; let best = null, bd = BUBBLE_GAP ** 2;
+      BUBBLE.sets.forEach((set) => {
+        const M = set.mesh.matrixWorld;
+        for (let i = 0; i < set.count; i++) {
+          _bw.set(set.p[i * 3], set.p[i * 3 + 1], set.p[i * 3 + 2]).applyMatrix4(M);
+          const d = _bw.distanceToSquared(hp); if (d < bd) { bd = d; best = [set, i]; }
+        }
+      });
+      if (best && !best[0].popped[best[1]]) {
+        popBubble(best[0], best[1]);
+        const now = performance.now();
+        if (now - BUBBLE.soundAt > 45) { BUBBLE.soundAt = now; SoundFX.playTone(1400, 260, 0.06, 'square', 0.05); }
+        if (Math.random() < 0.35) spawnParticles(['💥', '✨'], x, y, 1);
+        addAffection(4, x, y);
+      }
+      return true;
+    }
+    function bubblePointerStart(x, y) {
+      state.pointerDown = true; state.lastX = x; state.lastY = y;
+      BUBBLE.drag = bubblePopAt(x, y) ? 'pop' : 'orbit';
+    }
+    function bubblePointerMove(x, y) {
+      if (!state.pointerDown) return;
+      const dx = x - state.lastX, dy = y - state.lastY;
+      state.lastX = x; state.lastY = y;
+      if (BUBBLE.drag === 'pop') bubblePopAt(x, y);
+      else if (BUBBLE.drag === 'orbit') {
+        state.targetTheta -= dx * 0.0085;
+        state.targetPhi = Math.max(0.55, Math.min(2.15, state.targetPhi - dy * 0.007));
+      }
+    }
+    function bubblePointerEnd() { state.pointerDown = false; BUBBLE.drag = null; }
+    document.getElementById('btn-bubble-done').addEventListener('click', exitBubbleMode);
+    document.getElementById('btn-bubble-reset').addEventListener('click', resetBubbles);
+    document.getElementById('btn-bubble-photo').addEventListener('click', requestCapture);
+
     document.getElementById('btn-clay-done').addEventListener('click', exitClayMode);
     document.getElementById('btn-clay-photo').addEventListener('click', requestCapture);
     document.getElementById('btn-clay-undo').addEventListener('click', clayUndo);
@@ -10294,6 +10875,7 @@ float furHash(vec3 p) {
         updateClay(dt);
         syncFur();
         updateTexture();   // 레고: 찰흙 모드에서 옷이 숨겨지거나 모양을 빚으면 브릭을 다시 조립
+        updateStyle(dt);
         if (speechBubbleEl.classList.contains('visible')) updateSpeechBubblePosition();
         renderer.render(scene, camera);
         if (state.capturePending) { state.capturePending = false; handleCapture(frame); }
@@ -10390,6 +10972,7 @@ float furHash(vec3 p) {
 
       updateAccessories(dt);
       updateTexture();
+      updateStyle(dt);
       characterRoot.position.set(emoteBlend.offX, jumpY + emoteBlend.offY + getAccessoryLift(), emoteBlend.offZ);
       characterRoot.rotation.set(emoteBlend.rotX, emoteBlend.rotY, emoteBlend.rotZ);
       const actBody = itemActionBody();
