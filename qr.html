@@ -36,7 +36,7 @@
   </style>
 </head>
 <body>
-  <canvas id="stage" aria-label="카지노 테이블 위의 치비언 얼굴 칩. 누르면 칩이 튕겨 올라 뒤집히고 뒷면에 사이트 QR이 보입니다."></canvas>
+  <canvas id="stage" aria-label="카지노 테이블 위의 치비언 얼굴 칩. 누르면 칩이 튕겨 올라 뒤집히고 뒷면에 사이트 QR이 보입니다. QR을 누르면 사이트로 이동합니다."></canvas>
   <div id="vignette"></div>
   <div id="ui">
     <div id="hint" class="hint pulse">칩을 눌러 보세요</div>
@@ -45,8 +45,8 @@
   </div>
   <button id="flip-a11y" class="sr" type="button">칩 뒤집기</button>
   <div id="fallback">
-    <canvas id="fallback-qr" width="1024" height="1024"></canvas>
-    <div class="hint">휴대폰 카메라로 QR을 비춰 주세요</div>
+    <a href="https://chibieon-interactive.vercel.app/" aria-label="치비언 사이트로 이동"><canvas id="fallback-qr" width="1024" height="1024"></canvas></a>
+    <div class="hint">카메라로 찍거나 QR을 눌러 주세요</div>
     <a class="url" href="https://chibieon-interactive.vercel.app/" style="color:inherit">chibieon-interactive.vercel.app</a>
   </div>
   <noscript><p style="position:fixed;inset:auto 0 40% 0;text-align:center;color:#ffe9b0">
@@ -211,10 +211,10 @@
       x.lineWidth = u * 0.025;
       x.beginPath(); x.arc(c, c, r1, a0, a1); x.stroke();
       x.beginPath(); x.arc(c, c, r2, a0, a1); x.stroke();
-      arcText(x, '✦  칩을 뒤집으면 치비언이 기다려요  ✦', c, c, (r1 + r2) / 2, Math.PI / 2, u * 0.25);
+      arcText(x, '✦  Flip the chip and meet Chibion  ✦', c, c, (r1 + r2) / 2, Math.PI / 2, u * 0.25);
       // 먼 쪽 로고 글씨
       x.font = `${Math.round(u * 0.62)}px Jua, system-ui, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText('CHIBIEON', c, c - u * 2.35);
+      x.fillText('CHIBION', c, c - u * 2.35);
       x.font = `${Math.round(u * 0.3)}px system-ui, sans-serif`;
       x.fillText('♠   ♥   ♦   ♣', c, c - u * 1.8);
     }
@@ -473,7 +473,7 @@
       if (st === 'flying') { hintEl.classList.add('off'); urlEl.classList.add('off'); againEl.classList.add('off'); return; }
       hintEl.classList.remove('off');
       if (st === 'qr') {
-        hintEl.textContent = '휴대폰 카메라로 QR을 비춰 주세요'; hintEl.classList.remove('pulse');
+        hintEl.textContent = '카메라로 찍거나 QR을 눌러 주세요'; hintEl.classList.remove('pulse');
         urlEl.classList.remove('off'); againEl.classList.remove('off');
       } else {
         hintEl.textContent = '칩을 눌러 보세요'; hintEl.classList.add('pulse');
@@ -491,8 +491,11 @@
       const r = stageCanvas.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
-      if (ray.intersectObject(hero.group, true).length) startToss(clock());
+      if (!ray.intersectObject(hero.group, true).length) return;
+      // QR 면이 위로 놓인 뒤에 칩(QR)을 누르면 바로 사이트로 이동. 그 전에는 칩을 던진다.
+      if (chip.side === 'qr' && !toss) goSite(); else startToss(clock());
     });
+    function goSite() { audio(); clack(0.35, 1.3); setTimeout(() => { window.location.href = SITE_URL; }, 120); }
     againEl.addEventListener('click', () => startToss(clock()));
     document.getElementById('flip-a11y').addEventListener('click', () => startToss(clock()));
     window.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); startToss(clock()); } });

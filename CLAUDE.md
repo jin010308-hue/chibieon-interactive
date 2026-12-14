@@ -137,6 +137,8 @@ npm test             # = test:ar(AR 캐릭터 표시, 먼저) → test:guards(�
 ## QR 페이지 `qr.html` (→ https://chibieon-interactive.vercel.app/qr, 2026-12-14)
 - 카지노 테이블 위 치비언 얼굴 칩을 누르면 튕겨 올라 3번 반바퀴 돌고 → 한 번 통 → 빙글 흔들리다 멈추며 뒷면 QR이 보이고,
   카메라가 위에서 정면으로 내려다본다(QR이 비스듬하면 폰이 잘 못 읽음). '다시 뒤집기'로 얼굴 면으로 돌아간다.
+- QR 면이 위로 놓인 뒤 칩(QR)을 누르면 같은 탭에서 `SITE_URL`로 이동(사용자 요청 2026-12-14). 키오스크에 띄우면 누르는 순간 QR 화면이 사라지는 점 유의.
+- 화면 글씨 영문 표기는 `CHIBION`, 테이블 호 문구 'Flip the chip and meet Chibion'(사용자 요청). 도메인 `chibieon-interactive`는 실제 주소라 그대로 둔다.
 - 칩 앞면 그림 = 본 사이트 3D 머리(칩 링 + 얼굴)를 정면 직교 카메라로 렌더한 JPEG(data URI). 캐릭터 얼굴이 바뀌면 다시 렌더한다.
 - `QR_ROWS` = `SITE_URL`을 npm `qrcode`의 `QRCode.create(url, { errorCorrectionLevel: 'Q' })`로 만든 33×33 모듈. 주소를 바꾸면 다시 만든다.
 - 주인공 칩 재질은 `toneMapped = false` + 색 0.8(톤 매핑을 켜면 노랑·빨강이 하얗게 바램). QR 대비를 떨어뜨리는 조명 변경 금지.
