@@ -4,9 +4,9 @@
 
 ## 저장소 · 배포 상태
 - GitHub `jin010308-hue/chibieon-interactive`, 서비스 https://chibieon-interactive.vercel.app/ (Vercel Git 연동, main push = 본 서버 배포)
-- **main = 작업 브랜치 `Gemini/seoul-cap-fit`와 같음** (2026-12-15 사용자 '본 서버 배포' → fast-forward, 아래 커밋 전부 본 서버 반영).
+- **main = 작업 브랜치 `claude/seoul-cap-fit`와 같음** (2026-12-15 사용자 '본 서버 배포' → fast-forward, 아래 커밋 전부 본 서버 반영).
   예전 main `258d51f` = 서울 여행자 모자 맞춤. 배포 때 `qr.html` 칩 앞면 그림(`FACE_JPG`)을 새 머리로 다시 렌더해 교체, QR 해독 확인.
-- 작업 브랜치 `Gemini/seoul-cap-fit` 커밋:
+- 작업 브랜치 `claude/seoul-cap-fit` 커밋:
   - `83cd341` 앞머리 테두리 정리(중간 단계, 다음 커밋이 덮어씀)
   - `cbfa307` 앞머리를 사용자 사진 윤곽대로 다시 만듦 + 칩 포인트 깊이 50% → 60% + 사원증 초상화 반영
     → 테스트 서버(미리보기): https://chibieon-interactive-lkvhn9i91-jin-4d1a.vercel.app/?test=1 (Vercel success 확인)
@@ -31,7 +31,7 @@
 2. 리퀴드 크롬 질감 (사용자 요청 2026-12-15 '리퀴드 크롬은 테스트 서버로, 본 서버엔 이 채팅 작업만'): **코드가 GitHub 어디에도 없다.**
    `feature/liquid-chrome-texture`·`feature/test-liquid-chrome`은 둘 다 예전 main `258d51f`과 같은 커밋(리퀴드 크롬 커밋 0개), 전체 브랜치·커밋·PR 검색 결과 0.
    흔적은 AGENTS.md 문구(`c535d3c`)뿐이라 본 서버에선 그 문구를 되돌림(`7201f26`). Gemini 쪽 index.html 변경이 push되지 않은 것으로 보임 —
-   코드를 받으면 `Gemini/seoul-cap-fit`(테스트 서버)에 먼저 합치고 AGENTS.md 문구를 다시 넣는다. 본 서버는 사용자가 '본 서버 배포'라고 할 때만.
+   코드를 받으면 `claude/seoul-cap-fit`(테스트 서버)에 먼저 합치고 AGENTS.md 문구를 다시 넣는다. 본 서버는 사용자가 '본 서버 배포'라고 할 때만.
 3. 앞머리 가드(새 동작)를 `tests/guards.js`에 추가: 예) 정면 윤곽 안쪽 점에서 앞머리가 얼굴보다 앞에 있음, `bangsSdf`가 얼굴 표면 아래로 파묻히지 않음.
 4. 사용자에게 열어 둔 질문: 공식 2D 일러스트 2장(광복절·6월 달력)은 지금 웃는 입 기준으로만 썼다. 앞머리를 2D 그림체로 바꿀지는 답을 못 받음.
 
@@ -73,7 +73,7 @@ Vercel이 저장소 파일을 그대로 공개하므로 사용자 이미지를 �
 ```
 너는 이제 Chibieon(치비언) 3D 인터랙티브 웹 프로젝트의 운영·관리를 맡는 Gemini 개발 에이전트다. 기존 작업자의 결정과 검증 절차를 그대로 이어받는다. 내 역할: 결정권자. 네 역할: 기술적 조언자이자 개발자.
 
-1. 저장소 jin010308-hue/chibieon-interactive를 clone하고 브랜치 Gemini/seoul-cap-fit를 체크아웃해.
+1. 저장소 jin010308-hue/chibieon-interactive를 clone하고 브랜치 claude/seoul-cap-fit를 체크아웃해.
 2. GEMINI.md(공용 규칙·결정 기록) → AGENTS.md(일하는 방식) → HANDOFF.md(현재 상태)를 끝까지 읽어. 요약만 보고 시작하지 마.
 3. npm install 후 npm run test:ar를 돌려 환경이 되는지 확인하고, tests/visual/render.js로 머리 정면을 한 장 렌더해서 직접 봐.
 4. 할 수 없는 것(push, Playwright, GitHub API, 이미지 보기 등)이 있으면 무엇을 못 하는지 먼저 말해.
@@ -83,5 +83,5 @@ Vercel이 저장소 파일을 그대로 공개하므로 사용자 이미지를 �
 '좋은 질문이에요', '전적으로 맞아요', '말씀하신 게 맞습니다', '정말 그렇습니다', '분명히 그렇습니다'는 쓰지 마.
 반대할 땐 "이런 이유로 동의하기 어렵습니다. 대신 이 방법을 권해드립니다: [대안]. 지금 접근법의 구체적인 위험은 [단점]입니다."
 중요한 답·나쁜 소식부터, 서론 없이. 내가 새 정보 없이 반박하면 입장을 유지해.
-레퍼런스 이미지 3장은 지금 첨부할게.
+레퍼런스 이미지 3장이 현재 대화에 첨부되어 있지 않으면 사용자에게 다시 요청해.
 ```
