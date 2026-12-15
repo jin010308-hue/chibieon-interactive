@@ -1670,6 +1670,71 @@ function serve() {
         b.withFur === b.skins && b.inBubble === 0 && b.after === b.shells && b.bubbleThenFur === 0 && b.bubbleThenFurExit === b.shells, JSON.stringify(b));
     }
 
+    console.log('\n[실행 가드] 털 + 옷: 털 가닥이 코스튬·모자를 뚫고 나오지 않음 (사용자 보고 2026-12-15)');
+    {
+      // 털 껍질은 피부를 법선 방향으로 털 길이(0.02~0.034)만큼 밀어낸다 → 그보다 가까운 옷·모자는 털이 뚫었다(호랑이 모자 뒤 띠, 딜러·수트 소매 점점이).
+      // 고친 방식(aFurCut)과 다른 방법으로 잰다: three.js Raycaster(옷 재질 양면)로 정점마다 '남은 털 끝'까지 선분이 같은 덩어리 옷에 닿는지.
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const pg = await c.newPage();
+      await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+      await pg.goto(url + '?test=1');
+      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      const items = [['cos', 't_runner'], ['acc', 'zh_tiger'], ['cos', 'witch'], ['cos', 'dealer'], ['cos', 't_suit'], ['acc', 'hat'], ['cos', 't_fisher'], ['acc', 'sunglasses']];
+      const fr = await pg.evaluate(async (items) => {
+        const wait = async () => { for (let i = 0; i < 60 && FUR_COVER.key !== furCoverKey(); i++) await new Promise((r) => setTimeout(r, 200)); };
+        const undress = () => { stopEmote(); setCostume(null); Object.keys(accEquipped).forEach((k) => { if (accEquipped[k]) equipAccessory(accEquipped[k]); }); };
+        const anchorOf = (o) => { for (let q = o; q; q = q.parent) if (q === tailPivot) return q; for (let q = o; q; q = q.parent) if (q === leftArmPivot || q === rightArmPivot || q === headPivot) return q; return characterRoot; };
+        const skip = new Set(ACCESSORIES.filter((d) => d.slot === 'hand' || d.slot === 'ride').map((d) => d.group));
+        const held = (o) => { for (let q = o; q; q = q.parent) if (skip.has(q) || q.userData.noBadgeLift || ALL_PROPS.includes(q)) return true; return false; };
+        const cutTotal = () => { let n = 0; const seen = new Set(); FUR.shells.forEach((sh) => { const a = sh.base.geometry.attributes.aFurCut; if (a && !seen.has(a)) { seen.add(a); for (let i = 0; i < a.count; i++) if (a.getX(i) > 0) n++; } }); return n; };
+        const pokes = (stride) => {
+          characterRoot.updateMatrixWorld(true);
+          const cloth = []; [cosHead, cosBody, cosArmL, cosArmR, cosTail, accHeadGroup, accBodyGroup, accArmGroup].forEach((root) => root.traverse((o) => { if (o.isMesh && shownInChain(o) && !held(o) && !o.userData.isFurShell) cloth.push(o); }));
+          const saved = cloth.map((o) => { const m = Array.isArray(o.material) ? o.material : [o.material]; const sd = m.map((x) => x.side); m.forEach((x) => { x.side = THREE.DoubleSide; }); return [m, sd]; });
+          const rc = new THREE.Raycaster(), P = new THREE.Vector3(), Q = new THREE.Vector3(), N = new THREE.Vector3(), D = new THREE.Vector3();
+          let n = 0, checked = 0; const seen = new Set();
+          FUR.shells.forEach((sh) => {
+            const m = sh.base, g = m.geometry;
+            if (seen.has(g) || !sh.mesh.visible) return; seen.add(g);
+            const an = anchorOf(m), cl = cloth.filter((o) => anchorOf(o) === an); if (!cl.length) return;
+            const box = new THREE.Box3(); cl.forEach((o) => box.expandByObject(o)); box.expandByScalar(0.06);
+            const pos = g.attributes.position, nrm = g.attributes.normal, cut = g.attributes.aFurCut, len = furLengthFor(m.userData.texOrig || m.material);
+            for (let i = 0; i < pos.count; i += stride) {
+              P.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); if (!box.containsPoint(P)) continue;
+              const keep = 1 - (cut ? cut.getX(i) : 0), L = Math.floor(keep * FUR.layers + 1e-6) / FUR.layers; // 셰이더가 남기는 가장 바깥 껍질
+              if (L <= 0) continue;
+              N.fromBufferAttribute(nrm, i).normalize(); Q.fromBufferAttribute(pos, i).addScaledVector(N, len * L).applyMatrix4(m.matrixWorld);
+              D.subVectors(Q, P); rc.set(P, D.clone().normalize()); rc.near = 0; rc.far = D.length(); checked++;
+              if (rc.intersectObjects(cl, false).length) n++;
+            }
+          });
+          saved.forEach(([m, sd]) => m.forEach((x, j) => { x.side = sd[j]; }));
+          return { n, checked };
+        };
+        setBackground('studio', { silent: true }); setTexture('fur', { silent: true }); undress(); await wait();
+        const out = { bare: cutTotal() };
+        for (const [kind, id] of items) {
+          undress(); if (kind === 'cos') setCostume(id); else { state.unlockedAccessories = true; equipAccessory(id); }
+          await wait(); out[id] = { ...pokes(2), cut: cutTotal() };
+        }
+        undress(); await wait(); out.after = cutTotal();
+        // 꼬리는 흔들리므로 몸 옷으로 꼬리 털을 자르지 않음(흔들려 비켜나면 털 빠진 자리)
+        setCostume('witch'); await wait();
+        const tailCut = (() => { let n = 0; FUR.shells.forEach((sh) => { if (sh.layer !== 1) return; let t = false; for (let q = sh.base; q; q = q.parent) if (q === tailPivot) t = true;
+          const a = sh.base.geometry.attributes.aFurCut; if (t && a) for (let i = 0; i < a.count; i++) if (a.getX(i) > 0) n++; }); return n; })();
+        out.witchTailCut = tailCut; undress(); setTexture('clay', { silent: true });
+        return out;
+      }, items);
+      const worn = items.map(([, id]) => fr[id]);
+      check('털 + 옷: 코스튬·모자·안경 8종에서 털 끝이 옷을 뚫는 정점 0 (러너·호랑이·마녀·딜러·수트·밀짚·어부·선글라스)',
+        worn.every((r) => r.n === 0 && r.checked > 100), JSON.stringify(Object.fromEntries(items.map(([, id]) => [id, fr[id].n + '/' + fr[id].checked]))));
+      check('털 + 옷: 실제로 털을 잘라 냄(옷마다 잘린 정점 > 0), 아무것도 안 입으면 0 — 벗으면 털 원래대로',
+        worn.every((r) => r.cut > 0) && fr.bare === 0 && fr.after === 0, JSON.stringify({ bare: fr.bare, after: fr.after, cut: Object.fromEntries(items.map(([, id]) => [id, fr[id].cut])) }));
+      check('털 + 옷: 몸 옷(마녀 드레스)이 흔들리는 꼬리 털을 자르지 않음', fr.witchTailCut === 0, `${fr.witchTailCut}`);
+      await c.close();
+    }
+
     console.log('\n[실행 가드] 일반 주소(본 서버): 테스트 페이지 기능 정식 반영 — 질감 6칸·촉감·배경 선택창·보이지 않는 벽 (사용자 결정 2026-12-14)');
     {
       const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -1712,12 +1777,24 @@ function serve() {
         o.camR = Math.hypot(camera.position.x, camera.position.z); o.wallR = CASINO_R;
         resetViewFull(); await frames(2);
         // 저장: 새 질감·새 배경도 진행 저장에 남아 새로고침 뒤 그대로(필드 추가 없이 기존 texture·background 필드)
-        state.level = 7; state.unlockedFur = true; setTexture('holo', { silent: true }); setBackground('coex', { silent: true }); saveProgress();
+        // 젤리·홀로그램 = Lv.13 해금 (사용자 결정 2026-12-15): Lv.12까지 잠김(🔒·눌러도 안 바뀜), 13 레벨업 순간 열림
+        const hb = () => document.querySelector('#texture-grid [data-tex="holo"]'), jb = () => document.querySelector('#texture-grid [data-tex="jelly"]');
+        state.level = 12; state.unlockedFur = true; unlockFur(); renderTextureGrid(); setTexture('clay', { silent: true });
+        hb().click(); jb().click();
+        o.lock12 = { tex: TEXTURE.mode, style: STYLE.id, cls: hb().classList.contains('tex-locked') && jb().classList.contains('tex-locked'), icon: hb().textContent.includes('🔒'),
+          glass: (document.querySelector('#texture-grid [data-tex="glass"]').click(), TEXTURE.mode) };
+        setTexture('clay', { silent: true });
+        state.affection = 99.9; addAffection(50, 100, 100); toggleTexturePanel(false);
+        o.up13 = { level: state.level, open: !hb().classList.contains('tex-locked') && !jb().classList.contains('tex-locked') && hb().textContent.includes('홀로그램') };
+        hb().click(); o.up13.tex = TEXTURE.mode;
+        state.level = 13; setTexture('holo', { silent: true }); setBackground('coex', { silent: true }); saveProgress();
         const raw = JSON.parse(localStorage.getItem('chibion-progress-v1') || '{}');
         o.saved = { texture: raw.texture, background: raw.background, version: raw.version, format: raw.format };
         return o;
       });
       check('일반 주소: 유리는 진한 유리 그대로', n2.darkGlass, JSON.stringify(n2));
+      check('젤리·홀로그램: Lv.12까지 잠김(🔒, 눌러도 질감 그대로) · 유리는 Lv.6부터 그대로', n2.lock12.tex === 'clay' && !n2.lock12.style && n2.lock12.cls && n2.lock12.icon && n2.lock12.glass === 'glass', JSON.stringify(n2.lock12));
+      check('젤리·홀로그램: Lv.13 레벨업 순간 해금 → 홀로그램 선택됨', n2.up13.level === 13 && n2.up13.open && n2.up13.tex === 'holo', JSON.stringify(n2.up13));
       check('일반 주소: 시선은 위아래만(옆 이동 없음, 정수리 2.45까지)', n2.noSide && n2.maxY <= 2.4501 && n2.maxY > 2.3, JSON.stringify(n2));
       check('일반 주소: 보이지 않는 벽 — 홀에서 끝까지 축소해도 카메라가 벽 안', n2.camR < n2.wallR, `${n2.camR.toFixed(2)} < ${n2.wallR}`);
       check("일반 주소: 진행 저장 키·형식 그대로(chibion-progress-v1, version 1)에 새 질감·배경 저장", n2.saved.texture === 'holo' && n2.saved.background === 'coex' && n2.saved.version === 1 && n2.saved.format === 'chibion-progress', JSON.stringify(n2.saved));
@@ -1761,6 +1838,12 @@ function serve() {
       await pg.reload(); await ready(); await pg.waitForTimeout(300);
       const n3 = await pg.evaluate(() => ({ tex: TEXTURE.mode, bg: BG.mode, style: STYLE.id }));
       check('일반 주소: 새로고침해도 홀로그램 질감·COEX 배경 그대로', n3.tex === 'holo' && n3.bg === 'coex' && n3.style === 3, JSON.stringify(n3));
+      // 해금 전 레벨(Lv.7) 저장에 홀로그램이 남아 있어도 기본으로 복원하고 칸은 잠김
+      await pg.evaluate(() => { window.removeEventListener('pagehide', saveProgress); window.saveProgress = () => {}; // 새로고침 때 페이지가 지금 상태로 덮어쓰지 않게
+        const k = 'chibion-progress-v1', o = JSON.parse(localStorage.getItem(k)); o.level = 7; o.texture = 'holo'; localStorage.setItem(k, JSON.stringify(o)); });
+      await pg.reload(); await ready(); await pg.waitForTimeout(300);
+      const n4 = await pg.evaluate(() => ({ level: state.level, tex: TEXTURE.mode, style: STYLE.id, locked: document.querySelector('#texture-grid [data-tex="holo"]').classList.contains('tex-locked') }));
+      check('젤리·홀로그램: Lv.7 저장에 홀로그램이 있어도 기본으로 복원 + 잠김', n4.level === 7 && n4.tex === 'clay' && !n4.style && n4.locked, JSON.stringify(n4));
       await c.close();
     }
 

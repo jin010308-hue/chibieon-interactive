@@ -298,6 +298,7 @@
     .tex-opt { transition: transform 0.15s ease, background 0.15s ease; }
     .tex-opt.active { background: #f59e0b; color: #fff; box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35); }
     .tex-opt.active span:last-child { color: #fff; }
+    .tex-opt.tex-locked { opacity: 0.55; }
     .clay-seg {
       border: 1.5px solid rgba(180, 120, 50, 0.35);
       background: rgba(255, 255, 255, 0.8);
@@ -3896,6 +3897,7 @@
     // Update Affection & Check for Lv.7 Studio Unlock
     function addAffection(amount, screenX, screenY) {
       state.affection += amount * AFFECTION_RATE;
+      const prevLevel = state.level;
       let leveledUp = false;
       while (state.affection >= 100) {
         state.affection -= 100;
@@ -3912,6 +3914,12 @@
         spawnParticles(['✨', '🎉', '💛', '⭐'], screenX, screenY, 8);
         if (onCostumeLevelUp()) {
           renderColorStudioGrid();
+        } else if (prevLevel < STYLE_TEX_LEVEL && state.level >= STYLE_TEX_LEVEL && furUnlocked()) {
+          renderTextureGrid();
+          showToast('🍮', `친밀도 Lv.${STYLE_TEX_LEVEL} 달성! 질감 '젤리'·'홀로그램'이 해금되었어요!`, 4200);
+          showSpeech(`Lv.${STYLE_TEX_LEVEL} 달성! 탱글탱글 젤리, 반짝이는 홀로그램 치비언이 될 수 있어요~ 💠`, 3600);
+          renderColorStudioGrid();
+          toggleTexturePanel(true);
         } else if (state.level >= UNLOCK_LEVEL && !state.unlockedStudio) {
           state.unlockedStudio = true;
           studioLockEmojiEl.textContent = '🎨';
@@ -3922,7 +3930,7 @@
           toggleColorStudio(true);
         } else if (state.level >= FUR_UNLOCK_LEVEL && !state.unlockedFur) {
           unlockFur();
-          showToast('🧱', `친밀도 Lv.${FUR_UNLOCK_LEVEL} 달성! 질감 6종(기본·털·레고·유리·젤리·홀로그램)이 해금되었어요!`, 4200);
+          showToast('🧱', `친밀도 Lv.${FUR_UNLOCK_LEVEL} 달성! 질감 4종(기본·털·레고·유리)이 해금되었어요!`, 4200);
           showSpeech('Lv.6 달성! 🧱 질감 버튼으로 털·레고·유리 치비언이 될 수 있어요~', 3600);
           renderColorStudioGrid();
         } else if (state.level >= ACCESSORY_UNLOCK_LEVEL && !state.unlockedAccessories) {
@@ -3943,6 +3951,7 @@
           renderEmoteGrid();
           renderAccessoryGrid();
         }
+        renderTextureGrid();
       } else {
         studioProgressPillEl.textContent = state.unlockedStudio
           ? `✨ Lv.${state.level} 해금 완료`
@@ -6123,14 +6132,15 @@
         sh.uniforms.uFurLen = { value: len };
         sh.uniforms.uFurDensity = { value: FUR.density };
         sh.vertexShader = sh.vertexShader
-          .replace('#include <common>', '#include <common>\nuniform float uFurLayer;\nuniform float uFurLen;\nvarying vec3 vFurPos;')
+          .replace('#include <common>', '#include <common>\nuniform float uFurLayer;\nuniform float uFurLen;\nvarying vec3 vFurPos;\nattribute float aFurCut;\nvarying float vFurCut;')
           .replace('#include <begin_vertex>',
-            'vec3 transformed = vec3(position) + normalize(objectNormal) * (uFurLen * uFurLayer);\nvFurPos = position;');
+            'vec3 transformed = vec3(position) + normalize(objectNormal) * (uFurLen * uFurLayer);\nvFurPos = position;\nvFurCut = aFurCut;');
         sh.fragmentShader = sh.fragmentShader
           .replace('#include <common>', `#include <common>
 uniform float uFurLayer;
 uniform float uFurDensity;
 varying vec3 vFurPos;
+varying float vFurCut;
 float furHash(vec3 p) {
   p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));
   p *= 17.0;
@@ -6138,6 +6148,8 @@ float furHash(vec3 p) {
 }`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
   {
+    // 옷·모자 안쪽에서 끊는다(aFurCut = 이 정점의 털 중 잘라 낼 바깥 비율, 없으면 0 = 전부 자람)
+    if (uFurLayer > 1.0 - vFurCut + 0.001) discard;
     vec3 q = vFurPos * uFurDensity;
     vec3 c = floor(q);
     vec3 f = fract(q) - 0.5;
@@ -6209,9 +6221,129 @@ float furHash(vec3 p) {
       });
     }
 
+    // 털 + 옷: 털 가닥이 코스튬·착용 소품(특히 모자)을 뚫고 나오지 않게, 피부 정점마다 털 방향(법선 × 털 길이) 선분이
+    // 처음 옷 면에 닿는 지점의 조금 앞에서 털을 끊는다(aFurCut, 털 셰이더가 그 바깥 껍질을 버림). 사용자 보고 2026-12-15.
+    // 레고 옷 판정처럼 같이 움직이는 덩어리(furAnchor: 팔·머리·꼬리·몸)가 같은 옷만 본다 — 다른 덩어리 옷은 팔을 움직이면 위치가 바뀐다.
+    // 손에 든 소품·탈것·바닥 소품은 옷이 아니므로 제외. 옷 면은 앞·뒤 상관없이(안쪽 면에서도) 맞는다.
+    // 착용이 바뀌면(코스튬·소품·부위 표시·피부 메시) 400ms 간격으로 두 번 같을 때 다시 계산(전부 합쳐 10~50ms).
+    const FUR_COVER = { key: '', pendingKey: '', at: 0, cell: 0.05, margin: 0.2 };
+    // 꼬리는 흔들리므로 따로 움직이는 덩어리(꼬리 옷 cosTail도 tailPivot 자식). 몸 옷으로 꼬리 털을 자르면 꼬리가 흔들려 비켜날 때 털 빠진 자리가 보인다.
+    function furAnchor(o) {
+      for (let q = o; q; q = q.parent) if (q === tailPivot) return q;
+      return rigidAnchor(o);
+    }
+    function furCoverKey() {
+      const parts = [COS.active ? COS.active.id : '-', Object.entries(accEquipped).map(([k, v]) => `${k}:${v || ''}`).join(',')];
+      if (COS.active && COS.active.slotGroups) parts.push(COS.active.slotGroups.map((g) => (g.group.visible ? 1 : 0)).join(''));
+      parts.push([...COS_CONTAINERS, accHeadGroup, accBodyGroup, accArmGroup].map((g) => (g.visible ? 1 : 0)).join(''));
+      FUR.shells.forEach((sh) => { if (sh.layer === 1) parts.push(sh.base.geometry.uuid); });
+      return parts.join('|');
+    }
+    function updateFurCover(force) {
+      if (!FUR.on) return;
+      const now = performance.now();
+      if (!force && now - FUR_COVER.at < 400) return;
+      FUR_COVER.at = now;
+      const key = furCoverKey();
+      if (!force) {
+        if (key === FUR_COVER.key) return;
+        if (key !== FUR_COVER.pendingKey) { FUR_COVER.pendingKey = key; return; } // 바뀌는 중이면 한 번 더 기다림
+      }
+      FUR_COVER.key = FUR_COVER.pendingKey = key;
+      computeFurCover();
+    }
+    function furClothTriangles() {
+      const C = FUR_COVER.cell, K = (x, y, z) => ((x + 512) * 1024 + (y + 512)) * 1024 + (z + 512);
+      const skip = new Set(ACCESSORIES.filter((d) => d.slot === 'hand' || d.slot === 'ride').map((d) => d.group));
+      const held = (o) => { for (let q = o; q; q = q.parent) if (skip.has(q) || q.userData.noBadgeLift || ALL_PROPS.includes(q)) return true; return false; };
+      const byAnchor = new Map(), A = new THREE.Vector3(), B = new THREE.Vector3(), Cv = new THREE.Vector3();
+      [cosHead, cosBody, cosArmL, cosArmR, cosTail, accHeadGroup, accBodyGroup, accArmGroup].forEach((root) => root.traverse((o) => {
+        if (!o.isMesh || o.userData.isBrick || o.userData.isBubble || o.userData.isFurShell || !shownInChain(o) || held(o)) return;
+        const pos = o.geometry.attributes.position;
+        if (!pos) return;
+        const anchor = furAnchor(o);
+        let g = byAnchor.get(anchor);
+        if (!g) byAnchor.set(anchor, g = { t: [], cells: new Map(), K, C });
+        const idx = o.geometry.index ? o.geometry.index.array : null, n = (idx ? idx.length : pos.count) / 3, mw = o.matrixWorld;
+        for (let t = 0; t < n; t++) {
+          A.fromBufferAttribute(pos, idx ? idx[t * 3] : t * 3).applyMatrix4(mw);
+          B.fromBufferAttribute(pos, idx ? idx[t * 3 + 1] : t * 3 + 1).applyMatrix4(mw);
+          Cv.fromBufferAttribute(pos, idx ? idx[t * 3 + 2] : t * 3 + 2).applyMatrix4(mw);
+          const x0 = Math.floor(Math.min(A.x, B.x, Cv.x) / C), x1 = Math.floor(Math.max(A.x, B.x, Cv.x) / C);
+          const y0 = Math.floor(Math.min(A.y, B.y, Cv.y) / C), y1 = Math.floor(Math.max(A.y, B.y, Cv.y) / C);
+          const z0 = Math.floor(Math.min(A.z, B.z, Cv.z) / C), z1 = Math.floor(Math.max(A.z, B.z, Cv.z) / C);
+          if ((x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > 512) continue; // 몸보다 큰 삼각형(바닥판 등)은 옷이 아님
+          const ti = g.t.length / 9;
+          g.t.push(A.x, A.y, A.z, B.x, B.y, B.z, Cv.x, Cv.y, Cv.z);
+          for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) {
+            const k = K(x, y, z);
+            let c = g.cells.get(k);
+            if (!c) g.cells.set(k, c = []);
+            c.push(ti);
+          }
+        }
+      }));
+      return byAnchor;
+    }
+    // 선분 p + t·d (t ∈ [0, 1])와 삼각형 i의 교차(양면), 없으면 2
+    function furSegTri(T, i, px, py, pz, dx, dy, dz) {
+      const o = i * 9, ax = T[o], ay = T[o + 1], az = T[o + 2];
+      const e1x = T[o + 3] - ax, e1y = T[o + 4] - ay, e1z = T[o + 5] - az, e2x = T[o + 6] - ax, e2y = T[o + 7] - ay, e2z = T[o + 8] - az;
+      const hx = dy * e2z - dz * e2y, hy = dz * e2x - dx * e2z, hz = dx * e2y - dy * e2x, a = e1x * hx + e1y * hy + e1z * hz;
+      if (Math.abs(a) < 1e-14) return 2;
+      const f = 1 / a, sx = px - ax, sy = py - ay, sz = pz - az, u = f * (sx * hx + sy * hy + sz * hz);
+      if (u < 0 || u > 1) return 2;
+      const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = f * (dx * qx + dy * qy + dz * qz);
+      if (v < 0 || u + v > 1) return 2;
+      const t = f * (e2x * qx + e2y * qy + e2z * qz);
+      return t >= 0 && t <= 1 ? t : 2;
+    }
+    // 정점 하나의 털 선분이 처음 옷에 닿는 비율(0~1), 안 닿으면 2. 가드도 같은 함수를 쓴다.
+    function furFirstHit(g, P, Q) {
+      const C = g.C, K = g.K, dx = Q.x - P.x, dy = Q.y - P.y, dz = Q.z - P.z;
+      const x0 = Math.floor(Math.min(P.x, Q.x) / C), x1 = Math.floor(Math.max(P.x, Q.x) / C);
+      const y0 = Math.floor(Math.min(P.y, Q.y) / C), y1 = Math.floor(Math.max(P.y, Q.y) / C);
+      const z0 = Math.floor(Math.min(P.z, Q.z) / C), z1 = Math.floor(Math.max(P.z, Q.z) / C);
+      let tmin = 2;
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) {
+        const c = g.cells.get(K(x, y, z));
+        if (!c) continue;
+        for (let j = 0; j < c.length; j++) { const t = furSegTri(g.t, c[j], P.x, P.y, P.z, dx, dy, dz); if (t < tmin) tmin = t; }
+      }
+      return tmin;
+    }
+    function computeFurCover() {
+      characterRoot.updateMatrixWorld(true);
+      const byAnchor = furClothTriangles(), P = new THREE.Vector3(), Q = new THREE.Vector3(), N = new THREE.Vector3();
+      let cutN = 0;
+      const seen = new Set();
+      FUR.shells.forEach((sh) => {
+        const mesh = sh.base, geo = mesh.geometry;
+        if (seen.has(geo)) return;
+        seen.add(geo);
+        const pos = geo.attributes.position, nrm = geo.attributes.normal;
+        if (!pos || !nrm) return;
+        const len = furLengthFor(mesh.userData.texOrig || mesh.material), g = byAnchor.get(furAnchor(mesh)), mw = mesh.matrixWorld;
+        let attr = geo.attributes.aFurCut;
+        if (!attr || attr.count !== pos.count) { attr = new THREE.BufferAttribute(new Float32Array(pos.count), 1); geo.setAttribute('aFurCut', attr); }
+        const cut = attr.array;
+        cut.fill(0);
+        if (g) for (let i = 0; i < pos.count; i++) {
+          P.fromBufferAttribute(pos, i); N.fromBufferAttribute(nrm, i).normalize(); Q.copy(P).addScaledVector(N, len);
+          P.applyMatrix4(mw); Q.applyMatrix4(mw);
+          const t = furFirstHit(g, P, Q);
+          if (t <= 1) { cut[i] = 1 - Math.max(0, t - FUR_COVER.margin); cutN++; }
+        }
+        attr.needsUpdate = true;
+      });
+      FUR_COVER.cutCount = cutN;
+      return cutN;
+    }
+
     // Keep shells in step with whatever the base mesh currently is
     function syncFur() {
       if (!FUR.on) return;
+      updateFurCover();
       for (let i = 0; i < FUR.shells.length; i++) {
         const s = FUR.shells[i];
         const bm = s.base.userData.texOrig || s.base.material, sm = s.mesh.material;
@@ -6225,6 +6357,7 @@ float furHash(vec3 p) {
     function setFur(on) {
       if (on) buildFur();
       FUR.on = on;
+      if (on) updateFurCover(true);
       FUR.shells.forEach((s) => { s.mesh.visible = on && !FUR.suppressed; });
       // slightly softer, more diffuse base so it reads as plush under the strands
       FUR_SKIN.forEach((m) => {
@@ -6259,10 +6392,16 @@ float furHash(vec3 p) {
       fur: { icon: '🧸', name: '털', speech: '보송보송~ 인형이 됐어요! 🧸' },
       brick: { icon: '🧱', name: '레고', speech: '딸깍딸깍~ 브릭으로 조립 완료! 🧱' },
       glass: { icon: '🔮', name: '유리', speech: '반짝반짝~ 투명한 유리 치비언! 🔮' },
-      // 화풍 질감 (테스트 페이지 ?test=1에서만 선택창에 보임, 2026-12-14 사용자 요청 그림 기준)
-      jelly: { icon: '🍮', name: '젤리', speech: '탱글탱글~ 과즙 가득 젤리 치비언! 🍮', style: 1 },
-      holo: { icon: '💠', name: '홀로그램', speech: '삐빅~ 홀로그램 치비언 접속 완료! 💠', style: 3 }
+      // 화풍 질감 = 친밀도 Lv.13 해금 (사용자 결정 2026-12-15). 기본·털·레고·유리는 Lv.6 그대로.
+      jelly: { icon: '🍮', name: '젤리', speech: '탱글탱글~ 과즙 가득 젤리 치비언! 🍮', style: 1, level: 13 },
+      holo: { icon: '💠', name: '홀로그램', speech: '삐빅~ 홀로그램 치비언 접속 완료! 💠', style: 3, level: 13 }
     };
+    const STYLE_TEX_LEVEL = 13;
+    // 레벨은 내려가지 않으므로 따로 저장 필드 없이 현재 레벨로 판단한다(테스트 모드 = Lv.40이라 전부 열림)
+    function texModeUnlocked(id) {
+      const d = TEX_MODES[id];
+      return !!d && (!d.level || state.level >= d.level);
+    }
     const STYLE_TEX = ['jelly', 'holo']; // 수묵화·지브리·자개는 사용자 요청으로 삭제(2026-12-14)
     const TEXTURE = { mode: 'clay', bricks: [], key: '', keyAt: 0, pendingKey: '', panelOpen: false, features: null, faceKey: '', pendingFace: '' };
     const BRICK = 0.062;
@@ -6927,16 +7066,30 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const b = document.createElement('button');
         b.type = 'button'; b.dataset.tex = id;
         b.className = 'tex-opt action-btn rounded-2xl bg-white/70 py-2 flex flex-col items-center gap-0.5';
-        b.innerHTML = `<span class="text-2xl">${TEX_MODES[id].icon}</span><span class="text-[11px] font-bold text-amber-950">${TEX_MODES[id].name}</span>`;
         grid.appendChild(b);
       });
+      renderTextureGrid();
       furBtnEl.title = '질감 고르기 (기본 · 털 · 레고 · 유리 · 젤리 · 홀로그램)';
+    }
+    // 젤리·홀로그램 칸: Lv.13 전에는 🔒 + 'Lv.13'(누르면 안내), 해금되면 원래 아이콘·이름
+    function renderTextureGrid() {
+      STYLE_TEX.forEach((id) => {
+        const b = document.querySelector(`#texture-grid [data-tex="${id}"]`);
+        if (!b) return;
+        const d = TEX_MODES[id], open = texModeUnlocked(id);
+        b.classList.toggle('tex-locked', !open);
+        b.innerHTML = `<span class="text-2xl">${open ? d.icon : '🔒'}</span><span class="text-[11px] font-bold text-amber-950">${open ? d.name : `${d.name} Lv.${d.level}`}</span>`;
+      });
+    }
+    function textureModeLocked(id) {
+      SoundFX.locked();
+      showToast('🔒', `친밀도 Lv.${TEX_MODES[id].level}이 되면 '${TEX_MODES[id].name}' 질감을 고를 수 있어요!`);
     }
     const texturePanelEl = document.getElementById('texture-panel');
     function toggleTexturePanel(force) {
       if (!furUnlocked()) {
         SoundFX.locked();
-        showToast('🔒', `친밀도 Lv.${FUR_UNLOCK_LEVEL}이 되면 질감(기본·털·레고·유리·젤리·홀로그램)을 고를 수 있어요!`);
+        showToast('🔒', `친밀도 Lv.${FUR_UNLOCK_LEVEL}이 되면 질감(기본·털·레고·유리)을 고를 수 있어요!`);
         return;
       }
       const opening = typeof force === 'boolean' ? force : !TEXTURE.panelOpen;
@@ -6958,6 +7111,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.addEventListener('click', () => {
       if (BUBBLE.on) { bubbleTextureLocked(); return; }
+      if (!texModeUnlocked(b.dataset.tex)) { textureModeLocked(b.dataset.tex); return; }
       setTexture(b.dataset.tex);
     }));
     document.getElementById('btn-close-texture').addEventListener('click', () => toggleTexturePanel(false));
@@ -10143,7 +10297,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           applyTailVisibility();
         }],
         ['texture', () => {
-          if (state.unlockedFur) setTexture(TEX_MODES[saved.texture] ? saved.texture : (saved.furOn ? 'fur' : 'clay'), { silent: true });
+          // 젤리·홀로그램 저장값이라도 Lv.13 전이면 기본으로(해금 전 레벨에서 고른 저장이 남아 있을 수 있음)
+          if (state.unlockedFur) setTexture(texModeUnlocked(saved.texture) ? saved.texture : (saved.furOn ? 'fur' : 'clay'), { silent: true });
+          renderTextureGrid();
         }],
         ['background', () => {
           if (saved.background === 'studio' || saved.background === 'casino' || (LAB && (saved.background === 'lotte' || saved.background === 'coex'))) setBackground(saved.background, { silent: true });
