@@ -4681,8 +4681,10 @@
       const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.349, 0.352, 0.075, 48, 1, true), band);
       ribbon.position.y = 0.065;
       g.add(ribbon);
-      g.position.set(0, 0.80, -0.06);
-      g.rotation.set(0.10, 0, -0.08);
+      // 챙이 칩 링 꼭대기 앞뒤 모서리에 얹히는 높이·기울기 (사용자 보고 2026-12-15 '모자를 귀가 관통' — 실제로는 칩 링 윗부분).
+      // 예전 y 0.80 · z기울기 -0.08은 낮은 쪽 챙을 링이 크라운 밖에서 0.048 뚫고 올라왔다. 크라운을 넓혀 덮으려면 반지름 0.45+라 모양이 바뀜.
+      g.position.set(0, 0.86, -0.06);
+      g.rotation.set(0.10, 0, -0.04);
       return g;
     }
 
@@ -8142,7 +8144,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       band.position.y = 0.065; g.add(band);
       const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.02), accMat('#f2c84b', 0.3, 0.7));
       buckle.position.set(0, 0.065, 0.285); g.add(buckle);
-      g.position.set(0, 0.80, -0.04); g.rotation.set(0.05, 0, 0.18);
+      // 챙이 칩 링 꼭대기 앞뒤 모서리에 얹히게 (사용자 보고 2026-12-15). 예전 y 0.80 · z기울기 0.18은 왼쪽 챙을 링이 0.087 뚫고 올라왔다.
+      g.position.set(0, 0.87, -0.04); g.rotation.set(0.05, 0, 0.09);
       return g;
     }
     function headGoggles() {

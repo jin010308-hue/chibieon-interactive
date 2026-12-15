@@ -1670,6 +1670,49 @@ function serve() {
         b.withFur === b.skins && b.inBubble === 0 && b.after === b.shells && b.bubbleThenFur === 0 && b.bubbleThenFurExit === b.shells, JSON.stringify(b));
     }
 
+    console.log('\n[실행 가드] 챙 모자: 칩 링 꼭대기가 챙을 뚫고 올라오지 않음 (사용자 보고 2026-12-15 \'모자를 귀가 관통\' — 실제로는 칩 링)');
+    {
+      // 링 정점마다 모자 좌표 위·아래로 레이: 아래로 쏘면 챙에 맞고(= 챙 위에 있음) 위로 쏘면 모자에 안 맞음(= 크라운 안도 아님) → 챙 위로 뚫고 나온 것.
+      // 예전 마녀 모자(y 0.80·기울기 0.18)는 링이 왼쪽 챙 위로 0.087, 여행 모자(y 0.80·-0.08)는 0.048 올라왔다.
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const pg = await c.newPage();
+      await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+      await pg.goto(url + '?test=1');
+      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      const brimItems = [['cos', 'witch'], ['acc', 'hat'], ['cos', 't_busan'], ['cos', 't_hanyang'], ['cos', 't_seonbi']];
+      const bp = await pg.evaluate(async (items) => {
+        const out = {};
+        let ring = null; headModelGroup.traverse((o) => { if (o.isMesh && o.material === matManeRing && !o.userData.isFurShell) ring = o; });
+        for (const [kind, id] of items) {
+          stopEmote(); setCostume(null); Object.keys(accEquipped).forEach((k) => { if (accEquipped[k]) equipAccessory(accEquipped[k]); });
+          if (kind === 'cos') setCostume(id); else { state.unlockedAccessories = true; equipAccessory(id); }
+          await new Promise((r) => setTimeout(r, 400)); scene.updateMatrixWorld(true);
+          const hat = []; (kind === 'cos' ? cosHead : accHeadGroup).traverse((o) => { if (o.isMesh && shownInChain(o)) hat.push(o); });
+          // 챙 = 가장 넓은 원판(원기둥·회전체) — 그 부모 그룹의 위쪽 방향
+          let brim = null, bw = 0;
+          hat.forEach((o) => { const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, w = Math.min(b.max.x - b.min.x, b.max.z - b.min.z), h = b.max.y - b.min.y;
+            if ((g.type === 'CylinderGeometry' || g.type === 'LatheGeometry') && h < 0.08 && w > bw) { bw = w; brim = o; } });
+          if (!brim) { out[id] = 'no-brim'; continue; }
+          const sides = hat.map((o) => { const m = Array.isArray(o.material) ? o.material : [o.material]; const sd = m.map((x) => x.side); m.forEach((x) => { x.side = THREE.DoubleSide; }); return [m, sd]; });
+          const up = new THREE.Vector3(0, 1, 0).transformDirection(brim.matrixWorld), down = up.clone().negate();
+          const rc = new THREE.Raycaster(), v = new THREE.Vector3(), pos = ring.geometry.attributes.position;
+          let n = 0;
+          for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(ring.matrixWorld);
+            rc.set(v, down); rc.far = 0.2; if (!rc.intersectObject(brim, false).length) continue;
+            rc.set(v, up); rc.far = 3; if (!rc.intersectObjects(hat, false).length) n++;
+          }
+          sides.forEach(([m, sd]) => m.forEach((x, j) => { x.side = sd[j]; }));
+          out[id] = n;
+        }
+        stopEmote(); setCostume(null); Object.keys(accEquipped).forEach((k) => { if (accEquipped[k]) equipAccessory(accEquipped[k]); });
+        return out;
+      }, brimItems);
+      check('챙 모자 5종(마녀·여행 모자·부산 여행·한양·선비): 챙 위로 뚫고 나온 칩 링 정점 0', Object.values(bp).every((n) => n === 0), JSON.stringify(bp));
+      await c.close();
+    }
+
     console.log('\n[실행 가드] 털 + 옷: 털 가닥이 코스튬·모자를 뚫고 나오지 않음 (사용자 보고 2026-12-15)');
     {
       // 털 껍질은 피부를 법선 방향으로 털 길이(0.02~0.034)만큼 밀어낸다 → 그보다 가까운 옷·모자는 털이 뚫었다(호랑이 모자 뒤 띠, 딜러·수트 소매 점점이).
