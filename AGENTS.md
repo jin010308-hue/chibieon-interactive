@@ -4,8 +4,7 @@
 
 ## 0. 우선순위와 공용 기록
 1. 사용자가 이번 대화에서 한 말
-2. `GEMINI.md` — **이 프로젝트의 공용 규칙·결정 기록**. 파일 이름에 Gemini가 들어가 있을 뿐 Gemini도 똑같이 따르고,
-   새 사용자 결정도 **여기에** 적는다. (AGENTS.md에 따로 적으면 다음 작업자(Gemini든 Gemini든)가 못 보고 되돌린다.)
+2. `GEMINI.md` — **이 프로젝트의 공용 규칙·결정 기록**. 새 사용자 결정도 여기에 기록한다. (AGENTS.md에 별도 기록하면 다음 작업자가 놓칠 수 있다.)
 3. 이 문서(AGENTS.md) — 일하는 방식
 4. `HANDOFF.md` — 지금 진행 중인 일의 상태(작업이 끝날 때마다 갱신)
 
@@ -46,7 +45,7 @@
 8. **커밋 → 작업 브랜치 push(= 테스트 서버)** → 보고. 본 서버(main)는 사용자가 명령할 때만.
 
 ## 4. 배포 (용어를 정확히)
-- **테스트 서버** = 작업 브랜치(지금 `Gemini/seoul-cap-fit`)에 push하면 Vercel이 만드는 **미리보기 배포** 주소 + `?test=1`.
+- **테스트 서버** = 작업 브랜치(지금 `claude/seoul-cap-fit`)에 push하면 Vercel이 만드는 **미리보기 배포** 주소 + `?test=1`.
   `https://chibieon-interactive.vercel.app/?test=1`은 본 서버와 **같은 배포**라서 "테스트 서버에만 배포"는 이 주소로는 불가능하다 — 사용자에게 그렇게 설명한다.
   미리보기 주소 찾기:
   ```bash
@@ -100,9 +99,7 @@ node tests/visual/render.js lego-bangs                                          
   `git config --add remote.origin.fetch '+refs/heads/<branch>:refs/remotes/origin/<branch>'`
 - push 실패 시 `git -c push.negotiate=true push …`, 네트워크 오류는 최대 4번 재시도.
 - 커밋 메시지는 한국어로 무엇을·왜(예전 문제)를 쓴다. 맨 끝 줄에 작업자 표기:
-  ```
-    ```
-  AI 모델명·버전 또는 확인되지 않은 공동저자 표기를 추가하지 않는다.
+  (AI 모델명·버전 또는 확인되지 않은 공동저자 표기를 추가하지 않는다.)
 - 작업이 끝나면 작업 브랜치에 push까지 한다(컨테이너가 사라지면 커밋도 사라진다). main은 4절 규칙대로만.
 
 ## 8. 보고 형식 (매 작업 끝)
