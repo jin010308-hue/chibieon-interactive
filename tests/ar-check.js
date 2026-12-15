@@ -150,23 +150,125 @@ async function arStateChecks(page, tag) {
 
 async function enterAR(page) {
   await page.evaluate(() => document.getElementById('btn-ar').click());
-  await page.waitForFunction(() => AR.mode === 'camera', null, { timeout: 8000 }).catch(() => {});
-  await page.waitForTimeout(700);
+  try {
+    await page.waitForFunction(
+      () => AR.mode === 'camera' && arVideoEl.readyState >= 2 && !!arVideoEl.srcObject,
+      null,
+      { timeout: 20000 }
+    );
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => ({
+      mode: AR.mode,
+      streamAttached: !!AR.stream,
+      tracks: AR.stream ? AR.stream.getVideoTracks().map((track) => ({
+        readyState: track.readyState,
+        muted: track.muted,
+        enabled: track.enabled,
+        settings: track.getSettings()
+      })) : [],
+      video: {
+        readyState: arVideoEl.readyState,
+        streamAttached: !!arVideoEl.srcObject,
+        paused: arVideoEl.paused,
+        width: arVideoEl.videoWidth,
+        height: arVideoEl.videoHeight
+      },
+      requests: window.__camReqs || [],
+      requestStatus: window.__camStatus || []
+    }));
+    console.error('[AR ENTRY DIAGNOSTIC]', JSON.stringify(diagnostic));
+    throw error;
+  }
+  await page.waitForTimeout(100);
 }
 
 async function photoChecks(page, tag, trigger, expectPrefix) {
-  await page.evaluate(() => { AR.lastPhotoBlob = null; document.getElementById('photo-modal').classList.remove('open'); });
-  await page.evaluate((id) => document.getElementById(id).click(), trigger);
-  await page.waitForFunction(() => !!AR.lastPhotoBlob, null, { timeout: 5000 }).catch(() => {});
+  await page.evaluate(() => {
+    AR.lastPhotoBlob = null;
+    document.getElementById('photo-modal').classList.remove('open');
+    window.__photoDiagnostics = [];
+
+    const proto = HTMLCanvasElement.prototype;
+    if (!proto.__chibionOriginalToBlob) {
+      Object.defineProperty(proto, '__chibionOriginalToBlob', {
+        value: proto.toBlob,
+        configurable: true
+      });
+      Object.defineProperty(proto, '__chibionOriginalToDataURL', {
+        value: proto.toDataURL,
+        configurable: true
+      });
+
+      proto.toBlob = function(callback, ...args) {
+        const started = performance.now();
+        const entry = {
+          kind: 'toBlob',
+          width: this.width,
+          height: this.height,
+          done: false
+        };
+        window.__photoDiagnostics.push(entry);
+        return proto.__chibionOriginalToBlob.call(this, (blob) => {
+          entry.done = true;
+          entry.elapsedMs = +(performance.now() - started).toFixed(1);
+          entry.result = blob ? { type: blob.type, size: blob.size } : null;
+          callback(blob);
+        }, ...args);
+      };
+
+      proto.toDataURL = function(...args) {
+        const started = performance.now();
+        const result = proto.__chibionOriginalToDataURL.apply(this, args);
+        window.__photoDiagnostics.push({
+          kind: 'toDataURL',
+          width: this.width,
+          height: this.height,
+          length: result.length,
+          elapsedMs: +(performance.now() - started).toFixed(1),
+          empty: result === 'data:,'
+        });
+        return result;
+      };
+    }
+  });
+
+  await page.evaluate((id) => {
+    document.getElementById(id).click();
+  }, trigger);
+
+  await page.waitForFunction(
+    () => !!AR.lastPhotoBlob ||
+      window.__photoDiagnostics.some((x) => x.kind === 'toBlob' && x.done),
+    null,
+    { timeout: 15000 }
+  ).catch(() => {});
+
   const r = await page.evaluate(() => ({
     open: document.getElementById('photo-modal').classList.contains('open'),
-    type: AR.lastPhotoBlob && AR.lastPhotoBlob.type, size: AR.lastPhotoBlob && AR.lastPhotoBlob.size,
-    name: document.getElementById('btn-photo-save').download
+    type: AR.lastPhotoBlob && AR.lastPhotoBlob.type,
+    size: AR.lastPhotoBlob && AR.lastPhotoBlob.size,
+    name: document.getElementById('btn-photo-save').download,
+    contextLost: renderer.getContext().isContextLost(),
+    diagnostics: window.__photoDiagnostics
   }));
+
+  console.log(`  📷 [${tag}] 인코딩 진단:`, JSON.stringify(r.diagnostics));
+  console.log(`  🧪 [${tag}] WebGL context lost: ${r.contextLost}`);
+
   check(`[${tag}] 미리보기 열림`, r.open);
-  check(`[${tag}] JPEG 생성 (사진 앱 호환)`, r.type === 'image/jpeg' && r.size > 10000, `${r.type}, ${r.size} bytes`);
-  check(`[${tag}] 파일명 ${expectPrefix}-*.jpg`, new RegExp(`^${expectPrefix}-\\d{8}-\\d{6}\\.jpg$`).test(r.name || ''), r.name);
-  await page.evaluate(() => document.getElementById('btn-photo-close').click());
+  check(
+    `[${tag}] JPEG 생성 (사진 앱 호환)`,
+    r.type === 'image/jpeg' && r.size > 10000,
+    `${r.type}, ${r.size} bytes`
+  );
+  check(
+    `[${tag}] 파일명 ${expectPrefix}-*.jpg`,
+    new RegExp(`^${expectPrefix}-\\d{8}-\\d{6}\\.jpg$`).test(r.name || ''),
+    r.name
+  );
+  await page.evaluate(() => {
+    document.getElementById('btn-photo-close').click();
+  });
 }
 
 // 재방문 사용자: 진행 저장(레벨·해금·코스튬·소품·질감·배경)이 있는 상태로 시작해도 캐릭터가 보여야 한다.
@@ -199,11 +301,40 @@ async function run(browser, base, viewport, label, mockXR, saved = null) {
   await page.addInitScript(() => {
     const md = navigator.mediaDevices, orig = md.getUserMedia.bind(md);
     window.__camReqs = [];
+    window.__camStatus = [];
     md.getUserMedia = (c) => {
       const fm = c && c.video && c.video.facingMode;
-      window.__camReqs.push(fm && (fm.exact || fm.ideal));
+      const facing = fm && (fm.exact || fm.ideal);
+      window.__camReqs.push(facing);
       if (fm && fm.exact) c = { ...c, video: { ...c.video, facingMode: { ideal: fm.exact } } };
-      return orig(c);
+      const started = performance.now();
+      const status = { facing, state: 'pending' };
+      window.__camStatus.push(status);
+      let request;
+      try {
+        request = orig(c);
+      } catch (error) {
+        status.state = 'rejected';
+        status.name = error.name;
+        status.message = error.message;
+        status.elapsedMs = +(performance.now() - started).toFixed(1);
+        throw error;
+      }
+      return request.then((stream) => {
+        status.state = 'resolved';
+        status.elapsedMs = +(performance.now() - started).toFixed(1);
+        status.tracks = stream.getVideoTracks().map((track) => ({
+          readyState: track.readyState,
+          settings: track.getSettings()
+        }));
+        return stream;
+      }, (error) => {
+        status.state = 'rejected';
+        status.name = error.name;
+        status.message = error.message;
+        status.elapsedMs = +(performance.now() - started).toFixed(1);
+        throw error;
+      });
     };
   });
   if (saved) await page.addInitScript((v) => { if (!sessionStorage.getItem('__seeded')) { localStorage.setItem('chibion-progress-v1', v); sessionStorage.setItem('__seeded', '1'); } }, JSON.stringify(saved));
@@ -271,10 +402,13 @@ async function run(browser, base, viewport, label, mockXR, saved = null) {
   const browser = await chromium.launch({
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-gl=swiftshader', '--enable-unsafe-swiftshader']
   });
+  const returningOnly = process.env.AR_TEST_RETURNING_ONLY === '1';
   try {
-    await run(browser, base, { width: 390, height: 844 }, '모바일', false);
-    await run(browser, base, { width: 390, height: 844 }, '모바일-XR지원기기', true);
-    await run(browser, base, { width: 1280, height: 800 }, '데스크톱', false);
+    if (!returningOnly) {
+      await run(browser, base, { width: 390, height: 844 }, '모바일', false);
+      await run(browser, base, { width: 390, height: 844 }, '모바일-XR지원기기', true);
+      await run(browser, base, { width: 1280, height: 800 }, '데스크톱', false);
+    }
     await run(browser, base, { width: 390, height: 844 }, '모바일-재방문(저장된 진행)', false, RETURNING_USER);
   } finally {
     await browser.close(); srv.close();

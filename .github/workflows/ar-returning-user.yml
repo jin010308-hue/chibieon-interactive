@@ -1,0 +1,40 @@
+name: AR returning-user diagnostic
+
+on:
+  push:
+    branches:
+      - claude/seoul-cap-fit
+    paths:
+      - "index.html"
+      - "tests/ar-check.js"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/ar-returning-user.yml"
+  workflow_dispatch:
+
+jobs:
+  returning-user-ar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out work branch
+        uses: actions/checkout@v4
+        with:
+          ref: claude/seoul-cap-fit
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Test returning-user AR startup
+        run: npm run test:ar
+        env:
+          AR_TEST_RETURNING_ONLY: "1"
