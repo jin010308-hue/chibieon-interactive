@@ -7515,6 +7515,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // top: 링 꼭대기 위 크라운 높이, roll: 링 축으로 비스듬히 돌려 쓴 각도(링이 원이라 돌려도 맞음).
     // 크라운 안쪽은 링에서 0.03(털 길이) 넘게 떨어진다(아랫단 띠 근처 제외) — 털 질감에서 털이 크라운을 뚫지 않게.
     const SEOUL_CAP = { A: 0.36, C: 0.245, n: 4, m: 2.6, rim: 0.018, D: 0.05, p: 6, top: 0.24, roll: -0.12 };
+    const SEOUL_BILL = { W: 0.26, L: 0.27, th: 0.02, drop: 0.12 }; // 챙: 뿌리 반폭(둘레 방향), 길이, 두께, 앞으로 숙인 각
     function seoulCapW(u, v) { // 크라운 표면 (s, ρ, z), u = 바닥 둘레 각(π/2 = 앞), v = 0 아랫단 … π/2 꼭대기
       const { A, C, n, m, rim, D, p, top } = SEOUL_CAP;
       const cu = Math.cos(u), su = Math.sin(u);
@@ -7537,7 +7538,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       return (Math.pow(Math.pow(F, m) + Math.pow(Math.min(t, 2), m), 1 / m) - 1) * 0.2;
     }
     // (u, v) 매개 곡면 → BufferGeometry. 법선은 감은 뒤 위치를 미분해 구한다(이음매에서 끊기지 않게). lift = 법선 방향으로 띄우기.
-    function wrappedSurfaceGeo(fn, nu, nv, u0, u1, v0, v1, lift = 0) {
+    // ref(P, out): 법선이 향할 쪽(없으면 링 꼭대기에서 바깥쪽)
+    function wrappedSurfaceGeo(fn, nu, nv, u0, u1, v0, v1, lift = 0, ref = null) {
       const pos = [], nor = [], uvs = [], idx = [];
       const P = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), N = new THREE.Vector3(), Q = new THREE.Vector3(0, CHIP_RING.outer, 0);
       const at = (u, v, o) => ringWrap(...fn(u, v), o), e = 1e-4;
@@ -7550,7 +7552,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         N.crossVectors(a, b);
         if (N.lengthSq() < 1e-16) N.set(P.x, P.y, 0); // 꼭대기(극점): 링 바깥 방향
         N.normalize();
-        if (N.dot(Q.set(P.x, P.y - CHIP_RING.outer, P.z)) < 0 && v < Math.PI / 2 - 1e-6) N.negate();
+        if (ref) { if (N.dot(ref(P, Q)) < 0) N.negate(); }
+        else if (N.dot(Q.set(P.x, P.y - CHIP_RING.outer, P.z)) < 0 && v < Math.PI / 2 - 1e-6) N.negate();
         if (lift) P.addScaledVector(N, lift);
         pos.push(P.x, P.y, P.z); nor.push(N.x, N.y, N.z); uvs.push(i / nu, j / nv);
       }
@@ -7574,13 +7577,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       geo.computeBoundingBox(); geo.computeBoundingSphere();
       return geo;
     }
-    // 평평하게 만든 도형(x = s, y = ρ, z)을 링 둘레에 감는다 — 챙이 링 곡률을 따라 양옆으로 자연스럽게 휜다
-    function wrapFlatGeo(geo) {
-      const P = geo.attributes.position, v = new THREE.Vector3();
-      for (let i = 0; i < P.count; i++) { ringWrap(P.getX(i), P.getY(i), P.getZ(i), v); P.setXYZ(i, v.x, v.y, v.z); }
-      geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere();
-      return geo;
-    }
     function headCap(hex, text) {
       const g = new THREE.Group();        // 링 좌표계 (maneRing과 같은 위치·기울기, 링이 도는 회전은 따르지 않음 — 링은 원이라 무관)
       g.position.set(0, 0, -0.02); g.rotation.x = -0.05;
@@ -7597,14 +7593,23 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       // 꼭대기 단추
       const topP = ringWrap(0, SEOUL_CAP.top, 0);
       const btn = ball(0.035, hex, [topP.x, topP.y, topP.z], [1, 0.75, 1]); cap.add(btn);
-      // 챙: 앞쪽 아랫단에서 앞으로, 살짝 아래로. 평평하게 만든 뒤 링 둘레에 감아 양옆이 링 곡률을 따라 휜다.
-      // 챙 뿌리는 링 앞면(z 0.23) 바로 앞(0.237) — 더 안쪽이면 링 앞 모서리를 파고든다.
-      const fr = seoulCapW(Math.PI / 2, 0), billR = 0.27;
-      const billGeo = new THREE.CylinderGeometry(billR, billR, 0.022, 40, 1, false, -Math.PI / 2, Math.PI);
-      const bm = new THREE.Matrix4().makeRotationX(0.1).premultiply(new THREE.Matrix4().makeTranslation(0, fr[1] - 0.004, CHIP_RING.depth / 2 + 0.007));
-      billGeo.applyMatrix4(new THREE.Matrix4().makeScale(0.95, 1, 1.0)).applyMatrix4(bm);
-      const bill = new THREE.Mesh(wrapFlatGeo(billGeo), m);
-      cap.add(bill);
+      // 챙 (사용자 보고 2026-12-15 '챙이 살짝 겹침'): 뿌리를 크라운 앞쪽 아랫단 곡선에 그대로 붙이고(아랫면 = 아랫단 높이),
+      // 앞으로 SEOUL_BILL.drop만큼 숙인다. 감싼 좌표에서 만들어 링 곡률 따라 양옆이 휜다.
+      // 예전: 일자 뿌리를 아랫단보다 낮게(링 앞 모서리에서 0.006) 꽂아 챙이 링 앞면에 파묻혀 보였고, 뿌리 양끝은 크라운 옆으로 삐져나왔다.
+      const { W: bW, L: bL, th: bT, drop: bD } = SEOUL_BILL;
+      const rimS = (u) => seoulCapW(u, 0)[0];
+      const uAt = (sv) => { let lo = 0, hi = Math.PI / 2; for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (rimS(mid) > sv) lo = mid; else hi = mid; } return (lo + hi) / 2; };
+      const billPt = (sg, t, up) => { // sg −1…1 (왼→오), t 0 뿌리 … 1 끝, up 0 아랫면 … 1 윗면
+        const u = sg >= 0 ? uAt(sg * bW) : Math.PI - uAt(-sg * bW);
+        const [s0, r0, z0] = seoulCapW(u, 0), len = bL * Math.sqrt(Math.max(0, 1 - sg * sg));
+        return [s0, r0 + up * bT - t * len * Math.sin(bD), z0 + t * len * Math.cos(bD)];
+      };
+      const radial = (P, o) => o.set(P.x, P.y, 0);
+      [
+        [(a, b) => billPt(a, b, 1), radial],                                   // 윗면
+        [(a, b) => billPt(a, b, 0), (P, o) => o.set(-P.x, -P.y, 0)],             // 아랫면
+        [(a, b) => billPt(a, 1, b), (P, o) => o.set(P.x, 0, P.z - 0.15)],        // 앞 테두리
+      ].forEach(([fn, ref]) => { const b = new THREE.Mesh(wrappedSurfaceGeo(fn, 48, 8, -1, 1, 0, 1, 0, ref), m); b.userData.seoulBill = true; cap.add(b); });
       if (text) {
         // 크라운 앞면에 붙인 글씨(크라운과 같은 곡면, 0.004 띄움)
         const tex = textTexture(text, { fg: '#ffffff', size: 60, w: 256, h: 96 });

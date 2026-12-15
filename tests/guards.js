@@ -372,11 +372,16 @@ function serve() {
           if (d < 0) inside++;
           if (i < row) { rimMin = Math.min(rimMin, d); rimMax = Math.max(rimMax, d); }
         }
+        // 챙: 링에서 0.012 넘게 떨어짐 (사용자 보고 2026-12-15 '챙이 살짝 겹침' — 예전 일자 뿌리는 링 앞 모서리에서 0.006)
+        let billMin = 9, bills = 0;
+        COS_BY_ID.t_seoul.parts.head.traverse((o) => { if (!o.userData.seoulBill) return; bills++; const Q = o.geometry.attributes.position;
+          for (let i = 0; i < Q.count; i++) { v.fromBufferAttribute(Q, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); billMin = Math.min(billMin, chipRingSdf(v.x, v.y, v.z)); } });
         setCostume(null);
-        return { crown: true, ringErr: +ringErr.toFixed(4), rimMin: +rimMin.toFixed(3), rimMax: +rimMax.toFixed(3), inside, n: P.count };
+        return { crown: true, ringErr: +ringErr.toFixed(4), rimMin: +rimMin.toFixed(3), rimMax: +rimMax.toFixed(3), inside, n: P.count, bills, billMin: +billMin.toFixed(4) };
       });
       check('서울 여행자 모자: 아랫단이 링에 딱 맞음(둘레 전체 틈 0.008~0.035, 크라운이 링 안으로 안 들어감)',
         seoulFit.crown && seoulFit.ringErr < 0.004 && seoulFit.rimMin >= 0.008 && seoulFit.rimMax <= 0.035 && seoulFit.inside === 0, JSON.stringify(seoulFit));
+      check('서울 여행자 모자 챙: 링 앞 모서리에 붙어 겹쳐 보이지 않음 (링에서 0.012 넘게, 예전 0.006)', seoulFit.bills === 3 && seoulFit.billMin > 0.012, `${seoulFit.billMin}`);
       await page.evaluate(() => { if (accEquipped.hand) equipAccessory(accEquipped.hand); });
     }
 
