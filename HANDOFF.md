@@ -23,7 +23,8 @@
   - 그 다음 커밋: `qr.html` 칩 앞면 그림을 새 머리로 교체(QR 해독 확인) + 문서 → main fast-forward = 본 서버 배포
 - 본 서버(main)는 `188bbb9`(이 채팅 작업만, 리퀴드 크롬 문구 되돌림). 테스트 브랜치는 `638ee2b`에서 사용자 Gemini 문서를 합침.
   - (테스트 서버만) LOTTE·COEX 바닥·테이블 다시 모델링 — 사진 4장 기준, GEMINI.md '배경' 'LOTTE·COEX 바닥·테이블 다시 모델링'.
-    본 서버엔 아직 없음. 사용자가 '본 서버 배포'라고 하면 main에 fast-forward(머리는 안 바뀌어 `FACE_JPG` 다시 렌더 불필요).
+    → 2026-12-15 사용자 '본 서버 배포': main `e903c95`(같은 index.html + 기존 CLAUDE.md에 같은 기록), Vercel Production success.
+      main은 Gemini 문서 이전(GEMINI.md·CLAUDE.md 안내 파일)을 아직 받지 않았다 — 이 채팅 작업만 본 서버로 옮긴다는 사용자 지시를 따름.
 - 사용자는 테스트 서버(이 브랜치 미리보기)를 보고 "본 서버 배포"라고 할지 정하는 중.
 
 ## 바로 다음 할 일
