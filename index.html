@@ -1587,54 +1587,251 @@
       mesh.rotation.y = angle + Math.PI;
       return mesh;
     }
-    // 게임 테이블(초록·청록 펠트 반달 테이블) + 의자 5개. chair()는 의자 하나(그룹)를 만든다.
+    // 게임 테이블 (사용자 사진 기준 다시 모델링, 2026-12-15): 플레이어 쪽 = +z 반타원(가로 A · 깊이 B), 딜러 쪽 = -z 일자 띠(D).
+    //   나무 상판(모서리 둥글게) + 펠트(베팅 칸 7·인슈어런스 띠·곡선 문구·카드) + 플레이어 쪽 가죽 쿠션 테두리
+    //   + 딜러 칩 트레이·카드 슈·버림 통 + 리밋 표지판 + 나무 받침장·검은 걸레받이.
+    //   예전 테이블은 펠트(-z 반원)와 쿠션 테두리(+z 반원)가 서로 반대쪽에 붙어 있었고 의자는 펠트 없는 쪽에 앉았다.
+    //   의자 = 하이백 가죽 의자(누빔 등받이 + 5발 바퀴 받침) — 홀 전체 의자를 부위별 InstancedMesh로 그린다(의자 40개 = 드로우콜 10개 안팎).
+    const HALL_TABLE = { A: 1.35, B: 1.05, D: 0.3, TOP: 0.84 };
+    // 셰이프 좌표 y = -z(월드): rotateX(-π/2)로 눕히면 펠트 반타원이 +z(플레이어) 쪽
+    function hallTableShape(a, b, d) {
+      const s = new THREE.Shape();
+      s.moveTo(-a, d); s.lineTo(a, d); s.lineTo(a, 0);
+      for (let i = 1; i <= 48; i++) { const t = i / 48 * Math.PI; s.lineTo(Math.cos(t) * a, -Math.sin(t) * b); }
+      s.lineTo(-a, d);
+      return s;
+    }
+    // 펠트 그림: 캔버스 위 = 딜러(z = -D), 아래 = 플레이어(z = B), 왼쪽 = x -A. 1m당 px가 가로·세로 같다.
     function hallFeltTexture(felt, line) {
-      return casinoCanvas(512, 256, (x, W, H) => {
+      const { A, B, D } = HALL_TABLE;
+      return casinoCanvas(1024, 512, (x, W, H) => {
+        const sx = W / (2 * A), sz = H / (B + D), cx = A * sx, cy = D * sz;
+        const P = (t, a, b) => [cx + Math.cos(t) * a * sx, cy + Math.sin(t) * b * sz];
         x.fillStyle = felt; x.fillRect(0, 0, W, H);
-        const gr = x.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, W * 0.55);
-        gr.addColorStop(0, 'rgba(255,255,255,0.12)'); gr.addColorStop(1, 'rgba(0,0,0,0.25)');
+        const rnd = hallRng(77);
+        for (let i = 0; i < 12000; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(rnd() * W, rnd() * H, 1.5, 1.5); }
+        const gr = x.createRadialGradient(cx, cy + H * 0.3, 30, cx, cy + H * 0.2, W * 0.62);
+        gr.addColorStop(0, 'rgba(255,255,255,0.12)'); gr.addColorStop(1, 'rgba(0,0,0,0.3)');
         x.fillStyle = gr; x.fillRect(0, 0, W, H);
-        x.strokeStyle = line; x.lineWidth = 3;
-        x.beginPath(); x.ellipse(W / 2, H * 0.32, W * 0.36, H * 0.42, 0, 0.15, Math.PI - 0.15); x.stroke();
-        x.beginPath(); x.ellipse(W / 2, H * 0.32, W * 0.27, H * 0.3, 0, 0.2, Math.PI - 0.2); x.stroke();
+        x.strokeStyle = line; x.fillStyle = line; x.lineCap = 'round';
+        const arc = (a, b, t0, t1, lw) => { x.lineWidth = lw; x.beginPath(); x.ellipse(cx, cy, a * sx, b * sz, 0, t0, t1); x.stroke(); };
+        // 글자를 호를 따라(위가 딜러 쪽) 왼쪽 → 오른쪽으로
+        const curved = (txt, a, b, t0, t1, size) => {
+          x.font = `bold ${size}px "Inter", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+          for (let i = 0; i < txt.length; i++) {
+            const t = t1 - (i + 0.5) / txt.length * (t1 - t0), [px, py] = P(t, a, b);
+            x.save(); x.translate(px, py); x.rotate(t - Math.PI / 2); x.fillText(txt[i], 0, 0); x.restore();
+          }
+        };
+        arc(A - 0.13, B - 0.13, 0.02, Math.PI - 0.02, 2);                  // 쿠션 테두리 안쪽 장식선
+        arc(0.8, 0.56, 0.1, Math.PI - 0.1, 3); arc(0.64, 0.41, 0.13, Math.PI - 0.13, 3); // 인슈어런스 띠
+        curved('INSURANCE PAYS 2 TO 1', 0.72, 0.485, 0.42, Math.PI - 0.42, 19);
+        curved('BLACKJACK PAYS 3 TO 2', 0.5, 0.27, 0.36, Math.PI - 0.36, 21);
+        curved('DEALER MUST DRAW TO 16 AND STAND ON ALL 17S', 0.37, 0.15, 0.25, Math.PI - 0.25, 10);
+        // 베팅 칸 7개(겹원 + 옆 사이드 베팅 작은 원) + 카드 몇 장
+        const card = (px, py, rot, red) => {
+          x.save(); x.translate(px, py); x.rotate(rot);
+          x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(-14, -19, 30, 41);
+          x.fillStyle = '#fbfaf6'; x.fillRect(-16, -21, 30, 41);
+          x.fillStyle = red ? '#c8202c' : '#1a1a1a'; x.font = 'bold 12px "Inter", sans-serif'; x.textAlign = 'center';
+          x.fillText(red ? 'A' : 'K', -9, -10); x.beginPath(); x.arc(-1, 1, 6, 0, 7); x.fill();
+          x.restore(); x.fillStyle = line;
+        };
         for (let i = 0; i < 7; i++) {
-          const a = 0.35 + i * (Math.PI - 0.7) / 6, cx = W / 2 + Math.cos(a) * W * 0.315, cy = H * 0.32 + Math.sin(a) * H * 0.36;
-          x.beginPath(); x.arc(cx, cy, 11, 0, 7); x.stroke();
+          const t = Math.PI * (0.17 + i * 0.11), [px, py] = P(t, 1.0, 0.76), r = 0.095 * sx;
+          x.lineWidth = 3; x.beginPath(); x.arc(px, py, r, 0, 7); x.stroke();
+          x.lineWidth = 1.5; x.beginPath(); x.arc(px, py, r * 0.78, 0, 7); x.stroke();
+          const [qx, qy] = P(t, 0.86, 0.6); x.lineWidth = 2; x.beginPath(); x.arc(qx, qy, r * 0.42, 0, 7); x.stroke();
+          if (i % 3 === 1) { card(px - 6, py - 4, t - Math.PI / 2 - 0.12, i === 1); card(px + 10, py, t - Math.PI / 2 + 0.1, false); }
         }
-        x.fillStyle = line; x.font = 'bold 18px "Inter", sans-serif'; x.textAlign = 'center';
-        x.fillText('BLACKJACK PAYS 3 TO 2', W / 2, H * 0.62);
+        card(cx - 18, cy + 34, 0.05, true); card(cx + 16, cy + 36, -0.08, false); // 딜러 카드
+        // 칩 트레이 자리(그림자)
+        x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(cx - 0.47 * sx, cy - 0.29 * sz, 0.94 * sx, 0.24 * sz);
       });
     }
-    function hallTable(g, tx, tz, ry, feltM, rimM, chair) {
-      const t = new THREE.Group();
-      const top = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.08, 48, 1, false, Math.PI / 2, Math.PI), [rimM, feltM, rimM]);
-      top.scale.set(1.3, 1, 1.0); top.position.y = 0.78; t.add(top);
-      const edge = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.1, 0.12), rimM); edge.position.set(0, 0.8, 0); t.add(edge);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.075, 8, 40, Math.PI), rimM);
-      rim.rotation.x = Math.PI / 2; rim.scale.set(1.3, 1.0, 1); rim.position.y = 0.82; t.add(rim);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, 0.74, 24, 1, false, Math.PI / 2, Math.PI), rimM); base.position.y = 0.37; t.add(base);
-      for (let i = 0; i < 5; i++) {
-        const a = Math.PI * (0.14 + i * 0.18), cx = Math.cos(a) * 1.72, cz = Math.sin(a) * 1.42;
-        const c = chair(); c.position.set(cx, 0, cz); c.rotation.y = Math.atan2(cx, cz) + Math.PI; t.add(c);
-      }
-      t.position.set(tx, CASINO_FLOOR_Y, tz); t.rotation.y = ry; g.add(t);
+    // 진한 나무결(반복)
+    function hallWoodTexture(base, grain) {
+      const t = casinoCanvas(256, 256, (x, W, H) => {
+        const rnd = hallRng(53);
+        x.fillStyle = base; x.fillRect(0, 0, W, H);
+        for (let i = 0; i < 70; i++) {
+          x.strokeStyle = `rgba(${grain},${0.08 + rnd() * 0.22})`; x.lineWidth = 0.6 + rnd() * 2.2;
+          const y0 = rnd() * H, amp = 2 + rnd() * 6, ph = rnd() * 6.28;
+          x.beginPath(); for (let s = 0; s <= 32; s++) { const px = s / 32 * W, py = y0 + Math.sin(s / 32 * 6.28 * 2 + ph) * amp; s ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke();
+        }
+      });
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.6, 1.6);
       return t;
     }
-    // 둥근 등받이 의자: 좌석(납작 원기둥) + 반원 등받이 + 팔걸이 + 기둥 다리
-    function hallChair(seatM, legM) {
-      const c = new THREE.Group();
-      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.25, 0.14, 20), seatM); seat.position.y = 0.56; c.add(seat);
-      const cush = new THREE.Mesh(new THREE.SphereGeometry(0.26, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), seatM);
-      cush.scale.y = 0.22; cush.position.y = 0.63; c.add(cush);
-      const A = Math.PI * 1.1; // 등받이가 감싸는 각도(뒤쪽 +z 중심)
-      const back = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.27, 0.46, 20, 1, true, -A / 2, A), seatM);
-      back.position.set(0, 0.86, 0); c.add(back);
-      const backIn = back.clone(); backIn.scale.set(0.86, 1, 0.86); c.add(backIn);
-      const topRoll = new THREE.Mesh(new THREE.TorusGeometry(0.275, 0.035, 6, 24, A), seatM);
-      topRoll.rotation.set(Math.PI / 2, 0, Math.PI / 2 - A / 2); topRoll.position.y = 1.09; c.add(topRoll);
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.5, 8), legM); leg.position.y = 0.25; c.add(leg);
-      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.03, 20), legM); foot.position.y = 0.015; c.add(foot);
-      return c;
+    // 테이블 한 벌 재료(홀마다 한 번): 기하·재질을 테이블 8개가 같이 쓴다
+    // o = { felt, line, wood, grain, pad, plinth }
+    function hallTableKit(o) {
+      const { A, B, D, TOP } = HALL_TABLE, k = {};
+      const woodTex = hallWoodTexture(o.wood, o.grain);
+      k.woodM = new THREE.MeshLambertMaterial({ map: woodTex });
+      k.padM = new THREE.MeshPhongMaterial({ color: o.pad, shininess: 40, specular: 0x2a2420 });
+      k.feltM = new THREE.MeshLambertMaterial({ map: hallFeltTexture(o.felt, o.line) });
+      k.blackM = new THREE.MeshLambertMaterial({ color: 0x141416 });
+      k.brassM = hallBasic({ color: 0xc9a456 });
+      // 상판: 테두리 둥근 나무 판
+      k.slab = new THREE.ExtrudeGeometry(hallTableShape(A, B, D), { depth: 0.08, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3, curveSegments: 8 });
+      k.slab.rotateX(-Math.PI / 2); k.slab.translate(0, TOP - 0.1, 0);
+      // 펠트: UV = 펠트 그림 좌표
+      k.felt = new THREE.ShapeGeometry(hallTableShape(A - 0.005, B - 0.005, D - 0.06));
+      k.felt.rotateX(-Math.PI / 2); k.felt.translate(0, TOP + 0.002, 0);
+      { const p = k.felt.attributes.position, uv = k.felt.attributes.uv;
+        for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + A) / (2 * A), (B - p.getZ(i)) / (B + D)); uv.needsUpdate = true; }
+      // 가죽 쿠션 테두리(플레이어 쪽 반타원) + 양 끝 둥근 마개
+      const pts = []; for (let i = 0; i <= 40; i++) { const t = i / 40 * Math.PI; pts.push(new THREE.Vector3(Math.cos(t) * (A - 0.03), 0, Math.sin(t) * (B - 0.03))); }
+      k.pad = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 96, 0.085, 12, false);
+      k.pad.scale(1, 0.62, 1); k.pad.translate(0, TOP + 0.03, 0);
+      k.padEnd = new THREE.SphereGeometry(0.085, 12, 8); k.padEnd.scale(1, 0.62, 1);
+      // 딜러 쪽 나무 턱 · 칩 트레이(칩 줄 그림) · 카드 슈 · 버림 통
+      k.lip = new THREE.BoxGeometry(2 * A + 0.04, 0.05, 0.07);
+      const chipTex = casinoCanvas(512, 128, (x, W, H) => {
+        x.fillStyle = '#1b1b1d'; x.fillRect(0, 0, W, H);
+        const cols = ['#c8202c', '#1f7a3a', '#151515', '#2456b8', '#6b2c9a', '#e8b928', '#f2efe8', '#c8202c', '#1f7a3a', '#151515', '#2456b8', '#e8b928'];
+        const cw = W / cols.length;
+        cols.forEach((c, i) => {
+          const x0 = i * cw + 3, h = H * (0.55 + ((i * 37) % 5) * 0.09);
+          x.fillStyle = c; x.fillRect(x0, H - h, cw - 6, h);
+          x.fillStyle = 'rgba(255,255,255,0.75)';
+          for (let y = H - h + 4; y < H; y += 9) { x.fillRect(x0, y, 5, 4); x.fillRect(x0 + cw - 11, y, 5, 4); }
+          x.fillStyle = 'rgba(255,255,255,0.18)'; x.fillRect(x0 + 2, H - h, 4, h);
+        });
+      });
+      const trayTop = hallBasic({ map: chipTex });
+      k.trayM = [k.blackM, k.blackM, trayTop, k.blackM, k.blackM, k.blackM];
+      k.tray = new THREE.BoxGeometry(0.9, 0.035, 0.2);
+      k.shoe = new THREE.BoxGeometry(0.15, 0.1, 0.26); k.shoeM = new THREE.MeshLambertMaterial({ color: 0x5a1218 });
+      k.discard = new THREE.BoxGeometry(0.13, 0.08, 0.13);
+      // 리밋 표지판(플레이어 쪽을 향한 작은 화면)
+      const signTex = casinoCanvas(256, 160, (x, W, H) => {
+        const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#16224a'); gr.addColorStop(1, '#070b1c');
+        x.fillStyle = gr; x.fillRect(0, 0, W, H);
+        x.strokeStyle = '#c9a456'; x.lineWidth = 4; x.strokeRect(4, 4, W - 8, H - 8);
+        x.textAlign = 'center'; x.fillStyle = '#f0cf7a'; x.font = 'bold 34px "Inter", sans-serif'; x.fillText('BLACKJACK', W / 2, 52);
+        x.fillStyle = '#ffffff'; x.font = 'bold 22px "Inter", sans-serif'; x.fillText('MIN 10,000', W / 2, 92); x.fillText('MAX 1,000,000', W / 2, 124);
+      });
+      k.signM = [k.blackM, k.blackM, k.blackM, k.blackM, hallBasic({ map: signTex }), k.blackM];
+      k.sign = new THREE.BoxGeometry(0.36, 0.23, 0.035);
+      k.pole = new THREE.CylinderGeometry(0.016, 0.016, 0.44, 8);
+      // 받침장 + 걸레받이
+      k.cab = new THREE.ExtrudeGeometry(hallTableShape(A * 0.74, B * 0.66, D * 0.7), { depth: TOP - 0.2, bevelEnabled: false, curveSegments: 8 });
+      k.cab.rotateX(-Math.PI / 2); k.cab.translate(0, 0.08, 0);
+      k.plinth = new THREE.ExtrudeGeometry(hallTableShape(A * 0.7, B * 0.62, D * 0.65), { depth: 0.08, bevelEnabled: false, curveSegments: 8 });
+      k.plinth.rotateX(-Math.PI / 2);
+      return k;
+    }
+    // 테이블 하나 + 의자 5개 자리(chairMats에 홀 좌표 행렬을 넣는다 — 나중에 hallAddChairs가 한꺼번에 그림)
+    function hallTable(g, tx, tz, ry, k, chairMats, rnd) {
+      const { A, B, D, TOP } = HALL_TABLE, t = new THREE.Group();
+      const add = (geo, mat, px = 0, py = 0, pz = 0, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.rotation.x = rx; t.add(m); return m; };
+      add(k.slab, k.woodM); add(k.felt, k.feltM); add(k.pad, k.padM);
+      add(k.padEnd, k.padM, A - 0.03, TOP + 0.03, 0); add(k.padEnd, k.padM, -(A - 0.03), TOP + 0.03, 0);
+      add(k.lip, k.woodM, 0, TOP + 0.015, -D + 0.02);
+      add(k.tray, k.trayM, 0, TOP + 0.016, -D + 0.17);
+      add(k.shoe, k.shoeM, A - 0.38, TOP + 0.05, -D + 0.2, -0.12);
+      add(k.discard, k.blackM, -(A - 0.36), TOP + 0.04, -D + 0.18);
+      add(k.pole, k.brassM, -(A - 0.14), TOP + 0.22, -D + 0.06);
+      add(k.sign, k.signM, -(A - 0.14), TOP + 0.52, -D + 0.06, -0.15);
+      add(k.cab, k.woodM); add(k.plinth, k.blackM);
+      t.position.set(tx, CASINO_FLOOR_Y, tz); t.rotation.y = ry; g.add(t);
+      t.updateMatrix();
+      for (let i = 0; i < 5; i++) {
+        const a = Math.PI * (0.16 + i * 0.17), cx = Math.cos(a) * (A + 0.5), cz = Math.sin(a) * (B + 0.44);
+        const m = new THREE.Matrix4().compose(new THREE.Vector3(cx + (rnd() - 0.5) * 0.08, 0, cz + (rnd() - 0.5) * 0.08),
+          new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-cx, -cz) + (rnd() - 0.5) * 0.35), new THREE.Vector3(1, 1, 1));
+        chairMats.push(new THREE.Matrix4().multiplyMatrices(t.matrix, m));
+      }
+      return t;
+    }
+    // 하이백 가죽 의자 등받이 그림: tuft = 단추 누빔(마름모 주름 + 볼록한 칸 + 금단추 엠블럼), 아니면 세로 골 박음질
+    function hallChairBackTexture(o) {
+      return casinoCanvas(256, 384, (x, W, H) => {
+        const c = new THREE.Color(o.seat), rgb = (k, a = 1) => `rgba(${Math.min(255, c.r * 255 * k) | 0},${Math.min(255, c.g * 255 * k) | 0},${Math.min(255, c.b * 255 * k) | 0},${a})`;
+        x.fillStyle = rgb(1); x.fillRect(0, 0, W, H);
+        const sh = x.createLinearGradient(0, 0, W, 0); // 둥글게 감싼 면의 명암
+        sh.addColorStop(0, 'rgba(0,0,0,0.28)'); sh.addColorStop(0.25, 'rgba(255,255,255,0.08)'); sh.addColorStop(0.6, 'rgba(255,255,255,0.03)'); sh.addColorStop(1, 'rgba(0,0,0,0.3)');
+        x.fillStyle = sh; x.fillRect(0, 0, W, H);
+        const m = 18; // 가장자리 파이핑 띠
+        if (o.tuft) {
+          const cols = 4, rows = 6, dx = (W - 2 * m) / cols, dy = (H - 2 * m - 40) / rows, y0 = m + 40;
+          const btn = [];
+          for (let r = 0; r <= rows; r++) for (let i = 0; i <= cols; i++) { const off = r % 2 ? dx / 2 : 0, px = m + i * dx + off; if (px < W - m + 1) btn.push([px, y0 + r * dy, r, i]); }
+          for (let r = 0; r < rows; r++) for (let i = 0; i < cols; i++) { // 볼록한 칸
+            const px = m + (i + 0.5) * dx + (r % 2 ? 0 : 0), py = y0 + (r + 0.5) * dy;
+            const gr = x.createRadialGradient(px - 4, py - 6, 2, px, py, dx * 0.62);
+            gr.addColorStop(0, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0.16)');
+            x.fillStyle = gr; x.beginPath(); x.moveTo(px, py - dy / 2 - 4); x.lineTo(px + dx / 2 + 4, py); x.lineTo(px, py + dy / 2 + 4); x.lineTo(px - dx / 2 - 4, py); x.closePath(); x.fill();
+          }
+          x.strokeStyle = rgb(0.55, 0.85); x.lineWidth = 2; // 단추를 잇는 마름모 주름
+          for (let r = 0; r < rows; r++) for (let i = -1; i <= cols; i++) {
+            const ax = m + i * dx + (r % 2 ? dx / 2 : 0), ay = y0 + r * dy;
+            x.beginPath(); x.moveTo(ax, ay); x.lineTo(ax + dx / 2, ay + dy); x.moveTo(ax, ay); x.lineTo(ax - dx / 2, ay + dy); x.stroke();
+          }
+          btn.forEach(([px, py]) => { x.fillStyle = rgb(0.45); x.beginPath(); x.arc(px, py, 4.5, 0, 7); x.fill(); x.fillStyle = rgb(1.25, 0.8); x.beginPath(); x.arc(px - 1, py - 1, 1.6, 0, 7); x.fill(); });
+          // 위쪽 금단추 엠블럼
+          const eg = x.createRadialGradient(W / 2 - 3, m + 20, 1, W / 2, m + 22, 13);
+          eg.addColorStop(0, '#fff2c0'); eg.addColorStop(0.5, '#d4aa52'); eg.addColorStop(1, '#7a5a20');
+          x.fillStyle = eg; x.beginPath(); x.arc(W / 2, m + 22, 12, 0, 7); x.fill();
+        } else {
+          x.strokeStyle = rgb(0.7, 0.9); x.lineWidth = 2;
+          for (let i = 1; i < 5; i++) { const px = m + i * (W - 2 * m) / 5; x.beginPath(); x.moveTo(px, m + 10); x.lineTo(px, H - m - 4); x.stroke(); }
+          for (let i = 0; i < 5; i++) { const px = m + (i + 0.5) * (W - 2 * m) / 5; const gr = x.createLinearGradient(px - 22, 0, px + 22, 0);
+            gr.addColorStop(0, 'rgba(0,0,0,0.12)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.18)'); gr.addColorStop(1, 'rgba(0,0,0,0.12)'); x.fillStyle = gr; x.fillRect(px - 22, m + 10, 44, H - 2 * m - 14); }
+        }
+        x.strokeStyle = rgb(0.62); x.lineWidth = 6; x.strokeRect(m - 6, m - 6, W - 2 * m + 12, H - 2 * m + 12); // 파이핑
+        x.fillStyle = rgb(0.92); x.fillRect(0, H - 8, W, 8);                                          // 뒷면·옆면용 민무늬 줄
+      });
+    }
+    // 의자 부위 목록: [기하, 재질, 의자 좌표 행렬들]. 의자는 +z를 향해 앉는다(등받이 -z).
+    // o = { seat, metal(재질), backH, tuft }
+    function hallChairKit(o) {
+      const parts = [], M = (px, py, pz, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(px, py, pz),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
+      const rr = (w, h, rb, rt) => { const s = new THREE.Shape(), a = -w / 2, b = w / 2;
+        s.moveTo(a + rb, 0); s.lineTo(b - rb, 0); s.quadraticCurveTo(b, 0, b, rb); s.lineTo(b, h - rt); s.quadraticCurveTo(b, h, b - rt, h);
+        s.lineTo(a + rt, h); s.quadraticCurveTo(a, h, a, h - rt); s.lineTo(a, rb); s.quadraticCurveTo(a, 0, a + rb, 0); return s; };
+      const seatM = new THREE.MeshLambertMaterial({ color: new THREE.Color(o.seat).multiplyScalar(0.82) });
+      // 좌석 쿠션(두툼하게 둥근 모서리)
+      const seat = new THREE.ExtrudeGeometry(rr(0.46, 0.44, 0.12, 0.12), { depth: 0.05, bevelEnabled: true, bevelThickness: 0.045, bevelSize: 0.04, bevelSegments: 4, curveSegments: 6 });
+      seat.rotateX(-Math.PI / 2); seat.translate(0, 0, 0.22);
+      parts.push([seat, seatM, [M(0, 0.53, 0.02)]]);
+      // 등받이: 둥근 위 모서리 판을 앞쪽으로 감싸게 휘고, 앞면에만 누빔 그림
+      const H = o.backH, back = new THREE.ExtrudeGeometry(rr(0.5, H, 0.06, 0.2), { depth: 0.04, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 4, curveSegments: 8 });
+      { const p = back.attributes.position, uv = back.attributes.uv;
+        for (let i = 0; i < p.count; i++) {
+          const px = p.getX(i), py = p.getY(i), pz = p.getZ(i);
+          if (pz > 0.045) uv.setXY(i, (px + 0.28) / 0.56, (py + 0.03) / (H + 0.06)); else uv.setXY(i, 0.5, 0.008);
+          p.setZ(i, pz + px * px * 0.9);
+        }
+        p.needsUpdate = true; uv.needsUpdate = true; back.computeVertexNormals(); }
+      parts.push([back, new THREE.MeshPhongMaterial({ map: hallChairBackTexture(o), shininess: 22, specular: 0x2a2620 }), [M(0, 0.6, -0.25, -0.13)]]);
+      // 등받이 지지대 · 좌석 밑판 · 가스 실린더(덮개 + 기둥)
+      parts.push([new THREE.BoxGeometry(0.07, 0.24, 0.035), o.metal, [M(0, 0.5, -0.24, -0.1)]]);
+      parts.push([new THREE.BoxGeometry(0.34, 0.03, 0.34), o.metal, [M(0, 0.495, 0.02)]]);
+      parts.push([new THREE.CylinderGeometry(0.028, 0.028, 0.2, 10), o.metal, [M(0, 0.39, 0.02)]]);
+      parts.push([new THREE.CylinderGeometry(0.05, 0.045, 0.2, 12), o.metal, [M(0, 0.2, 0.02)]]);
+      // 5발 받침(살짝 아래로 꺾인 다리) + 바퀴
+      const legs = [], wheels = [];
+      for (let i = 0; i < 5; i++) {
+        const a = i / 5 * Math.PI * 2 + 0.3;
+        legs.push(new THREE.Matrix4().multiplyMatrices(M(0, 0, 0.02, 0, a), M(0, 0.1, 0.16, 0.22)));
+        wheels.push(new THREE.Matrix4().multiplyMatrices(M(0, 0, 0.02, 0, a), M(0, 0.035, 0.3)));
+      }
+      parts.push([new THREE.BoxGeometry(0.05, 0.035, 0.3), o.metal, legs]);
+      parts.push([new THREE.SphereGeometry(0.035, 10, 6), new THREE.MeshLambertMaterial({ color: 0x1c1c1e }), wheels]);
+      return parts;
+    }
+    function hallAddChairs(g, parts, chairMats) {
+      const tmp = new THREE.Matrix4();
+      parts.forEach(([geo, mat, locals]) => {
+        const im = new THREE.InstancedMesh(geo, mat, chairMats.length * locals.length);
+        let n = 0;
+        chairMats.forEach((cm) => locals.forEach((lm) => im.setMatrixAt(n++, tmp.multiplyMatrices(cm, lm))));
+        im.instanceMatrix.needsUpdate = true; im.frustumCulled = false; g.add(im);
+      });
     }
     // 화분: 원통 화분 + 엇갈린 잎 평면(알파 테스트)
     let hallLeafTex = null;
@@ -1694,64 +1891,83 @@
     function buildLotteHall() {
       const g = new THREE.Group(); g.name = 'lotteHall';
       const R = CASINO_R, F = CASINO_FLOOR_Y, HT = 7.4, CZ = -8.2; // CZ: 금빛 원형 천장·샹들리에 중심(z)
-      // --- 카펫 ---------------------------------------------------------------
+      // --- 카펫 (사진 기준, 2026-12-15): 자주빛 보라 바탕 + 크게 휘어 흐르는 굵은 띠 묶음(노랑 두 줄·빨강·흰·파랑) ----------
       const floorTex = casinoCanvas(2048, 2048, (x, W, H) => {
         const rnd = hallRng(11);
-        x.fillStyle = '#3b1b5e'; x.fillRect(0, 0, W, H);
+        x.fillStyle = '#4a1b50'; x.fillRect(0, 0, W, H);
         for (let i = 0; i < 90; i++) { // 결 얼룩
-          const cx = rnd() * W, cy = rnd() * H, r = 60 + rnd() * 200, gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
-          gr.addColorStop(0, rnd() < 0.5 ? 'rgba(98,44,140,0.35)' : 'rgba(30,10,52,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+          const cx = rnd() * W, cy = rnd() * H, r = 60 + rnd() * 220, gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+          gr.addColorStop(0, rnd() < 0.5 ? 'rgba(120,40,120,0.32)' : 'rgba(34,8,44,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
           x.fillStyle = gr; x.fillRect(cx - r, cy - r, 2 * r, 2 * r);
         }
-        // 리본 다발: 나란히 흐르는 빨강·노랑·흰·파랑 곡선
-        const pal = ['#e2343f', '#f3c531', '#f6f1e8', '#2f6fd8', '#e2343f', '#f3c531'];
+        for (let i = 0; i < 40000; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(255,200,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(rnd() * W, rnd() * H, 2, 2); } // 카펫 올
+        // 띠 묶음: 중심선은 캔버스 밖에서 들어와 곡률이 천천히 바뀌며(반지름 ≥ 5m) 반대편으로 나간다. 가닥은 중심선과 나란히.
+        // 묶음마다 굵은 노랑이 꼭 들어간다(사진에서 가장 눈에 띄는 색)
+        const BANDS = [
+          [['#f2c22e', 18], ['#f6d465', 7], ['#d6253a', 13], ['#f5f0e6', 6], ['#2b62cc', 11]],
+          [['#d6253a', 9], ['#f2c22e', 16], ['#f5f0e6', 6], ['#f2c22e', 9]],
+          [['#2b62cc', 10], ['#f5f0e6', 6], ['#d6253a', 12], ['#f2c22e', 17]],
+          [['#f2c22e', 12], ['#d6253a', 8]],
+          [['#f5f0e6', 6], ['#f2c22e', 15], ['#2b62cc', 9], ['#d6253a', 11], ['#f6d465', 6]]];
         x.lineCap = 'round'; x.lineJoin = 'round';
         for (let b = 0; b < 26; b++) {
-          const sx = rnd() * W, sy = rnd() * H, a = rnd() * 6.28, L = 500 + rnd() * 900;
-          const amp = 60 + rnd() * 160, fr = 1.5 + rnd() * 2.5, ph = rnd() * 6.28, strands = 3 + (rnd() * 4 | 0), sp = 12 + rnd() * 10;
-          const dx = Math.cos(a), dy = Math.sin(a), nx = -dy, ny = dx;
-          for (let j = 0; j < strands; j++) {
-            x.strokeStyle = pal[(j + b) % pal.length]; x.lineWidth = 5 + rnd() * 7; x.globalAlpha = 0.9;
-            x.beginPath();
-            for (let s = 0; s <= 60; s++) {
-              const t = s / 60, w = Math.sin(t * fr * 3.14 + ph) * amp, o = (j - strands / 2) * sp * (1 + 0.5 * Math.sin(t * 5 + b));
-              const px = sx + dx * t * L + nx * (w + o), py = sy + dy * t * L + ny * (w + o);
-              s ? x.lineTo(px, py) : x.moveTo(px, py);
-            }
-            x.stroke();
+          const side = b % 4, u = 0.08 + rnd() * 0.84;
+          let px = [u * W, W + 60, u * W, -60][side], py = [-60, u * H, H + 60, u * H][side];
+          let a = [Math.PI / 2, Math.PI, -Math.PI / 2, 0][side] + (rnd() - 0.5) * 1.1, k = (rnd() - 0.5) * 0.003;
+          const pts = [];
+          for (let s = 0; s < 520; s++) {
+            pts.push([px, py, a]);
+            k = Math.max(-0.0028, Math.min(0.0028, k + (rnd() - 0.5) * 0.0007)); a += k * 10;
+            px += Math.cos(a) * 10; py += Math.sin(a) * 10;
+            if (px < -200 || px > W + 200 || py < -200 || py > H + 200) break;
           }
+          const set = BANDS[rnd() * BANDS.length | 0], strands = [];
+          let off = 0; for (const [c, w] of set) { strands.push([c, w, off + w / 2]); off += w + 5; }
+          const path = (o) => { x.beginPath(); pts.forEach(([qx, qy, qa], s) => { const ox = qx - Math.sin(qa) * o, oy = qy + Math.cos(qa) * o; s ? x.lineTo(ox, oy) : x.moveTo(ox, oy); }); };
+          x.strokeStyle = 'rgba(20,4,26,0.4)'; x.lineWidth = off + 10; path(off / 2 - 2.5); x.stroke(); // 띠 밑 그늘
+          strands.forEach(([c, w, o]) => { x.strokeStyle = c; x.lineWidth = w; path(o - off / 2); x.stroke(); });
+          strands.forEach(([c, w, o]) => { x.strokeStyle = 'rgba(255,255,255,0.16)'; x.lineWidth = Math.max(1.5, w * 0.25); path(o - off / 2 - w * 0.2); x.stroke(); });
         }
-        x.globalAlpha = 1;
         const gr = x.createRadialGradient(W / 2, H / 2, W * 0.15, W / 2, H / 2, W * 0.5);
-        gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.5)');
+        gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.42)');
         x.fillStyle = gr; x.fillRect(0, 0, W, H);
       });
       const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 72), hallBasic({ map: floorTex, color: 0xd8d0dc }));
       floor.rotation.x = -Math.PI / 2; floor.position.y = F; g.add(floor);
-      // --- 가운데 통로: 거울처럼 반짝이는 흰 바닥 + 천장 조명이 비친 둥근 반사 ---------------
+      // --- 가운데 통로: 검은 거울 타일(사진) + 천장 조명·샹들리에가 비친 반사 + 받침대 둘레 금색 원형 상감 -----------------
       const RW = 3.4, RZ0 = 3.6, RZ1 = -15.6, RL = RZ0 - RZ1;
-      const runTex = casinoCanvas(256, 1536, (x, W, H) => {
-        const gr = x.createLinearGradient(0, 0, W, 0);
-        gr.addColorStop(0, '#6e6778'); gr.addColorStop(0.08, '#c9c3d2'); gr.addColorStop(0.5, '#e4e0ea'); gr.addColorStop(0.92, '#c9c3d2'); gr.addColorStop(1, '#6e6778');
-        // 거울 바닥: 길이 방향으로 어둡고 밝은 반사 결
-        for (let i = 0; i < 40; i++) { const yy = (i / 40) * H; x.fillStyle = `rgba(80,70,96,${0.05 + 0.05 * Math.sin(i * 1.7)})`; x.fillRect(0, yy, W, H / 80); }
-        x.fillStyle = gr; x.fillRect(0, 0, W, H);
-        const pz = (z) => (RZ0 - z) / RL * H; // 캔버스 위 = 통로 앞쪽(카메라 쪽)
-        // 금빛 원형 천장과 샹들리에가 비친 자리
+      const runTex = casinoCanvas(512, 2048, (x, W, H) => {
+        const rnd = hallRng(5), mx = W / RW, mz = H / RL;
+        const pz = (z) => (RZ0 - z) * mz; // 캔버스 위 = 통로 앞쪽(카메라 쪽)
+        drawMarble(x, 0, 0, W, H, '#0b0b10', '190,190,210', rnd, 70);
+        // 타일 85cm: 칸마다 광택 차이 + 이음매
+        const T = 0.85, nx = Math.round(RW / T), tw = W / nx, th = T * mz;
+        for (let i = 0; i < nx; i++) for (let j = 0; j * th < H; j++) { x.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '0,0,0'},${0.02 + rnd() * 0.05})`; x.fillRect(i * tw, j * th, tw, th); }
+        x.strokeStyle = 'rgba(70,70,84,0.9)'; x.lineWidth = 2;
+        for (let i = 1; i < nx; i++) { x.beginPath(); x.moveTo(i * tw, 0); x.lineTo(i * tw, H); x.stroke(); }
+        for (let j = 1; j * th < H; j++) { x.beginPath(); x.moveTo(0, j * th); x.lineTo(W, j * th); x.stroke(); }
+        // 길게 비친 빛: 통로 가운데 은은한 띠 + 양옆 벽 조명 줄
+        const cg = x.createLinearGradient(0, 0, W, 0);
+        cg.addColorStop(0, 'rgba(255,240,220,0.0)'); cg.addColorStop(0.5, 'rgba(255,240,220,0.11)'); cg.addColorStop(1, 'rgba(255,240,220,0.0)');
+        x.fillStyle = cg; x.fillRect(0, 0, W, H);
+        for (const u of [0.08, 0.92]) { const g2 = x.createLinearGradient(u * W - 18, 0, u * W + 18, 0); g2.addColorStop(0, 'rgba(255,255,255,0)'); g2.addColorStop(0.5, 'rgba(255,250,240,0.16)'); g2.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g2; x.fillRect(u * W - 18, 0, 36, H); }
+        // 금빛 원형 천장·샹들리에가 비친 자리(통로 길이 방향으로 번짐)
         const cy = pz(CZ);
-        for (let r = 5; r >= 1; r--) {
-          x.strokeStyle = `rgba(214,176,96,${0.16 + r * 0.04})`; x.lineWidth = 6;
-          x.beginPath(); x.ellipse(W / 2, cy, W * 0.08 * r, H * 0.028 * r, 0, 0, 7); x.stroke();
+        for (let r = 5; r >= 1; r--) { x.strokeStyle = `rgba(214,176,96,${0.1 + r * 0.035})`; x.lineWidth = 5; x.beginPath(); x.ellipse(W / 2, cy, W * 0.08 * r, H * 0.03 * r, 0, 0, 7); x.stroke(); }
+        const sg = x.createRadialGradient(W / 2, cy, 0, W / 2, cy, H * 0.08);
+        sg.addColorStop(0, 'rgba(255,255,255,0.95)'); sg.addColorStop(0.35, 'rgba(255,240,205,0.5)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+        x.save(); x.translate(W / 2, cy); x.scale(0.55, 1.6); x.translate(-W / 2, -cy); x.fillStyle = sg; x.fillRect(0, cy - H * 0.08, W, H * 0.16); x.restore();
+        x.strokeStyle = 'rgba(255,255,255,0.55)'; x.lineWidth = 3; // 곡선 LED가 비친 줄
+        for (const dz of [-5.6, -4.2, 4.2, 5.6]) { x.beginPath(); x.ellipse(W / 2, pz(CZ + dz), W * 0.42, H * 0.01, 0, 0, 7); x.stroke(); }
+        for (let i = 0; i < 260; i++) { // 크리스털 반짝임
+          const yy = cy + (rnd() - 0.5) * H * 0.3, al = Math.max(0, 0.9 - Math.abs(yy - cy) / (H * 0.15));
+          x.fillStyle = `rgba(255,255,255,${al * (0.3 + rnd() * 0.6)})`; x.fillRect(W * (0.2 + rnd() * 0.6), yy, 2, 3);
         }
-        const cg = x.createRadialGradient(W / 2, cy, 0, W / 2, cy, H * 0.07);
-        cg.addColorStop(0, 'rgba(255,255,255,1)'); cg.addColorStop(0.4, 'rgba(255,244,214,0.7)'); cg.addColorStop(1, 'rgba(255,255,255,0)');
-        x.fillStyle = cg; x.fillRect(0, cy - H * 0.08, W, H * 0.16);
-        // 곡선 LED가 비친 둥근 줄
-        x.strokeStyle = 'rgba(255,255,255,0.75)'; x.lineWidth = 3;
-        for (const dz of [-5.6, -4.2, 4.2, 5.6]) { x.beginPath(); x.ellipse(W / 2, pz(CZ + dz), W * 0.42, H * 0.012, 0, 0, 7); x.stroke(); }
-        // 반짝이는 점
-        const rnd = hallRng(5);
-        for (let i = 0; i < 140; i++) { x.fillStyle = `rgba(255,255,255,${0.3 + rnd() * 0.6})`; x.fillRect(W * (0.15 + rnd() * 0.7), rnd() * H, 2, 2); }
+        // 받침대 둘레 금색 원형 상감(반지름 1.5m): 두 겹 고리 + 햇살 무늬
+        const mcx = W / 2, mcy = pz(0), ring = (r, lw, c) => { x.strokeStyle = c; x.lineWidth = lw; x.beginPath(); x.ellipse(mcx, mcy, r * mx, r * mz, 0, 0, 7); x.stroke(); };
+        x.strokeStyle = 'rgba(212,172,90,0.35)'; x.lineWidth = 2;
+        for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2; x.beginPath(); x.moveTo(mcx + Math.cos(a) * 1.05 * mx, mcy + Math.sin(a) * 1.05 * mz); x.lineTo(mcx + Math.cos(a) * 1.36 * mx, mcy + Math.sin(a) * 1.36 * mz); x.stroke(); }
+        ring(1.5, 0.07 * mx, '#8a6424'); ring(1.5, 0.045 * mx, '#e6c072'); ring(1.4, 0.02 * mx, '#c9a050'); ring(1.02, 0.025 * mx, '#c9a050');
       });
       const run = new THREE.Mesh(new THREE.PlaneGeometry(RW, RL), hallBasic({ map: runTex }));
       run.rotation.x = -Math.PI / 2; run.position.set(0, F + 0.006, (RZ0 + RZ1) / 2); g.add(run);
@@ -1893,13 +2109,12 @@
         x.shadowColor = 'rgba(60,40,10,0.6)'; x.shadowBlur = 8; x.shadowOffsetY = 4; x.fillStyle = gr; x.fillText('CASINO', W / 2, H / 2 + 8);
       }, true);
       g.add(hallWallPlane(casino, 2.45, R - 0.25, F + 4.3));
-      // --- 청록 테이블 + 베이지 가죽 의자 -------------------------------------------------
-      const feltM = new THREE.MeshLambertMaterial({ map: hallFeltTexture('#137a72', 'rgba(255,240,200,0.8)') });
-      const rimM = new THREE.MeshLambertMaterial({ color: 0x3a2416 });
-      const leatherM = new THREE.MeshLambertMaterial({ color: 0xa8875e, side: THREE.DoubleSide }), legM = hallBasic({ color: 0xc8a050 });
-      const chair = () => hallChair(leatherM, legM);
+      // --- 테이블 + 베이지 하이백 누빔 가죽 의자(금색 5발 받침) — 사진 기준 -------------------------------------
+      const kit = hallTableKit({ felt: '#17724e', line: 'rgba(255,240,200,0.85)', wood: '#3a2014', grain: '20,8,2', pad: 0x3b2216 });
+      const chairMats = [], trnd = hallRng(61);
       [[-4.4, -3.2, 0.45], [-6.9, -7.4, 0.3], [-4.6, -11.4, 0.1], [-9.6, -2.2, 1.0], [4.4, -3.2, -0.45], [6.9, -7.4, -0.3], [4.6, -11.4, -0.1], [9.6, -2.2, -1.0]]
-        .forEach(([px, pz, r]) => hallTable(g, px, pz, r, feltM, rimM, chair));
+        .forEach(([px, pz, r]) => hallTable(g, px, pz, r, kit, chairMats, trnd));
+      hallAddChairs(g, hallChairKit({ seat: 0xcdb38c, metal: new THREE.MeshPhongMaterial({ color: 0xa88234, specular: 0xffe2a0, shininess: 70 }), backH: 0.74, tuft: true }), chairMats);
       g.traverse((o) => { if (o.isMesh || o.isSprite) { o.castShadow = false; o.receiveShadow = false; o.raycast = () => {}; } });
       return g;
     }
@@ -1909,39 +2124,77 @@
     function buildCoexHall() {
       const g = new THREE.Group(); g.name = 'coexHall';
       const R = CASINO_R, F = CASINO_FLOOR_Y, HT = 7.1, SZ = -4.5; // SZ: 사각 천장 중심(z)
-      // --- 카펫: 보라 바탕 + 금색 소용돌이 고리 ---------------------------------------------
+      // --- 카펫 (사진 기준, 2026-12-15): 보라 바탕 + 넓은 금색 소용돌이 리본(어두운 테 · 금 · 밝은 결)이 서로 얽혀 바닥 절반쯤 ----
       const floorTex = casinoCanvas(2048, 2048, (x, W, H) => {
         const rnd = hallRng(19);
-        x.fillStyle = '#41205f'; x.fillRect(0, 0, W, H);
+        x.fillStyle = '#3e1c5e'; x.fillRect(0, 0, W, H);
         for (let i = 0; i < 80; i++) {
           const cx = rnd() * W, cy = rnd() * H, r = 80 + rnd() * 220, gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
           gr.addColorStop(0, rnd() < 0.5 ? 'rgba(104,50,150,0.35)' : 'rgba(28,10,48,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
           x.fillStyle = gr; x.fillRect(cx - r, cy - r, 2 * r, 2 * r);
         }
-        x.lineCap = 'round';
-        // 촘촘한 격자 위치에 흔들림을 준 소용돌이(1.6바퀴 나선 + 꼬리)
-        const N = 13, cs = W / N;
-        for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-          const cx = (i + 0.5 + (rnd() - 0.5) * 0.5) * cs, cy = (j + 0.5 + (rnd() - 0.5) * 0.5) * cs;
-          const r0 = cs * (0.22 + rnd() * 0.14), dir = rnd() < 0.5 ? 1 : -1, a0 = rnd() * 6.28;
-          x.strokeStyle = rnd() < 0.7 ? '#d8ac4c' : '#b8873a'; x.lineWidth = 5 + rnd() * 3;
-          x.beginPath();
-          for (let s = 0; s <= 80; s++) {
-            const t = s / 80, a = a0 + dir * t * Math.PI * 3.2, r = r0 * (0.12 + 0.88 * t);
-            const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r; s ? x.lineTo(px, py) : x.moveTo(px, py);
+        for (let i = 0; i < 40000; i++) { x.fillStyle = rnd() < 0.5 ? 'rgba(220,200,255,0.05)' : 'rgba(0,0,0,0.08)'; x.fillRect(rnd() * W, rnd() * H, 2, 2); }
+        x.lineCap = 'round'; x.lineJoin = 'round';
+        const ribbon = (pts, w) => {
+          const path = () => { x.beginPath(); pts.forEach(([px, py], s) => s ? x.lineTo(px, py) : x.moveTo(px, py)); };
+          x.strokeStyle = '#6e4618'; x.lineWidth = w + 7; path(); x.stroke();
+          x.strokeStyle = '#c99a3e'; x.lineWidth = w; path(); x.stroke();
+          x.strokeStyle = 'rgba(246,214,130,0.55)'; x.lineWidth = w * 0.3; path(); x.stroke();
+        };
+        // 나선(안 → 밖 2바퀴) + 바깥으로 흘러 이웃 고리에 닿는 꼬리
+        const scroll = (cx, cy, r0, dir, a0, w, tail) => {
+          const pts = [], turns = 2.1;
+          for (let s = 0; s <= 120; s++) { const t = s / 120, a = a0 + dir * t * Math.PI * 2 * turns, r = r0 * (0.14 + 0.86 * Math.pow(t, 0.85)); pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+          if (tail) {
+            const ae = a0 + dir * Math.PI * 2 * turns;
+            for (let s = 1; s <= 30; s++) { const t = s / 30, a = ae + dir * (0.5 + t * 1.1), r = r0 * (1 + t * 1.25); pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
           }
-          // 꼬리: 바깥으로 흘러 다음 고리 쪽으로
-          const ae = a0 + dir * Math.PI * 3.2;
-          x.quadraticCurveTo(cx + Math.cos(ae) * r0 * 1.8, cy + Math.sin(ae) * r0 * 1.8, cx + Math.cos(ae + dir * 1.2) * cs * 0.55, cy + Math.sin(ae + dir * 1.2) * cs * 0.55);
-          x.stroke();
-          x.fillStyle = '#e6be62'; x.beginPath(); x.arc(cx + Math.cos(a0) * r0 * 0.12, cy + Math.sin(a0) * r0 * 0.12, 6, 0, 7); x.fill();
+          ribbon(pts, w);
+        };
+        const N = 10, cs = W / N;
+        for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { // 큰 고리
+          const cx = (i + 0.5 + (rnd() - 0.5) * 0.3) * cs, cy = (j + 0.5 + (rnd() - 0.5) * 0.3) * cs;
+          scroll(cx, cy, cs * (0.32 + rnd() * 0.08), (i + j) % 2 ? 1 : -1, rnd() * 6.28, 12 + rnd() * 4, true);
+        }
+        for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { // 틈의 작은 고리
+          const cx = (i + 1 + (rnd() - 0.5) * 0.2) * cs, cy = (j + 1 + (rnd() - 0.5) * 0.2) * cs;
+          scroll(cx, cy, cs * (0.15 + rnd() * 0.05), (i + j) % 2 ? -1 : 1, rnd() * 6.28, 7 + rnd() * 3, rnd() < 0.5);
         }
         const gr = x.createRadialGradient(W / 2, H / 2, W * 0.15, W / 2, H / 2, W * 0.5);
-        gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.5)');
+        gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.45)');
         x.fillStyle = gr; x.fillRect(0, 0, W, H);
       });
       const floor = new THREE.Mesh(new THREE.CircleGeometry(R, 72), hallBasic({ map: floorTex, color: 0xd8d0dc }));
       floor.rotation.x = -Math.PI / 2; floor.position.y = F; g.add(floor);
+      // --- 가운데 통로: 짙은 대리석 타일 + 이음매 교차점의 초록 마름모 상감 + 크롬 테두리(사진) ----------------------
+      {
+        const RW = 3.0, RZ0 = 3.6, RZ1 = -12.4, RL = RZ0 - RZ1;
+        const runTex = casinoCanvas(512, 2048, (x, W, H) => {
+          const rnd = hallRng(29), mx = W / RW, mz = H / RL;
+          drawMarble(x, 0, 0, W, H, '#2a2622', '214,204,190', rnd, 140);
+          const T = 0.75, nx = Math.round(RW / T), tw = W / nx, th = T * mz;
+          for (let i = 0; i < nx; i++) for (let j = 0; j * th < H; j++) { x.fillStyle = `rgba(${rnd() < 0.5 ? '255,250,240' : '0,0,0'},${0.03 + rnd() * 0.06})`; x.fillRect(i * tw, j * th, tw, th); }
+          x.strokeStyle = 'rgba(12,10,8,0.9)'; x.lineWidth = 3;
+          for (let i = 1; i < nx; i++) { x.beginPath(); x.moveTo(i * tw, 0); x.lineTo(i * tw, H); x.stroke(); }
+          for (let j = 1; j * th < H; j++) { x.beginPath(); x.moveTo(0, j * th); x.lineTo(W, j * th); x.stroke(); }
+          const cg = x.createLinearGradient(0, 0, W, 0); // 천장 조명이 비친 광택
+          cg.addColorStop(0, 'rgba(255,255,255,0)'); cg.addColorStop(0.5, 'rgba(230,230,255,0.12)'); cg.addColorStop(1, 'rgba(255,255,255,0)');
+          x.fillStyle = cg; x.fillRect(0, 0, W, H);
+          const d = 0.13 * mx;
+          for (let i = 1; i < nx; i++) for (let j = 1; j * th < H; j++) {
+            const px = i * tw, py = j * th;
+            x.save(); x.translate(px, py); x.scale(1, mz / mx); x.rotate(Math.PI / 4);
+            x.fillStyle = '#1f6a4c'; x.fillRect(-d / 2, -d / 2, d, d);
+            x.strokeStyle = '#b9a272'; x.lineWidth = 2.5; x.strokeRect(-d / 2, -d / 2, d, d);
+            x.fillStyle = 'rgba(255,255,255,0.18)'; x.fillRect(-d / 2 + 2, -d / 2 + 2, d * 0.4, d * 0.2);
+            x.restore();
+          }
+        });
+        const run = new THREE.Mesh(new THREE.PlaneGeometry(RW, RL), hallBasic({ map: runTex }));
+        run.rotation.x = -Math.PI / 2; run.position.set(0, F + 0.006, (RZ0 + RZ1) / 2); g.add(run);
+        const edgeM = hallChromeMat();
+        [-1, 1].forEach((sd) => { const e = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.025, RL), edgeM); e.position.set(sd * (RW / 2 + 0.035), F + 0.0125, (RZ0 + RZ1) / 2); g.add(e); });
+      }
       // --- 벽: 따뜻한 대리석 + 크롬 기둥 + 위쪽 파랑·보라 간접등 -------------------------------
       const wallTex = casinoCanvas(4096, 640, (x, W, H) => {
         const rnd = hallRng(41);
@@ -2040,13 +2293,12 @@
       face.position.z = 0.18; box.add(face);
       const lg = hallGlow('rgba(220,226,255,0.55)', 5.5); lg.position.z = 0.4; box.add(lg);
       g.add(hallWallPlane(box, -2.3, R - 0.6, F + 3.6));
-      // --- 청록 테이블 + 흰 의자 + 화분 --------------------------------------------------
-      const feltM = new THREE.MeshLambertMaterial({ map: hallFeltTexture('#11807a', 'rgba(255,255,255,0.8)') });
-      const rimM = new THREE.MeshLambertMaterial({ color: 0x24262c });
-      const whiteM = new THREE.MeshLambertMaterial({ color: 0xf4f2ee, side: THREE.DoubleSide });
-      const chair = () => hallChair(whiteM, chromeM);
-      [[-4.2, -2.8, 0.5], [-7.2, -6.6, 0.3], [-3.4, -9.6, 0.1], [-10.0, -1.4, 1.1], [4.2, -2.8, -0.5], [7.2, -6.6, -0.3], [3.4, -9.6, -0.1], [10.0, -1.4, -1.1]]
-        .forEach(([px, pz, r]) => hallTable(g, px, pz, r, feltM, rimM, chair));
+      // --- 테이블 + 흰 가죽 의자(세로 골 박음질, 크롬 5발 받침) + 화분 — 사진 기준 ---------------------------
+      const kit = hallTableKit({ felt: '#11807a', line: 'rgba(255,255,255,0.85)', wood: '#2a2a2e', grain: '0,0,0', pad: 0x1e1f24 });
+      const chairMats = [], trnd = hallRng(67);
+      [[-4.2, -2.8, 0.5], [-7.2, -6.6, 0.3], [-3.7, -9.6, 0.1], [-10.0, -1.4, 1.1], [4.2, -2.8, -0.5], [7.2, -6.6, -0.3], [3.7, -9.6, -0.1], [10.0, -1.4, -1.1]]
+        .forEach(([px, pz, r]) => hallTable(g, px, pz, r, kit, chairMats, trnd));
+      hallAddChairs(g, hallChairKit({ seat: 0xf2f0ec, metal: chromeM, backH: 0.56, tuft: false }), chairMats);
       [[-2.2, -13.6], [2.2, -13.6], [-12.6, -6.2], [12.6, -6.2], [-8.6, -11.6], [8.6, -11.6]].forEach(([px, pz]) => hallPlant(g, px, pz, 1.1));
       g.traverse((o) => { if (o.isMesh || o.isSprite) { o.castShadow = false; o.receiveShadow = false; o.raycast = () => {}; } });
       return g;
