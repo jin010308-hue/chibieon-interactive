@@ -2,10 +2,12 @@
 // 헤드리스 Chromium으로 index.html(?test=1)을 열고 장면을 원하는 카메라로 렌더해 JPEG로 저장한다.
 //
 //   node tests/visual/render.js angles   <outPrefix> [--costume id|-] [--texture clay|brick|fur|glass|jelly|holo]
-//                                         [--views front,q34,q34L,side,sideR,back,top,low,hi] [--dist 2.6] [--target body|head]
+//                                         [--views front,q34,q34L,side,sideR,back,top,low,hi] [--dist 2.6] [--target body|head|face|full|torso] (body = 모자 높이, full = 전신, torso = 몸통)
+//                                         [--face happy:open] (눈:입 — setFace, 예: happy:open → 웃는 입 smile)
 //   node tests/visual/render.js match    <out.jpg> [--texture t]   사용자 확대 사진(앞머리)과 같은 범위를 정면 직교로
 //   node tests/visual/render.js heads    <outPrefix>               머리에 쓰는 코스튬·소품 전부 × 정면/3/4/옆
 //   node tests/visual/render.js portrait <out.jpg>                 사원증 초상화(drawBadgePortrait) 3가지 크기
+//   node tests/visual/render.js costumes <outPrefix> [--texture t]  코스튬 전부 × 정면/3/4(전신) — 몸·팔에 맞는지
 //   node tests/visual/render.js lego-bangs                         레고: 앞머리 밑 얼굴 브릭 수(0이어야 함)·앞머리 정점 수
 //
 // three.js는 node_modules 로컬 사본, Tailwind·폰트 CDN은 막는다(테스트와 같음). 페이지 JS 오류가 있으면 출력하고 exit 1.
@@ -34,10 +36,11 @@ const srv = http.createServer((req, res) => {
   await page.route(/tailwindcss|cdn\.tailwind|fonts\.googleapis/, (r) => r.fulfill({ body: '', contentType: 'text/plain' }));
   await page.goto(`http://127.0.0.1:${srv.address().port}/?test=1`);
   await page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 30000 });
-  await page.evaluate(({ c, t }) => {
+  await page.evaluate(({ c, t, f }) => {
     setBackground('studio', { silent: true }); stopEmote();
     setCostume(c && c !== '-' ? c : null); if (t) setTexture(t, { silent: true });
-  }, { c: opt.costume, t: opt.texture });
+    if (f) { const [eyes, mouth] = f.split(':'); setFace({ eyes, mouth }, 9999); }
+  }, { c: opt.costume, t: opt.texture, f: opt.face });
   await page.waitForTimeout(1200);
 
   if (cmd === 'angles') {
@@ -45,12 +48,12 @@ const srv = http.createServer((req, res) => {
     for (const name of names) {
       const url = await page.evaluate(({ v, dist, target }) => {
         scene.updateMatrixWorld(true);
-        const c = new THREE.Vector3(); headModelGroup.localToWorld(target === 'head' ? c.set(0, 0.42, 0.25) : c.set(0, 0.85, 0));
+        const c = new THREE.Vector3(); headModelGroup.localToWorld(target === 'head' ? c.set(0, 0.42, 0.25) : target === 'face' ? c.set(0, 0.02, 0.3) : target === 'full' ? c.set(0, -0.72, 0.05) : target === 'torso' ? c.set(0, -1.18, 0.05) : c.set(0, 0.85, 0));
         const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100), [th, el] = v;
         cam.position.set(c.x + dist * Math.cos(el) * Math.sin(th), c.y + dist * Math.sin(el), c.z + dist * Math.cos(el) * Math.cos(th));
         cam.lookAt(c); renderer.setSize(600, 600, false); renderer.render(scene, cam);
         return renderer.domElement.toDataURL('image/jpeg', 0.92);
-      }, { v: VIEWS[name], dist: Number(opt.dist || (opt.target === 'head' ? 1.3 : 2.6)), target: opt.target || 'body' });
+      }, { v: VIEWS[name], dist: Number(opt.dist || (opt.target === 'head' ? 1.3 : opt.target === 'face' ? 2.0 : opt.target === 'full' ? 4.6 : opt.target === 'torso' ? 2.6 : 2.6)), target: opt.target || 'body' });
       save(`${out}-${name}.jpg`, url);
     }
   } else if (cmd === 'match') {
@@ -89,6 +92,24 @@ const srv = http.createServer((req, res) => {
     }
     fs.writeFileSync(`${out}-list.json`, JSON.stringify(list, null, 1));
     console.log(list.map((x) => `${x.id}${x.bangsVisible ? '' : '(앞머리 숨김)'}`).join(', '));
+  } else if (cmd === 'costumes') {
+    const ids = await page.evaluate(() => COSTUMES.map((d) => d.id));
+    for (const id of ids) {
+      const shots = await page.evaluate(async (id) => {
+        stopEmote(); setCostume(id); await new Promise((res) => setTimeout(res, 450)); scene.updateMatrixWorld(true);
+        const out = [];
+        for (const [th, el] of [[0, 0.12], [0.75, 0.25]]) {
+          const c = new THREE.Vector3(); headModelGroup.localToWorld(c.set(0, -0.72, 0.05));
+          const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100), d = 4.4;
+          cam.position.set(c.x + d * Math.cos(el) * Math.sin(th), c.y + d * Math.sin(el), c.z + d * Math.cos(el) * Math.cos(th)); cam.lookAt(c);
+          renderer.setSize(360, 360, false); renderer.render(scene, cam); out.push(renderer.domElement.toDataURL('image/jpeg', 0.85));
+        }
+        return out;
+      }, id);
+      shots.forEach((u, i) => save(`${out}-${id}-${i}.jpg`, u));
+    }
+    fs.writeFileSync(`${out}-list.json`, JSON.stringify(ids));
+    console.log(ids.length, '코스튬');
   } else if (cmd === 'portrait') {
     const url = await page.evaluate(() => {
       const c = document.createElement('canvas'); c.width = 520; c.height = 260; const x = c.getContext('2d');

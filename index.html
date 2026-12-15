@@ -2762,14 +2762,26 @@
     // Compact 2-head chibi silhouette with guaranteed front & back clearance
     // strictly inside the lower rim of the casino-chip mane ring.
     // --------------------------------------------------------------------------
+    // 몸통 = 정면에서 일자 통짜 (사용자 요청 2026-12-15 '지금은 삼각형 느낌, 실제로는 스트레이트로 통짜'):
+    // 단면 타원(반폭 TORSO.W 일정, 반깊이 D(y))을 세로로 쌓은 기둥 + 위아래 둥근 모서리. 정면 반폭은 다리(0.32~0.35)와 같아
+    // 발끝부터 칩 링 밑까지 옆선이 곧게 떨어진다. 깊이는 위로 갈수록 줄여 칩 링 안으로 들어간다(링 앞뒤로 삐져나오지 않게, 예전과 같은 옆 모습).
+    // 예전: 배 타원(반폭 0.36, y 0.45) + 가슴 타원(반폭 0.25, y 0.74) → 아래가 넓고 위가 좁은 삼각형.
+    // 몸통 길이·다리 길이 (사용자 요청 2026-12-15 '몸통 길이를 조금만 줄이고 그만큼 다리 길이를 늘려줘, 사진처럼'): 머리·발 높이는 그대로 두고
+    // 가랑이를 올렸다. 정면에서 보이는 몸(발끝 ~ 칩 링 밑 0.795) 중 다리 사이 홈 26% → 33%(레퍼런스 ≈ 1/3). 예전 yBot 0.25 · 다리 위끝 0.31.
+    const TORSO = { W: 0.335, D: 0.226, yBot: 0.31, yTop: 0.92, r: 0.14 };
+    const LEG_TOP = 0.37;
     const torsoSdf = (x, y, z, withNeck = true) => {
-      const belly = sdEllipsoid(x, y, z, 0, 0.45, 0.042, 0.360, 0.300, 0.230);
-      const chest = sdEllipsoid(x, y, z, 0, 0.74, 0.045, 0.250, 0.170, 0.135);
+      const s = Math.min(1, Math.max(0, (y - 0.5) / 0.4)), ss = s * s * (3 - 2 * s);
+      const D = TORSO.D - 0.141 * ss, zc = 0.042 + 0.004 * ss, W = TORSO.W;
+      const ex = x / W, ez = (z - zc) / D, k0 = Math.hypot(ex, ez), k1 = Math.hypot(ex / W, ez / D);
+      const e = k1 > 1e-6 ? k0 * (k0 - 1) / k1 : -Math.min(W, D);
+      const qa = e + TORSO.r, qb = Math.max(y - TORSO.yTop, TORSO.yBot - y) + TORSO.r;
+      const body = Math.hypot(Math.max(qa, 0), Math.max(qb, 0)) + Math.min(Math.max(qa, qb), 0) - TORSO.r;
       const neck = sdRoundCone(x, y, z, 0, 0.78, 0.045, 0, 1.06, 0.045, 0.150, 0.120);
-      const legL = sdRoundCone(x, y, z, -0.170, 0.115, 0.040, -0.180, 0.31, 0.042, 0.148, 0.172);
-      const legR = sdRoundCone(x, y, z,  0.170, 0.115, 0.040,  0.180, 0.31, 0.042, 0.148, 0.172);
+      const legL = sdRoundCone(x, y, z, -0.170, 0.115, 0.040, -0.180, LEG_TOP, 0.042, 0.148, 0.172);
+      const legR = sdRoundCone(x, y, z,  0.170, 0.115, 0.040,  0.180, LEG_TOP, 0.042, 0.148, 0.172);
 
-      let d = smin(belly, chest, 0.08);
+      let d = body;
       if (withNeck) d = smin(d, neck, 0.065);
       d = smin(d, legL, 0.075);
       d = smin(d, legR, 0.075);
@@ -3183,6 +3195,9 @@
     }
 
     const matEarOuter = matYellow.clone();
+    matEarOuter.vertexColors = true; // 귓구멍 음영(정점 색)
+    const EAR_INNER_HEX = '#f6bb63';                     // 귓구멍 음영 색 (예전 귀 안쪽 구 #fbc874보다 조금 짙게: 볼록함 대신 색만으로 보이게)
+    const EAR_INNER = { cx: 0.018, cy: 0.015, rx: 0.112, ry: 0.104 }; // 귀 그룹 좌표의 음영 타원 (sign*cx)
     const EAR_BASE_COLOR = matEarOuter.color.clone();
 
     // 4. Large Cute Rounded Ears with Warm Apricot Inner Recesses
@@ -3193,14 +3208,27 @@
       earGroup.rotation.z = -sign * 0.34;
       earGroup.rotation.y = sign * 0.14;
 
-      const outer = new THREE.Mesh(new THREE.SphereGeometry(0.178, 28, 22), matEarOuter);
-      outer.scale.set(1.04, 1.0, 0.62);
+      // 귓구멍 = 볼록한 구가 아니라 바깥 귀 표면의 음영 (사용자 요청 2026-12-15 '튀어나온 게 아닌 음영으로').
+      // 바깥 귀 정점 색에 안쪽 타원(앞면)만 귀 안쪽 색(EAR_INNER_HEX) 비율로 부드럽게 칠한다 — 표면은 그대로 매끈.
+      // 예전: 반지름 0.115 구를 z 0.072 앞에 붙여 귓구멍이 볼록 튀어나와 보였다.
+      const earGeo = new THREE.SphereGeometry(0.178, 48, 36);
+      const EAR_SCALE = [1.04, 1.0, 0.62];
+      {
+        const P = earGeo.attributes.position, col = new Float32Array(P.count * 3);
+        const io = srgbColor(EAR_INNER_HEX), oo = srgbColor('#ffd667');
+        const ratio = [io.r / oo.r, io.g / oo.g, io.b / oo.b];
+        const sm = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
+        for (let i = 0; i < P.count; i++) {
+          const gx = P.getX(i) * EAR_SCALE[0], gy = P.getY(i) * EAR_SCALE[1], gz = P.getZ(i);
+          const q = Math.hypot((gx - sign * EAR_INNER.cx) / EAR_INNER.rx, (gy - EAR_INNER.cy) / EAR_INNER.ry);
+          const w = (1 - sm(0.62, 1.0, q)) * sm(0.02, 0.09, gz);
+          for (let c = 0; c < 3; c++) col[i * 3 + c] = 1 + (ratio[c] - 1) * w;
+        }
+        earGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      }
+      const outer = new THREE.Mesh(earGeo, matEarOuter);
+      outer.scale.set(...EAR_SCALE);
       earGroup.add(outer);
-
-      const inner = new THREE.Mesh(new THREE.SphereGeometry(0.115, 22, 18), matEarInner);
-      inner.scale.set(1.0, 0.96, 0.36);
-      inner.position.set(sign * 0.018, 0.02, 0.072);
-      earGroup.add(inner);
 
       tagInteractive(earGroup, 'head');
       return earGroup;
@@ -3327,8 +3355,11 @@
       return mesh;
     }
 
-    const leftCheek = createConformalCheek(-0.342, -0.198, 0.127, 0.127);
-    const rightCheek = createConformalCheek(0.342, -0.198, 0.127, 0.127);
+    // 볼터치 (사용자 요청 2026-12-15 '너무 큼 — 앞에서 볼 때 양옆으로 피부가 보이게'): 3D 레퍼런스에서 잰 비율대로
+    // 바깥쪽에 얼굴 반지름의 ~18% 피부가 남게(예전 0.342·반지름 0.127 → 바깥 끝 0.469, 피부 9%만 남았다). 레퍼런스처럼 살짝 세로 타원.
+    const CHEEK = { x: 0.315, y: -0.19, rx: 0.104, ry: 0.116 };
+    const leftCheek = createConformalCheek(-CHEEK.x, CHEEK.y, CHEEK.rx, CHEEK.ry);
+    const rightCheek = createConformalCheek(CHEEK.x, CHEEK.y, CHEEK.rx, CHEEK.ry);
     headModelGroup.add(leftCheek);
     headModelGroup.add(rightCheek);
 
@@ -3393,6 +3424,52 @@
     mouthOpenGroup.add(openBack, openTongue);
     mouthOpenGroup.visible = false;
     faceFeatures.add(mouthOpenGroup);
+
+    // 웃는 입 'smile' (사용자 요청 2026-12-15, 광복절·6월 달력 그림 기준): ω 입선 그대로 + 가운데 아래로 열린 U자 입,
+    // 안은 분홍 혀로 채우고 갈색 선으로 두른다. 웃는 표정(눈 happy·wink)에서 'open'을 대신한다(setFace).
+    // 놀람·화남의 동그란 'open' 입은 그대로 둔다.
+    function createFacePatch(outline2D, material, lift, ringsN = 6) {
+      // 별 모양(가운데에서 모든 테두리가 보이는) 2D 영역을 얼굴 표면에 붙인 얇은 면으로
+      const n = outline2D.length;
+      const c = outline2D.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n], [0, 0]);
+      const pos = [], idx = [];
+      const add = (x, y) => { const p = getFaceSurfacePoint(x, y, lift).pos; pos.push(p.x, p.y, p.z); };
+      add(c[0], c[1]);
+      for (let r = 1; r <= ringsN; r++) for (let i = 0; i < n; i++) {
+        const t = r / ringsN; add(c[0] + (outline2D[i][0] - c[0]) * t, c[1] + (outline2D[i][1] - c[1]) * t);
+      }
+      for (let i = 0; i < n; i++) idx.push(0, 1 + i, 1 + (i + 1) % n);
+      for (let r = 1; r < ringsN; r++) for (let i = 0; i < n; i++) {
+        const a = 1 + (r - 1) * n + i, b = 1 + (r - 1) * n + (i + 1) % n, a2 = a + n, b2 = b + n;
+        idx.push(a, a2, b2, a, b2, b);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx); geo.computeVertexNormals();
+      // 감김 방향이 뒤집혔으면(법선이 얼굴 안쪽) 바로잡는다
+      const nz = geo.attributes.normal.getZ(0); if (nz < 0) { geo.index.array.reverse(); geo.computeVertexNormals(); }
+      return new THREE.Mesh(geo, material);
+    }
+    const MOUTH_W_L = [[-0.138, -0.172], [-0.112, -0.196], [-0.072, -0.202], [-0.022, -0.184], [0.0, -0.148]];
+    const MOUTH_SMILE_U = [[0.074, -0.203], [0.072, -0.236], [0.05, -0.264], [0.0, -0.279], [-0.05, -0.264], [-0.072, -0.236], [-0.074, -0.203]];
+    const mouthSmileGroup = new THREE.Group();
+    {
+      const wL = new THREE.CatmullRomCurve3(MOUTH_W_L.map(([x, y]) => new THREE.Vector3(x, y, 0)));
+      const wR = new THREE.CatmullRomCurve3(MOUTH_W_L.map(([x, y]) => new THREE.Vector3(-x, y, 0)).reverse());
+      const uC = new THREE.CatmullRomCurve3(MOUTH_SMILE_U.map(([x, y]) => new THREE.Vector3(x, y, 0)));
+      // 혀 영역: 왼쪽 ω 아래 고리(가장 낮은 점 → 가운데) + 오른쪽 고리(가운데 → 가장 낮은 점) + U자 아래 곡선
+      const seg = (curve, a, b, k) => Array.from({ length: k }, (_, i) => { const p = curve.getPoint(a + (b - a) * i / k); return [p.x, p.y]; });
+      const region = [...seg(wL, 0.5, 1.0, 10), ...seg(wR, 0.0, 0.5, 10), ...seg(uC, 0.0, 1.0, 18)];
+      const tongue = createFacePatch(region, matMouthPink, 0.006);
+      mouthSmileGroup.add(tongue);
+      mouthSmileGroup.add(
+        createFaceTube(MOUTH_W_L, 0.012, matDarkBrown, 0.007),
+        createFaceTube(MOUTH_W_L.map(([x, y]) => [-x, y]).reverse(), 0.012, matDarkBrown, 0.007),
+        createFaceTube(MOUTH_SMILE_U, 0.011, matDarkBrown, 0.007)
+      );
+    }
+    mouthSmileGroup.visible = false;
+    faceFeatures.add(mouthSmileGroup);
 
     // Eye Expression 1: Normal Glossy Round Eyes
     const eyesNormal = new THREE.Group();
@@ -3736,7 +3813,7 @@
       closed: eyesClosed, wink: eyesWink, blank: eyesBlank, flat: eyesFlat
     };
     const BROW_SETS = { normal: browsNormal, sad: browsSad, angry: browsAngry };
-    const MOUTH_SETS = { w: mouthWGroup, open: mouthOpenGroup, frown: mouthFrownGroup };
+    const MOUTH_SETS = { w: mouthWGroup, open: mouthOpenGroup, frown: mouthFrownGroup, smile: mouthSmileGroup };
     // Face skin palettes (dark/light ends of the clay gradient). Swapping the palette itself
     // gives a true gray / red skin, which a multiplicative tint on yellow cannot.
     const FACE_PALETTES = {
@@ -3750,6 +3827,8 @@
 
     // Full face control: eyes / mouth / brows / skin tint
     function setFace({ eyes = 'normal', mouth = 'w', brows = 'normal', tint = null } = {}, duration = 1.6) {
+      // 웃는 표정(눈 happy·wink)의 열린 입은 그림 속 ω + 분홍 혀 입(사용자 요청 2026-12-15). 놀람·화남은 동그란 'open' 그대로.
+      if (mouth === 'open' && (eyes === 'happy' || eyes === 'wink')) mouth = 'smile';
       state.expression = eyes;
       state.expressionTimer = duration;
       Object.entries(EYE_SETS).forEach(([k, g]) => { g.visible = (k === eyes); });

@@ -101,6 +101,31 @@ function serve() {
     await page.reload(); await ready();
     const after = await page.evaluate(() => ({ level: state.level, affection: Math.round(state.affection) }));
     check('새로고침 후 레벨·친밀도 유지', after.level === 7 && after.affection === 42, JSON.stringify(after));
+    // 귀·볼터치·몸통·웃는 입 (사용자 요청 2026-12-15)
+    {
+      const b = await page.evaluate(() => {
+        let earInnerMeshes = 0;
+        scene.traverse((o) => { if (o.isMesh && o.material === matEarInner) earInnerMeshes++; });
+        const faceHalf = Math.sqrt(FACE_R * FACE_R - CHEEK.y * CHEEK.y); // 볼터치 높이에서 얼굴 반폭
+        const halfW = (y) => { let x = 0; while (x < 0.6 && torsoSdf(x, y, 0.045, false) < 0) x += 0.002; return x; };
+        const w = [0.45, 0.55, 0.7, 0.82].map(halfW); // 0.42 아래는 다리와 이어지는 엉덩이 곡선(반폭 0.358)
+        let crotch = 0; for (let y = 0; y < 1; y += 0.002) if (torsoSdf(0, y, 0.1, false) < 0) { crotch = y; break; }
+        setFace({ eyes: 'happy', mouth: 'open' }, 0.2);
+        const happy = { smile: mouthSmileGroup.visible, open: mouthOpenGroup.visible };
+        setFace({ eyes: 'wink', mouth: 'open' }, 0.2);
+        const wink = mouthSmileGroup.visible;
+        setFace({ eyes: 'surprised', mouth: 'open' }, 0.2);
+        const surprised = { smile: mouthSmileGroup.visible, open: mouthOpenGroup.visible };
+        setFace({}, 0.01);
+        return { earInnerMeshes, earVC: matEarOuter.vertexColors === true, margin: +(faceHalf - (CHEEK.x + CHEEK.rx)).toFixed(3),
+          w: w.map((v) => +v.toFixed(3)), crotch: +(crotch / 0.795).toFixed(3), happy, wink, surprised, tongue: mouthSmileGroup.children.length };
+      });
+      check('귀 안쪽 = 볼록한 덩어리 없이 음영(꼭짓점 색)', b.earInnerMeshes === 0 && b.earVC, JSON.stringify({ n: b.earInnerMeshes, vc: b.earVC }));
+      check('볼터치 바깥으로 피부가 보임 (볼터치 높이 얼굴 반폭 − 볼터치 끝 ≥ 0.08, 예전 0.047)', b.margin >= 0.08, `${b.margin}`);
+      check('몸통 정면 일자 (y 0.45~0.82 반폭 차 ≤ 0.03, 예전 삼각형 0.36→0.25) + 다리 사이 홈 ≥ 몸 높이의 30% (예전 26%)', Math.max(...b.w) - Math.min(...b.w) <= 0.03 && Math.min(...b.w) >= 0.3 && b.crotch >= 0.3, JSON.stringify({ w: b.w, crotch: b.crotch }));
+      check('웃는 표정(happy·wink)의 열린 입 = ω + 분홍 혀, 놀람은 동그란 입 그대로',
+        b.happy.smile && !b.happy.open && b.wink && !b.surprised.smile && b.surprised.open && b.tongue >= 4, JSON.stringify(b));
+    }
     // 착용 소품·코스튬·컬러 스튜디오·질감·배경도 새로고침 후 그대로 (사용자 보고 2026-12-12)
     {
       await page.evaluate(() => { state.level = 30; saveProgress(); });
@@ -787,6 +812,9 @@ function serve() {
         if (costume) setCostume(costume);
         badgeGroup.visible = true;
         await new Promise((r) => setTimeout(r, 700));
+        // 들림은 프레임마다 목표로 서서히 다가간다(updateBadgeLift). 헤드리스는 ~6fps라 700ms로는 덜 줄어든 값을 잴 수 있어
+        // (2026-12-15: 목표 0인데 0.002~0.007 남음) 목표에 닿을 때까지 최대 3초 더 기다린다. 기준값은 그대로.
+        for (let t = 0; t < 30 && Math.abs(badgeLift.cur - badgeLift.target) > 1e-4; t++) await new Promise((r) => setTimeout(r, 100));
         scene.updateMatrixWorld(true);
         const skip = (o) => { for (let q = o; q; q = q.parent) if (q.userData.noBadgeLift || q === leftArmPivot || q === rightArmPivot) return true; return false; };
         const meshes = [];
