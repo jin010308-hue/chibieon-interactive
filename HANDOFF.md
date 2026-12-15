@@ -1,24 +1,24 @@
 # HANDOFF.md — 지금 진행 중인 일 (2026-12-15 기준, 작업이 끝날 때마다 갱신)
 
-먼저 `CLAUDE.md`(공용 규칙·결정 기록)와 `AGENTS.md`(일하는 방식)를 끝까지 읽는다.
+먼저 `GEMINI.md`(공용 규칙·결정 기록)와 `AGENTS.md`(일하는 방식)를 끝까지 읽는다.
 
 ## 저장소 · 배포 상태
 - GitHub `jin010308-hue/chibieon-interactive`, 서비스 https://chibieon-interactive.vercel.app/ (Vercel Git 연동, main push = 본 서버 배포)
-- **main = 작업 브랜치 `claude/seoul-cap-fit`와 같음** (2026-12-15 사용자 '본 서버 배포' → fast-forward, 아래 커밋 전부 본 서버 반영).
+- **main = 작업 브랜치 `Gemini/seoul-cap-fit`와 같음** (2026-12-15 사용자 '본 서버 배포' → fast-forward, 아래 커밋 전부 본 서버 반영).
   예전 main `258d51f` = 서울 여행자 모자 맞춤. 배포 때 `qr.html` 칩 앞면 그림(`FACE_JPG`)을 새 머리로 다시 렌더해 교체, QR 해독 확인.
-- 작업 브랜치 `claude/seoul-cap-fit` 커밋:
+- 작업 브랜치 `Gemini/seoul-cap-fit` 커밋:
   - `83cd341` 앞머리 테두리 정리(중간 단계, 다음 커밋이 덮어씀)
   - `cbfa307` 앞머리를 사용자 사진 윤곽대로 다시 만듦 + 칩 포인트 깊이 50% → 60% + 사원증 초상화 반영
     → 테스트 서버(미리보기): https://chibieon-interactive-lkvhn9i91-jin-4d1a.vercel.app/?test=1 (Vercel success 확인)
   - `0a63f3c` 인수인계 문서들(AGENTS.md · HANDOFF.md · `tests/visual/render.js`)
-  - `bd1dd14` 귀 음영 · 볼터치 축소 · 일자 몸통 + 몸통↓다리↑ · 웃는 입(ω + 분홍 혀) + 가드 4개 (CLAUDE.md '귀 · 볼터치 · 몸통 · 웃는 입')
+  - `bd1dd14` 귀 음영 · 볼터치 축소 · 일자 몸통 + 몸통↓다리↑ · 웃는 입(ω + 분홍 혀) + 가드 4개 (GEMINI.md '귀 · 볼터치 · 몸통 · 웃는 입')
     → 테스트 서버: https://chibieon-interactive-gq0eoyvp7-jin-4d1a.vercel.app/?test=1
   - `210c2d5` 귀 홈 = 얼굴 윤곽 원에 맞춘(얼굴 중심→귀 축 대칭) 반원으로 살짝 움푹(사용자 '귀 모양 좋아') + 몸통 어깨~골반 일직선 + 가드 강화
     → 테스트 서버: https://chibieon-interactive-bqgu7t6gb-jin-4d1a.vercel.app/?test=1
-  - `fbe5b47` 문서만 — 얼굴 옆 굴곡은 시도 후 사용자 롤백(CLAUDE.md에 거절 기록), 코드 변경 없음
-  - `1a55b0e` 털 질감에서 코스튬·모자를 털이 뚫던 문제 수정(`aFurCut`) + 젤리·홀로그램 Lv.13 해금 + 가드 6개 (CLAUDE.md '질감 탭')
+  - `fbe5b47` 문서만 — 얼굴 옆 굴곡은 시도 후 사용자 롤백(GEMINI.md에 거절 기록), 코드 변경 없음
+  - `1a55b0e` 털 질감에서 코스튬·모자를 털이 뚫던 문제 수정(`aFurCut`) + 젤리·홀로그램 Lv.13 해금 + 가드 6개 (GEMINI.md '질감 탭')
     → 테스트 서버: https://chibieon-interactive-gfwkb913y-jin-4d1a.vercel.app/?test=1
-  - `74029e3` 마녀·여행 모자 챙을 칩 링이 뚫던 문제(사용자는 '귀 관통'으로 봄) — 높이·기울기 조정 + 가드 (CLAUDE.md '챙 모자')
+  - `74029e3` 마녀·여행 모자 챙을 칩 링이 뚫던 문제(사용자는 '귀 관통'으로 봄) — 높이·기울기 조정 + 가드 (GEMINI.md '챙 모자')
     → 테스트 서버: https://chibieon-interactive-6o020jsr7-jin-4d1a.vercel.app/?test=1
   - 그 다음 커밋: `qr.html` 칩 앞면 그림을 새 머리로 교체(QR 해독 확인) + 문서 → main fast-forward = 본 서버 배포
 - 사용자는 테스트 서버(이 브랜치 미리보기)를 보고 "본 서버 배포"라고 할지 정하는 중.
@@ -27,11 +27,11 @@
 1. 머리·얼굴을 또 바꾸고 본 서버에 배포할 때: `qr.html`의 `FACE_JPG`(칩 앞면 그림)를 다시 렌더해 교체한다.
    규격: 1024×1024 JPEG, 머리 그룹(`headModelGroup`)만 보이게 하고 머리 축에 맞춘 정면 직교 카메라, 칩 링 바깥 지름이 화면을 꽉 채움,
    링 바깥은 칩 바탕색 (238,190,80)(렌더 배경은 톤 매핑으로 색이 바뀌므로 링 원 바깥을 그 색으로 다시 칠함), 깜빡임 멈춘 상태(`state.blinkTimer = 99`).
-   교체 후 qr.html에서 칩 클릭 → 착지 화면 캡처 → QR 해독 확인(jsQR, CLAUDE.md 'QR 페이지').
+   교체 후 qr.html에서 칩 클릭 → 착지 화면 캡처 → QR 해독 확인(jsQR, GEMINI.md 'QR 페이지').
 2. 리퀴드 크롬 질감 (사용자 요청 2026-12-15 '리퀴드 크롬은 테스트 서버로, 본 서버엔 이 채팅 작업만'): **코드가 GitHub 어디에도 없다.**
    `feature/liquid-chrome-texture`·`feature/test-liquid-chrome`은 둘 다 예전 main `258d51f`과 같은 커밋(리퀴드 크롬 커밋 0개), 전체 브랜치·커밋·PR 검색 결과 0.
-   흔적은 AGENTS.md 문구(`c535d3c`)뿐이라 본 서버에선 그 문구를 되돌림(`7201f26`). ChatGPT 쪽 index.html 변경이 push되지 않은 것으로 보임 —
-   코드를 받으면 `claude/seoul-cap-fit`(테스트 서버)에 먼저 합치고 AGENTS.md 문구를 다시 넣는다. 본 서버는 사용자가 '본 서버 배포'라고 할 때만.
+   흔적은 AGENTS.md 문구(`c535d3c`)뿐이라 본 서버에선 그 문구를 되돌림(`7201f26`). Gemini 쪽 index.html 변경이 push되지 않은 것으로 보임 —
+   코드를 받으면 `Gemini/seoul-cap-fit`(테스트 서버)에 먼저 합치고 AGENTS.md 문구를 다시 넣는다. 본 서버는 사용자가 '본 서버 배포'라고 할 때만.
 3. 앞머리 가드(새 동작)를 `tests/guards.js`에 추가: 예) 정면 윤곽 안쪽 점에서 앞머리가 얼굴보다 앞에 있음, `bangsSdf`가 얼굴 표면 아래로 파묻히지 않음.
 4. 사용자에게 열어 둔 질문: 공식 2D 일러스트 2장(광복절·6월 달력)은 지금 웃는 입 기준으로만 썼다. 앞머리를 2D 그림체로 바꿀지는 답을 못 받음.
 
@@ -44,7 +44,7 @@
   질감 5종 얼굴·유리 몸 렌더, 코스튬 21종 전후 렌더(변화 없음), 감정표현 13종 팔-몸통 파묻힘(예전과 ±2%p).
 - 렌더로 다시 볼 때: `node tests/visual/render.js angles out --target full --views front,side,back` · `--target face --face happy:open` · `costumes out`.
 
-## 이번 앞머리 작업 요약 (자세한 결정은 CLAUDE.md '앞머리 · 칩 포인트 깊이')
+## 이번 앞머리 작업 요약 (자세한 결정은 GEMINI.md '앞머리 · 칩 포인트 깊이')
 - 사용자 흐름: "앞머리부터 고치기" → 타원 3개 털뭉치(거절: '그림과 완전 다름') → "기존 앞머리 테두리를 깔끔하게 하던가 그림에 맞춰줘"
   → 테두리 정리(83cd341) → 사용자가 확대 사진을 주며 "큰 차이를 모르겠어. 최대한 이거에 완벽히 같게 + 칩 포인트 깊이 더 깊게, 얼굴과 포인트 사이 더 좁게, 연동된 모든 모드도"
   → cbfa307.
@@ -69,13 +69,12 @@ Vercel이 저장소 파일을 그대로 공개하므로 사용자 이미지를 �
 - 링 면의 둥글기, 옆 꼬리 위치
 - 링 지름/높이 비율은 거의 같음(0.693 vs 0.704)
 
-## ChatGPT에게 붙여 넣을 시작 프롬프트
+## Gemini에 붙여 넣을 시작 프롬프트
 ```
-너는 이제 Chibieon(치비언) 3D 인터랙티브 웹 프로젝트의 운영·관리를 맡는다. 지금까지는 Claude가 맡았고,
-너는 Claude와 완전히 같은 절차·기준으로 이어서 일한다(작업자 이름만 ChatGPT로 바뀜). 내 역할: 결정권자. 네 역할: 나보다 똑똑한 조언자이자 개발자.
+너는 이제 Chibieon(치비언) 3D 인터랙티브 웹 프로젝트의 운영·관리를 맡는 Gemini 개발 에이전트다. 기존 작업자의 결정과 검증 절차를 그대로 이어받는다. 내 역할: 결정권자. 네 역할: 기술적 조언자이자 개발자.
 
-1. 저장소 jin010308-hue/chibieon-interactive를 clone하고 브랜치 claude/seoul-cap-fit를 체크아웃해.
-2. CLAUDE.md(공용 규칙·결정 기록) → AGENTS.md(일하는 방식) → HANDOFF.md(현재 상태)를 끝까지 읽어. 요약만 보고 시작하지 마.
+1. 저장소 jin010308-hue/chibieon-interactive를 clone하고 브랜치 Gemini/seoul-cap-fit를 체크아웃해.
+2. GEMINI.md(공용 규칙·결정 기록) → AGENTS.md(일하는 방식) → HANDOFF.md(현재 상태)를 끝까지 읽어. 요약만 보고 시작하지 마.
 3. npm install 후 npm run test:ar를 돌려 환경이 되는지 확인하고, tests/visual/render.js로 머리 정면을 한 장 렌더해서 직접 봐.
 4. 할 수 없는 것(push, Playwright, GitHub API, 이미지 보기 등)이 있으면 무엇을 못 하는지 먼저 말해.
 5. 그다음 현재 상태를 3줄로 요약하고, 다음 할 일(HANDOFF.md '바로 다음 할 일')을 제안해. 내가 명령하기 전에는 main에 push하지 마.
