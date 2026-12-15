@@ -10,6 +10,10 @@
   `feature/liquid-chrome-texture`, `feature/test-liquid-chrome` (both = old main `258d51f`, no liquid chrome code).
 
 ## Open tasks
+0. **Not yet verified: can ChatGPT and Gemini actually develop here?** As of 12-15 both have pushed only Markdown commits
+   (8 commits, 0 touching `index.html`/`tests`; the liquid chrome code never reached GitHub). Before giving either a code task,
+   run the start prompt in `docs/AI_SETUP.md` and confirm: `npm install` + `npm run test:ar` pass, a render image can be viewed,
+   a push to the work branch works, and `gh api` reads the Vercel deployment status.
 1. Liquid chrome texture: the user will upload the code. Merge into the work branch first (check `setTexture`, Lv.13 unlock, fur `aFurCut`,
    glass/style material save/restore, saved `texture`), run `test:ar` + texture/fur/hat blocks, then production only on command.
 2. Add a forelock guard (outline points in front of the face; `bangsSdf` not buried under the face surface).

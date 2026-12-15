@@ -13,7 +13,7 @@ Chibieon (치비언) = GKL casino mascot, 3D interactive web page. One file: `in
 | `docs/AI_SETUP.md` | How the user starts each AI. | Doc owner only |
 | `GEMINI.md`, `CLAUDE.md` | Pointers to this file. Never add rules there. | — |
 
-**Doc owner: Gemini.** Changed only by the user. All docs are in English; replies to the user are in Korean.
+**Doc owner: Gemini** (user decision 12-15). Changed only by the user. All docs are in English; replies to the user are in Korean.
 
 ## 1. Multi-agent protocol (ChatGPT and Gemini both develop)
 1. Start: `git pull --rebase origin <work branch>`. Read `AGENTS.md`, then `HANDOFF.md`, then the commits after the docs-sync point:
