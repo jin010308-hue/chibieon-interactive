@@ -1,91 +1,25 @@
-# HANDOFF.md — 지금 진행 중인 일 (2026-12-15 기준, 작업이 끝날 때마다 갱신)
+# HANDOFF.md — current state (doc owner keeps this short)
 
-먼저 `GEMINI.md`(공용 규칙·결정 기록)와 `AGENTS.md`(일하는 방식)를 끝까지 읽는다.
+**Docs synced through:** `87b76bd` — commits after it may carry `Decision:` / `Do-not-revert:` / `Todo:` trailers not yet folded in.
 
-## 저장소 · 배포 상태
-- GitHub `jin010308-hue/chibieon-interactive`, 서비스 https://chibieon-interactive.vercel.app/ (Vercel Git 연동, main push = 본 서버 배포)
-- **main = 작업 브랜치 `claude/seoul-cap-fit`와 같음** (2026-12-15 사용자 '본 서버 배포' → fast-forward, 아래 커밋 전부 본 서버 반영).
-  예전 main `258d51f` = 서울 여행자 모자 맞춤. 배포 때 `qr.html` 칩 앞면 그림(`FACE_JPG`)을 새 머리로 다시 렌더해 교체, QR 해독 확인.
-- 작업 브랜치 `claude/seoul-cap-fit` 커밋:
-  - `83cd341` 앞머리 테두리 정리(중간 단계, 다음 커밋이 덮어씀)
-  - `cbfa307` 앞머리를 사용자 사진 윤곽대로 다시 만듦 + 칩 포인트 깊이 50% → 60% + 사원증 초상화 반영
-    → 테스트 서버(미리보기): https://chibieon-interactive-lkvhn9i91-jin-4d1a.vercel.app/?test=1 (Vercel success 확인)
-  - `0a63f3c` 인수인계 문서들(AGENTS.md · HANDOFF.md · `tests/visual/render.js`)
-  - `bd1dd14` 귀 음영 · 볼터치 축소 · 일자 몸통 + 몸통↓다리↑ · 웃는 입(ω + 분홍 혀) + 가드 4개 (GEMINI.md '귀 · 볼터치 · 몸통 · 웃는 입')
-    → 테스트 서버: https://chibieon-interactive-gq0eoyvp7-jin-4d1a.vercel.app/?test=1
-  - `210c2d5` 귀 홈 = 얼굴 윤곽 원에 맞춘(얼굴 중심→귀 축 대칭) 반원으로 살짝 움푹(사용자 '귀 모양 좋아') + 몸통 어깨~골반 일직선 + 가드 강화
-    → 테스트 서버: https://chibieon-interactive-bqgu7t6gb-jin-4d1a.vercel.app/?test=1
-  - `fbe5b47` 문서만 — 얼굴 옆 굴곡은 시도 후 사용자 롤백(GEMINI.md에 거절 기록), 코드 변경 없음
-  - `1a55b0e` 털 질감에서 코스튬·모자를 털이 뚫던 문제 수정(`aFurCut`) + 젤리·홀로그램 Lv.13 해금 + 가드 6개 (GEMINI.md '질감 탭')
-    → 테스트 서버: https://chibieon-interactive-gfwkb913y-jin-4d1a.vercel.app/?test=1
-  - `74029e3` 마녀·여행 모자 챙을 칩 링이 뚫던 문제(사용자는 '귀 관통'으로 봄) — 높이·기울기 조정 + 가드 (GEMINI.md '챙 모자')
-    → 테스트 서버: https://chibieon-interactive-6o020jsr7-jin-4d1a.vercel.app/?test=1
-  - 그 다음 커밋: `qr.html` 칩 앞면 그림을 새 머리로 교체(QR 해독 확인) + 문서 → main fast-forward = 본 서버 배포
-- 본 서버(main)는 `188bbb9`(이 채팅 작업만, 리퀴드 크롬 문구 되돌림). 테스트 브랜치는 `638ee2b`에서 사용자 Gemini 문서를 합침.
-  - (테스트 서버만) LOTTE·COEX 바닥·테이블 다시 모델링 — 사진 4장 기준, GEMINI.md '배경' 'LOTTE·COEX 바닥·테이블 다시 모델링'.
-    → 2026-12-15 사용자 '본 서버 배포': main `e903c95`(같은 index.html + 기존 CLAUDE.md에 같은 기록), Vercel Production success.
-      main은 Gemini 문서 이전(GEMINI.md·CLAUDE.md 안내 파일)을 아직 받지 않았다 — 이 채팅 작업만 본 서버로 옮긴다는 사용자 지시를 따름.
-- 사용자는 테스트 서버(이 브랜치 미리보기)를 보고 "본 서버 배포"라고 할지 정하는 중.
+## Branches & deploys
+- Work branch (test server): `claude/seoul-cap-fit` — Vercel preview + `?test=1`.
+- Production `main` = `e903c95` (background rework, 12-15). It has the same `index.html` as the work branch.
+  Its docs are the old Korean set; the next production fast-forward replaces them with this English set.
+- Other branches are old/unused: `claude/costume-polish`, `claude/lego-chip-side`, `claude/development-log` (dev log only),
+  `feature/liquid-chrome-texture`, `feature/test-liquid-chrome` (both = old main `258d51f`, no liquid chrome code).
 
-## 바로 다음 할 일
-1. 머리·얼굴을 또 바꾸고 본 서버에 배포할 때: `qr.html`의 `FACE_JPG`(칩 앞면 그림)를 다시 렌더해 교체한다.
-   규격: 1024×1024 JPEG, 머리 그룹(`headModelGroup`)만 보이게 하고 머리 축에 맞춘 정면 직교 카메라, 칩 링 바깥 지름이 화면을 꽉 채움,
-   링 바깥은 칩 바탕색 (238,190,80)(렌더 배경은 톤 매핑으로 색이 바뀌므로 링 원 바깥을 그 색으로 다시 칠함), 깜빡임 멈춘 상태(`state.blinkTimer = 99`).
-   교체 후 qr.html에서 칩 클릭 → 착지 화면 캡처 → QR 해독 확인(jsQR, GEMINI.md 'QR 페이지').
-2. 리퀴드 크롬 질감 (사용자 요청 2026-12-15 '리퀴드 크롬은 테스트 서버로, 본 서버엔 이 채팅 작업만'): **코드가 GitHub 어디에도 없다.**
-   `feature/liquid-chrome-texture`·`feature/test-liquid-chrome`은 둘 다 예전 main `258d51f`과 같은 커밋(리퀴드 크롬 커밋 0개), 전체 브랜치·커밋·PR 검색 결과 0.
-   흔적은 AGENTS.md 문구(`c535d3c`)뿐이라 본 서버에선 그 문구를 되돌림(`7201f26`). Gemini 쪽 index.html 변경이 push되지 않은 것으로 보임 —
-   코드를 받으면 `claude/seoul-cap-fit`(테스트 서버)에 먼저 합치고 AGENTS.md 문구를 다시 넣는다. 본 서버는 사용자가 '본 서버 배포'라고 할 때만.
-3. 앞머리 가드(새 동작)를 `tests/guards.js`에 추가: 예) 정면 윤곽 안쪽 점에서 앞머리가 얼굴보다 앞에 있음, `bangsSdf`가 얼굴 표면 아래로 파묻히지 않음.
-4. 사용자에게 열어 둔 질문: 공식 2D 일러스트 2장(광복절·6월 달력)은 지금 웃는 입 기준으로만 썼다. 앞머리를 2D 그림체로 바꿀지는 답을 못 받음.
+## Open tasks
+1. Liquid chrome texture: the user will upload the code. Merge into the work branch first (check `setTexture`, Lv.13 unlock, fur `aFurCut`,
+   glass/style material save/restore, saved `texture`), run `test:ar` + texture/fur/hat blocks, then production only on command.
+2. Add a forelock guard (outline points in front of the face; `bangsSdf` not buried under the face surface).
+3. Open question to the user: switch the forelock to the 2D illustration style? (no answer yet)
+4. If the head changes before a production deploy: re-render `qr.html` `FACE_JPG` (DECISIONS "QR page").
 
-## 귀 · 볼터치 · 몸통 · 웃는 입 작업 요약 (2026-12-15)
-- 사용자 요청: "귓구멍은 튀어나온 게 아니라 음영 · 볼터치 양옆으로 피부가 보이게 · 몸통은 삼각형이 아니라 스트레이트 통짜 · 코스튬/소품 문제 조정 · 웃을 때 입은 첨부 그림처럼"
-  → 이어서 "몸통 길이를 조금만 줄이고 그만큼 다리 길이를 늘려줘, 사진처럼" → "귀가 살짝 움푹 들어간 느낌" → "어깨부터 골반까지 일직선"
-  → "귀 홈은 원형 말고 얼굴 테두리에 붙어 있는 반원" → "움푹 파인 곳을 귀 아랫부분으로" → "부자연스럽다, 귀 가운데에 대칭으로" → "아직 삐뚤어짐, 얼굴 윤곽 동그라미에 딱 맞게" → "귀 모양 좋아"
-  → "측면 사진처럼 입 등이 좀 튀어나와 있게" → "입만 툭 튀어나옴, 자연스러운 굴곡으로 사진과 똑같게" → "그냥 굴곡 없애줘, 기존으로 롤백"(코드에 넣기 전이라 되돌릴 것 없음).
-- 확인한 것: 전체 `npm test`(가드 수정 전 실행에서 사원증 들림 타이밍 1건만 실패 → 가드가 수렴까지 기다리게 고침, 기준 그대로),
-  질감 5종 얼굴·유리 몸 렌더, 코스튬 21종 전후 렌더(변화 없음), 감정표현 13종 팔-몸통 파묻힘(예전과 ±2%p).
-- 렌더로 다시 볼 때: `node tests/visual/render.js angles out --target full --views front,side,back` · `--target face --face happy:open` · `costumes out`.
+## Reference images (not in the repo — ask the user to re-attach)
+1. 3D render sheet (front/back/side) — main reference. 2. 2D turnaround sheet (6 views). 3. Forelock close-up (2032×1996) —
+   `render.js match` uses its framing (scale: ring outer radius 379 px on the 3D sheet = 0.85 app units).
+4. LOTTE/COEX casino photos (4) — used for the 12-15 background rework.
 
-## 이번 앞머리 작업 요약 (자세한 결정은 GEMINI.md '앞머리 · 칩 포인트 깊이')
-- 사용자 흐름: "앞머리부터 고치기" → 타원 3개 털뭉치(거절: '그림과 완전 다름') → "기존 앞머리 테두리를 깔끔하게 하던가 그림에 맞춰줘"
-  → 테두리 정리(83cd341) → 사용자가 확대 사진을 주며 "큰 차이를 모르겠어. 최대한 이거에 완벽히 같게 + 칩 포인트 깊이 더 깊게, 얼굴과 포인트 사이 더 좁게, 연동된 모든 모드도"
-  → cbfa307.
-- 방법: 사진에서 윤곽 점 25개(`FORELOCK_OUTLINE`)를 따고, 사진의 눈썹 간격·위쪽 빨간 포인트로 축척을 맞춰 앱 좌표로 옮김.
-  `node tests/visual/render.js match out.jpg`가 사진과 같은 범위를 렌더하므로 사진과 나란히 놓고 비교한다.
-- 칩 포인트: 측정해 보니 포인트 길이 자체는 레퍼런스와 같았고(바깥 0.80R~1.0R), 차이는 포인트와 얼굴 사이 노란 간격(레퍼런스 0.13R, 앱 0.17R)이었다.
-  "깊이"를 링 안쪽 방향 길이로 해석해 60%로 늘림(입체적으로 파인 깊이일 가능성도 사용자에게 열어 둠 — 답이 오면 반영).
-- 남은 차이(사용자에게 알림, 미요청): 앞머리 왼쪽 끝과 귀 사이의 진한 그림자 선 없음, 사진보다 귀가 조금 작고 바깥쪽.
-
-## 레퍼런스 이미지 (저장소에 없음 — 사용자에게 다시 첨부를 요청할 것)
-Vercel이 저장소 파일을 그대로 공개하므로 사용자 이미지를 커밋하지 않았다.
-1. 3D 렌더 시트(정면·뒷면·옆면, 노란 줄 배경) — 전체 비교의 기준
-2. 2D 턴어라운드 시트(6방향, 선화)
-3. 앞머리 확대 사진(앞머리 + 위쪽 빨간 포인트 + 양쪽 귀, 2032×1996) — `render.js match`의 범위가 이 사진 기준
-   축척: 사진 px → 레퍼런스(3D 시트) px ÷ 5.66, 레퍼런스 칩 링 바깥 반지름 379px = 앱 0.85, 얼굴 기준 축척 0.002115/px.
-
-## 레퍼런스 대비 아직 다른 점 (2026-12-15 비교, 사용자가 아직 고치라고 하지 않음 — 제안만)
-- 칩 링이 레퍼런스는 뒤로 10~12° 기울어짐(앱은 −0.05 rad)
-- 빨강: 레퍼런스는 진홍(crimson), 앱은 산호색
-- 뒤 갈기: 레퍼런스는 뾰족한 갈기, 앱은 둥근 2단
-- 팔: 레퍼런스가 약 17% 넓게 벌어짐, 다리 6~9% 넓음
-- 링 면의 둥글기, 옆 꼬리 위치
-- 링 지름/높이 비율은 거의 같음(0.693 vs 0.704)
-
-## Gemini에 붙여 넣을 시작 프롬프트
-```
-너는 이제 Chibieon(치비언) 3D 인터랙티브 웹 프로젝트의 운영·관리를 맡는 Gemini 개발 에이전트다. 기존 작업자의 결정과 검증 절차를 그대로 이어받는다. 내 역할: 결정권자. 네 역할: 기술적 조언자이자 개발자.
-
-1. 저장소 jin010308-hue/chibieon-interactive를 clone하고 브랜치 claude/seoul-cap-fit를 체크아웃해.
-2. GEMINI.md(공용 규칙·결정 기록) → AGENTS.md(일하는 방식) → HANDOFF.md(현재 상태)를 끝까지 읽어. 요약만 보고 시작하지 마.
-3. npm install 후 npm run test:ar를 돌려 환경이 되는지 확인하고, tests/visual/render.js로 머리 정면을 한 장 렌더해서 직접 봐.
-4. 할 수 없는 것(push, Playwright, GitHub API, 이미지 보기 등)이 있으면 무엇을 못 하는지 먼저 말해.
-5. 그다음 현재 상태를 3줄로 요약하고, 다음 할 일(HANDOFF.md '바로 다음 할 일')을 제안해. 내가 명령하기 전에는 main에 push하지 마.
-
-대답 규칙(모든 답변): 한국어. 동의로 시작하지 말고 첫 문장에서 내 가정의 빈틈을 짚어. 주장 앞에 [확실]/[가능성 높음]/[추측].
-'좋은 질문이에요', '전적으로 맞아요', '말씀하신 게 맞습니다', '정말 그렇습니다', '분명히 그렇습니다'는 쓰지 마.
-반대할 땐 "이런 이유로 동의하기 어렵습니다. 대신 이 방법을 권해드립니다: [대안]. 지금 접근법의 구체적인 위험은 [단점]입니다."
-중요한 답·나쁜 소식부터, 서론 없이. 내가 새 정보 없이 반박하면 입장을 유지해.
-레퍼런스 이미지 3장이 현재 대화에 첨부되어 있지 않으면 사용자에게 다시 요청해.
-```
+## Backlog (suggested, not requested)
+Ring tilt (reference ~10–12° back), crimson vs. coral red, pointed back mane, arms ~17% wider, side tail position.

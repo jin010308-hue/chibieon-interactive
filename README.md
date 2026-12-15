@@ -1,12 +1,12 @@
-# Chibieon (치비언) 인터랙티브
+# Chibieon interactive
 
-GKL 마스코트 3D 인터랙티브 페이지. 빌드 없음 — `index.html` 한 파일이 전부.
+GKL mascot 3D interactive page. No build — `index.html` is the whole app (three.js r128, Tailwind Play CDN, Google Fonts).
+Deployed at https://chibieon-interactive.vercel.app/ (Vercel Git integration: push to `main` = production).
 
-- 배포: https://chibieon-interactive.vercel.app/ (Vercel, 정적 사이트)
-- 외부 의존: Tailwind Play CDN, three.js r128(cdnjs), Google Fonts
+Rules for anyone (human or AI) changing this repo: `AGENTS.md`. Current state: `HANDOFF.md`. Decisions: `docs/DECISIONS.md`.
 
-## 작업 흐름
-1. `index.html` 수정
-2. **검사 먼저**: `npm install` (최초 1회) → `npm test` (AR 캐릭터 표시 → 회귀 가드) — 실패하면 배포 금지 (CLAUDE.md 참고)
-3. 로컬 확인: `npx serve .` 후 브라우저로 열기
-4. `main`에 push → Vercel이 자동 배포 (GitHub 연동 후)
+```bash
+npm install            # once
+npm run test:ar        # required after every index.html edit
+node tests/run-block.js --list   # run one guard block instead of the full suite
+```

@@ -1,0 +1,180 @@
+# DECISIONS.md — user decisions and do-not-revert notes
+
+Read only the sections for the area you touch (`grep -n '^## ' docs/DECISIONS.md`). Each entry = current design, what must not come back,
+and the guard that protects it. Edited only by the doc owner (see `AGENTS.md` section 1). Dates are 2026.
+
+## Platform & AR
+- Iron rule: after any `index.html` edit, `npm run test:ar` passes before commit/deploy (character visible in camera AR: enter, re-enter,
+  after capture, WebXR-failure fallback; real pixels drawn; canvas above the video). Returning users with saved progress are tested too.
+- Do not remove or weaken: `html.ar-active` / `html.ar-xr` canvas CSS, `keepARCanvasVisible()`, the AR guard at the top of `animate()`,
+  the fallback placement in `updateXRHitTest()`, cleanup in `startWebXR()` failure.
+- Camera AR only, in every browser (user 12-11). `USE_WEBXR = false`. WebXR changed the view in Chrome and blocked capture behind
+  "tap the floor first"; the user rejected it. Never show "이 기기는 바닥 인식을 지원하지 않아…" or similar — fall back silently.
+- 🔄 in AR = front/back camera switch (`switchCamera()`, only with 2+ cameras, default back). Front camera mirrors the video only
+  (`html.ar-mirror`), never the character; the saved photo matches the preview. Stop the old camera before opening the new one.
+- Structure: no build, one `index.html`. External: Tailwind Play CDN, three.js r128 (cdnjs), Google Fonts.
+
+## Photos
+- Always JPEG (`image/jpeg`, 0.94, `.jpg`). Name `chibion[-ar|-clay]-YYYYMMDD-HHMMSS.jpg`.
+- iOS: share sheet (`navigator.share`) → "Save image" → Photos. Never `<a download>` on iOS (goes to Files). Android/desktop: `<a download>`.
+- In-app browsers (KakaoTalk, Instagram, Naver…) fail downloads silently: use the share sheet if present, else show a notice +
+  "open in default browser" (KakaoTalk `kakaotalk://web/openExternal?url=…`, Android `intent://`).
+
+## Progress save & restore
+- `localStorage` key `chibion-progress-v1`, `format: 'chibion-progress'`, `version: 1`. Fields only added (`background`, `texture`,
+  `badgeName`, …). Storage is per origin: preview URLs keep separate saves.
+- `restoreProgress()` restores each item (level, unlocks, costume, props, color, panels, texture, background, badge) in its own try/catch,
+  retries failed items once after the script ends, falls back to defaults, and **always re-enables saving**. Never read variables declared
+  later (e.g. `AR`) in the restore path — that once stopped the render loop for returning users (12-12).
+- Kept fixes: clay press → `addAffection(12, x, y)` once per new press; cake `propCake.position.set(0, 0.52, 0.44)` (do not raise again).
+  3D interactions (belly, head, cheeks, mane, tail), sounds, expressions, affection/level unlocks, badge and chip-mane design are never removed or simplified.
+
+## Test mode
+- `?test=1`: affection always Lv.40 (everything unlocked), purple "테스트" label, never reads or writes progress (`saveProgress()` returns).
+  Changes vanish on reload (intended). `LAB = true` turns on the former test-page features for every URL (user 12-14).
+
+## Backgrounds
+- Background panel (`#bg-panel`): DRAGON (id `casino`, default), LOTTE, COEX, STUDIO (id `studio`). Names are uppercase English everywhere.
+  Saved in `background`. Halls are built once on first selection (`HALL_BUILDERS`, `BG.halls`); `BG.hall` = DRAGON. All halls hidden in AR
+  (`updateBackground()` every frame). Wall text inside the cylinder uses `wallTex.repeat.x = -1` — keep it.
+- DRAGON: ring chandelier, red grid walkway, green tables, slots, LED strips.
+- LOTTE (user photos): white marble, gold openwork band, tiered gold ceiling + crystal chandelier, curved LEDs, POKER/CASINO signs.
+  Carpet = plum purple with 26 sweeping bundles of thick bands that always include yellow (+ red/white/blue), curve radius ≥ 5 m.
+  Aisle = black mirror tiles 85 cm with painted reflections + gold inlay ring (r 1.5 m) around the pedestal.
+- COEX (user photos): white louvered square ceiling in 3 steps, chrome beams, blue/purple cove light, marble walls + chrome columns,
+  CASINO light box, plants. Carpet = wide gold scroll ribbons (dark edge · gold · light grain), big loops 10×10 + small loops.
+  Aisle = dark marble tiles 75 cm, green diamond inlays at joints, chrome edges (width 3.0; middle back tables moved to x ±3.7).
+- Tables (12-15 rework, `HALL_TABLE`, `hallTableKit`, `hallTable`): players on the +z half-ellipse (1.35 × 1.05), dealer on the straight side.
+  Rounded wood top, printed felt (7 betting spots, insurance band, curved text, cards), leather pad rail on the player side, chip tray,
+  shoe, discard holder, limit sign, wood cabinet + black plinth. One kit per hall shared by 8 tables.
+  Old bug, do not bring back: felt and pad rail sat on opposite halves and chairs faced the side without felt.
+- Chairs (`hallChairKit`, `hallAddChairs`): high-back leather chair bent around the sitter (texture on the front only), gas lift,
+  5-star base, casters. LOTTE beige button tufting + gold emblem + gold base; COEX white vertical channels + chrome. One InstancedMesh per part.
+- Guards: hall meshes > 150, invisible walls, AR hides halls, uppercase names, saved background.
+
+## Textures
+- Texture tab (Lv.6): 기본 (`clay`, id kept for saves) · 털 `fur` · 레고 `brick` · 유리 `glass`; Lv.13: 젤리 `jelly` · 홀로그램 `holo`
+  (user 12-15). `TEX_MODES[id].level`, `STYLE_TEX_LEVEL` = 13, `texModeUnlocked()` from the current level (no saved field; test mode opens all).
+  Locked tiles show 🔒 + "Lv.13" dimmed, tap → toast. Level-up to 13 → toast + opens the texture panel. Lv.6 toast says 4 textures.
+  A saved jelly/holo below Lv.13 restores as 기본. Guards: Lv.12 locked, unlock at 13, Lv.7 saved holo → clay.
+- Ink-wash, Ghibli and mother-of-pearl textures were deleted by the user — do not bring back.
+- `setTexture` order: remove lego/glass/style first, then turn fur on (fur clones the current skin material). Glass and style textures
+  save/restore each other's material values: when leaving glass, turn glass off first; when entering glass, clear the style first.
+  Guard: glass → jelly → glass → holo → 기본 returns identical materials and render.
+- Liquid chrome texture: requested, but no code exists on GitHub. When the code arrives, merge to the work branch (test server) first.
+
+## Fur
+- `buildFur()` once per skin mesh (`userData.furBuilt`); skin = `texOrig || material`. Bubble mode hides fur strands (`FUR.suppressed`).
+- Fur under clothes (user 12-15): each skin vertex's fur segment (normal × fur length 0.02–0.034) is cut 20% of fur length before the first
+  clothing face it hits (`computeFurCover` → vertex attribute `aFurCut`; no attribute = full fur). Clothes = costume + worn items
+  (not hand props, rides, floor props); both face sides count. Only clothes on the same rigid part cut it (`furAnchor`: left arm,
+  right arm, head, **tail**, body — the tail wags). Recomputed when `furCoverKey` is stable for two 400 ms checks.
+  Guards: fur tip pokes = 0 for 8 items via Raycaster, cut > 0 per item, 0 after undressing, witch dress never cuts tail fur.
+
+## Lego
+- Skin rebuilt as bricks (InstancedMesh, `frustumCulled = false`). Face uses half-size bricks incl. features (feature meshes on layer 7);
+  only face bricks rebuild on expression change. Head bricks 0.7×, face 0.5×; no face bricks under the forelock.
+- Clothes remove body bricks they cover (`clothCoverTests()`), only within the same rigid part (`rigidAnchor()`); sleeves use real radius
+  per height and remove a brick only when both ends are inside (no flicker at the cuff). Guard: arms raised, largest hole < 100 px.
+- Clay mode: `textureKey()` includes clothing visibility; enter/exit rebuilds bricks; `refreshSculptedBricks()` every 0.22 s while sculpting.
+- Brick colors sample the texture by UV (`texelAt`); clamp textures must not wrap (v = 1.0 used to become 0). Guard: chip side/front colors.
+
+## Glass
+- No neck in glass (user 12-14): torso uses `matTorso` with `aGlassOff`/`aGlassN` folding neck vertices onto the neckless `torsoSdf(…, false)`
+  surface, only under `CHIBI_GLASS`. Other textures unchanged.
+- Dark tinted glass (min opacity 0.72, more saturation; user asked twice). The clear-glass variant was rolled back — same glass on every URL.
+
+## Style textures (jelly/holo)
+- `STYLE_TEX` via `CHIBI_STYLE` define on Standard/Phong/Basic/Lambert materials under `styleRoots()` (character + `cosFloor`); stage and
+  background untouched. `CHIBI_FLATN` for materials without normals. Shaders multiply texture alpha (`sA *= texelColor.a`).
+- Jelly = translucent slime: inner scattering, bright bits + bubbles, curved window reflection, slow wobble (shared vertex function, no seams).
+  Colors come from each part's real color (color studio themes apply).
+- Holo follows the color studio for `THEMED_MATS` (`CHIBI_THEMED`): theme hue glows, brightness contrast kept; others stay cyan/red.
+  The "holo uses default colors" variant was cancelled. Guard: 8 themes stripe contrast ≥ 40 (measured vs. a solid-colored ring render).
+
+## Touch modes (clay/bubble)
+- Top button 촉감 (✋) → `#touch-panel`: 🪨 clay mode / 🫧 bubble-wrap mode (🧱 is the lego icon). Pressing again exits.
+- Bubble mode (`BUBBLE`): hex-like bubble cover over all skin, `BUBBLE_GAP` 0.086 / `BUBBLE_R` 0.046, relaxation 18 passes + 2 gap fills
+  (0.75D; 0.6D made ~3,100 mushy bubbles). Bubbles are child InstancedMeshes (`userData.isBubble`, no raycast, not sculpted).
+  Tap pops only the nearest bubble; drag on empty space rotates. Popped bubbles persist until "🔄 원래대로".
+  Entering really strips texture/props/costume (`stripForBubble`) and exiting restores them incl. layering times (`dressAfterBubble`);
+  saving during the mode uses the pre-strip outfit (`state.bubbleOutfit`). Textures are blocked in the mode (two-line toast).
+  Sound `SoundFX.bubblePop()` is noise-based (tick + pitched pop ±18% + low thump + rustle), 30 ms rate limit.
+
+## Camera & finger controls
+- One finger drag = rotate; two-finger pinch = zoom; two fingers up/down = look height (`state.lookPanY`, `LOOK_Y_MIN`..`LOOK_Y_MAX`).
+  The first 12 px decide zoom vs. look and stay until release. PC: wheel zoom, drag rotate, right-drag or Shift+wheel = look height.
+  Dragging from the belly (> 16 px) or straight across the head (> 44 px) rotates; rubbing the head = petting. After a pinch, the
+  remaining finger rotates. Double-tap empty space = initial view (not in AR). Ignore emulated mouse events for 800 ms after touch.
+- Free camera pan was rolled back (user 12-14) — no `panLook`, `lookPanX/Z`, `camPanX/Z`.
+- Invisible walls: orbit camera stays above the floor, inside radius R − 0.7, below the ceiling (`cameraBounds`, `boundsReach`).
+  Walls stop angle (`clampPhi`, `phiRange`) and zoom-out (`maxRadiusAt`), never auto-zoom in. Hall ceiling is one-sided.
+- 🎯 `resetViewFull` = first-open view (angle, fit zoom, look height 0, turntable off, front).
+
+## Hand props
+- Every hand prop has `grip: 'one'` (`holdHand`, right hand, `mount: 'arm'` + `handQuat`) or `'two'`. One hand: magnifier, net, hammer,
+  lightsaber, hand fan. Two hands: camera, clover bouquet, gift. Rides (`slot: 'ride'`) have `rideLift` (`BIKE_LIFT`); pedaling only on the bike.
+  `emoteTakesHands()` is the single place deciding if an emote takes the hands.
+- Held props never cover the face (front, ±30°: 0%) and never pierce the head in idle or during the action (user 12-12). Guards check all.
+- Action button label 상호작용 ("상호 / 작용" in two lines). Actions: camera, gift, net, magnifier (one-eye peek), hammer (bonk forward),
+  lightsaber (X slash + "I'm your father"). Hammer face = badge portrait. Costume selfie stick `GIMBAL_UP` = V3(-0.6, 1, 0.45).
+
+## Costumes
+- Lv.4 group 세븐럭 크루: dealer = burgundy V-neck vest, white long-sleeve shirt with cufflinks, black bow tie, 2 gold buttons, gold name tag "SEVEN LUCK".
+- K-pop idol: black tee, black pants, red tartan asymmetric wrap skirt (`kpopTartanWrap()`) + belt, silver chain bracelet, mic. Clothes only, no real person's features.
+- Belts follow the cloth surface (`partBelt` `fit: c.lastSdf()`); sleeves end with a thick torus cuff.
+- Hanbok sleeves (songpyeon, cherry blossom): round `BAERAE` bulge, hanging out/down in arm poses (`SLEEVE_HANG` 0.85). Songpyeon right arm
+  forward (`SONGPYEON_ARMS.r` z 0.2, x -1.5) — do not raise it again. Songpyeon table is a floor prop (`c.floor` → `cosFloor`) at (0.46, 0, 0.44) × 1.35.
+- Liberation Day hanbok: flag leans forward/out (`V3(0.22, 1, 0.32)`, cloth `V3(-0.35, 0, 1)`); head piercing 0% over a full flutter.
+- Soccer team: flag held open with both hands (`heldFlag()`), not a one-hand flag.
+- Busan fisher headband: `ribbonLoop({ wrap })` around ring + mane. Sheep hat horns on the hat surface (spiral center y 0.77).
+
+## Head items & hats
+- Zodiac hats are Lv.9 props. Patterned hats (tiger, dragon, snake) use `polar: true` so patterns continue around the ring.
+  Tiger `TIGER_STRIPE` 11 symmetric stripes. Sheep hat has no pattern (user). Monkey round muzzle (bottom y ≈ 0.56). Dragon/snake scales flow one way.
+- Gat (`headGat()`): brim at y 0.9 above the ring top. Runner cap `RUNCAP.SZ` ≥ 0.62, `RUNCAP.R` 0.67.
+- Witch hat `headWitchHat` y 0.87, tilt 0.09; travel hat `buildHat` y 0.86, tilt -0.04 (also Busan straw hat). The "ear piercing" the user saw
+  was the chip ring top piercing a tilted brim; do not go back to y 0.80 with large tilt. Guard: ring vertices above the brim = 0.
+
+## Seoul traveler cap
+- `headCap()` wraps the crown in ring coordinates (`seoulCapW`, `ringWrap`, `SEOUL_CAP`): bottom edge follows the ring with a 0.015–0.028 gap
+  hidden by a band; rotated −0.12 about the ring axis. Bill (`SEOUL_BILL`) roots on the crown's front bottom curve, tilted 0.12, ≥ 0.019 from the ring.
+  Ring dimensions live only in `CHIP_RING` / `chipRingSdf()`. Crown is double-sided and has `userData.sdf` for lego.
+- Rejected: a hemisphere sitting on the ring (floated), or lowered to 0.80 (ring pierced it).
+
+## Forelock & chip stripes
+- Front outline `FORELOCK_OUTLINE` traced from the user's close-up photo (closed Catmull-Rom `forelockCurve`); body = base surface
+  (`forelockBaseZ`) + cushion (`FORELOCK` T 0.075, D 0.04), rounded edge rho 0.06. Badge portrait uses the same outline.
+- Rejected: three-ellipse fur tuft ("completely different"), thin layer 0.03–0.04, max/smin seams (wrinkles, stitch lines).
+- `CHIP_STRIPE_DEPTH` 0.60 (inner end at ring radius 0.646); one texture, so every texture/theme follows.
+
+## Ears, cheeks, torso, smile
+- Ear inner = shallow semicircle dent fitted to the face-outline circle (user 12-15 "ear shape good"): axis = face center → ear center, flat side
+  = arc concentric with the face outline, round side r 0.12 outward (`EAR_INNER`), dent `EAR_DENT` 0.07, color `EAR_INNER_HEX`, sphere 80×60.
+  Rejected: protruding inner sphere, flat painted shade, round center dent, ear-local axes (looked crooked), dent shifted up/down.
+- Cheeks `CHEEK` x 0.315, y -0.19, rx 0.104, ry 0.116 (skin visible outside). Do not enlarge.
+- Torso = straight column shoulder to hip (`TORSO`, `torsoSdf`), half-width 0.335, bottom corner r 0.14, top rTop 0.06, hips trimmed.
+  `TORSO.yBot` 0.31, `LEG_TOP` 0.37 (shorter torso, longer legs). Costumes are `torsoSdf − thickness`.
+- No side-of-face bulge (user rolled back): face is a pure ellipsoid (`faceSdf`). Rejected: snout bump, broad muzzle fill.
+- Smile = ω-style open U + pink tongue (`mouthSmileGroup`, `MOUTH_SMILE_U`); happy/wink eyes turn 'open' mouth into 'smile'.
+
+## Greeting
+- Greeting is two lines: '안녕하세요! 세븐럭 카지노⏎마스코트 치비언입니다! 👋' (`#speech-text` pre-line). No jump: speech + `waveArm()` +
+  `greetPose()` (hidden emote `greet`). One-hand prop → wave the other hand; two-hand prop → speech only.
+
+## Badge
+- Name button next to 인사 → max 10 chars, empty = 치비언, saved in `badgeName`. Texture 512×640, portrait `drawBadgePortrait()`.
+- Badge always above clothes/worn items (`updateBadgeLift()`), except hand props, rides, arms. Belly press moves only the card by the real
+  dent (`placeBadgeParts()`, `bellyInwardAt()`); lifted badges are not pushed. Guard waits until the lift converges (≤ 3 s).
+
+## Bottom bar
+- All buttons same height (mobile 50 px, desktop 46 px), no wrapping; narrow screens icon above label.
+  Order: 애교 · 인사 · 이름 · (찰칵) · 360° · 🎯 · 📷 capture (rightmost). Top tools: mode · AR · 촉감 · emotes · props · costumes · texture · background · color studio · badge.
+  기본 icon = badge face drawn on a canvas (`badgeIconEl()`), never a PNG data URL.
+
+## QR page
+- `qr.html` (/qr): tap the face chip → flips, lands QR side up, camera looks straight down; tapping the QR chip opens `SITE_URL` in the same tab.
+  Text spelled `CHIBION`; domain `chibieon-interactive` is real. Hero chip material `toneMapped = false`, color 0.8 — don't change lighting.
+- `FACE_JPG` = 1024² JPEG of `headModelGroup` only, front orthographic camera on the head axes, ring filling the frame, outside the ring
+  painted (238,190,80), blink frozen (`state.blinkTimer = 99`). Re-render when the head changes; verify the QR decodes (jsQR) after a click.
+- `QR_ROWS` = `QRCode.create(SITE_URL, { errorCorrectionLevel: 'Q' })` (npm `qrcode`), 33×33. Regenerate if the URL changes.

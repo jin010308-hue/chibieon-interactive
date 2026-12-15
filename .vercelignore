@@ -2,3 +2,10 @@ tests
 test-results
 node_modules
 CLAUDE.md
+GEMINI.md
+AGENTS.md
+HANDOFF.md
+README.md
+docs
+package.json
+package-lock.json
