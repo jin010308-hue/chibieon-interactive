@@ -88,7 +88,8 @@ node tests/visual/render.js lego-bangs                                          
 `?test=1`은 Lv.40·저장 안 함. 결과 파일은 저장소 밖(임시 폴더)에 둔다 — 커밋하지 않는다.
 
 머리·얼굴·칩 링을 바꾸면 아래를 모두 확인한다:
-- 질감 6종: 기본(`clay`) · 레고(`brick`) · 털(`fur`) · 유리(`glass`) · 젤리(`jelly`) · 홀로그램(`holo`)
+- 질감 7종: 기본(`clay`) · 레고(`brick`) · 털(`fur`) · 유리(`glass`) · 젤리(`jelly`) · 홀로그램(`holo`) · 리퀴드 크롬(`liquid`)
+- 리퀴드 크롬(PBR 복제 재질·PMREM·테마/원본 재질 복원)도 확인한다.
 - 컬러 스튜디오 8테마(`COLOR_THEMES`, `applyColorTheme(id)`) — 칩 링·갈기·앞머리·꼬리 끝 색이 따라가는지
 - 머리에 쓰는 코스튬·소품 전부(`heads`) — 관통·뜸. 십이지 모자·부산 어부는 앞머리를 숨긴다(`hideBangs`)
 - 표정·이모트(눈썹 위치), 찰흙 모드·뽁뽁이 모드, AR(`npm run test:ar`)
