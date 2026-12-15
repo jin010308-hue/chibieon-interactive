@@ -107,8 +107,21 @@ function serve() {
         let earInnerMeshes = 0;
         scene.traverse((o) => { if (o.isMesh && o.material === matEarInner) earInnerMeshes++; });
         const faceHalf = Math.sqrt(FACE_R * FACE_R - CHEEK.y * CHEEK.y); // 볼터치 높이에서 얼굴 반폭
-        const halfW = (y) => { let x = 0; while (x < 0.6 && torsoSdf(x, y, 0.045, false) < 0) x += 0.002; return x; };
-        const w = [0.45, 0.55, 0.7, 0.82].map(halfW); // 0.42 아래는 다리와 이어지는 엉덩이 곡선(반폭 0.358)
+        // 정면 실루엣 반폭(깊이 방향 최대) — 골반(0.26)부터 어깨(0.88, 칩 링 옆 끝 바로 밑)까지
+        const halfW = (y) => { let m = 0; for (let z = -0.3; z <= 0.35; z += 0.02) { let x = 0; while (x < 0.6 && torsoSdf(x, y, z, false) < 0) x += 0.002; m = Math.max(m, x); } return m; };
+        const w = [0.26, 0.38, 0.5, 0.62, 0.74, 0.88].map(halfW);
+        // 귀 홈 = 얼굴 윤곽 원에 맞춘 반원: 대칭축 = 얼굴 중심 → 귀 중심, 평평한 쪽이 얼굴 쪽, 반원의 안팎 가운데가 귀 중심
+        scene.updateMatrixWorld(true);
+        const ear = earGroups[1], em = ear.children.find((o) => o.isMesh), P = em.geometry.attributes.position, C = em.geometry.attributes.color;
+        const inv = new THREE.Matrix4().copy(headModelGroup.matrixWorld).invert(), ec = ear.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
+        const u = new THREE.Vector2(ec.x, ec.y).normalize(); let tMin = 9, tMax = -9, sMin = 9, sMax = -9;
+        for (let i = 0; i < P.count; i++) {
+          if (C.getX(i) > 0.97) continue; // 홈 색이 제대로 칠해진 정점
+          const v = new THREE.Vector3(P.getX(i), P.getY(i), P.getZ(i)).applyMatrix4(em.matrixWorld).applyMatrix4(inv);
+          const t = (v.x - ec.x) * u.x + (v.y - ec.y) * u.y, sd = -(v.x - ec.x) * u.y + (v.y - ec.y) * u.x; // t: 얼굴→귀 방향, sd: 그와 수직
+          tMin = Math.min(tMin, t); tMax = Math.max(tMax, t); sMin = Math.min(sMin, sd); sMax = Math.max(sMax, sd);
+        }
+        const earHalf = { across: +(sMax - sMin).toFixed(3), radial: +(tMax - tMin).toFixed(3), sMid: +((sMin + sMax) / 2).toFixed(3), tMid: +((tMin + tMax) / 2).toFixed(3) };
         let crotch = 0; for (let y = 0; y < 1; y += 0.002) if (torsoSdf(0, y, 0.1, false) < 0) { crotch = y; break; }
         setFace({ eyes: 'happy', mouth: 'open' }, 0.2);
         const happy = { smile: mouthSmileGroup.visible, open: mouthOpenGroup.visible };
@@ -118,11 +131,13 @@ function serve() {
         const surprised = { smile: mouthSmileGroup.visible, open: mouthOpenGroup.visible };
         setFace({}, 0.01);
         return { earInnerMeshes, earVC: matEarOuter.vertexColors === true, margin: +(faceHalf - (CHEEK.x + CHEEK.rx)).toFixed(3),
-          w: w.map((v) => +v.toFixed(3)), crotch: +(crotch / 0.795).toFixed(3), happy, wink, surprised, tongue: mouthSmileGroup.children.length };
+          w: w.map((v) => +v.toFixed(3)), crotch: +(crotch / 0.795).toFixed(3), earHalf, happy, wink, surprised, tongue: mouthSmileGroup.children.length };
       });
       check('귀 안쪽 = 볼록한 덩어리 없이 음영(꼭짓점 색)', b.earInnerMeshes === 0 && b.earVC, JSON.stringify({ n: b.earInnerMeshes, vc: b.earVC }));
+      check('귀 홈 = 얼굴 윤곽 원에 맞춘 반원 (얼굴 중심→귀 축에 대칭 |가로 가운데| ≤ 0.01 · 귀 가운데 |축 방향 가운데| ≤ 0.03 · 폭 ≥ 깊이 × 1.6)',
+        b.earHalf.across >= b.earHalf.radial * 1.6 && Math.abs(b.earHalf.sMid) <= 0.01 && Math.abs(b.earHalf.tMid) <= 0.03, JSON.stringify(b.earHalf));
       check('볼터치 바깥으로 피부가 보임 (볼터치 높이 얼굴 반폭 − 볼터치 끝 ≥ 0.08, 예전 0.047)', b.margin >= 0.08, `${b.margin}`);
-      check('몸통 정면 일자 (y 0.45~0.82 반폭 차 ≤ 0.03, 예전 삼각형 0.36→0.25) + 다리 사이 홈 ≥ 몸 높이의 30% (예전 26%)', Math.max(...b.w) - Math.min(...b.w) <= 0.03 && Math.min(...b.w) >= 0.3 && b.crotch >= 0.3, JSON.stringify({ w: b.w, crotch: b.crotch }));
+      check('몸통 어깨~골반 일직선 (y 0.26~0.88 실루엣 반폭 차 ≤ 0.02, 예전 삼각형 0.36→0.25 · 엉덩이 불룩 0.360 · 어깨 0.31) + 다리 사이 홈 ≥ 몸 높이의 30% (예전 26%)', Math.max(...b.w) - Math.min(...b.w) <= 0.02 && Math.min(...b.w) >= 0.3 && b.crotch >= 0.3, JSON.stringify({ w: b.w, crotch: b.crotch }));
       check('웃는 표정(happy·wink)의 열린 입 = ω + 분홍 혀, 놀람은 동그란 입 그대로',
         b.happy.smile && !b.happy.open && b.wink && !b.surprised.smile && b.surprised.open && b.tongue >= 4, JSON.stringify(b));
     }
