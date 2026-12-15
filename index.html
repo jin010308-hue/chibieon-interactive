@@ -3217,22 +3217,22 @@
     }
     const bangsSdf = (x, y, z) => {
       // Slightly inflated copy of the face, so the hair sits as a soft raised layer on it
-      const cap = sdEllipsoid(x, y, z, 0, 0, FACE_CZ, FACE_R + 0.03, FACE_R + 0.03, FACE_RZ + 0.03);
+      const cap = sdEllipsoid(x, y, z, 0, 0, FACE_CZ, FACE_R + 0.04, FACE_R + 0.04, FACE_RZ + 0.04);
       // Smooth max keeps the hair edge a soft rolled rim instead of a stair-stepped crease
       const smax = (a, b, k) => -smin(-a, -b, k);
-      let d = smax(cap, hairLineY(x) - y, 0.022);
-      d = smax(d, -sdYellowPocket(x, y), 0.018);
+      let d = smax(cap, hairLineY(x) - y, 0.035);
+      d = smax(d, -sdYellowPocket(x, y), 0.03);
       d = Math.max(d, -0.05 - z); // front half of the head only
       return d;
     };
 
     const bangsGeo = buildSDFMesh(
       bangsSdf,
-      { min: [-0.62, 0.10, -0.12], max: [0.62, 0.64, 0.52] },
-      [100, 46, 40],
+      { min: [-0.42, 0.13, -0.10], max: [0.42, 0.65, 0.52] },
+      [120, 74, 88],
       COLOR_THEMES[0].darkHex,
       COLOR_THEMES[0].lightHex,
-      (x, y, z, nx, ny, nz) => 0.35 + ny * 0.35 + nz * 0.25
+      (x, y, z, nx, ny, nz) => Math.max(0.3, 0.35 + ny * 0.35 + nz * 0.25)
     );
     const bangsMesh = new THREE.Mesh(bangsGeo, matClayVertex);
     headModelGroup.add(bangsMesh);
