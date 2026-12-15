@@ -2066,8 +2066,10 @@
     // ==========================================================================
 
     // 16-Segment (8 Stripes / 8 Base) Casino-Chip Mane Texture
-    // Outer 50% (v: 0.5..1.0 -> canvas y: 0..H/2): 8 alternating accent stripes centered at 12, 1:30, 3, ...
-    // Inner 50% (v: 0.0..0.5 -> canvas y: H/2..H): solid base collar
+    // Outer 60% (v: 0.4..1.0 -> canvas y: 0..0.6H): 8 alternating accent stripes centered at 12, 1:30, 3, ...
+    // Inner 40% (v: 0.0..0.4): solid base collar. 포인트 깊이 = CHIP_STRIPE_DEPTH (사용자 요청 2026-12-15 '사진처럼 더 깊게,
+    // 얼굴과 포인트 사이를 더 좁게': 50% → 60%, 포인트 안쪽 끝 링 반지름 0.68 → 0.646 — 앞머리 꼭대기 0.635 바로 위)
+    const CHIP_STRIPE_DEPTH = 0.60;
     function createManeTexture(baseHex, stripeHex) {
       const W = 1024;
       const H = 256;
@@ -2082,7 +2084,7 @@
 
       // Draw 8 evenly spaced stripes centered at u = k/8 (each sector width = W/16)
       ctx.fillStyle = stripeHex;
-      const bandHeight = H * 0.50;
+      const bandHeight = H * CHIP_STRIPE_DEPTH;
       const segW = W / 16;
       for (let k = 0; k < 8; k++) {
         const cx = (k / 8) * W;
@@ -2153,6 +2155,26 @@
 
     // Mini Chibion portrait for the badge photo: chip-mane ring, ears, bangs, face.
     // Drawn in a 256x320 design space; the canvas is 2x for a crisp texture.
+    // 앞머리 정면 윤곽 (3D 앞머리 `bangsSdf`와 사원증 초상화가 함께 쓴다 — 설명은 아래 '5. Forelock')
+    const FORELOCK_OUTLINE = [
+      [0.029, 0.635], [0.111, 0.628], [0.193, 0.605], [0.242, 0.542], [0.261, 0.46], [0.251, 0.396], [0.23, 0.362],
+      [0.22, 0.34], [0.23, 0.31], [0.253, 0.288], [0.257, 0.273], [0.245, 0.254], [0.2, 0.23], [0.141, 0.209],
+      [0.066, 0.194], [-0.009, 0.195], [-0.091, 0.211], [-0.166, 0.245], [-0.218, 0.292], [-0.246, 0.351],
+      [-0.254, 0.422], [-0.249, 0.497], [-0.222, 0.553], [-0.166, 0.598], [-0.076, 0.626]
+    ];
+    // 닫힌 Catmull-Rom 곡선 → 촘촘한 꺾은선 (사원증 초상화도 같은 곡선)
+    function forelockCurve(per = 10) {
+      const P = FORELOCK_OUTLINE, N = P.length, out = [];
+      for (let i = 0; i < N; i++) {
+        const p0 = P[(i + N - 1) % N], p1 = P[i], p2 = P[(i + 1) % N], p3 = P[(i + 2) % N];
+        for (let k = 0; k < per; k++) {
+          const t = k / per, t2 = t * t, t3 = t2 * t;
+          out.push([0, 1].map((c) => 0.5 * (2 * p1[c] + (p2[c] - p0[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * t3)));
+        }
+      }
+      return out;
+    }
+
     function drawBadgePortrait(ctx, cx, cy, R) {
       const theme = COLOR_THEMES[0];
       const TAU = Math.PI * 2;
@@ -2178,12 +2200,12 @@
         const a = k * TAU / 8 - Math.PI / 2, w = TAU / 32;
         ctx.beginPath();
         ctx.arc(cx, cy - R * 0.04, mR, a - w, a + w);
-        ctx.arc(cx, cy - R * 0.04, mr + R * 0.06, a + w, a - w, true);
+        ctx.arc(cx, cy - R * 0.04, mr + R * 0.035, a + w, a - w, true); // 포인트 깊이: 3D 링(CHIP_STRIPE_DEPTH)처럼 얼굴 쪽으로 더 깊게
         ctx.closePath(); ctx.fill();
       }
       ctx.beginPath(); ctx.arc(cx, cy - R * 0.04, mR, 0, TAU);
       ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(120, 50, 0, 0.35)'; ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx, cy - R * 0.04, mr + R * 0.06, 0, TAU);
+      ctx.beginPath(); ctx.arc(cx, cy - R * 0.04, mr + R * 0.035, 0, TAU);
       ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(120, 50, 0, 0.25)'; ctx.stroke();
 
       // ears (outer + inner)
@@ -2199,16 +2221,17 @@
       fg.addColorStop(0, '#fff0a8'); fg.addColorStop(1, '#f5cf62');
       ctx.beginPath(); ctx.ellipse(cx, fy, R * 0.56, R * 0.52, 0, 0, TAU); ctx.fillStyle = fg; ctx.fill();
 
-      // bangs tuft (darker yellow-orange, wavy edge)
-      ctx.beginPath();
-      ctx.moveTo(cx - R * 0.30, fy - R * 0.40);
-      ctx.quadraticCurveTo(cx - R * 0.02, fy - R * 0.62, cx + R * 0.30, fy - R * 0.42);
-      ctx.quadraticCurveTo(cx + R * 0.26, fy - R * 0.22, cx + R * 0.12, fy - R * 0.26);
-      ctx.quadraticCurveTo(cx + R * 0.02, fy - R * 0.18, cx - R * 0.08, fy - R * 0.26);
-      ctx.quadraticCurveTo(cx - R * 0.22, fy - R * 0.20, cx - R * 0.30, fy - R * 0.40);
-      ctx.closePath();
-      ctx.fillStyle = '#f2b23a'; ctx.fill();
-      ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(160, 80, 10, 0.45)'; ctx.stroke();
+      // bangs tuft: 3D 앞머리와 같은 정면 윤곽(FORELOCK_OUTLINE), 위는 밝고 아래로 짙어지는 쿠션
+      {
+        const kx = R * 1.018, ky = R * 0.913, pts = forelockCurve(6);
+        ctx.beginPath();
+        pts.forEach(([x, y], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, cx + x * kx, fy - y * ky));
+        ctx.closePath();
+        const tg = ctx.createLinearGradient(0, fy - 0.64 * ky, 0, fy - 0.19 * ky);
+        tg.addColorStop(0, '#f8c955'); tg.addColorStop(0.55, '#f2b23a'); tg.addColorStop(1, '#e49a1f');
+        ctx.fillStyle = tg; ctx.fill();
+        ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(160, 80, 10, 0.45)'; ctx.stroke();
+      }
 
       // cheeks
       ctx.fillStyle = 'rgba(244, 150, 120, 0.55)';
@@ -3186,53 +3209,66 @@
     const earGroups = [createEar(true), createEar(false)];
     earGroups.forEach((e) => headModelGroup.add(e));
 
-    // 5. Sculpted Asymmetrical Forelock Wave
-    // Hair line traced from the reference art (front view, face-center units):
-    // drops from the inner side of the left ear, runs low across the forehead,
-    // then rises into a pointed wave tip on the right. Right of the tip the face shows up to the ear.
-    const HAIR_LINE = [
-      [-0.36, 0.80], [-0.27, 0.52], [-0.245, 0.43], [-0.22, 0.356], [-0.17, 0.266], [-0.083, 0.212],
-      [0.025, 0.194], [0.133, 0.205], [0.241, 0.248], [0.282, 0.292], [0.30, 0.42], [0.36, 0.80]
-    ];
-    function hairLineY(x) {
-      if (x <= HAIR_LINE[0][0]) return HAIR_LINE[0][1];
-      for (let i = 1; i < HAIR_LINE.length; i++) {
-        const [x1, y1] = HAIR_LINE[i];
-        if (x <= x1) {
-          const [x0, y0] = HAIR_LINE[i - 1];
-          const t = (x - x0) / (x1 - x0);
-          const st = t * t * (3 - 2 * t);
-          return y0 + (y1 - y0) * (0.5 * t + 0.5 * st);
+    // 5. Forelock (앞머리) — 사용자 사진 기준 (2026-12-15 '최대한 이거에 완벽히 같게'):
+    // 정면 윤곽 = 사진에서 딴 점(FORELOCK_OUTLINE, 얼굴 중심 단위, 사진의 눈썹·칩 포인트로 축척 맞춤)을 이은 닫힌 곡선.
+    // 두 귀 사이를 채우는 둥근 덩어리, 위는 얼굴 테두리를 넘어 칩 링 앞면 안쪽까지 올라오고(y 0.635),
+    // 오른쪽 아래에 말풍선 꼬리 같은 갈고리 홈. 입체는 '받침면(얼굴 ∪ 링 앞면) + 쿠션 두께'라
+    // 옆에서 보면 이마 위를 덮고 링 앞면 위로 넘어가는 두툼한 머리(가장자리는 둥근 턱, 가운데 최대 ≈ 0.115).
+    // 예전 1: 얼굴보다 0.03~0.04 부푼 얇은 층(그림 머리선) — 납작하고 위가 얼굴 윤곽에서 잘림.
+    // 예전 2: 타원 3개를 붙인 털뭉치 — 울퉁불퉁해 사용자가 '그림과 완전 다름'으로 거절.
+    const FORELOCK = { T: 0.075, rho: 0.06, D: 0.04, back: 0.05 }; // 쿠션 두께 · 가장자리 둥글기 · 가운데 볼록 · 받침면 아래 묻힘
+    // 정면 윤곽까지의 2D 거리(밖 +, 안 −)를 격자에 한 번 구워 두고 쌍선형으로 읽는다
+    const forelock2D = (() => {
+      const L = forelockCurve(), n = L.length;
+      const X0 = -0.34, Y0 = 0.12, H = 0.0025, NX = 274, NY = 240, g = new Float32Array(NX * NY);
+      for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+        const x = X0 + i * H, y = Y0 + j * H;
+        let best = 1e9, inside = false;
+        for (let k = 0, m = n - 1; k < n; m = k++) {
+          const [ax, ay] = L[m], [bx, by] = L[k];
+          const ex = bx - ax, ey = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey)));
+          const dx = x - ax - ex * t, dy = y - ay - ey * t, dd = dx * dx + dy * dy;
+          if (dd < best) best = dd;
+          if ((ay > y) !== (by > y) && x < ax + (y - ay) / (by - ay) * ex) inside = !inside;
         }
+        g[j * NX + i] = inside ? -Math.sqrt(best) : Math.sqrt(best);
       }
-      return HAIR_LINE[HAIR_LINE.length - 1][1];
+      return (x, y) => {
+        const fx = Math.max(0, Math.min(NX - 1.001, (x - X0) / H)), fy = Math.max(0, Math.min(NY - 1.001, (y - Y0) / H));
+        const i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, o = j * NX + i;
+        const d = (g[o] * (1 - u) + g[o + 1] * u) * (1 - v) + (g[o + NX] * (1 - u) + g[o + NX + 1] * u) * v;
+        return d + Math.max(0, x - X0 - (NX - 1) * H, X0 - x, y - Y0 - (NY - 1) * H, Y0 - y); // 격자 밖은 더 멀리
+      };
+    })();
+    // 받침면 z: 안쪽(r < 0.45)은 얼굴 앞면, 바깥(r > 0.60)은 칩 링 앞면(링 좌표 z 0.23 → 머리 좌표: 기울기 −0.05, 위치 −0.02),
+    // 그 사이는 기울기까지 맞춘 3차 곡선으로 잇는다. 얼굴 테두리는 수직으로 떨어져서 max·smin으로 이으면 앞머리를 가로지르는 주름이 생겼다.
+    // 곡선은 얼굴보다 항상 앞(최소 0.016)이라 앞머리가 얼굴에 파묻히지 않는다.
+    function forelockBaseZ(x, y) {
+      const r = Math.hypot(x, y), ring = 0.21 - 0.05 * y, R1 = 0.45, R2 = 0.60, R2F = FACE_R * FACE_R;
+      const face = (rr) => { const q = 1 - rr * rr / R2F; return q > 0 ? FACE_CZ + FACE_RZ * Math.sqrt(q) : FACE_CZ; };
+      if (r <= R1) return Math.max(face(r), ring);
+      if (r >= R2) return Math.max(face(r), ring);
+      const q1 = 1 - R1 * R1 / R2F, z0 = FACE_CZ + FACE_RZ * Math.sqrt(q1), m0 = -FACE_RZ * R1 / (R2F * Math.sqrt(q1)) * (R2 - R1);
+      const t = (r - R1) / (R2 - R1), t2 = t * t, t3 = t2 * t;
+      return Math.max(face(r), (2 * t3 - 3 * t2 + 1) * z0 + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * ring);
     }
-    // Yellow pocket between the wave tip and the right ear (rounded quadrant x > 0.226, y > 0.305)
-    function sdYellowPocket(x, y) {
-      const r = 0.035;
-      const qx = 0.226 + r - x;
-      const qy = 0.305 + r - y;
-      const ox = Math.max(qx, 0), oy = Math.max(qy, 0);
-      return Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0) - r;
-    }
+    // 쿠션 = (정면 윤곽 기둥) ∩ (받침면 + 두께 아래)를 반지름 rho로 둥글린 교집합 — 가장자리가 법선 끊김 없는 둥근 턱이 된다
+    // (두 면을 max로만 자르면 테두리를 따라 바느질 자국 같은 선이 보였다).
     const bangsSdf = (x, y, z) => {
-      // Slightly inflated copy of the face, so the hair sits as a soft raised layer on it
-      const cap = sdEllipsoid(x, y, z, 0, 0, FACE_CZ, FACE_R + 0.04, FACE_R + 0.04, FACE_RZ + 0.04);
-      // Smooth max keeps the hair edge a soft rolled rim instead of a stair-stepped crease
-      const smax = (a, b, k) => -smin(-a, -b, k);
-      let d = smax(cap, hairLineY(x) - y, 0.035);
-      d = smax(d, -sdYellowPocket(x, y), 0.03);
-      d = Math.max(d, -0.05 - z); // front half of the head only
-      return d;
+      const d2 = forelock2D(x, y), base = forelockBaseZ(x, y), { T, D, rho, back } = FORELOCK;
+      const s = Math.min(1, Math.max(0, -d2) / 0.2), top = base + T + D * s * s * (3 - 2 * s);
+      const qa = d2 + rho, qb = z - top + rho;
+      const d = Math.hypot(Math.max(qa, 0), Math.max(qb, 0)) + Math.min(Math.max(qa, qb), 0) - rho;
+      return Math.max(d, base - back - z);
     };
 
     const bangsGeo = buildSDFMesh(
       bangsSdf,
-      { min: [-0.42, 0.13, -0.10], max: [0.42, 0.65, 0.52] },
-      [120, 74, 88],
+      { min: [-0.30, 0.15, 0.10], max: [0.31, 0.69, 0.57] },
+      [112, 98, 86],
       COLOR_THEMES[0].darkHex,
       COLOR_THEMES[0].lightHex,
-      (x, y, z, nx, ny, nz) => Math.max(0.3, 0.35 + ny * 0.35 + nz * 0.25)
+      (x, y, z, nx, ny, nz) => Math.min(1, Math.max(0.2, 0.3 + ny * 0.34 + nz * 0.12))
     );
     const bangsMesh = new THREE.Mesh(bangsGeo, matClayVertex);
     headModelGroup.add(bangsMesh);
