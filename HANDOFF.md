@@ -4,8 +4,9 @@
 
 ## 저장소 · 배포 상태
 - GitHub `jin010308-hue/chibieon-interactive`, 서비스 https://chibieon-interactive.vercel.app/ (Vercel Git 연동, main push = 본 서버 배포)
-- **main = `258d51f`** (본 서버, Production 배포 확인됨): 서울 여행자 모자가 칩 링에 딱 맞게 + 챙 겹침 수정
-- **작업 브랜치 `claude/seoul-cap-fit`** (main보다 앞섬, 본 서버 미배포):
+- **main = 작업 브랜치 `claude/seoul-cap-fit`와 같음** (2026-12-15 사용자 '본 서버 배포' → fast-forward, 아래 커밋 전부 본 서버 반영).
+  예전 main `258d51f` = 서울 여행자 모자 맞춤. 배포 때 `qr.html` 칩 앞면 그림(`FACE_JPG`)을 새 머리로 다시 렌더해 교체, QR 해독 확인.
+- 작업 브랜치 `claude/seoul-cap-fit` 커밋:
   - `83cd341` 앞머리 테두리 정리(중간 단계, 다음 커밋이 덮어씀)
   - `cbfa307` 앞머리를 사용자 사진 윤곽대로 다시 만듦 + 칩 포인트 깊이 50% → 60% + 사원증 초상화 반영
     → 테스트 서버(미리보기): https://chibieon-interactive-lkvhn9i91-jin-4d1a.vercel.app/?test=1 (Vercel success 확인)
@@ -17,15 +18,18 @@
   - `fbe5b47` 문서만 — 얼굴 옆 굴곡은 시도 후 사용자 롤백(CLAUDE.md에 거절 기록), 코드 변경 없음
   - `1a55b0e` 털 질감에서 코스튬·모자를 털이 뚫던 문제 수정(`aFurCut`) + 젤리·홀로그램 Lv.13 해금 + 가드 6개 (CLAUDE.md '질감 탭')
     → 테스트 서버: https://chibieon-interactive-gfwkb913y-jin-4d1a.vercel.app/?test=1
-  - 그 다음 커밋: 마녀·여행 모자 챙을 칩 링이 뚫던 문제(사용자는 '귀 관통'으로 봄) — 높이·기울기 조정 + 가드 (CLAUDE.md '챙 모자')
+  - `74029e3` 마녀·여행 모자 챙을 칩 링이 뚫던 문제(사용자는 '귀 관통'으로 봄) — 높이·기울기 조정 + 가드 (CLAUDE.md '챙 모자')
+    → 테스트 서버: https://chibieon-interactive-6o020jsr7-jin-4d1a.vercel.app/?test=1
+  - 그 다음 커밋: `qr.html` 칩 앞면 그림을 새 머리로 교체(QR 해독 확인) + 문서 → main fast-forward = 본 서버 배포
 - 사용자는 테스트 서버(이 브랜치 미리보기)를 보고 "본 서버 배포"라고 할지 정하는 중.
 
 ## 바로 다음 할 일
-1. 사용자가 "본 서버 배포"라고 하면:
-   - `qr.html`의 `FACE_JPG`(칩 앞면 그림)를 새 머리로 **다시 렌더해 교체**한다 — 지금 그림은 예전 앞머리·볼터치·귀.
-     예전 그림 규격: 1024×1024 JPEG, 머리(칩 링 + 얼굴 + 귀 + 앞머리)를 정면 직교 카메라로, 칩 링 바깥 지름이 화면을 꽉 채움, 배경은 칩 바탕색.
-     교체 후 qr.html에서 칩 클릭 → 착지 화면 캡처 → QR 해독 확인(CLAUDE.md 'QR 페이지').
-   - `npm run test:ar` → main fast-forward push → Vercel Production 확인 → 보고.
+1. 머리·얼굴을 또 바꾸고 본 서버에 배포할 때: `qr.html`의 `FACE_JPG`(칩 앞면 그림)를 다시 렌더해 교체한다.
+   규격: 1024×1024 JPEG, 머리 그룹(`headModelGroup`)만 보이게 하고 머리 축에 맞춘 정면 직교 카메라, 칩 링 바깥 지름이 화면을 꽉 채움,
+   링 바깥은 칩 바탕색 (238,190,80)(렌더 배경은 톤 매핑으로 색이 바뀌므로 링 원 바깥을 그 색으로 다시 칠함), 깜빡임 멈춘 상태(`state.blinkTimer = 99`).
+   교체 후 qr.html에서 칩 클릭 → 착지 화면 캡처 → QR 해독 확인(jsQR, CLAUDE.md 'QR 페이지').
+   - AGENTS.md(사용자가 ChatGPT로 올린 `c535d3c`)는 '질감 7종(리퀴드 크롬 포함)'이라 쓰지만 이 브랜치·main 코드에는 리퀴드 크롬이 없다
+     (코드는 `feature/liquid-chrome-texture`·`feature/test-liquid-chrome` 브랜치). 합칠지·문구를 고칠지 사용자 결정 대기.
 2. 앞머리 가드(새 동작)를 `tests/guards.js`에 추가: 예) 정면 윤곽 안쪽 점에서 앞머리가 얼굴보다 앞에 있음, `bangsSdf`가 얼굴 표면 아래로 파묻히지 않음.
 3. 사용자에게 열어 둔 질문: 공식 2D 일러스트 2장(광복절·6월 달력)은 지금 웃는 입 기준으로만 썼다. 앞머리를 2D 그림체로 바꿀지는 답을 못 받음.
 
