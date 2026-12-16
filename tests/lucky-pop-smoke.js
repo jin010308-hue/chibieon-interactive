@@ -37,9 +37,10 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       items: [...document.querySelectorAll('#game-picker .gp-item')].map((b) => b.dataset.game).join(',') }));
     check('🎮 → 게임 고르기 창(럭키 팝 · 컵 셔플 · 카드 플립 · 포인트 배틀 · 농구)', picker.open && picker.items === 'pop,cup,card,duel,hoop', picker);
     await page.click('#game-picker .gp-item[data-game="pop"]');
-    const started = await page.evaluate(() => ({ on: LP.on, phase: LP.phase, slots: LP.slots.length, stage: LP.stage.visible,
+    const started = await page.evaluate(() => ({ time: LP.time, on: LP.on, phase: LP.phase, slots: LP.slots.length, stage: LP.stage.visible,
       overlay: document.getElementById('lucky-pop').classList.contains('open'),
       uiHidden: getComputedStyle(document.getElementById('top-controls')).visibility === 'hidden' }));
+    check('럭키 팝: 1분(60초)', started.time === 60, started.time);
     check('게임 화면 열림: 9칸 무대 · 오버레이 · 기존 버튼 숨김', started.on && started.phase === 'ready' && started.slots === 9 && started.stage && started.overlay && started.uiHidden, started);
 
     await page.waitForFunction(() => LP.phase === 'play', null, { timeout: 15000 });

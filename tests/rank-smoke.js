@@ -45,7 +45,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
 (async () => {
   // ---- API ----
   delete process.env.KV_REST_API_URL; delete process.env.UPSTASH_REDIS_REST_URL;
-  const none = await call('GET', { game: 'pop' });
+  const none = await call('GET', { game: 'pop60' });
   check('API: 저장소 미연결이면 503 no-store', none.status === 503 && none.body.reason === 'no-store', none);
   process.env.KV_REST_API_URL = 'https://fake.upstash.io'; process.env.KV_REST_API_TOKEN = 'tok';
   for (let i = 1; i <= 12; i++) await call('POST', { game: 'hoop60', score: i * 100, name: `선수${i}`, device: dev(i) }, `10.0.0.${i}`);
@@ -65,8 +65,8 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
   check('API: 이름의 꺾쇠·따옴표 제거', xss.body.top[0].name === 'b치비/b', xss.body.top[0]);
   let last = null; for (let i = 0; i < 31; i++) last = await call('POST', { game: 'cup2', score: 100 + i, name: 'spam', device: dev(50) }, '9.9.9.9');
   check('API: 같은 IP 10분 30회 넘으면 429', last.status === 429 && last.body.reason === 'rate', last);
-  await call('POST', { game: 'pop', score: 500, name: '테스터', device: dev(60), ns: 'test' }, '8.8.8.1');
-  const live = await call('GET', { game: 'pop' }), test = await call('GET', { game: 'pop', ns: 'test' });
+  await call('POST', { game: 'pop60', score: 500, name: '테스터', device: dev(60), ns: 'test' }, '8.8.8.1');
+  const live = await call('GET', { game: 'pop60' }), test = await call('GET', { game: 'pop60', ns: 'test' });
   check('API: ?test=1 점수는 테스트 보드에만', live.body.top.length === 0 && test.body.top.length === 1, { live: live.body, test: test.body });
 
   // ---- browser: real result cards ----
@@ -118,7 +118,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     check('랭킹 표시: 컵 = 도달 라운드·칩, 카드 = 점수·끝낸 시간 / 시간 초과', boards.cupFmt === '7라운드 · 2,800칩' && JSON.stringify(boards.cardFmt) === '["1,500점 · 31.25초","820점 · 시간 초과"]', boards);
     check('카드 순위: 빨리 끝낸 사람이 위(점수 무관), 클리어 > 시간 초과, 같은 시간이면 점수', boards.cardOrder, boards);
     delete boards.cupFmt; delete boards.cardFmt; delete boards.cardOrder;
-    check('화면: 5개 게임 모두 결과 창에 랭킹 (카드는 16장 시간 보드), 이름 미리 채움', JSON.stringify(boards) === '{"pop":"pop","cup":"cup2","card":"card16t","duel":"duel","prefill":"치비팬"}', boards);
+    check('화면: 5개 게임 모두 결과 창에 랭킹 (카드는 16장 시간 보드), 이름 미리 채움', JSON.stringify(boards) === '{"pop":"pop60","cup":"cup2","card":"card16t","duel":"duel","prefill":"치비팬"}', boards);
     storeOn = false;
     await page.evaluate(() => { hpStart(); HP.score = 10; HP.time = 0.01; hoopFrame(0.05); });
     await page.waitForFunction(() => /준비/.test(document.querySelector('[data-rk="hoop"] .rk-msg').textContent), null, { timeout: 10000 }).catch(() => {});

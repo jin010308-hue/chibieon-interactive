@@ -12,8 +12,8 @@
 // rate limit (30 writes / 10 min) slows scripted spam. ns 'test' (the ?test=1 page) writes to separate keys.
 // Packed scores (user 12-16): cup2 = round reached x 100000 + chips; card12t/card16t = a clear is 1e8 + (9999 - finish
 // centiseconds) x 1e4 + score (faster finish ranks higher), a time-out is the bare score. Duel and cup have open-ended
-// bonus rounds now. hoop60 = the 60 s hoop (35 s scores lived on 'hoop'). Old boards (cup, card12, card16, hoop) retired.
-const GAMES = { pop: 60000, cup2: 10000000, card12t: 200000000, card16t: 200000000, duel: 300000, hoop60: 120000 };
+// bonus rounds now. hoop60 = the 60 s hoop (35 s scores lived on 'hoop'). pop60 = the 60 s Lucky Pop. Old boards (pop, cup, card12, card16, hoop) retired.
+const GAMES = { pop60: 120000, cup2: 10000000, card12t: 200000000, card16t: 200000000, duel: 300000, hoop60: 120000 };
 const BANNED = ['시발', '씨발', '병신', '좆', 'fuck', 'shit', 'bitch', 'admin', '관리자', '운영자'];
 
 function store() {

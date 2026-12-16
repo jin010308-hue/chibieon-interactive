@@ -711,7 +711,7 @@
   <div id="lucky-pop" aria-label="치비언 럭키 팝 미니 게임">
     <div id="lp-spot"></div>
     <div id="lp-hud">
-      <div class="lp-box"><small>TIME</small><b id="lp-time">30</b></div>
+      <div class="lp-box"><small>TIME</small><b id="lp-time">60</b></div>
       <div class="lp-box" style="flex:1.6"><small>SCORE</small><b id="lp-score">0</b></div>
       <div class="lp-box"><small>COMBO</small><b id="lp-combo">0 콤보</b><span id="lp-mult" data-tier="1">1.0x</span></div>
     </div>
@@ -733,7 +733,7 @@
   <div id="game-picker" role="dialog" aria-label="미니 게임 고르기">
     <div class="lp-card gp-card">
       <h2>🎮 미니 게임</h2>
-      <button type="button" class="gp-item" data-game="pop"><span>🎯</span><b>럭키 팝</b><small>30초 동안 튀어나오는 치비언을 톡!</small></button>
+      <button type="button" class="gp-item" data-game="pop"><span>🎯</span><b>럭키 팝</b><small>1분 동안 튀어나오는 치비언을 톡!</small></button>
       <button type="button" class="gp-item" data-game="cup"><span>🏆</span><b>골든 컵 셔플</b><small>황금 칩이 든 컵을 끝까지 따라가요</small></button>
       <button type="button" class="gp-item" data-game="card"><span>🃏</span><b>럭키 카드 플립</b><small>같은 랭크 카드 짝 맞추기, 족보까지!</small></button>
       <button type="button" class="gp-item" data-game="duel"><span>🎴</span><b>포인트 배틀</b><small>두 장 합의 일의 자리로 딜러와 승부!</small></button>
@@ -12932,7 +12932,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       bonus: { pts: 250, stay: 0.62, weight: 0.18 },
       trap: { pts: -150, stay: 1.25, weight: 0.24 }
     };
-    const LP_GAME_SEC = 30, LP_FEVER_SEC = 5, LP_FEVER_SPEED = 1.3, LP_READY_SEC = 1.6;
+    const LP_GAME_SEC = 60,   /* user 12-16: 1 minute (was 30 s) */ LP_FEVER_SEC = 5, LP_FEVER_SPEED = 1.3, LP_READY_SEC = 1.6;
     const LP_ROWS = [1.55, 2.45, 3.35], LP_COLS = [-1.2, 0, 1.2], LP_KINDS = ['slot', 'lucky', 'table'];
     const LP = {
       on: false, phase: 'off', time: 0, ready: 0, score: 0, combo: 0, maxCombo: 0, hits: 0,
@@ -13294,7 +13294,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       lpEl('lp-best').textContent = best.toLocaleString();
       lpEl('lp-newbest').style.display = isNew && LP.score > 0 ? '' : 'none';
       lpEl('lp-result').classList.add('open'); lpHud();
-      rankShow(document.querySelector('[data-rk="pop"]'), 'pop', LP.score);
+      rankShow(document.querySelector('[data-rk="pop"]'), 'pop60', LP.score);   // new board: 60 s scores don't compare with 30 s
       SoundFX.fanfare(); setExpression('happy', 2.4, true);
     }
 
