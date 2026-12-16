@@ -774,9 +774,9 @@
       🔊
     </button>
     <button id="btn-lucky-pop"
-            type="button" style="display:none"
+            type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="미니 게임: 치비언 럭키 팝 (테스트 페이지 전용)">
+            title="미니 게임: 치비언 럭키 팝">
       <span>🎯</span>
       <span class="hidden sm:inline">럭키 팝</span>
     </button>
@@ -2983,7 +2983,7 @@
       const pushArc = (cr, cz, aStart, aEnd) => {
         for (let k = 0; k <= steps; k++) {
           const a = aStart + (aEnd - aStart) * (k / steps);
-          profile.push([cr + Math.cos(a) * b, cz + Math.sin(a) * b]);
+          profile.push([cr + Math.cos(a) * b, cz + Math.sin(a) * b, Math.cos(a), Math.sin(a)]);   // r, z, profile normal
         }
       };
 
@@ -2998,11 +2998,12 @@
       pushArc(innerR + b, -halfD + b, -Math.PI * 0.5, -Math.PI);
 
       // Close loop smoothly back to start
-      profile.push([profile[0][0], profile[0][1]]);
+      profile.push(profile[0].slice());
 
       const pLen = profile.length;
       const positions = [];
       const uvs = [];
+      const normals = [];
       const indices = [];
 
       for (let s = 0; s <= segs; s++) {
@@ -3012,8 +3013,9 @@
         const sinT = Math.sin(theta);
 
         for (let i = 0; i < pLen; i++) {
-          const [r, z] = profile[i];
+          const [r, z, nr, nz] = profile[i];
           positions.push(r * cosT, r * sinT, z);
+          normals.push(nr * cosT, nr * sinT, nz);
           const v = Math.max(0, Math.min(1, (r - innerR) / (outerR - innerR)));
           uvs.push(u, v);
         }
@@ -3034,8 +3036,11 @@
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
       geo.setIndex(indices);
-      geo.computeVertexNormals();
+      // Analytic normals (arc angle x ring angle), not computeVertexNormals: the first and last ring columns are
+      // separate vertices at angle 0 (character's left), so computed normals only saw one side each and broke there.
+      // Matte clay hid it; chrome mirrored it as a stepped stripe on the ring edge (user screenshot 2026-12-16).
       return geo;
     }
 
@@ -3631,7 +3636,11 @@
       return earGroup;
     }
 
-    const earGroups = [createEar(true), createEar(false)];
+    // 왼쪽 귀(화면 왼쪽) = 오른쪽 귀를 x축 거울로 뒤집은 것. 구의 삼각형 대각선이 한 방향으로만 나 있어서, 따로 만든 왼쪽 귀는
+    // 홈 벽이 대각선과 나란히 놓여 크롬(거울 반사)에서 어긋난 빗금이 보였다(사용자 지적 2026-12-16, 오른쪽 귀는 매끈).
+    // 거울 그룹(scale.x = -1)이면 두 귀의 격자까지 좌우 대칭이 된다(three.js가 음수 배율의 앞뒤 면을 알아서 뒤집음).
+    const earMirror = new THREE.Group(); earMirror.scale.x = -1; earMirror.add(createEar(false));
+    const earGroups = [earMirror, createEar(false)];
     earGroups.forEach((e) => headModelGroup.add(e));
 
     // 5. Forelock (앞머리) — 사용자 사진 기준 (2026-12-15 '최대한 이거에 완벽히 같게'):
@@ -6930,7 +6939,7 @@ float furHash(vec3 p) {
       // bricks so the eyes, brows and mouth stay readable as a brick mosaic
       // 캐릭터 기준 크기는 조상들의 scale.x 곱으로 구한다. 월드 행렬에서 뽑으면 몸 전체가 숨쉬며 납작해질 때(비균일 스케일)
       // 팔 각도에 따라 값이 흔들려, 브릭을 만들 때마다 팔 브릭 격자가 달라지고 옷 판정 결과도 달라졌다.
-      let relScale = 1; for (let q = mesh; q && q !== characterRoot; q = q.parent) relScale *= q.scale.x;
+      let relScale = 1; for (let q = mesh; q && q !== characterRoot; q = q.parent) relScale *= Math.abs(q.scale.x);   // abs: the left ear sits in a mirror group (scale.x -1)
       // 머리(칩 링·귀·앞머리·뒷갈기)는 0.7배 작은 브릭으로 모양을 더 정확히, 얼굴은 0.5배로 이목구비까지
       let onHead = false; for (let q = mesh; q; q = q.parent) if (q === headModelGroup) onHead = true;
       const BK = isFace ? 0.5 : onHead ? 0.7 : 1;
@@ -13173,10 +13182,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (LP.time <= 0) { LP.time = 0; lpEnd(); return; }
       lpHud();
     }
-    if (TEST_MODE) {
-      lpEl('btn-lucky-pop').style.display = '';
-      lpEl('btn-lucky-pop').addEventListener('click', lpStart);
-    }
+    // 일반 주소에도 공개 (사용자 결정 2026-12-16 '럭키 팝까지 본 서버 배포, 일반 주소에 공개')
+    lpEl('btn-lucky-pop').addEventListener('click', lpStart);
     lpEl('lucky-pop').addEventListener('pointerdown', lpTap);
     lpEl('lp-exit').addEventListener('click', lpExit);
     lpEl('lp-replay').addEventListener('click', lpStart);
