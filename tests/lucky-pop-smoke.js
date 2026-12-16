@@ -35,7 +35,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     await page.click('#btn-games');
     const picker = await page.evaluate(() => ({ open: document.getElementById('game-picker').classList.contains('open'),
       items: [...document.querySelectorAll('#game-picker .gp-item')].map((b) => b.dataset.game).join(',') }));
-    check('🎮 → 게임 고르기 창(컵 셔플 · 럭키 팝)', picker.open && picker.items === 'cup,pop', picker);
+    check('🎮 → 게임 고르기 창(컵 셔플 · 카드 플립 · 럭키 팝)', picker.open && picker.items === 'cup,card,pop', picker);
     await page.click('#game-picker .gp-item[data-game="pop"]');
     const started = await page.evaluate(() => ({ on: LP.on, phase: LP.phase, slots: LP.slots.length, stage: LP.stage.visible,
       overlay: document.getElementById('lucky-pop').classList.contains('open'),
@@ -122,6 +122,39 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('컵 셔플: REVEAL·SHUFFLE 중 선택 잠금 → SELECT에서만', cs.p1 === 'REVEAL' && cs.lockReveal === null && cs.p2 === 'SHUFFLE' && cs.lockShuffle === null && cs.p3 === 'SELECT', cs);
     check('컵 셔플: 정답 +100×라운드 · 연속, 한 번 고르면 잠금, 다음 라운드', cs.right === true && cs.score === 100 && cs.streak === 1 && cs.twice === null && cs.round === 2, cs);
     check('컵 셔플: 오답 → 연속 0, 5라운드 후 결과 창 · 나가기 복구', cs.wrong === false && cs.streak2 === 0 && cs.p4 === 'SUMMARY' && cs.modal && cs.final === '1 / 5' && cs.closed, cs);
+
+    // ---- Lucky Card Flip ----
+    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="card"]');
+    const cf = await page.evaluate(() => {
+      const out = { on: CF.on, cards: document.querySelectorAll('#cf-grid .cf-card').length, time: CF.time };
+      const pairs = {}; CF.deck.forEach((c, i) => { (pairs[c.rank] = pairs[c.rank] || []).push(i); });
+      const P = Object.values(pairs);
+      out.ranks = P.every((p) => p.length === 2) && P.length === 6;
+      const settle = () => { CF.wait = 0; cardFlipFrame(0); };
+      out.first = cfFlip(P[0][0]); out.m1 = cfFlip(P[0][1]); out.locked = cfFlip(P[1][0]); settle();
+      out.s1 = CF.score;
+      out.miss = (cfFlip(P[1][0]), cfFlip(P[2][0])); settle(); out.s2 = CF.score; out.c2 = CF.combo;
+      out.backDown = !CF.deck[P[1][0]].open && !cfCardEl(P[1][0]).classList.contains('flipped');
+      CF.score = 0; settle();
+      out.floor = (cfFlip(P[1][0]), cfFlip(P[2][0]), CF.score); settle();
+      const gains = []; let prev = CF.score;
+      P.slice(1).forEach((p) => { cfFlip(p[0]); cfFlip(p[1]); gains.push(CF.score - prev); prev = CF.score; settle(); });
+      out.gains = gains; out.hand = CF_HANDS[CF.bestHand]; out.phase = CF.phase;
+      out.modal = document.getElementById('cf-result').classList.contains('open');
+      out.left = Math.ceil(CF.time); out.final = CF.score; out.aff = CF.affection;
+      cfStart(16); out.c16 = document.querySelectorAll('#cf-grid .cf-card').length; out.t16 = CF.time;
+      CF.time = 0.01; cardFlipFrame(0.05); out.timeout = CF.phase; out.timeoutTitle = document.getElementById('cf-title').textContent;
+      document.getElementById('cf-replay').click(); out.replay = CF.phase === 'play' && CF.count === 16;
+      cfExit(); out.closed = !CF.on && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible';
+      return out;
+    });
+    check('카드 플립: 🎮에서 열림, 12장(6쌍)·35초', cf.on && cf.cards === 12 && cf.ranks && cf.time > 34 && cf.time <= 35, cf);
+    check('카드 플립: 매칭 +120, 두 장 열린 동안 잠금', cf.first === 'open' && cf.m1 === 'match' && cf.locked === null && cf.s1 === 120, cf);
+    check('카드 플립: 오답 -20 · 콤보 0 · 카드 다시 덮임, 점수 0 아래로 안 내려감', cf.miss === 'miss' && cf.s2 === 100 && cf.c2 === 0 && cf.backDown && cf.floor === 0, cf);
+    check('카드 플립: 콤보 가산 120/180/210/240/270(+시간 보너스) · 로열 플러시', JSON.stringify(cf.gains) === '[120,180,210,240,270]'
+      && cf.final === 1020 + cf.left * 15 && cf.hand === 'ROYAL FLUSH' && cf.phase === 'end' && cf.modal, cf);
+    check('카드 플립: 친밀도 = 100점당 1 + 올클리어 5', cf.aff === Math.floor(cf.final / 100) + 5, cf);
+    check('카드 플립: 16장·45초, 시간 종료 → 결과, 다시 하기·나가기', cf.c16 === 16 && cf.t16 === 45 && cf.timeout === 'end' && cf.timeoutTitle === '시간 종료!' && cf.replay && cf.closed, cf);
 
     // ?test=1 never writes progress (by design), so check the saved field on the normal URL.
     const base = `http://127.0.0.1:${server.address().port}/`;

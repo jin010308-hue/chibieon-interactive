@@ -580,6 +580,48 @@
     #cs-replay { background: #e8b730; color: #4a2410; } #cs-close { background: #4a2a5e; color: #fff; margin-left: 4%; }
     #cs-dots { font-size: 20px; letter-spacing: 4px; margin: 6px 0 2px; }
     @keyframes cs-pulse { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.08); } }
+    /* Mini-game: Chibion Lucky Card Flip (poker-hand memory). Cards are DOM (CSS 3D flip); the 3D Chibion stays above them. */
+    #card-flip { position: fixed; inset: 0; z-index: 28; display: none; touch-action: manipulation; user-select: none; -webkit-user-select: none; }   /* takes every tap: no petting mid-game */
+    #card-flip.open { display: block; }
+    #cf-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 56px; margin: 0 auto; max-width: 520px; }
+    #cf-hud { display: flex; gap: 6px; pointer-events: none; }
+    #cf-hud .lp-box { padding: 5px 4px; } #cf-hud .lp-box b { font-size: 19px; }
+    #cf-line { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+    #cf-say { flex: 1; min-width: 0; padding: 5px 10px; border-radius: 12px; background: rgba(255, 248, 232, 0.94); color: #4a2410; font-size: 13px; font-weight: 800;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 2px solid #e8b730; }
+    #cf-hand { padding: 4px 9px; border-radius: 999px; background: #ffd166; color: #1b132b; font-size: 11px; font-weight: 900; white-space: nowrap; }
+    #cf-mode { padding: 4px 9px; border-radius: 999px; border: 2px solid #e8b730; background: rgba(24, 8, 36, 0.8); color: #fff; font-size: 12px; font-weight: 900; }
+    #cf-exit { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; width: 38px; height: 38px; border-radius: 50%;
+      border: 2px solid #e8b730; background: rgba(24, 8, 36, 0.78); color: #fff; font-size: 18px; font-weight: 900; }
+    #cf-grid { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(94vw, 400px);
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px; border-radius: 20px;
+      background: rgba(20, 12, 34, 0.72); border: 2px solid rgba(232, 183, 48, 0.6); box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+    #cf-grid[data-count="16"] { width: min(86vw, 360px); gap: 6px; }
+    @media (max-height: 700px) { #cf-grid[data-count="16"] { width: min(76vw, 300px); } }
+    .cf-card { aspect-ratio: 3 / 4; perspective: 600px; padding: 0; border: 0; background: none; cursor: pointer; }
+    .cf-inner { position: relative; display: block; width: 100%; height: 100%; transition: transform 0.3s ease; transform-style: preserve-3d; }
+    .cf-card.flipped .cf-inner, .cf-card.matched .cf-inner { transform: rotateY(180deg); }
+    .cf-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 10px;
+      backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 2px solid rgba(255, 209, 102, 0.55); }
+    .cf-back { background: repeating-linear-gradient(45deg, rgba(255,209,102,0.16) 0 4px, transparent 4px 10px), linear-gradient(145deg, #b8203a, #5c0f22); color: #ffd166; }
+    .cf-back b { font-size: 22px; line-height: 1; } .cf-back small { margin-top: 3px; font-size: 8px; font-weight: 900; letter-spacing: 0.08em; }
+    .cf-front { background: #fffdf7; color: #1e1a29; transform: rotateY(180deg); }
+    .cf-front.red { color: #d62839; }
+    .cf-front i { font-style: normal; font-size: 15px; line-height: 1; align-self: flex-start; margin-left: 6px; }
+    .cf-front i.cf-flip { align-self: flex-end; margin: 0 6px 0 0; transform: rotate(180deg); }
+    .cf-front b { font-size: 26px; font-weight: 900; line-height: 1.1; }
+    .cf-card.matched .cf-front { background: #e6fffb; border-color: #4ecdc4; box-shadow: 0 0 12px rgba(78, 205, 196, 0.7); }
+    #cf-banner { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; pointer-events: none; white-space: nowrap;
+      font-size: 34px; font-weight: 900; color: #ffd34d; text-shadow: 0 3px 0 #7a1a10, 0 0 20px rgba(255,180,60,0.8); }
+    #cf-banner.show { animation: cf-hand 1.1s ease-out forwards; }
+    @keyframes cf-hand { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+      70% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -60%) scale(1); } }
+    #cf-result { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(10, 4, 18, 0.55); }
+    #cf-result.open { display: flex; }
+    #cf-bonus { min-height: 16px; font-size: 12px; font-weight: 800; color: #2f9e5b; }
+    .cf-acts { display: flex; gap: 6px; margin-bottom: 8px; }
+    .lp-card .cf-acts button { flex: 1; width: auto; padding: 9px 0; font-size: 13px; background: #fff1c9; color: #4a2410; border: 2px solid #e8b730; }
+    .lp-card #cf-replay { width: 100%; background: #e8b730; color: #4a2410; }
   </style>
 </head>
 <body>
@@ -617,8 +659,34 @@
     <div class="lp-card gp-card">
       <h2>🎮 미니 게임</h2>
       <button type="button" class="gp-item" data-game="cup"><span>🏆</span><b>골든 컵 셔플</b><small>황금 칩이 든 컵을 끝까지 따라가요</small></button>
+      <button type="button" class="gp-item" data-game="card"><span>🃏</span><b>럭키 카드 플립</b><small>같은 랭크 카드 짝 맞추기, 족보까지!</small></button>
       <button type="button" class="gp-item" data-game="pop"><span>🎯</span><b>럭키 팝</b><small>30초 동안 튀어나오는 치비언을 톡!</small></button>
       <button type="button" id="gp-close">닫기</button>
+    </div>
+  </div>
+  <!-- Mini-game: Chibion Lucky Card Flip (poker-hand memory) -->
+  <div id="card-flip" aria-label="치비언 럭키 카드 플립 미니 게임">
+    <div id="cf-top">
+      <div id="cf-hud">
+        <div class="lp-box"><small>TIME</small><b id="cf-time">35</b></div>
+        <div class="lp-box" style="flex:1.5"><small>SCORE</small><b id="cf-score">0</b></div>
+        <div class="lp-box"><small>COMBO</small><b id="cf-combo">0</b></div>
+        <div class="lp-box"><small>친밀도</small><b id="cf-aff">+0</b></div>
+      </div>
+      <div id="cf-line"><div id="cf-say">행운의 카드를 찾아봐!</div><span id="cf-hand">NO HAND</span><button id="cf-mode" type="button" aria-label="카드 수 바꾸기">12장</button></div>
+    </div>
+    <button id="cf-exit" type="button" aria-label="미니 게임 나가기">✕</button>
+    <div id="cf-banner"></div>
+    <div id="cf-grid"></div>
+    <div id="cf-result" role="dialog" aria-label="미니 게임 결과">
+      <div class="lp-card">
+        <h2 id="cf-title">시간 종료!</h2>
+        <div class="lp-big" id="cf-final">0</div>
+        <div id="cf-bonus"></div>
+        <div class="lp-row"><div>최대 콤보<b id="cf-maxcombo">0</b></div><div>최고 족보<b id="cf-reshand" style="font-size:14px">-</b></div><div>친밀도<b id="cf-resaff">+0</b></div></div>
+        <div class="cf-acts"><button id="cf-aegyo" type="button">💖 애교</button><button id="cf-greet" type="button">👋 인사</button><button id="cf-dress" type="button">👗 꾸미기</button></div>
+        <button id="cf-replay" type="button">다시 하기</button>
+      </div>
     </div>
   </div>
   <!-- Mini-game: Chibion Golden Cup Shuffle (own screen; takes every tap while open) -->
@@ -13037,6 +13105,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (AR.mode) { showToast('🎯', 'AR 화면에서는 미니 게임을 할 수 없어요'); return; }
       if (state.clayMode || (typeof BUBBLE !== 'undefined' && BUBBLE.on)) { showToast('🎯', '촉감 모드를 끄고 다시 눌러 주세요'); return; }
       if (CS.on) csExit();
+      if (CF.on) cfExit();
       lpBuildStage();
       if (!LP.on) LP.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
       state.turntableActive = false; turntableGroup.rotation.y = 0;
@@ -13377,6 +13446,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (AR.mode) { showToast('🏆', 'AR 화면에서는 미니 게임을 할 수 없어요'); return; }
       if (state.clayMode || (typeof BUBBLE !== 'undefined' && BUBBLE.on)) { showToast('🏆', '촉감 모드를 끄고 다시 눌러 주세요'); return; }
       if (LP.on) lpExit();
+      if (CF.on) cfExit();
       csBuildStage();
       if (!CS.on) CS.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
       state.turntableActive = false; turntableGroup.rotation.y = 0;
@@ -13502,6 +13572,179 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         }
       }
     }
+    // ===== Mini-game: Chibion Lucky Card Flip (poker-hand memory, test page only, user spec 12-16) =====
+    // Pairs of the same rank. 12 cards (6 pairs, 4x3) in 35 s, or 16 cards (8 pairs, 4x4) in 45 s (the spec's draft code).
+    // Match +120, plus combo x 30 from the 2nd match in a row (spec text: 3 combo = +90). Miss -20 (floor 0), combo 0.
+    // All cleared: +15 per second left. Hands: 2+ pairs ONE PAIR, combo 3+ THREE OF A KIND, all clear ROYAL FLUSH.
+    // The live Chibion above the cards reacts (curious / wave or cheer / flustered). Affection at the end:
+    // +1 per 100 points, +5 for a clear, through addAffection (same units as emotes; test mode never saves it).
+    const CF_RANKS = ['A', 'K', 'Q', 'J', '10', '9', '8', '7'];
+    const CF_SUITS = [{ s: '♠', red: false }, { s: '♥', red: true }, { s: '♦', red: true }, { s: '♣', red: false }];
+    const CF_MODES = { 12: { sec: 35 }, 16: { sec: 45 } };
+    const CF_MATCH = 120, CF_COMBO = 30, CF_MISS = 20, CF_TIME_BONUS = 15;
+    const CF_HANDS = ['NO HAND', 'ONE PAIR', 'THREE OF A KIND', 'ROYAL FLUSH'];
+    const CF = { on: false, phase: 'off', count: 12, deck: [], open: [], lock: false, matched: 0, score: 0, combo: 0, maxCombo: 0,
+      time: 0, hand: 0, affection: 0, saved: null, wait: 0, firstFlipDone: false };
+    const cfEl = (id) => document.getElementById(id);
+
+    const CF_EMOTES = {
+      curious: { id: 'cf-curious', duration: 0.9, face: { eyes: 'surprised', mouth: 'w' },
+        pose(p, t) { const k = Math.sin(Math.min(1, t / 0.25) * Math.PI / 2); p.headZ = 0.16 * k; p.headX = -0.05 * k; p.arms = { lz: 0.2, rz: -0.2, lx: -0.5, rx: -0.5 }; } },
+      wave: { id: 'cf-wave', duration: 1.3, face: { eyes: 'happy', mouth: 'open' }, symbols: { emojis: ['💛', '✨'], every: 0.5, count: 1 },
+        pose(p, t) { greetPose(p, t, 1.3); } },
+      cheer: { id: 'cf-cheer', duration: 1.5, face: { eyes: 'happy', mouth: 'open' }, symbols: { emojis: ['⭐', '✨', '💛'], every: 0.3, count: 2 },
+        pose(p, t) {
+          const w = Math.sin(t * 14) * 0.28, j = Math.max(0, Math.sin(t * 7));
+          p.arms = { lz: -2.0 + w, rz: 2.0 + w, lx: -0.35, rx: -0.35 }; p.rootY = j * 0.18; p.squashY = 1 + j * 0.05; p.squashXZ = 1 - j * 0.03; p.tail = 1;
+        } },
+      fluster: { id: 'cf-fluster', duration: 1.0, face: { eyes: 'surprised', mouth: 'open', brows: 'sad' }, symbols: { emojis: ['💦'], every: 0.4, count: 1 },
+        pose(p, t) { p.rotZ = Math.sin(t * 28) * 0.03 * (1 - t); p.arms = { lz: 0.5, rz: -0.5, lx: -1.0, rx: -1.0 }; } }
+    };
+
+    function cfShuffle(a) { const c = [...a]; for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; } return c; }
+    function cfBuildDeck(count) {
+      const ranks = cfShuffle(CF_RANKS).slice(0, count / 2), deck = [];
+      ranks.forEach((rank, i) => {
+        [CF_SUITS[i % 4], CF_SUITS[(i + 1) % 4]].forEach((suit) => deck.push({ rank, suit: suit.s, red: suit.red, open: false, matched: false }));
+      });
+      return cfShuffle(deck);
+    }
+    function cfRender() {
+      const grid = cfEl('cf-grid'); grid.innerHTML = '';
+      grid.dataset.count = CF.count;
+      CF.deck.forEach((c, i) => {
+        const el = document.createElement('button');
+        el.type = 'button'; el.className = 'cf-card'; el.dataset.i = i; el.setAttribute('aria-label', '뒤집힌 카드');
+        el.innerHTML = `<span class="cf-inner"><span class="cf-face cf-back"><b>🦁</b><small>CHIBION</small></span>` +
+          `<span class="cf-face cf-front${c.red ? ' red' : ''}"><i>${c.suit}</i><b>${c.rank}</b><i class="cf-flip">${c.suit}</i></span></span>`;
+        grid.appendChild(el);
+      });
+    }
+    function cfCardEl(i) { return cfEl('cf-grid').children[i]; }
+    function cfSay(text) { cfEl('cf-say').textContent = text; }
+    function cfHud() {
+      cfEl('cf-time').textContent = Math.ceil(Math.max(0, CF.time));
+      cfEl('cf-score').textContent = CF.score.toLocaleString();
+      cfEl('cf-combo').textContent = CF.combo;
+      cfEl('cf-aff').textContent = `+${Math.floor(CF.score / 100)}`;
+      cfEl('cf-hand').textContent = CF_HANDS[CF.hand];
+      cfEl('cf-mode').textContent = `${CF.count}장`;
+    }
+    function cfSetHand(cleared) {                          // badge = current hand; banner when it goes up
+      const h = cleared ? 3 : CF.combo >= 3 ? 2 : CF.matched >= 2 ? 1 : 0;
+      if (h > CF.hand) {
+        const b = cfEl('cf-banner'); b.textContent = CF_HANDS[h]; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+        if (h >= 2) lpChime();
+      }
+      CF.hand = h; CF.bestHand = Math.max(CF.bestHand || 0, h);
+    }
+
+    function cfStart(count) {
+      if (AR.mode) { showToast('🃏', 'AR 화면에서는 미니 게임을 할 수 없어요'); return; }
+      if (state.clayMode || (typeof BUBBLE !== 'undefined' && BUBBLE.on)) { showToast('🃏', '촉감 모드를 끄고 다시 눌러 주세요'); return; }
+      if (LP.on) lpExit();
+      if (CS.on) csExit();
+      if (!CF.on) CF.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
+      state.turntableActive = false; turntableGroup.rotation.y = 0;
+      try { stopEmote(); } catch (e) { /* none */ }
+      if (count) CF.count = count;
+      Object.assign(CF, { on: true, phase: 'play', deck: cfBuildDeck(CF.count), open: [], lock: false, matched: 0, score: 0, combo: 0, maxCombo: 0,
+        time: CF_MODES[CF.count].sec, hand: 0, bestHand: 0, affection: 0, wait: 0, firstFlipDone: false });
+      document.body.classList.add('lp-on');
+      cfEl('card-flip').classList.add('open'); cfEl('cf-result').classList.remove('open');
+      cfRender(); cfHud(); cfSay('행운의 카드를 찾아봐!'); SoundFX.boing();
+    }
+    function cfExit() {
+      if (!CF.on) return;
+      Object.assign(CF, { on: false, phase: 'off' });
+      try { stopEmote(); } catch (e) { /* none */ }
+      if (CF.saved) { state.turntableActive = CF.saved.turntable; turntableGroup.rotation.y = CF.saved.rotY; }
+      document.body.classList.remove('lp-on');
+      cfEl('card-flip').classList.remove('open'); cfEl('cf-result').classList.remove('open');
+    }
+    // Flip card i. Exposed for tests; taps call it. Returns 'open' | 'match' | 'miss' | null (locked / not allowed).
+    function cfFlip(i) {
+      const c = CF.deck[i];
+      if (!CF.on || CF.phase !== 'play' || CF.lock || !c || c.open || c.matched) return null;
+      c.open = true; cfCardEl(i).classList.add('flipped'); CF.open.push(i); SoundFX.pop();
+      if (CF.open.length === 1) {
+        csEmote(CF_EMOTES.curious);
+        cfSay(CF.firstFlipDone ? `${c.rank} 카드! 짝을 찾아줘!` : `오! ${c.rank} 카드 등장! 짝을 찾아줘!`);
+        CF.firstFlipDone = true;
+        return 'open';
+      }
+      const [a, b] = CF.open, A = CF.deck[a], B = CF.deck[b];
+      CF.lock = true;
+      if (A.rank === B.rank) {
+        A.matched = B.matched = true; CF.matched++; CF.combo++; CF.maxCombo = Math.max(CF.maxCombo, CF.combo);
+        const gain = CF_MATCH + (CF.combo >= 2 ? CF.combo * CF_COMBO : 0);
+        CF.score += gain;
+        CF.wait = 0.22; CF.pending = 'match';
+        const r = cfCardEl(b).getBoundingClientRect(); lpFloat(`+${gain}`, r.left + r.width / 2, r.top, CF.combo >= 2 ? 'lp-gold' : 'lp-good');
+        const cleared = CF.matched === CF.deck.length / 2;
+        cfSetHand(cleared);
+        if (CF.combo >= 2) { csEmote(CF_EMOTES.cheer); cfSay(`와! ${CF.combo}콤보! (+${gain})`); SoundFX.chipSpin(); }
+        else { csEmote(CF_EMOTES.wave); cfSay(`나이스 매칭! (+${gain})`); }
+        if (cleared) CF.pending = 'clear';
+        cfHud();
+        return 'match';
+      }
+      CF.combo = 0; CF.score = Math.max(0, CF.score - CF_MISS);
+      CF.wait = 0.55; CF.pending = 'miss';
+      csEmote(CF_EMOTES.fluster); cfSay('앗, 엇갈렸어! 콤보가 처음부터야'); lpBuzz();
+      cfSetHand(false); cfHud();
+      return 'miss';
+    }
+    function cfSettle() {                                       // after the flip delay
+      const kind = CF.pending; CF.pending = null;
+      if (kind === 'miss') CF.open.forEach((i) => { CF.deck[i].open = false; cfCardEl(i).classList.remove('flipped'); });
+      else CF.open.forEach((i) => cfCardEl(i).classList.add('matched'));
+      CF.open = []; CF.lock = false;
+      if (kind === 'clear') cfEnd(true);
+    }
+    function cfEnd(cleared) {
+      CF.phase = 'end'; CF.lock = true;
+      const left = Math.max(0, Math.ceil(CF.time)), bonus = cleared ? left * CF_TIME_BONUS : 0;
+      CF.score += bonus;
+      CF.affection = Math.floor(CF.score / 100) + (cleared ? 5 : 0);
+      if (CF.affection > 0) addAffection(CF.affection, window.innerWidth * 0.5, window.innerHeight * 0.3);
+      cfHud(); cfEl('cf-aff').textContent = `+${CF.affection}`;
+      cfEl('cf-title').textContent = cleared ? '올클리어! 행운 폭발! 🎉' : '시간 종료!';
+      cfEl('cf-final').textContent = CF.score.toLocaleString();
+      cfEl('cf-bonus').textContent = bonus ? `남은 ${left}초 보너스 +${bonus}` : '';
+      cfEl('cf-maxcombo').textContent = CF.maxCombo;
+      cfEl('cf-reshand').textContent = CF_HANDS[CF.bestHand];
+      cfEl('cf-resaff').textContent = `+${CF.affection}`;
+      cfEl('cf-result').classList.add('open');
+      if (cleared) { SoundFX.fanfare(); csEmote(CF_EMOTES.cheer); } else csEmote(CF_EMOTES.wave);
+    }
+
+    // Camera: fit the character (pedestal top to chip-ring top) into the band between the HUD and the card grid.
+    function cardFlipFrame(dt) {
+      const r = renderer.domElement.getBoundingClientRect(), hud = cfEl('cf-top').getBoundingClientRect(), grid = cfEl('cf-grid').getBoundingClientRect();
+      const toN = (py) => 1 - 2 * (py - r.top) / r.height;
+      const top = toN(hud.bottom + 6), bot = toN(grid.top - 4), T = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      // Feet may tuck behind the card tray; the camera never backs out past the hall (16 cards: hall edge showed at d > 10).
+      const Y0 = 0.3, Y1 = 2.5;
+      if (top - bot > 0.15) {
+        const d = Math.min(10, (Y1 - Y0) / ((top - bot) * T)), yt = Y1 - top * d * T;
+        camera.position.set(0, yt, d); camera.lookAt(0, yt, 0);
+      }
+      if (CF.pending && (CF.wait -= dt) <= 0) cfSettle();
+      if (CF.phase !== 'play') return;
+      CF.time -= dt;
+      if (CF.time <= 0) { CF.time = 0; if (CF.pending) cfSettle(); if (CF.phase === 'play') cfEnd(false); return; }
+      cfHud();
+    }
+
+    cfEl('cf-grid').addEventListener('pointerdown', (e) => { const el = e.target.closest('.cf-card'); if (el) { e.preventDefault(); cfFlip(Number(el.dataset.i)); } });
+    cfEl('cf-exit').addEventListener('click', cfExit);
+    cfEl('cf-mode').addEventListener('click', () => cfStart(CF.count === 12 ? 16 : 12));
+    cfEl('cf-replay').addEventListener('click', () => cfStart());
+    cfEl('cf-aegyo').addEventListener('click', () => { cfExit(); triggerAegyo(); });
+    cfEl('cf-greet').addEventListener('click', () => { cfExit(); triggerGreet(); });
+    cfEl('cf-dress').addEventListener('click', () => { cfExit(); toggleCostumePanel(true); });
+
     // 🎮 one entry for every mini-game (user 12-16): a picker, then the chosen game's own screen.
     function openGamePicker() { csEl('game-picker').classList.add('open'); }
     function closeGamePicker() { csEl('game-picker').classList.remove('open'); }
@@ -13511,7 +13754,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     csEl('game-picker').addEventListener('click', (e) => {
       const item = e.target.closest('.gp-item');
-      if (item) { closeGamePicker(); (item.dataset.game === 'cup' ? csStart : lpStart)(); }
+      if (item) { closeGamePicker(); ({ cup: csStart, pop: lpStart, card: () => cfStart(12) })[item.dataset.game](); }
       else if (e.target.id === 'gp-close' || e.target.id === 'game-picker') closeGamePicker();
     });
     csEl('cup-shuffle').addEventListener('pointerdown', csTap);
@@ -13573,6 +13816,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       camera.lookAt(0, state.camTargetY, 0);
       if (LP.on) luckyPopFrame(dt);   // mini-game: own camera, stage and game loop
       if (CS.on) cupShuffleFrame(dt);
+      if (CF.on) cardFlipFrame(dt);
 
       // 2. 360° Turntable Auto-Rotation
       if (state.turntableActive) {
