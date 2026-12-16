@@ -1,0 +1,108 @@
+#!/usr/bin/env node
+// Guard for the Lucky Pop mini-game (test page only): scoring, combo tiers, trap clamp + combo reset,
+// fever speed, end modal + saved best score, and a clean exit back to the normal view.
+// Usage: node tests/lucky-pop-smoke.js [screenshotPrefix]   (exit 1 on failure)
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+const ROOT = path.resolve(__dirname, '..');
+const shot = process.argv[2];
+const server = http.createServer((req, res) => {
+  const p = decodeURIComponent((req.url || '/').split('?')[0]);
+  const f = path.join(ROOT, p === '/' ? 'index.html' : p);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' });
+  fs.createReadStream(f).pipe(res);
+});
+let failed = 0;
+const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${ok ? '' : ` — ${JSON.stringify(info)}`}`); if (!ok) failed++; };
+(async () => {
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })).newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+    await page.route(/tailwindcss|fonts\.googleapis/, (r) => r.fulfill({ body: '', contentType: 'text/plain' }));
+    await page.goto(`http://127.0.0.1:${server.address().port}/?test=1`);
+    await page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
+
+    const before = await page.evaluate(() => ({ btn: getComputedStyle(document.getElementById('btn-lucky-pop')).display !== 'none',
+      turntable: state.turntableActive, bg: BG.mode }));
+    check('테스트 페이지에 럭키 팝 버튼 표시', before.btn, before);
+    await page.evaluate(() => document.getElementById('btn-lucky-pop').click());
+    const started = await page.evaluate(() => ({ on: LP.on, phase: LP.phase, slots: LP.slots.length, stage: LP.stage.visible,
+      overlay: document.getElementById('lucky-pop').classList.contains('open'),
+      uiHidden: getComputedStyle(document.getElementById('top-controls')).visibility === 'hidden' }));
+    check('게임 화면 열림: 9칸 무대 · 오버레이 · 기존 버튼 숨김', started.on && started.phase === 'ready' && started.slots === 9 && started.stage && started.overlay && started.uiHidden, started);
+
+    await page.waitForFunction(() => LP.phase === 'play', null, { timeout: 15000 });
+    await page.waitForFunction(() => LP.targets.length >= 2, null, { timeout: 15000 });
+    if (shot) { await page.waitForTimeout(250); await page.screenshot({ path: `${shot}-play.jpg`, type: 'jpeg', quality: 80 }); }
+
+    // Real tap on a visible target goes through hit-testing (not just lpHit).
+    const tapped = await page.evaluate(() => {
+      const t = LP.targets.find((x) => !x.hit && x.sprite.scale.x > 0.6) || LP.targets[0];
+      const s = lpScreenOf(t.sprite.position); return { x: s.x, y: s.y, type: t.type, score0: LP.score };
+    });
+    await page.mouse.click(tapped.x, tapped.y);
+    const afterTap = await page.evaluate(() => ({ score: LP.score, combo: LP.combo, hammer: LP.hammer.visible }));
+    check('실제 탭으로 타깃 판정 + 뿅망치 휘두름', afterTap.hammer && (tapped.type === 'trap' ? afterTap.combo === 0 : afterTap.score > tapped.score0), { tapped, afterTap });
+
+    const logic = await page.evaluate(() => {
+      const mk = (type) => ({ type, hit: false, out: 0, slot: LP.slots[0], sprite: new THREE.Sprite() });
+      LP.score = 0; LP.combo = 0; LP.maxCombo = 0;
+      const gains = []; for (let i = 0; i < 16; i++) gains.push(lpHit(mk('lucky'), 10, 10));
+      const tiers = [lpMultiplier(0), lpMultiplier(4), lpMultiplier(5), lpMultiplier(9), lpMultiplier(10), lpMultiplier(15), lpMultiplier(40)];
+      const bonus = lpHit(mk('bonus'), 10, 10);                   // combo 17 -> 2.0x
+      const comboBeforeTrap = LP.combo;
+      LP.score = 100; const trap = lpHit(mk('trap'), 10, 10);
+      return { gains, tiers, bonus, comboBeforeTrap, trap, scoreAfterTrap: LP.score, comboAfterTrap: LP.combo, maxCombo: LP.maxCombo };
+    });
+    check('점수: 일반 100 → 5연속부터 120, 10연속 150, 15연속 200', logic.gains[0] === 100 && logic.gains[3] === 100 && logic.gains[4] === 120 && logic.gains[9] === 150 && logic.gains[14] === 200, logic.gains);
+    check('콤보 배율 1.0/1.0/1.2/1.2/1.5/2.0/2.0', JSON.stringify(logic.tiers) === '[1,1,1.2,1.2,1.5,2,2]', logic.tiers);
+    check('보너스 250 × 2.0 = 500', logic.bonus === 500, logic.bonus);
+    check('함정: -150, 점수 0 아래로 안 내려감, 콤보 0', logic.trap === -150 && logic.scoreAfterTrap === 0 && logic.comboAfterTrap === 0 && logic.maxCombo === 17, logic);
+
+    const fever = await page.evaluate(async () => {
+      LP.time = 5.3; await new Promise((r) => setTimeout(r, 1200));
+      return { fever: LP.fever, speed: lpSpeed(), cls: document.getElementById('lucky-pop').classList.contains('lp-fever') };
+    });
+    check('마지막 5초 피버: 속도 1.3배 + 조명', fever.fever && fever.speed === 1.3 && fever.cls, fever);
+    if (shot) await page.screenshot({ path: `${shot}-fever.jpg`, type: 'jpeg', quality: 80 });
+
+    const ended = await page.evaluate(async () => {
+      LP.score = 4321; LP.maxCombo = 12; LP.time = 0.05;
+      await new Promise((r) => setTimeout(r, 1000));
+      return { phase: LP.phase, modal: document.getElementById('lp-result').classList.contains('open'),
+        final: document.getElementById('lp-final').textContent, combo: document.getElementById('lp-maxcombo').textContent, best: state.luckyPopBest };
+    });
+    check('30초 끝 → 결과 창(점수·최대 콤보·최고 점수)', ended.phase === 'end' && ended.modal && ended.final === '4,321' && ended.combo === '12' && ended.best === 4321, ended);
+    if (shot) await page.screenshot({ path: `${shot}-result.jpg`, type: 'jpeg', quality: 80 });
+
+    await page.evaluate(() => document.getElementById('lp-close').click());
+    const exited = await page.evaluate(() => ({ on: LP.on, stage: LP.stage.visible, overlay: document.getElementById('lucky-pop').classList.contains('open'),
+      turntable: state.turntableActive, bg: BG.mode, ui: getComputedStyle(document.getElementById('top-controls')).visibility }));
+    check('나가기: 무대·오버레이 닫힘, 회전·배경·버튼 원래대로', !exited.on && !exited.stage && !exited.overlay && exited.turntable === before.turntable && exited.bg === before.bg && exited.ui === 'visible', exited);
+
+    // ?test=1 never writes progress (by design), so check the saved field on the normal URL.
+    const base = `http://127.0.0.1:${server.address().port}/`;
+    await page.goto(base);
+    await page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
+    const saved = await page.evaluate(() => { state.luckyPopBest = 4321; saveProgress();
+      const raw = JSON.parse(localStorage.getItem('chibion-progress-v1') || '{}');
+      return { best: raw.luckyPopBest, format: raw.format, version: raw.version, btn: getComputedStyle(document.getElementById('btn-lucky-pop')).display }; });
+    await page.reload();
+    await page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
+    const reloaded = await page.evaluate(() => state.luckyPopBest);
+    check('일반 주소: 최고 점수 저장(새 필드만, format/version 그대로) → 새로고침 후 유지', saved.best === 4321 && saved.format === 'chibion-progress' && saved.version === 1 && reloaded === 4321, { saved, reloaded });
+    check('일반 주소(본 서버)에는 럭키 팝 버튼 없음 (테스트 페이지 전용)', saved.btn === 'none', saved.btn);
+    check('페이지 JS 오류 없음', errors.length === 0, errors);
+  } finally {
+    await browser.close(); server.close();
+  }
+  console.log(failed ? `❌ ${failed} failed` : '✅ lucky pop guard passed');
+  process.exitCode = failed ? 1 : 0;
+})().catch((e) => { console.error(e); server.close(); process.exitCode = 1; });
