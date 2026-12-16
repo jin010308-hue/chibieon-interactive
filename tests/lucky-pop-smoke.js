@@ -231,7 +231,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     await page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
     const reloaded = await page.evaluate(() => state.luckyPopBest);
     check('일반 주소: 최고 점수 저장(새 필드만, format/version 그대로) → 새로고침 후 유지', saved.best === 4321 && saved.format === 'chibion-progress' && saved.version === 1 && reloaded === 4321, { saved, reloaded });
-    check('일반 주소(본 서버)에는 🎮 게임 버튼 없음 (테스트 페이지 전용)', saved.btn === 'none', saved.btn);
+    check('일반 주소(본 서버)에도 🎮 게임 버튼 보임 (사용자 결정 12-16 공개)', saved.btn !== 'none', saved.btn);
     check('페이지 JS 오류 없음', errors.length === 0, errors);
   } finally {
     await browser.close(); server.close();
