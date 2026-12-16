@@ -117,8 +117,8 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       return out;
     });
     check('컵 셔플: 🎮에서 열림 · 고르기 창 닫힘', cs.on && cs.overlay && !cs.picker, cs);
-    check('컵 셔플: 라운드마다 섞기 횟수·속도 1.25배, 3라운드부터 페인트, 2.5~4.0초',
-      JSON.stringify(cs.specs.map((x) => x[0])) === '[5,6,8,10,12]' && Math.abs(cs.speedUp - 1.25) < 1e-9 && cs.specs.every((x) => x[1] >= 2.5 && x[1] <= 4.0) && cs.specs[4][1] === 4 && cs.specs[1][2] === 0 && cs.specs[2][2] === 1, cs.specs);
+    check('컵 셔플: 라운드마다 섞기 횟수·속도 1.5배, 3라운드부터 페인트, 2.5~4.0초',
+      JSON.stringify(cs.specs.map((x) => x[0])) === '[5,8,11,17,25]' && Math.abs(cs.speedUp - 1.5) < 1e-9 && cs.specs.every((x) => x[1] >= 2.5 && x[1] <= 4.0) && cs.specs[4][1] === 4 && cs.specs[1][2] === 0 && cs.specs[2][2] === 1, cs.specs);
     check('컵 셔플: REVEAL·SHUFFLE 중 선택 잠금 → SELECT에서만', cs.p1 === 'REVEAL' && cs.lockReveal === null && cs.p2 === 'SHUFFLE' && cs.lockShuffle === null && cs.p3 === 'SELECT', cs);
     check('컵 셔플: 정답 +100×라운드 · 연속, 한 번 고르면 잠금, 다음 라운드', cs.right === true && cs.score === 100 && cs.streak === 1 && cs.twice === null && cs.round === 2, cs);
     check('컵 셔플: 오답 → 연속 0, 5라운드 후 결과 창 · 나가기 복구', cs.wrong === false && cs.streak2 === 0 && cs.p4 === 'SUMMARY' && cs.modal && cs.final === '1 / 5' && cs.closed, cs);
