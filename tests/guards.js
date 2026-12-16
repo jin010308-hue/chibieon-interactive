@@ -1855,6 +1855,9 @@ function serve() {
         o.chromeRestored = !LIQUID_CHROME.active && torsoMesh.material === matTorso && chromeRimLeft.intensity === 0
           && backManeMesh.material === matClayVertex && faceMesh.material === matFace
           && tailStem.material === matYellow && tailTip.material === matTailTip && maneRing.material === matManeRing;
+        // The chrome checks above end in clay at Lv.13; put back the holo + coex state saved earlier,
+        // or the later saveProgress() overwrites it and the reload check below sees clay.
+        state.level = 13; renderTextureGrid(); setTexture('holo', { silent: true }); setBackground('coex', { silent: true });
         return o;
       });
       check('일반 주소: 유리는 진한 유리 그대로', n2.darkGlass, JSON.stringify(n2));

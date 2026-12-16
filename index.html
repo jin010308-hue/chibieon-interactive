@@ -7034,7 +7034,11 @@ float furHash(vec3 p) {
     ]);
     function liquidChromeMaterial(base, role) {
       if (LIQUID_CHROME.clones.has(base)) return LIQUID_CHROME.clones.get(base);
-      const material = new THREE.MeshPhysicalMaterial().copy(base);
+      // r128 MeshPhysicalMaterial.copy() reads source.clearcoatNormalScale, which a MeshStandardMaterial
+      // does not have -> "Cannot read properties of undefined (reading 'x')" for every base material.
+      // Copy only the shared Standard fields onto the Physical instance instead.
+      const material = new THREE.MeshPhysicalMaterial();
+      THREE.MeshStandardMaterial.prototype.copy.call(material, base);
       const specs = {
         silver: { color: '#e6e2d3', metalness: 1.0, roughness: 0.04, clearcoat: 0.5, clearcoatRoughness: 0.03, envMapIntensity: 2.0 },
         gold: { color: '#f7d060', metalness: 1.0, roughness: 0.05, clearcoat: 0.4, clearcoatRoughness: 0.04, envMapIntensity: 2.0 },
@@ -7052,7 +7056,8 @@ float furHash(vec3 p) {
       material.vertexColors = false;
       material.transparent = false;
       material.opacity = 1;
-      material.defines = {};
+      // Drop inherited CHIBI_GLASS/CHIBI_STYLE defines but keep the physical shader switches (clearcoat).
+      material.defines = { STANDARD: '', PHYSICAL: '' };
       material.onBeforeCompile = () => {};
       material.customProgramCacheKey = () => `chibion-liquid-chrome-${role}-v1`;
       if (role === 'mane') {
