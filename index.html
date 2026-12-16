@@ -504,6 +504,57 @@
       white-space: nowrap;
       border: 0;
     }
+    /* Mini-game: Chibion Lucky Pop. Plain CSS (not Tailwind) so the game screen works without the CDN. */
+    body.lp-on > header, body.lp-on > footer, body.lp-on > aside, body.lp-on #top-controls,
+    body.lp-on #zoom-indicator, body.lp-on #speech-bubble { visibility: hidden !important; }
+    #lucky-pop { position: fixed; inset: 0; z-index: 28; display: none; touch-action: none; user-select: none;
+      -webkit-user-select: none; font-family: inherit; }
+    #lucky-pop.open { display: block; }
+    #lp-hud { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 56px; margin: 0 auto; max-width: 520px;
+      display: flex; gap: 8px; align-items: stretch; pointer-events: none; }   /* right gap keeps the exit button clear */
+    .lp-box { flex: 1; background: rgba(24, 8, 36, 0.78); border: 2px solid #e8b730; border-radius: 16px; color: #fff7dc;
+      padding: 6px 8px; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
+    .lp-box small { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; color: #ffd34d; }
+    .lp-box b { display: block; font-size: 22px; font-weight: 900; line-height: 1.1; }
+    #lp-mult { display: inline-block; margin-top: 2px; padding: 0 7px; border-radius: 999px; font-size: 12px; font-weight: 900;
+      background: #6b5b7a; color: #fff; }
+    #lp-mult[data-tier="1.2"] { background: #2f9e5b; } #lp-mult[data-tier="1.5"] { background: #e07b14; }
+    #lp-mult[data-tier="2"] { background: #d6233f; animation: lp-pulse 0.5s infinite alternate; }
+    #lp-combo { font-size: 15px !important; }
+    #lp-exit { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; width: 38px; height: 38px;
+      border-radius: 50%; border: 2px solid #e8b730; background: rgba(24, 8, 36, 0.78); color: #fff; font-size: 18px; font-weight: 900; }
+    #lp-hud + #lp-exit { margin-top: 0; }
+    #lp-banner { position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%) scale(0.6); opacity: 0;
+      font-size: 56px; font-weight: 900; color: #ffd34d; text-shadow: 0 4px 0 #7a1a10, 0 0 24px rgba(255,180,60,0.8);
+      transition: transform 0.18s, opacity 0.18s; pointer-events: none; }
+    #lp-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    #lp-spot { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+    #lucky-pop.lp-fever #lp-spot { opacity: 1; animation: lp-flash 0.45s steps(2) infinite;
+      background: radial-gradient(circle at 20% 0%, rgba(255,240,170,0.35), transparent 45%),
+                  radial-gradient(circle at 80% 0%, rgba(255,120,200,0.32), transparent 45%); }
+    #lucky-pop.lp-fever .lp-box { border-color: #ff4d7e; }
+    #lucky-pop.lp-fever #lp-time { color: #ff6a7e; }
+    #lp-result { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(10, 4, 18, 0.55); }
+    #lp-result.open { display: flex; }
+    .lp-card { width: min(86vw, 340px); background: #fff8e8; border: 4px solid #e8b730; border-radius: 26px; padding: 18px 18px 16px;
+      text-align: center; color: #4a2410; box-shadow: 0 10px 40px rgba(0,0,0,0.45); }
+    .lp-card h2 { margin: 0 0 4px; font-size: 20px; font-weight: 900; color: #c8283c; }
+    .lp-card .lp-big { font-size: 44px; font-weight: 900; line-height: 1.1; }
+    .lp-card .lp-row { display: flex; justify-content: space-around; margin: 10px 0 14px; font-size: 13px; font-weight: 700; }
+    .lp-card .lp-row b { display: block; font-size: 20px; font-weight: 900; }
+    #lp-newbest { display: inline-block; margin-top: 4px; padding: 2px 10px; border-radius: 999px; background: #d6233f; color: #fff;
+      font-size: 12px; font-weight: 900; }
+    .lp-card button { width: 47%; padding: 11px 0; border-radius: 16px; border: 0; font-size: 15px; font-weight: 900; }
+    #lp-replay { background: #e8b730; color: #4a2410; } #lp-close { background: #4a2a5e; color: #fff; margin-left: 4%; }
+    .lp-float { position: fixed; z-index: 31; transform: translate(-50%, -50%); font-size: 24px; font-weight: 900; pointer-events: none;
+      text-shadow: 0 2px 0 rgba(0,0,0,0.45); animation: lp-rise 0.9s ease-out forwards; }
+    .lp-good { color: #ffffff; } .lp-gold { color: #ffd34d; font-size: 30px; } .lp-bad { color: #ff4d5e; }
+    #canvas-container.lp-shake { animation: lp-shake 0.32s; }
+    @keyframes lp-rise { from { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -60px; } }
+    @keyframes lp-shake { 0%,100% { transform: translate(0,0); } 20% { transform: translate(-7px,3px); }
+      40% { transform: translate(6px,-4px); } 60% { transform: translate(-5px,2px); } 80% { transform: translate(4px,-2px); } }
+    @keyframes lp-flash { 0% { filter: brightness(1); } 100% { filter: brightness(1.8); } }
+    @keyframes lp-pulse { from { transform: scale(1); } to { transform: scale(1.15); } }
   </style>
 </head>
 <body>
@@ -515,6 +566,26 @@
 
   <!-- 3D WebGL Viewport Container -->
   <div id="canvas-container" aria-label="치비언 3D 인터랙티브 뷰어"></div>
+  <!-- Mini-game: Chibion Lucky Pop (own screen; takes every tap while open) -->
+  <div id="lucky-pop" aria-label="치비언 럭키 팝 미니 게임">
+    <div id="lp-spot"></div>
+    <div id="lp-hud">
+      <div class="lp-box"><small>TIME</small><b id="lp-time">30</b></div>
+      <div class="lp-box" style="flex:1.6"><small>SCORE</small><b id="lp-score">0</b></div>
+      <div class="lp-box"><small>COMBO</small><b id="lp-combo">0 콤보</b><span id="lp-mult" data-tier="1">1.0x</span></div>
+    </div>
+    <button id="lp-exit" type="button" aria-label="미니 게임 나가기">✕</button>
+    <div id="lp-banner">READY</div>
+    <div id="lp-result" role="dialog" aria-label="미니 게임 결과">
+      <div class="lp-card">
+        <h2>🎰 LUCKY POP 결과</h2>
+        <div class="lp-big" id="lp-final">0</div>
+        <span id="lp-newbest" style="display:none">최고 기록!</span>
+        <div class="lp-row"><div>최대 콤보<b id="lp-maxcombo">0</b></div><div>최고 점수<b id="lp-best">0</b></div></div>
+        <button id="lp-replay" type="button">다시 하기</button><button id="lp-close" type="button">나가기</button>
+      </div>
+    </div>
+  </div>
 
   <!-- 2D Floating Speech Bubble -->
   <div id="speech-bubble" role="status" aria-live="polite">
@@ -701,6 +772,13 @@
             title="효과음 켜기/끄기"
             aria-label="효과음 켜기/끄기">
       🔊
+    </button>
+    <button id="btn-lucky-pop"
+            type="button" style="display:none"
+            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
+            title="미니 게임: 치비언 럭키 팝 (테스트 페이지 전용)">
+      <span>🎯</span>
+      <span class="hidden sm:inline">럭키 팝</span>
     </button>
   </div>
 
@@ -10663,6 +10741,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           furOn: state.bubbleOutfit ? state.bubbleOutfit.tex === 'fur' : FUR.on,
           texture: state.bubbleOutfit ? state.bubbleOutfit.tex : TEXTURE.mode,
           background: BG.mode,
+          luckyPopBest: state.luckyPopBest || 0,   // mini-game best score (added field)
           badgeVisible: badgeGroup.visible,
           badgeName
         };
@@ -10699,6 +10778,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           const parsedAffection = Number(saved.affection);
           state.level = Number.isFinite(parsedLevel) ? Math.max(1, Math.min(9999, Math.floor(parsedLevel))) : 1;
           state.affection = Number.isFinite(parsedAffection) ? Math.max(0, Math.min(99.999, parsedAffection)) : 20;
+          state.luckyPopBest = Math.max(0, Math.floor(Number(saved.luckyPopBest) || 0));
 
           // Unlocks are restored explicitly and also reconciled with their level thresholds.
           state.unlockedEmotes = !!saved.unlockedEmotes || state.level >= EMOTE_UNLOCK_LEVEL;
@@ -12531,6 +12611,367 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       lastBellyDirty = isActive;
     }
 
+    // ==========================================================================
+    // Mini-game: Chibion Lucky Pop (whack-a-mole). Own screen: a game stage group in the same scene,
+    // a fixed game camera, and a full-screen DOM overlay that takes every tap, so the app's own
+    // drag/sculpt/tap handlers never see game input. Test page only for now (user decision 12-16).
+    // ==========================================================================
+    const LP_TYPES = {
+      lucky: { pts: 100, stay: 1.15, weight: 0.58 },
+      bonus: { pts: 250, stay: 0.62, weight: 0.18 },
+      trap: { pts: -150, stay: 1.25, weight: 0.24 }
+    };
+    const LP_GAME_SEC = 30, LP_FEVER_SEC = 5, LP_FEVER_SPEED = 1.3, LP_READY_SEC = 1.6;
+    const LP_ROWS = [1.55, 2.45, 3.35], LP_COLS = [-1.2, 0, 1.2], LP_KINDS = ['slot', 'lucky', 'table'];
+    const LP = {
+      on: false, phase: 'off', time: 0, ready: 0, score: 0, combo: 0, maxCombo: 0, hits: 0,
+      spawnIn: 0, slots: [], targets: [], stage: null, hammer: null, hammerT: -1, tex: {},
+      saved: null, fever: false
+    };
+    const LP_FLOOR_Y = -0.27, LP_TRAY_H = 0.36, LP_HAMMER_S = 1.7;
+    // Combo tiers: every 5 consecutive good hits raises the multiplier (spec section 5).
+    function lpMultiplier(combo) { return combo >= 15 ? 2.0 : combo >= 10 ? 1.5 : combo >= 5 ? 1.2 : 1.0; }
+    function lpSpeed() { return LP.fever ? LP_FEVER_SPEED : 1; }
+
+    function lpCanvas(draw) {
+      const c = document.createElement('canvas'); c.width = c.height = 256;
+      draw(c.getContext('2d'));
+      const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+    }
+    function lpTargetTextures() {
+      if (LP.tex.lucky) return LP.tex;
+      const coin = (ctx, a, b) => {
+        const g = ctx.createRadialGradient(110, 96, 10, 128, 128, 124);
+        g.addColorStop(0, a); g.addColorStop(1, b);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(128, 128, 120, 0, Math.PI * 2); ctx.fill();
+      };
+      // Lucky Chibion: the badge portrait (2D copy of the face) on a cream coin with a gold rim.
+      LP.tex.lucky = lpCanvas((ctx) => {
+        coin(ctx, '#fff8e6', '#f2d48a');
+        ctx.lineWidth = 10; ctx.strokeStyle = '#e0a526'; ctx.beginPath(); ctx.arc(128, 128, 114, 0, Math.PI * 2); ctx.stroke();
+        try { drawBadgePortrait(ctx, 128, 132, 96); } catch (e) { /* portrait is decoration only */ }
+      });
+      // Golden chip / lucky 7: gold chip with edge notches and a red 7.
+      LP.tex.bonus = lpCanvas((ctx) => {
+        coin(ctx, '#fff1a8', '#d79a12');
+        ctx.fillStyle = '#fffbe8';
+        for (let k = 0; k < 8; k++) {
+          const a = k * Math.PI / 4;
+          ctx.save(); ctx.translate(128 + Math.cos(a) * 104, 128 + Math.sin(a) * 104); ctx.rotate(a);
+          ctx.fillRect(-9, -18, 18, 36); ctx.restore();
+        }
+        ctx.lineWidth = 6; ctx.strokeStyle = '#b07508'; ctx.beginPath(); ctx.arc(128, 128, 78, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#d6233f'; ctx.font = '900 128px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = 10; ctx.strokeStyle = '#fff3c4'; ctx.strokeText('7', 128, 136); ctx.fillText('7', 128, 136);
+      });
+      // Trap: a cartoon bomb with a lit fuse and an X mark (kid-friendly "dud").
+      LP.tex.trap = lpCanvas((ctx) => {
+        ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(168, 64); ctx.quadraticCurveTo(196, 30, 222, 40); ctx.stroke();
+        ctx.fillStyle = '#ffcf3a'; ctx.beginPath(); ctx.arc(224, 38, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ff6a2a'; ctx.beginPath(); ctx.arc(224, 38, 8, 0, Math.PI * 2); ctx.fill();
+        const g = ctx.createRadialGradient(100, 112, 8, 124, 146, 104);
+        g.addColorStop(0, '#6d6a7c'); g.addColorStop(1, '#17151f');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(124, 148, 98, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#3a3746'; ctx.fillRect(146, 50, 40, 30);
+        ctx.strokeStyle = '#ff4d5e'; ctx.lineWidth = 18; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(90, 114); ctx.lineTo(158, 182); ctx.moveTo(158, 114); ctx.lineTo(90, 182); ctx.stroke();
+      });
+      return LP.tex;
+    }
+
+    function lpBackdropTexture() {
+      const c = document.createElement('canvas'); c.width = 2048; c.height = 512;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 512);
+      g.addColorStop(0, '#12061f'); g.addColorStop(0.55, '#3b0f3f'); g.addColorStop(1, '#5a1230');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 2048, 512);
+      for (let row = 0; row < 2; row++) {               // marquee bulb rows
+        for (let x = 12; x < 2048; x += 34) {
+          ctx.fillStyle = (x / 34 + row) % 2 < 1 ? '#ffe9a0' : '#ff9a3c';
+          ctx.beginPath(); ctx.arc(x, row ? 388 : 128, 7, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.font = '900 120px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const cx of [512, 1536]) {
+        ctx.lineWidth = 14; ctx.strokeStyle = '#7a1a10'; ctx.strokeText('LUCKY POP', cx, 258);
+        ctx.fillStyle = '#ffd34d'; ctx.fillText('LUCKY POP', cx, 258);
+      }
+      const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1;
+      return t;
+    }
+    function lpFloorTexture() {
+      const c = document.createElement('canvas'); c.width = c.height = 1024;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1d3b2a'; ctx.fillRect(0, 0, 1024, 1024);           // casino felt
+      for (let i = 0; i < 9000; i++) {                                       // felt grain
+        ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)';
+        ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2);
+      }
+      ctx.strokeStyle = '#d8b04a';
+      [150, 300, 470].forEach((r, i) => { ctx.lineWidth = i === 2 ? 14 : 6; ctx.beginPath(); ctx.arc(512, 512, r, 0, Math.PI * 2); ctx.stroke(); });
+      for (let k = 0; k < 16; k++) {
+        const a = k * Math.PI / 8;
+        ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(512 + Math.cos(a) * 160, 512 + Math.sin(a) * 160);
+        ctx.lineTo(512 + Math.cos(a) * 460, 512 + Math.sin(a) * 460); ctx.stroke();
+      }
+      const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+    }
+
+    // One spawn container per slot: open-top box (targets rise out of it), styled by column.
+    function lpBuildTray(kind) {
+      const g = new THREE.Group();
+      const col = { slot: '#c8283c', lucky: '#e8b730', table: '#2f7a4c' }[kind];
+      const trim = { slot: '#ffd24a', lucky: '#c8283c', table: '#7a4a24' }[kind];
+      const body = new THREE.MeshStandardMaterial({ color: srgbColor(col), roughness: 0.45, metalness: 0.15 });
+      const trimM = new THREE.MeshStandardMaterial({ color: srgbColor(trim), roughness: 0.35, metalness: kind === 'table' ? 0.05 : 0.6 });
+      const hidden = new THREE.MeshBasicMaterial({ visible: false });
+      const inner = new THREE.MeshStandardMaterial({ color: srgbColor('#1a1016'), roughness: 0.9, side: THREE.BackSide });
+      const w = 0.86, d = 0.62;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w, LP_TRAY_H, d), [body, body, hidden, body, body, body]);
+      box.position.y = LP_FLOOR_Y + LP_TRAY_H / 2; g.add(box);
+      const well = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, LP_TRAY_H - 0.02, d - 0.08), [inner, inner, hidden, inner, inner, inner]);
+      well.position.y = box.position.y + 0.01; g.add(well);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.035, 8, 4, Math.PI * 2), trimM);
+      rim.rotation.set(Math.PI / 2, 0, Math.PI / 4); rim.scale.set(w / 0.71, d / 0.71, 1);
+      rim.position.y = LP_FLOOR_Y + LP_TRAY_H; g.add(rim);
+      if (kind === 'slot') {                       // slot-machine style: a small lit screen on the front
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.16), new THREE.MeshBasicMaterial({ color: srgbColor('#ffe9a0') }));
+        scr.position.set(0, LP_FLOOR_Y + LP_TRAY_H * 0.55, d / 2 + 0.002); g.add(scr);
+      } else if (kind === 'lucky') {                // lucky box: red ribbon across the front
+        const rib = new THREE.Mesh(new THREE.PlaneGeometry(0.12, LP_TRAY_H), trimM);
+        rib.position.set(0, LP_FLOOR_Y + LP_TRAY_H / 2, d / 2 + 0.002); g.add(rib);
+      } else {                                      // chip tray: a stack of chips beside the well
+        [0, 1, 2].forEach((i) => {
+          const chip = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 20),
+            new THREE.MeshStandardMaterial({ color: srgbColor(['#d6233f', '#ffffff', '#1b5fd6'][i]), roughness: 0.4 }));
+          chip.position.set(0.3, LP_FLOOR_Y + LP_TRAY_H + 0.02 + i * 0.032, d / 2 - 0.06); g.add(chip);
+        });
+      }
+      return g;
+    }
+
+    function lpBuildStage() {
+      if (LP.stage) return LP.stage;
+      const stage = new THREE.Group(); stage.visible = false;
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 64), new THREE.MeshStandardMaterial({ map: lpFloorTexture(), roughness: 0.95 }));
+      floor.rotation.x = -Math.PI / 2; floor.position.y = LP_FLOOR_Y - 0.005; stage.add(floor);
+      const back = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 7, 64, 1, true),
+        new THREE.MeshBasicMaterial({ map: lpBackdropTexture(), side: THREE.BackSide }));
+      back.position.y = 3.2; stage.add(back);
+      LP.slots = [];
+      LP_ROWS.forEach((z, r) => LP_COLS.forEach((x, c) => {
+        const tray = lpBuildTray(LP_KINDS[c]);
+        tray.position.set(x * (1 + r * 0.08), 0, z); stage.add(tray);
+        LP.slots.push({ index: LP.slots.length, pos: tray.position.clone(), target: null });
+      }));
+      // Toy squeaky hammer (same builder as the hand prop), swung at the tapped slot.
+      // Pivot = the grip (hammer local y -0.05), so a 90° swing about z lands the head (local y 0.585) on the target.
+      const pivot = new THREE.Group(); const ham = buildHammer();
+      ham.quaternion.identity();   // buildHammer() comes pre-tilted for the hand; the game wants the handle along +y
+      ham.scale.setScalar(LP_HAMMER_S); ham.position.y = 0.05 * LP_HAMMER_S; pivot.add(ham);
+      pivot.visible = false; stage.add(pivot); LP.hammer = pivot;
+      scene.add(stage); LP.stage = stage;
+      return stage;
+    }
+
+    const lpEl = (id) => document.getElementById(id);
+    function lpHud() {
+      const mult = lpMultiplier(LP.combo);
+      lpEl('lp-time').textContent = Math.ceil(Math.max(0, LP.time));
+      lpEl('lp-score').textContent = LP.score.toLocaleString();
+      lpEl('lp-combo').textContent = `${LP.combo} 콤보`;
+      const m = lpEl('lp-mult'); m.textContent = `${mult.toFixed(1)}x`; m.dataset.tier = String(mult);
+      lpEl('lucky-pop').classList.toggle('lp-fever', LP.fever);
+    }
+
+    function lpStart() {
+      if (AR.mode) { showToast('🎯', 'AR 화면에서는 미니 게임을 할 수 없어요'); return; }
+      if (state.clayMode || (typeof BUBBLE !== 'undefined' && BUBBLE.on)) { showToast('🎯', '촉감 모드를 끄고 다시 눌러 주세요'); return; }
+      lpBuildStage(); lpTargetTextures();
+      if (!LP.on) LP.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
+      state.turntableActive = false; turntableGroup.rotation.y = 0;
+      try { stopEmote(); } catch (e) { /* no emote running */ }
+      LP.targets.forEach((t) => LP.stage.remove(t.sprite)); LP.targets = [];
+      LP.slots.forEach((s) => { s.target = null; });
+      Object.assign(LP, { on: true, phase: 'ready', ready: LP_READY_SEC, time: LP_GAME_SEC, score: 0, combo: 0, maxCombo: 0, hits: 0, spawnIn: 0.3, fever: false, hammerT: -1 });
+      LP.stage.visible = true;
+      document.body.classList.add('lp-on');
+      lpEl('lucky-pop').classList.add('open'); lpEl('lp-result').classList.remove('open');
+      lpEl('lp-banner').textContent = 'READY'; lpEl('lp-banner').classList.add('show');
+      lpHud(); SoundFX.boing();
+    }
+    function lpExit() {
+      if (!LP.on) return;
+      LP.targets.forEach((t) => LP.stage.remove(t.sprite)); LP.targets = [];
+      LP.slots.forEach((s) => { s.target = null; });
+      Object.assign(LP, { on: false, phase: 'off', fever: false });
+      LP.stage.visible = false; LP.hammer.visible = false;
+      if (LP.saved) { state.turntableActive = LP.saved.turntable; turntableGroup.rotation.y = LP.saved.rotY; }
+      document.body.classList.remove('lp-on');
+      lpEl('lucky-pop').classList.remove('open', 'lp-fever'); lpEl('lp-result').classList.remove('open');
+    }
+    function lpEnd() {
+      LP.phase = 'end'; LP.fever = false;
+      LP.targets.forEach((t) => LP.stage.remove(t.sprite)); LP.targets = [];
+      LP.slots.forEach((s) => { s.target = null; });
+      const best = Math.max(state.luckyPopBest || 0, LP.score), isNew = LP.score > (state.luckyPopBest || 0);
+      state.luckyPopBest = best; saveProgress();
+      lpEl('lp-final').textContent = LP.score.toLocaleString();
+      lpEl('lp-maxcombo').textContent = LP.maxCombo;
+      lpEl('lp-best').textContent = best.toLocaleString();
+      lpEl('lp-newbest').style.display = isNew && LP.score > 0 ? '' : 'none';
+      lpEl('lp-result').classList.add('open'); lpHud();
+      SoundFX.fanfare(); setExpression('happy', 2.4, true);
+    }
+
+    function lpSpawn() {
+      const free = LP.slots.filter((s) => !s.target);
+      if (!free.length) return;
+      const slot = free[Math.floor(Math.random() * free.length)];
+      let r = Math.random(), type = 'lucky';
+      for (const [k, d] of Object.entries(LP_TYPES)) { if (r < d.weight) { type = k; break; } r -= d.weight; }
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: LP.tex[type], transparent: true }));
+      sprite.scale.setScalar(0.01);
+      sprite.position.set(slot.pos.x, LP_FLOOR_Y + 0.1, slot.pos.z);
+      LP.stage.add(sprite);
+      const t = { type, slot, sprite, age: 0, stay: LP_TYPES[type].stay, hit: false, out: 0 };
+      slot.target = t; LP.targets.push(t);
+    }
+    const LP_POP_SEC = 0.16, LP_SIZE = 0.95;
+    function lpTargetFrame(t, dt) {
+      const sp = lpSpeed();
+      t.age += dt * sp;
+      let k;                                   // 0 hidden in the tray .. 1 fully up
+      if (t.hit || t.age > LP_POP_SEC + t.stay) { t.out += dt * sp; k = Math.max(0, 1 - t.out / LP_POP_SEC); }
+      else k = Math.min(1, t.age / LP_POP_SEC);
+      const e = k * k * (3 - 2 * k);
+      t.sprite.scale.setScalar(Math.max(0.01, LP_SIZE * (0.35 + 0.65 * e)) * (t.hit ? 1 + (1 - k) * 0.4 : 1));
+      t.sprite.position.y = LP_FLOOR_Y + LP_TRAY_H * 0.4 + e * (LP_SIZE * 0.62);
+      t.sprite.material.opacity = t.hit ? k : 1;
+      return k <= 0 && (t.hit || t.age > LP_POP_SEC + t.stay);   // finished
+    }
+
+    function lpScreenOf(pos) {
+      const v = pos.clone().project(camera), r = renderer.domElement.getBoundingClientRect();
+      return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+    }
+    function lpPixelRadius(pos, size) {
+      const d = camera.position.distanceTo(pos), h = renderer.domElement.getBoundingClientRect().height;
+      return (size / 2) / (d * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) * (h / 2);
+    }
+    function lpFloat(text, x, y, cls) {
+      const el = document.createElement('div'); el.className = `lp-float ${cls}`; el.textContent = text;
+      el.style.left = `${x}px`; el.style.top = `${y}px`; document.body.appendChild(el);
+      setTimeout(() => el.remove(), 900);
+    }
+    function lpChime() {
+      [1318, 1760, 2093].forEach((f, i) => SoundFX.playTone(f, f, 0.14, 'triangle', 0.08, i * 0.07));
+    }
+    function lpBuzz() { SoundFX.playTone(190, 95, 0.38, 'sawtooth', 0.07); }
+
+    // Score one hit. Exposed for tests; the tap handler calls it after hit-testing.
+    function lpHit(t, x, y) {
+      if (!t || t.hit || LP.phase !== 'play') return 0;
+      t.hit = true; t.out = 0;
+      let gain;
+      if (t.type === 'trap') {
+        gain = LP_TYPES.trap.pts; LP.combo = 0;
+        LP.score = Math.max(0, LP.score + gain);
+        setFace({ eyes: 'surprised', mouth: 'open', brows: 'sad' }, 1.3);
+        const head = new THREE.Vector3(); headModelGroup.getWorldPosition(head); head.y += 0.35;
+        const hs = lpScreenOf(head); spawnParticles(['💦', '💧'], hs.x + 40, hs.y, 4);
+        const cv = lpEl('canvas-container'); cv.classList.remove('lp-shake'); void cv.offsetWidth; cv.classList.add('lp-shake');
+        lpBuzz(); lpFloat(`${gain}`, x, y, 'lp-bad');
+      } else {
+        LP.combo++; LP.hits++; LP.maxCombo = Math.max(LP.maxCombo, LP.combo);
+        gain = Math.round(LP_TYPES[t.type].pts * lpMultiplier(LP.combo));
+        LP.score += gain;
+        if (t.type === 'bonus') {
+          spawnParticles(['🪙', '✨', '💰', '⭐'], x, y, 8); SoundFX.chipSpin(); lpChime();
+          setFace({ eyes: 'happy', mouth: 'open' }, 1.0);
+        } else {
+          spawnParticles(['💖', '💕'], x, y, 3); SoundFX.pop();
+          setFace({ eyes: 'wink', mouth: 'open' }, 0.9);
+        }
+        state.jumpTimer = Math.max(state.jumpTimer || 0, 0.35);
+        lpFloat(`+${gain}`, x, y, t.type === 'bonus' ? 'lp-gold' : 'lp-good');
+      }
+      lpHud();
+      return gain;
+    }
+    // Grip sits beside the target (left of right-column slots, right of the others) so the head lands on it.
+    function lpSwing(slot) {
+      const side = slot.pos.x > 0.1 ? -1 : 1, reach = 0.635 * LP_HAMMER_S;
+      const hitY = LP_FLOOR_Y + LP_TRAY_H * 0.4 + LP_SIZE * 0.62 + 0.1 * LP_HAMMER_S;
+      LP.hammer.position.set(slot.pos.x + side * reach, hitY, slot.pos.z + 0.05);
+      LP.hammerSide = side; LP.hammer.rotation.z = side * 0.35;
+      LP.hammer.visible = true; LP.hammerT = 0;
+    }
+    function lpTap(e) {
+      if (e.target.closest('button') || LP.phase !== 'play') return;
+      e.preventDefault();
+      let best = null, bestD = Infinity, nearSlot = null, nearD = Infinity;
+      LP.targets.forEach((t) => {
+        if (t.hit) return;
+        const s = lpScreenOf(t.sprite.position), d = Math.hypot(s.x - e.clientX, s.y - e.clientY);
+        const r = lpPixelRadius(t.sprite.position, t.sprite.scale.x) * 1.15;
+        if (d < r && d < bestD) { best = t; bestD = d; }
+      });
+      LP.slots.forEach((s) => {
+        const p = lpScreenOf(s.pos.clone().setY(LP_FLOOR_Y + LP_TRAY_H)), d = Math.hypot(p.x - e.clientX, p.y - e.clientY);
+        if (d < nearD) { nearD = d; nearSlot = s; }
+      });
+      const slot = best ? best.slot : (nearD < lpPixelRadius(nearSlot.pos, 1.1) ? nearSlot : null);
+      if (slot) lpSwing(slot);
+      if (best) lpHit(best, e.clientX, e.clientY); else SoundFX.squish && SoundFX.squish();
+    }
+
+    // Game camera: front-high view of podium + 3x3 trays, pulled back on narrow (portrait) screens.
+    const LP_LOOK = new THREE.Vector3(0, 0.7, 1.75), LP_DIR = new THREE.Vector3(0, 0.6, 0.8).normalize();
+    function luckyPopFrame(dt) {
+      for (const k in BG.halls) BG.halls[k].visible = false;     // the game has its own stage
+      const dist = 7.4 * Math.max(1, 0.78 / camera.aspect);
+      camera.position.copy(LP_LOOK).addScaledVector(LP_DIR, dist);
+      camera.lookAt(LP_LOOK);
+      if (LP.hammerT >= 0) {
+        LP.hammerT += dt;
+        const a = Math.min(1, LP.hammerT / 0.12);
+        LP.hammer.rotation.z = LP.hammerSide * (0.35 + a * a * (Math.PI / 2 - 0.35));   // raised -> strike
+        if (LP.hammerT > 0.32) { LP.hammer.visible = false; LP.hammerT = -1; }
+      }
+      if (LP.phase === 'ready') {
+        LP.ready -= dt;
+        if (LP.ready < 0.6) lpEl('lp-banner').textContent = 'GO!';
+        if (LP.ready <= 0) { LP.phase = 'play'; lpEl('lp-banner').classList.remove('show'); }
+        return;
+      }
+      if (LP.phase !== 'play') return;
+      LP.time -= dt;
+      const fever = LP.time <= LP_FEVER_SEC;
+      if (fever && !LP.fever) { LP.fever = true; lpEl('lp-banner').textContent = 'FEVER!'; lpEl('lp-banner').classList.add('show'); setTimeout(() => lpEl('lp-banner').classList.remove('show'), 900); SoundFX.chipSpin(); }
+      LP.spawnIn -= dt * lpSpeed();
+      const maxUp = LP.fever ? 4 : 3;
+      if (LP.spawnIn <= 0) {
+        if (LP.targets.filter((t) => !t.hit).length < maxUp) lpSpawn();
+        LP.spawnIn = 0.5 + Math.random() * 0.4;
+      }
+      LP.targets = LP.targets.filter((t) => {
+        if (!lpTargetFrame(t, dt)) return true;
+        LP.stage.remove(t.sprite); t.sprite.material.dispose(); if (t.slot.target === t) t.slot.target = null;
+        return false;
+      });
+      if (LP.time <= 0) { LP.time = 0; lpEnd(); return; }
+      lpHud();
+    }
+    if (TEST_MODE) {
+      lpEl('btn-lucky-pop').style.display = '';
+      lpEl('btn-lucky-pop').addEventListener('click', lpStart);
+    }
+    lpEl('lucky-pop').addEventListener('pointerdown', lpTap);
+    lpEl('lp-exit').addEventListener('click', lpExit);
+    lpEl('lp-replay').addEventListener('click', lpStart);
+    lpEl('lp-close').addEventListener('click', lpExit);
+
     function animate(time, frame) {
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.elapsedTime;
@@ -12583,6 +13024,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (tMax < state.camRadius) camera.position.set(tx + dx * tMax, ty + dy * tMax, tz + dz * tMax);
       }
       camera.lookAt(0, state.camTargetY, 0);
+      if (LP.on) luckyPopFrame(dt);   // mini-game: own camera, stage and game loop
 
       // 2. 360° Turntable Auto-Rotation
       if (state.turntableActive) {
