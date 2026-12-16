@@ -7015,7 +7015,13 @@ float furHash(vec3 p) {
 
     // Liquid Chrome uses dedicated physical-material clones so the existing clay,
     // glass, style, fur and colour-theme source materials remain intact on exit.
-    const LIQUID_CHROME = { active: false, clones: new Map(), maneMap: null };
+    const LIQUID_CHROME = { active: false, clones: new Map(), maneMap: null, lastReport: null };
+    // Explicit mesh roles protect the main visible surfaces from any material-reference
+    // changes made by other appearance systems. Remaining parts use the source-material map.
+    const LIQUID_CHROME_MESH_ROLES = new Map([
+      [torsoMesh, 'silver'], [backManeMesh, 'gold'], [faceMesh, 'silver'],
+      [tailStem, 'silver'], [tailTip, 'red'], [maneRing, 'mane']
+    ]);
     // Role mapping follows the actual model mesh assignments:
     // matClayVertex is the sculpted back mane/forelock (gold); matYellow is used
     // by arms and the tail stem (silver). The torso/face have their own clones.
@@ -7059,17 +7065,25 @@ float furHash(vec3 p) {
     }
     function setLiquidChrome(on) {
       if (LIQUID_CHROME.active === on) return;
+      let replacedMeshes = 0, replacedMaterials = 0;
       if (on) {
         characterRoot.traverse((mesh) => {
           if (!mesh.isMesh) return;
+          const explicitRole = LIQUID_CHROME_MESH_ROLES.get(mesh);
           const replace = (base) => {
-            const role = LIQUID_CHROME_ROLES.get(base);
-            return role ? liquidChromeMaterial(base, role) : base;
+            const role = explicitRole || LIQUID_CHROME_ROLES.get(base);
+            if (!role) return base;
+            replacedMaterials++;
+            return liquidChromeMaterial(base, role);
           };
-          mesh.userData.liquidChromeOriginalMaterial = mesh.material;
-          mesh.material = Array.isArray(mesh.material)
-            ? mesh.material.map(replace)
-            : replace(mesh.material);
+          const original = mesh.material;
+          mesh.userData.liquidChromeOriginalMaterial = original;
+          const converted = Array.isArray(original) ? original.map(replace) : replace(original);
+          mesh.material = converted;
+          if (converted !== original &&
+              (Array.isArray(converted) ? converted.some((m, i) => m !== original[i]) : converted !== original)) {
+            replacedMeshes++;
+          }
         });
       } else {
         characterRoot.traverse((mesh) => {
@@ -7081,6 +7095,17 @@ float furHash(vec3 p) {
       LIQUID_CHROME.active = on;
       chromeRimLeft.intensity = on ? 0.9 : 0.0;
       chromeRimRight.intensity = on ? 0.75 : 0.0;
+      LIQUID_CHROME.lastReport = {
+        active: on, replacedMeshes, replacedMaterials,
+        environment: !!scene.environment,
+        rimLights: [chromeRimLeft.intensity, chromeRimRight.intensity]
+      };
+      if (TEST_MODE && on) {
+        showToast('🪞', replacedMeshes
+          ? `리퀴드 크롬 적용 · 메시 ${replacedMeshes}개 / 재질 ${replacedMaterials}개`
+          : '리퀴드 크롬 오류 · 적용된 메시가 없습니다', 4200);
+        console.info('[Liquid Chrome diagnostics]', LIQUID_CHROME.lastReport);
+      }
     }
 
     // ==========================================================================
