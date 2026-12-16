@@ -7016,9 +7016,12 @@ float furHash(vec3 p) {
     // Liquid Chrome uses dedicated physical-material clones so the existing clay,
     // glass, style, fur and colour-theme source materials remain intact on exit.
     const LIQUID_CHROME = { active: false, clones: new Map(), maneMap: null };
+    // Role mapping follows the actual model mesh assignments:
+    // matClayVertex is the sculpted back mane/forelock (gold); matYellow is used
+    // by arms and the tail stem (silver). The torso/face have their own clones.
     const LIQUID_CHROME_ROLES = new Map([
-      [matClayVertex, 'silver'], [matTorso, 'silver'], [matFace, 'silver'],
-      [matYellow, 'gold'], [matEarOuter, 'silver'], [matEarInner, 'silver'],
+      [matClayVertex, 'gold'], [matTorso, 'silver'], [matFace, 'silver'],
+      [matYellow, 'silver'], [matEarOuter, 'silver'], [matEarInner, 'silver'],
       [matTailTip, 'red'], [matManeRing, 'mane'],
       [matCheek, 'cheek'], [matEyeBlack, 'enamel'],
       [matDarkBrown, 'enamel'], [matMouthPink, 'enamel']
