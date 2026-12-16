@@ -29,10 +29,14 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     await page.goto(`http://127.0.0.1:${server.address().port}/?test=1`);
     await page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
 
-    const before = await page.evaluate(() => ({ btn: getComputedStyle(document.getElementById('btn-lucky-pop')).display !== 'none',
+    const before = await page.evaluate(() => ({ btn: getComputedStyle(document.getElementById('btn-games')).display !== 'none',
       turntable: state.turntableActive, bg: BG.mode }));
-    check('테스트 페이지에 럭키 팝 버튼 표시', before.btn, before);
-    await page.evaluate(() => document.getElementById('btn-lucky-pop').click());
+    check('테스트 페이지에 🎮 게임 버튼 표시', before.btn, before);
+    await page.click('#btn-games');
+    const picker = await page.evaluate(() => ({ open: document.getElementById('game-picker').classList.contains('open'),
+      items: [...document.querySelectorAll('#game-picker .gp-item')].map((b) => b.dataset.game).join(',') }));
+    check('🎮 → 게임 고르기 창(컵 셔플 · 럭키 팝)', picker.open && picker.items === 'cup,pop', picker);
+    await page.click('#game-picker .gp-item[data-game="pop"]');
     const started = await page.evaluate(() => ({ on: LP.on, phase: LP.phase, slots: LP.slots.length, stage: LP.stage.visible,
       overlay: document.getElementById('lucky-pop').classList.contains('open'),
       uiHidden: getComputedStyle(document.getElementById('top-controls')).visibility === 'hidden' }));
@@ -91,18 +95,46 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       turntable: state.turntableActive, bg: BG.mode, ui: getComputedStyle(document.getElementById('top-controls')).visibility }));
     check('나가기: 무대·오버레이 닫힘, 회전·배경·버튼 원래대로', !exited.on && !exited.stage && !exited.overlay && exited.turntable === before.turntable && exited.bg === before.bg && exited.ui === 'visible', exited);
 
+    // ---- Golden Cup Shuffle ----
+    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="cup"]');
+    const cs = await page.evaluate(() => {
+      const step = (sec) => { for (let i = 0; i < sec / 0.05; i++) cupShuffleFrame(0.05); };
+      const out = { on: CS.on, overlay: document.getElementById('cup-shuffle').classList.contains('open'), picker: document.getElementById('game-picker').classList.contains('open') };
+      out.specs = [1, 2, 3, 4, 5].map((r) => { const s = csShuffleSpec(r); return [s.swaps, +(s.swaps * s.swapDur + s.feints * s.feintDur).toFixed(2), s.feints]; });
+      out.speedUp = csShuffleSpec(1).swapDur / csShuffleSpec(2).swapDur;
+      step(0.95); out.p1 = CS.phase; out.lockReveal = csPick(0);              // REVEAL: input locked
+      step(1.25); out.p2 = CS.phase; out.lockShuffle = csPick(0);             // SHUFFLE: input locked
+      step(6); out.p3 = CS.phase;
+      // Slot tracking: the chip's slot follows every swap, so the cup under it is the one revealed.
+      const truth = CS.chipSlotIndex; out.right = csPick(truth); out.score = CS.score; out.streak = CS.correctStreak;
+      out.twice = csPick(truth);                                              // locked once picked
+      step(2.2); out.round = CS.currentRound;
+      step(0.95 + 1.25 + 6); const wrong = (CS.chipSlotIndex + 1) % 3; out.wrong = csPick(wrong); out.streak2 = CS.correctStreak;
+      CS.currentRound = 5; step(2.2); out.p4 = CS.phase;
+      out.modal = document.getElementById('cs-result').classList.contains('open'); out.final = document.getElementById('cs-final').textContent;
+      document.getElementById('cs-close').click();
+      out.closed = !CS.on && !CS.stage.visible && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible';
+      return out;
+    });
+    check('컵 셔플: 🎮에서 열림 · 고르기 창 닫힘', cs.on && cs.overlay && !cs.picker, cs);
+    check('컵 셔플: 라운드마다 섞기 횟수·속도 1.25배, 3라운드부터 페인트, 2.5~4.0초',
+      JSON.stringify(cs.specs.map((x) => x[0])) === '[5,6,8,10,12]' && Math.abs(cs.speedUp - 1.25) < 1e-9 && cs.specs.every((x) => x[1] >= 2.5 && x[1] <= 4.0) && cs.specs[4][1] === 4 && cs.specs[1][2] === 0 && cs.specs[2][2] === 1, cs.specs);
+    check('컵 셔플: REVEAL·SHUFFLE 중 선택 잠금 → SELECT에서만', cs.p1 === 'REVEAL' && cs.lockReveal === null && cs.p2 === 'SHUFFLE' && cs.lockShuffle === null && cs.p3 === 'SELECT', cs);
+    check('컵 셔플: 정답 +100×라운드 · 연속, 한 번 고르면 잠금, 다음 라운드', cs.right === true && cs.score === 100 && cs.streak === 1 && cs.twice === null && cs.round === 2, cs);
+    check('컵 셔플: 오답 → 연속 0, 5라운드 후 결과 창 · 나가기 복구', cs.wrong === false && cs.streak2 === 0 && cs.p4 === 'SUMMARY' && cs.modal && cs.final === '1 / 5' && cs.closed, cs);
+
     // ?test=1 never writes progress (by design), so check the saved field on the normal URL.
     const base = `http://127.0.0.1:${server.address().port}/`;
     await page.goto(base);
     await page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
     const saved = await page.evaluate(() => { state.luckyPopBest = 4321; saveProgress();
       const raw = JSON.parse(localStorage.getItem('chibion-progress-v1') || '{}');
-      return { best: raw.luckyPopBest, format: raw.format, version: raw.version, btn: getComputedStyle(document.getElementById('btn-lucky-pop')).display }; });
+      return { best: raw.luckyPopBest, format: raw.format, version: raw.version, btn: getComputedStyle(document.getElementById('btn-games')).display }; });
     await page.reload();
     await page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
     const reloaded = await page.evaluate(() => state.luckyPopBest);
     check('일반 주소: 최고 점수 저장(새 필드만, format/version 그대로) → 새로고침 후 유지', saved.best === 4321 && saved.format === 'chibion-progress' && saved.version === 1 && reloaded === 4321, { saved, reloaded });
-    check('일반 주소(본 서버)에는 럭키 팝 버튼 없음 (테스트 페이지 전용)', saved.btn === 'none', saved.btn);
+    check('일반 주소(본 서버)에는 🎮 게임 버튼 없음 (테스트 페이지 전용)', saved.btn === 'none', saved.btn);
     check('페이지 JS 오류 없음', errors.length === 0, errors);
   } finally {
     await browser.close(); server.close();
