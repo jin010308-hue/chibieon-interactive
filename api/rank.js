@@ -1,0 +1,84 @@
+// World ranking for the mini-games (user 12-16): every player's best score per game, TOP 10 shown after a game.
+// Vercel Node function, no dependencies: talks to Upstash Redis over its REST API.
+// Storage needs the Upstash Redis integration connected to the Vercel project (it sets KV_REST_API_URL/TOKEN or
+// UPSTASH_REDIS_REST_URL/TOKEN). Without it every call answers 503 {ok:false, reason:'no-store'} and the page shows
+// "랭킹 준비 중".
+//
+// GET  /api/rank?game=pop[&device=..][&ns=test]  -> { ok, top: [{name, score, me}], rank, best }
+// POST /api/rank {game, score, name, device, ns}  -> same, after saving
+//
+// One entry per device per game (best score kept with ZADD GT), so replays never flood the board.
+// Scores come from the browser and can be forged; the caps below only reject impossible values, and a per-IP
+// rate limit (30 writes / 10 min) slows scripted spam. ns 'test' (the ?test=1 page) writes to separate keys.
+const GAMES = { pop: 60000, cup: 1500, card12: 4000, card16: 6000, duel: 6000, hoop: 40000 };
+const BANNED = ['시발', '씨발', '병신', '좆', 'fuck', 'shit', 'bitch', 'admin', '관리자', '운영자'];
+
+function store() {
+  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  return url && token ? { url: url.replace(/\/$/, ''), token } : null;
+}
+async function pipeline(db, cmds) {
+  const r = await fetch(`${db.url}/pipeline`, {
+    method: 'POST', headers: { Authorization: `Bearer ${db.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(cmds)
+  });
+  if (!r.ok) throw new Error(`store ${r.status}`);
+  const out = await r.json();
+  return out.map((x) => { if (x.error) throw new Error(x.error); return x.result; });
+}
+function cleanName(raw) {
+  const name = String(raw || '').normalize('NFC').replace(/[\u0000-\u001f\u007f<>"'`\\]/g, '').replace(/\s+/g, ' ').trim();
+  if (!name || [...name].length > 10) return null;
+  const flat = name.toLowerCase().replace(/[\s._\-*]/g, '');
+  if (BANNED.some((w) => flat.includes(w))) return null;
+  return name;
+}
+const validDevice = (d) => typeof d === 'string' && /^[a-z0-9]{16,40}$/.test(d);
+
+async function board(db, ns, game, device) {
+  const key = `rk:${ns}:${game}`, names = `rkn:${ns}:${game}`;
+  const [flat, rank, best] = await pipeline(db, [
+    ['ZRANGE', key, '0', '9', 'REV', 'WITHSCORES'],
+    device ? ['ZREVRANK', key, device] : ['ECHO', ''],
+    device ? ['ZSCORE', key, device] : ['ECHO', '']
+  ]);
+  const ids = [], scores = [];
+  for (let i = 0; i < flat.length; i += 2) { ids.push(flat[i]); scores.push(Number(flat[i + 1])); }
+  const nm = ids.length ? (await pipeline(db, [['HMGET', names, ...ids]]))[0] : [];
+  return {
+    ok: true,
+    top: ids.map((id, i) => ({ name: nm[i] || '익명', score: scores[i], me: id === device })),
+    rank: device && rank !== null && rank !== '' ? Number(rank) + 1 : null,
+    best: device && best !== null && best !== '' ? Number(best) : null
+  };
+}
+
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const q = req.method === 'POST' ? (typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {})) : (req.query || {});
+  const game = String(q.game || ''), ns = q.ns === 'test' ? 'test' : 'live';
+  if (!(game in GAMES)) return res.status(400).json({ ok: false, reason: 'game' });
+  const db = store();
+  if (!db) return res.status(503).json({ ok: false, reason: 'no-store' });
+  const device = validDevice(q.device) ? q.device : null;
+  try {
+    if (req.method === 'POST') {
+      const score = Number(q.score), name = cleanName(q.name);
+      if (!device) return res.status(400).json({ ok: false, reason: 'device' });
+      if (!name) return res.status(400).json({ ok: false, reason: 'name' });
+      if (!Number.isInteger(score) || score <= 0 || score > GAMES[game]) return res.status(400).json({ ok: false, reason: 'score' });
+      const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+      const rl = `rl:${ip}:${Math.floor(Date.now() / 600000)}`;
+      const [hits] = await pipeline(db, [['INCR', rl], ['EXPIRE', rl, '660']]);
+      if (Number(hits) > 30) return res.status(429).json({ ok: false, reason: 'rate' });
+      await pipeline(db, [['ZADD', `rk:${ns}:${game}`, 'GT', String(score), device], ['HSET', `rkn:${ns}:${game}`, device, name]]);
+    } else if (req.method !== 'GET') {
+      return res.status(405).json({ ok: false, reason: 'method' });
+    }
+    return res.status(200).json(await board(db, ns, game, device));
+  } catch (e) {
+    return res.status(502).json({ ok: false, reason: 'store-error' });
+  }
+};
+module.exports.GAMES = GAMES;
+module.exports.cleanName = cleanName;

@@ -1,0 +1,129 @@
+#!/usr/bin/env node
+// Guard for the mini-game world ranking: api/rank.js against an in-memory Upstash stand-in, then the real result
+// cards in the browser with /api/rank routed to that same handler (name entry, TOP 10, best-score keep, errors).
+// Usage: node tests/rank-smoke.js   (exit 1 on failure)
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+const ROOT = path.resolve(__dirname, '..');
+let failed = 0;
+const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${ok ? '' : ` — ${JSON.stringify(info)}`}`); if (!ok) failed++; };
+
+// ---- in-memory Upstash REST (/pipeline) ----
+const z = new Map(), h = new Map(), kv = new Map();
+const zs = (k) => { if (!z.has(k)) z.set(k, new Map()); return z.get(k); };
+const sorted = (k) => [...zs(k).entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1));
+function run([cmd, ...a]) {
+  switch (cmd) {
+    case 'ZADD': { const [k, gt, sc, m] = a; const cur = zs(k).get(m); if (gt !== 'GT') throw new Error('want GT'); if (cur === undefined || Number(sc) > cur) zs(k).set(m, Number(sc)); return 1; }
+    case 'ZRANGE': { const [k, s, e] = a; return sorted(k).slice(Number(s), Number(e) + 1).flatMap(([m, sc]) => [m, String(sc)]); }
+    case 'ZREVRANK': { const i = sorted(a[0]).findIndex(([m]) => m === a[1]); return i < 0 ? null : i; }
+    case 'ZSCORE': { const v = zs(a[0]).get(a[1]); return v === undefined ? null : String(v); }
+    case 'HSET': { if (!h.has(a[0])) h.set(a[0], new Map()); h.get(a[0]).set(a[1], a[2]); return 1; }
+    case 'HMGET': { const m = h.get(a[0]) || new Map(); return a.slice(1).map((f) => (m.has(f) ? m.get(f) : null)); }
+    case 'INCR': { const v = (kv.get(a[0]) || 0) + 1; kv.set(a[0], v); return v; }
+    case 'EXPIRE': return 1;
+    case 'ECHO': return a[0];
+    default: throw new Error(`unknown ${cmd}`);
+  }
+}
+global.fetch = async (url, opt) => {
+  if (!String(url).endsWith('/pipeline') || opt.headers.Authorization !== 'Bearer tok') return { ok: false, status: 401, json: async () => ({}) };
+  const cmds = JSON.parse(opt.body);
+  return { ok: true, status: 200, json: async () => cmds.map((c) => { try { return { result: run(c) }; } catch (e) { return { error: e.message }; } }) };
+};
+const handler = require(path.join(ROOT, 'api/rank.js'));
+async function call(method, data, ip = '1.1.1.1') {
+  let status = 0, body = null;
+  const res = { setHeader() {}, status(s) { status = s; return this; }, json(b) { body = b; return this; } };
+  await handler({ method, query: method === 'GET' ? data : {}, body: method === 'POST' ? data : undefined, headers: { 'x-forwarded-for': ip } }, res);
+  return { status, body };
+}
+const dev = (i) => `device${String(i).padStart(12, '0')}`;
+
+(async () => {
+  // ---- API ----
+  delete process.env.KV_REST_API_URL; delete process.env.UPSTASH_REDIS_REST_URL;
+  const none = await call('GET', { game: 'pop' });
+  check('API: 저장소 미연결이면 503 no-store', none.status === 503 && none.body.reason === 'no-store', none);
+  process.env.KV_REST_API_URL = 'https://fake.upstash.io'; process.env.KV_REST_API_TOKEN = 'tok';
+  for (let i = 1; i <= 12; i++) await call('POST', { game: 'hoop', score: i * 100, name: `선수${i}`, device: dev(i) }, `10.0.0.${i}`);
+  const top = await call('GET', { game: 'hoop', device: dev(1) });
+  check('API: TOP 10만, 높은 점수 순, 11위 밖 내 순위·최고 기록', top.status === 200 && top.body.top.length === 10 && top.body.top[0].score === 1200 &&
+    top.body.top[9].score === 300 && top.body.rank === 12 && top.body.best === 100 && !top.body.top.some((e) => e.me), top.body);
+  const lower = await call('POST', { game: 'hoop', score: 50, name: '새이름', device: dev(12) }, '10.0.1.1');
+  check('API: 기기당 한 줄, 낮은 점수는 최고 기록 유지 · 이름은 갱신', lower.body.best === 1200 && lower.body.rank === 1 && lower.body.top[0].name === '새이름' && lower.body.top[0].me, lower.body);
+  const bad = await Promise.all([
+    call('POST', { game: 'chess', score: 10, name: 'a', device: dev(1) }), call('POST', { game: 'cup', score: 99999, name: 'a', device: dev(1) }),
+    call('POST', { game: 'cup', score: 0, name: 'a', device: dev(1) }), call('POST', { game: 'cup', score: 10.5, name: 'a', device: dev(1) }),
+    call('POST', { game: 'cup', score: 100, name: '', device: dev(1) }), call('POST', { game: 'cup', score: 100, name: '열한글자이름입니다요오', device: dev(1) }),
+    call('POST', { game: 'cup', score: 100, name: '시 발', device: dev(1) }), call('POST', { game: 'cup', score: 100, name: 'ok', device: 'x' })]);
+  check('API: 없는 게임·상한 초과·0점·소수·빈 이름·11자·욕설·잘못된 기기 거부',
+    JSON.stringify(bad.map((r) => r.body.reason)) === '["game","score","score","score","name","name","name","device"]', bad.map((r) => r.body));
+  const xss = await call('POST', { game: 'cup', score: 300, name: '<b>"치비"</b>', device: dev(1) });
+  check('API: 이름의 꺾쇠·따옴표 제거', xss.body.top[0].name === 'b치비/b', xss.body.top[0]);
+  let last = null; for (let i = 0; i < 31; i++) last = await call('POST', { game: 'cup', score: 100 + i, name: 'spam', device: dev(50) }, '9.9.9.9');
+  check('API: 같은 IP 10분 30회 넘으면 429', last.status === 429 && last.body.reason === 'rate', last);
+  await call('POST', { game: 'pop', score: 500, name: '테스터', device: dev(60), ns: 'test' }, '8.8.8.1');
+  const live = await call('GET', { game: 'pop' }), test = await call('GET', { game: 'pop', ns: 'test' });
+  check('API: ?test=1 점수는 테스트 보드에만', live.body.top.length === 0 && test.body.top.length === 1, { live: live.body, test: test.body });
+
+  // ---- browser: real result cards ----
+  const server = http.createServer((req, res) => {
+    const p = decodeURIComponent((req.url || '/').split('?')[0]);
+    const f = path.join(ROOT, p === '/' ? 'index.html' : p);
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' });
+    fs.createReadStream(f).pipe(res);
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const browser = await chromium.launch();
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 })).newPage();
+    const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+    let storeOn = true;
+    await page.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+    await page.route(/tailwindcss|fonts\.googleapis/, (r) => r.fulfill({ body: '', contentType: 'text/plain' }));
+    await page.route('**/api/rank**', async (route) => {
+      const req = route.request(), u = new URL(req.url());
+      if (!storeOn) delete process.env.KV_REST_API_URL; else process.env.KV_REST_API_URL = 'https://fake.upstash.io';
+      const out = await call(req.method(), req.method() === 'GET' ? Object.fromEntries(u.searchParams) : JSON.parse(req.postData() || '{}'), '7.7.7.7');
+      route.fulfill({ status: out.status, contentType: 'application/json', body: JSON.stringify(out.body) });
+    });
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
+    // hoop: end a game with 777 points -> board shows 10 seeded entries, enter a name, rank 6
+    await page.evaluate(() => { hpStart(); HP.score = 777; HP.bestCombo = 1; HP.time = 0.01; hoopFrame(0.05); });
+    await page.waitForFunction(() => document.querySelector('[data-rk="hoop"] .rk-list li b'), null, { timeout: 10000 });
+    const b1 = await page.evaluate(() => ({ items: document.querySelectorAll('[data-rk="hoop"] .rk-list li').length, form: !!document.querySelector('[data-rk="hoop"] .rk-form input') }));
+    await page.fill('[data-rk="hoop"] .rk-form input', '치비팬');
+    await page.click('[data-rk="hoop"] .rk-form button');
+    await page.waitForFunction(() => !document.querySelector('[data-rk="hoop"] .rk-form'), null, { timeout: 10000 });
+    const b2 = await page.evaluate(() => ({ me: (document.querySelector('[data-rk="hoop"] li.me') || {}).textContent, msg: document.querySelector('[data-rk="hoop"] .rk-msg').textContent,
+      saved: JSON.parse(localStorage.getItem('chibion-rank-v1')), prog: JSON.parse(localStorage.getItem('chibion-progress-v1') || '{}') }));
+    check('화면: 농구 끝 → TOP 10 표시 + 이름 입력칸', b1.items === 10 && b1.form, b1);
+    check('화면: 이름 등록 → 내 줄 강조, "등록 완료! 현재 6위", 이름 기억, 진행 저장 형식 그대로',
+      /치비팬 \(나\)777/.test(b2.me || '') && /6위/.test(b2.msg) && b2.saved.name === '치비팬' && !('rank' in b2.prog) && (b2.prog.format === undefined || b2.prog.format === 'chibion-progress'), b2);
+    // every game hooks its own board
+    const boards = await page.evaluate(async () => {
+      const wait = () => new Promise((r) => setTimeout(r, 400)); const out = {};
+      hpExit(); lpStart(); LP.phase = 'play'; LP.score = 120; lpEnd(); await wait(); out.pop = RANK_UI.game; lpExit();
+      csStart(); CS.score = 300; csSummary(); await wait(); out.cup = RANK_UI.game; csExit();
+      cfStart(16); CF.score = 900; cfEnd(false); await wait(); out.card = RANK_UI.game; cfExit();
+      bcStart(); BC.score = 450; bcEnd(); await wait(); out.duel = RANK_UI.game; out.prefill = document.querySelector('[data-rk="duel"] .rk-form input').value; bcExit();
+      return out;
+    });
+    check('화면: 5개 게임 모두 결과 창에 랭킹 (카드는 16장 보드), 이름 미리 채움', JSON.stringify(boards) === '{"pop":"pop","cup":"cup","card":"card16","duel":"duel","prefill":"치비팬"}', boards);
+    storeOn = false;
+    await page.evaluate(() => { hpStart(); HP.score = 10; HP.time = 0.01; hoopFrame(0.05); });
+    await page.waitForFunction(() => /준비/.test(document.querySelector('[data-rk="hoop"] .rk-msg').textContent), null, { timeout: 10000 }).catch(() => {});
+    const off = await page.evaluate(() => ({ msg: document.querySelector('[data-rk="hoop"] .rk-msg').textContent, replay: !!document.getElementById('hp-replay') }));
+    check('화면: 저장소 미연결이면 "랭킹 서버 준비 중" 안내, 게임 결과는 그대로', /준비/.test(off.msg) && off.replay, off);
+    check('페이지 JS 오류 없음', errors.length === 0, errors);
+  } finally {
+    await browser.close(); server.close();
+  }
+  console.log(failed ? `❌ ${failed} failed` : '✅ rank guard passed');
+  process.exitCode = failed ? 1 : 0;
+})().catch((e) => { console.error(e); process.exitCode = 1; });
