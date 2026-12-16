@@ -1312,6 +1312,9 @@
         makePanel('#fff3dc', 7, 7, 8, 4, 5);
         makePanel('#e6eeff', 7, 7, -8, 3, 4);
         makePanel('#ffdcb8', 8, 6, 0, 3, -8);
+        // Tall studio strips create broad, readable chrome reflections as the character turns.
+        makePanel('#ffffff', 1.15, 9, 5.8, 2.8, 1.5);
+        makePanel('#f4f7ff', 1.15, 9, -5.8, 2.8, 1.5);
 
         const rt = pmrem.fromScene(envScene, 0.04);
         pmrem.dispose();
@@ -1352,6 +1355,14 @@
     const rimLight = new THREE.DirectionalLight(0xffe1b8, 0.45);
     rimLight.position.set(-1.5, 4.2, -4.5);
     scene.add(rimLight);
+
+    // Extra opposing rim lights are enabled only by the Liquid Chrome preset.
+    const chromeRimLeft = new THREE.DirectionalLight(0xffffff, 0.0);
+    chromeRimLeft.position.set(-4.5, 3.8, 3.0);
+    scene.add(chromeRimLeft);
+    const chromeRimRight = new THREE.DirectionalLight(0xfffff2, 0.0);
+    chromeRimRight.position.set(4.5, 3.2, -2.5);
+    scene.add(chromeRimRight);
 
     // Subtle ground shadow catcher beneath the pedestal
     const groundShadow = new THREE.Mesh(
@@ -6648,7 +6659,8 @@ float furHash(vec3 p) {
       glass: { icon: '🔮', name: '유리', speech: '반짝반짝~ 투명한 유리 치비언! 🔮' },
       // 화풍 질감 = 친밀도 Lv.13 해금 (사용자 결정 2026-12-15). 기본·털·레고·유리는 Lv.6 그대로.
       jelly: { icon: '🍮', name: '젤리', speech: '탱글탱글~ 과즙 가득 젤리 치비언! 🍮', style: 1, level: 13 },
-      holo: { icon: '💠', name: '홀로그램', speech: '삐빅~ 홀로그램 치비언 접속 완료! 💠', style: 3, level: 13 }
+      holo: { icon: '💠', name: '홀로그램', speech: '삐빅~ 홀로그램 치비언 접속 완료! 💠', style: 3, level: 13 },
+      chrome: { icon: '🪞', name: '리퀴드 크롬', speech: '차르르~ 거울처럼 빛나는 크롬 치비언! ✨', level: 13 }
     };
     const STYLE_TEX_LEVEL = 13;
     // 레벨은 내려가지 않으므로 따로 저장 필드 없이 현재 레벨로 판단한다(테스트 모드 = Lv.40이라 전부 열림)
@@ -6656,7 +6668,8 @@ float furHash(vec3 p) {
       const d = TEX_MODES[id];
       return !!d && (!d.level || state.level >= d.level);
     }
-    const STYLE_TEX = ['jelly', 'holo']; // 수묵화·지브리·자개는 사용자 요청으로 삭제(2026-12-14)
+    const STYLE_TEX = ['jelly', 'holo']; // Shader-based art styles only.
+    const EXTRA_TEX = [...STYLE_TEX, 'chrome']; // Additional Lv.13 material presets.
     const TEXTURE = { mode: 'clay', bricks: [], key: '', keyAt: 0, pendingKey: '', panelOpen: false, features: null, faceKey: '', pendingFace: '' };
     const BRICK = 0.062;
     const brickMat = new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.0, envMapIntensity: 0.55 });
@@ -7000,6 +7013,73 @@ float furHash(vec3 p) {
       });
     }
 
+    // Liquid Chrome uses dedicated physical-material clones so the existing clay,
+    // glass, style, fur and colour-theme source materials remain intact on exit.
+    const LIQUID_CHROME = { active: false, clones: new Map(), maneMap: null };
+    const LIQUID_CHROME_ROLES = new Map([
+      [matClayVertex, 'silver'], [matTorso, 'silver'], [matFace, 'silver'],
+      [matYellow, 'gold'], [matEarOuter, 'silver'], [matEarInner, 'silver'],
+      [matTailTip, 'red'], [matManeRing, 'mane'],
+      [matCheek, 'cheek'], [matEyeBlack, 'enamel'],
+      [matDarkBrown, 'enamel'], [matMouthPink, 'enamel']
+    ]);
+    function liquidChromeMaterial(base, role) {
+      if (LIQUID_CHROME.clones.has(base)) return LIQUID_CHROME.clones.get(base);
+      const material = new THREE.MeshPhysicalMaterial().copy(base);
+      const specs = {
+        silver: { color: '#e6e2d3', metalness: 1.0, roughness: 0.04, clearcoat: 0.5, clearcoatRoughness: 0.03, envMapIntensity: 2.0 },
+        gold: { color: '#f7d060', metalness: 1.0, roughness: 0.05, clearcoat: 0.4, clearcoatRoughness: 0.04, envMapIntensity: 2.0 },
+        red: { color: '#d63344', metalness: 0.95, roughness: 0.06, clearcoat: 0.4, clearcoatRoughness: 0.04, envMapIntensity: 1.8 },
+        cheek: { color: '#e89ca2', metalness: 0.5, roughness: 0.15, clearcoat: 0.2, clearcoatRoughness: 0.08, envMapIntensity: 1.2 },
+        enamel: { color: '#1a1a1a', metalness: 0.3, roughness: 0.08, clearcoat: 0.6, clearcoatRoughness: 0.025, envMapIntensity: 1.4 },
+        mane: { color: '#ffffff', metalness: 0.95, roughness: 0.06, clearcoat: 0.4, clearcoatRoughness: 0.04, envMapIntensity: 1.8 }
+      }[role];
+      material.color.copy(srgbColor(specs.color));
+      material.metalness = specs.metalness;
+      material.roughness = specs.roughness;
+      material.clearcoat = specs.clearcoat;
+      material.clearcoatRoughness = specs.clearcoatRoughness;
+      material.envMapIntensity = specs.envMapIntensity;
+      material.vertexColors = false;
+      material.transparent = false;
+      material.opacity = 1;
+      material.defines = {};
+      material.onBeforeCompile = () => {};
+      material.customProgramCacheKey = () => `chibion-liquid-chrome-${role}-v1`;
+      if (role === 'mane') {
+        if (!LIQUID_CHROME.maneMap) LIQUID_CHROME.maneMap = createManeTexture('#d63344', '#f7d060');
+        material.map = LIQUID_CHROME.maneMap;
+      }
+      material.needsUpdate = true;
+      LIQUID_CHROME.clones.set(base, material);
+      return material;
+    }
+    function setLiquidChrome(on) {
+      if (LIQUID_CHROME.active === on) return;
+      if (on) {
+        characterRoot.traverse((mesh) => {
+          if (!mesh.isMesh) return;
+          const replace = (base) => {
+            const role = LIQUID_CHROME_ROLES.get(base);
+            return role ? liquidChromeMaterial(base, role) : base;
+          };
+          mesh.userData.liquidChromeOriginalMaterial = mesh.material;
+          mesh.material = Array.isArray(mesh.material)
+            ? mesh.material.map(replace)
+            : replace(mesh.material);
+        });
+      } else {
+        characterRoot.traverse((mesh) => {
+          if (!mesh.isMesh || !Object.prototype.hasOwnProperty.call(mesh.userData, 'liquidChromeOriginalMaterial')) return;
+          mesh.material = mesh.userData.liquidChromeOriginalMaterial;
+          delete mesh.userData.liquidChromeOriginalMaterial;
+        });
+      }
+      LIQUID_CHROME.active = on;
+      chromeRimLeft.intensity = on ? 0.9 : 0.0;
+      chromeRimRight.intensity = on ? 0.75 : 0.0;
+    }
+
     // ==========================================================================
     // 화풍 질감(젤리·홀로그램): 치비언(characterRoot 아래 몸·옷·소품) 재질의 마지막 색을
     // 셰이더에서 바꾼다. 단상·바닥 소품·배경은 그대로(STYLE_SKIP). 재질마다 onBeforeCompile을 감싸고
@@ -7289,9 +7369,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       // 유리를 끄는 중이면 유리를 먼저 끄고 화풍을, 유리를 켜는 중이면 화풍을 먼저 풀고 유리를 켠다.
       // (예전엔 유리 → 젤리에서 화풍이 유리 값을 '원래 값'으로 저장해, 기본으로 돌아와도 투명·광택이 남았다)
       const glassChange = (prev === 'glass') !== (mode === 'glass');
+      const chromeChange = (prev === 'chrome') !== (mode === 'chrome');
       if (glassChange && mode !== 'glass') setGlass(false);
+      if (chromeChange && mode !== 'chrome') setLiquidChrome(false);
       if (STYLE_TEX.includes(prev) || STYLE_TEX.includes(mode)) setStyle(mode);
       if (glassChange && mode === 'glass') setGlass(true);
+      if (chromeChange && mode === 'chrome') setLiquidChrome(true);
       if (mode === 'fur') { if (!FUR.on) setFur(true); else buildFur(); }
       furBtnEl.classList.toggle('fur-on', mode !== 'clay');
       setTextureButtonIcon(mode);
@@ -7316,18 +7399,18 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     if (LAB) {
       const grid = document.getElementById('texture-grid');
       grid.querySelector('[data-tex="clay"] .text-2xl').replaceChildren(badgeIconEl(28));
-      STYLE_TEX.forEach((id) => {
+      EXTRA_TEX.forEach((id) => {
         const b = document.createElement('button');
         b.type = 'button'; b.dataset.tex = id;
         b.className = 'tex-opt action-btn rounded-2xl bg-white/70 py-2 flex flex-col items-center gap-0.5';
         grid.appendChild(b);
       });
       renderTextureGrid();
-      furBtnEl.title = '질감 고르기 (기본 · 털 · 레고 · 유리 · 젤리 · 홀로그램)';
+      furBtnEl.title = '질감 고르기 (기본 · 털 · 레고 · 유리 · 젤리 · 홀로그램 · 리퀴드 크롬)';
     }
     // 젤리·홀로그램 칸: Lv.13 전에는 🔒 + 'Lv.13'(누르면 안내), 해금되면 원래 아이콘·이름
     function renderTextureGrid() {
-      STYLE_TEX.forEach((id) => {
+      EXTRA_TEX.forEach((id) => {
         const b = document.querySelector(`#texture-grid [data-tex="${id}"]`);
         if (!b) return;
         const d = TEX_MODES[id], open = texModeUnlocked(id);
@@ -10552,7 +10635,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           applyTailVisibility();
         }],
         ['texture', () => {
-          // 젤리·홀로그램 저장값이라도 Lv.13 전이면 기본으로(해금 전 레벨에서 고른 저장이 남아 있을 수 있음)
+          // Lv.13 special textures (jelly, holo, chrome) remain locked until their level threshold.
           if (state.unlockedFur) setTexture(texModeUnlocked(saved.texture) ? saved.texture : (saved.furOn ? 'fur' : 'clay'), { silent: true });
           renderTextureGrid();
         }],
