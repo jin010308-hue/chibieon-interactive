@@ -604,7 +604,9 @@
     .cf-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 10px;
       backface-visibility: hidden; -webkit-backface-visibility: hidden; border: 2px solid rgba(255, 209, 102, 0.55); }
     .cf-back { background: repeating-linear-gradient(45deg, rgba(255,209,102,0.16) 0 4px, transparent 4px 10px), linear-gradient(145deg, #b8203a, #5c0f22); color: #ffd166; }
-    .cf-back b { font-size: 22px; line-height: 1; } .cf-back small { margin-top: 3px; font-size: 8px; font-weight: 900; letter-spacing: 0.08em; }
+    .cf-back .cf-emblem { display: block; width: 62%; aspect-ratio: 1; border-radius: 50%; background: #fff4dc var(--chibion-face) center / cover no-repeat;
+      box-shadow: 0 0 0 2px #ffd166, 0 2px 6px rgba(0, 0, 0, 0.35); }
+    .cf-back small { margin-top: 3px; font-size: 8px; font-weight: 900; letter-spacing: 0.08em; }
     .cf-front { background: #fffdf7; color: #1e1a29; transform: rotateY(180deg); }
     .cf-front.red { color: #d62839; }
     .cf-front i { font-style: normal; font-size: 15px; line-height: 1; align-self: flex-start; margin-left: 6px; }
@@ -668,6 +670,9 @@
     #hp-zone { padding: 4px 9px; border-radius: 999px; background: rgba(24, 8, 36, 0.8); border: 2px solid #e8b730; color: #ffd166; font-size: 11px; font-weight: 900; white-space: nowrap; }
     #hp-zone[data-zone="move"] { background: #2f5fa8; color: #fff; }
     #hp-zone[data-zone="hot"] { background: #d6233f; color: #fff; animation: lp-pulse 0.5s infinite alternate; }
+    #hp-hud .lp-box.hp-hurry { border-color: #ff4d7e; animation: hp-hurry 0.5s infinite alternate; }
+    #hp-hud .lp-box.hp-hurry b { color: #ff6b8b; }
+    @keyframes hp-hurry { from { transform: scale(1); box-shadow: 0 0 0 rgba(255, 77, 126, 0); } to { transform: scale(1.08); box-shadow: 0 0 14px rgba(255, 209, 102, 0.85); } }
     #hp-exit { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; width: 38px; height: 38px; border-radius: 50%;
       border: 2px solid #e8b730; background: rgba(24, 8, 36, 0.78); color: #fff; font-size: 18px; font-weight: 900; }
     #hp-court-wrap { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(88vw, 380px, 40vh);   /* court 4:5; leave room for Chibion's body above it */
@@ -13708,6 +13713,15 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         }
       }
     }
+    // 카드 뒷면 문양 = 뿅망치 머리·사원증과 같은 치비언 얼굴(drawBadgePortrait) (사용자 요청 12-16, 예전 🦁 이모지).
+    // 카드 플립·포인트 배틀이 같은 .cf-back을 쓴다. 한 번 그려 CSS 변수로 넣는다.
+    (function setChibionCardFace() {
+      const c = document.createElement('canvas'); c.width = c.height = 192;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff4dc'; ctx.fillRect(0, 0, 192, 192);
+      drawBadgePortrait(ctx, 96, 96, 84);
+      document.documentElement.style.setProperty('--chibion-face', `url(${c.toDataURL('image/png')})`);
+    })();
     // ===== Mini-game: Chibion Lucky Card Flip (poker-hand memory, test page only, user spec 12-16) =====
     // Pairs of the same rank. 12 cards (6 pairs, 4x3) in 35 s, or 16 cards (8 pairs, 4x4) in 45 s (the spec's draft code).
     // Match +120, plus combo x 30 from the 2nd match in a row (spec text: 3 combo = +90). Miss -20 (floor 0), combo 0.
@@ -13751,7 +13765,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       CF.deck.forEach((c, i) => {
         const el = document.createElement('button');
         el.type = 'button'; el.className = 'cf-card'; el.dataset.i = i; el.setAttribute('aria-label', '뒤집힌 카드');
-        el.innerHTML = `<span class="cf-inner"><span class="cf-face cf-back"><b>🦁</b><small>CHIBION</small></span>` +
+        el.innerHTML = `<span class="cf-inner"><span class="cf-face cf-back"><i class="cf-emblem"></i><small>CHIBION</small></span>` +
           `<span class="cf-face cf-front${c.red ? ' red' : ''}"><i>${c.suit}</i><b>${c.rank}</b><i class="cf-flip">${c.suit}</i></span></span>`;
         grid.appendChild(el);
       });
@@ -13920,7 +13934,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     };
 
     function bcCardHtml(c) {
-      return `<span class="cf-inner"><span class="cf-face cf-back"><b>🦁</b><small>CHIBION</small></span>` +
+      return `<span class="cf-inner"><span class="cf-face cf-back"><i class="cf-emblem"></i><small>CHIBION</small></span>` +
         `<span class="cf-face cf-front${c.red ? ' red' : ''}"><i>${c.symbol}</i><b>${c.label}</b><i class="cf-flip">${c.symbol}</i></span></span>`;
     }
     function bcRenderCards(hands) {                          // backs (or the dealt faces, still face-down)
@@ -14079,13 +14093,21 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const HP_SEC = 35, HP_MOVE_AFTER = 15, HP_MOVE_SCORE = 800, HP_HOOP_SPEED = 70;
     const HP_START = { x: HP_W / 2, y: HP_H - 85 };
     const HP = { on: false, phase: 'off', time: 0, score: 0, combo: 0, bestCombo: 0, misses: 0, hoopX: HP_W / 2, hoopV: 0,
-      ball: null, drag: null, parts: [], texts: [], saved: null, ctx: null, dpr: 1, affection: 0, fever: false };
+      ball: null, drag: null, parts: [], texts: [], saved: null, ctx: null, dpr: 1, affection: 0, fever: false,
+      rimY: 0, rimV: 0, net: 0, trail: [], clock: 0 };   // motion extras (user 12-16): rim spring, net wave, gold trail
     const hpEl = (id) => document.getElementById(id);
 
-    function hpResetBall() { HP.ball = { x: HP_START.x, y: HP_START.y, vx: 0, vy: 0, fly: false, rim: false, scored: false, prevY: HP_START.y }; }
+    // The live 3D Chibion above the court is the sidekick (no second 2D Chibion inside the court: the user's draft drew one,
+    // which would put two Chibions on screen). Idle = its normal idle, aim = this, goal = cheer, miss = fluster, 2 misses = comfort.
+    const HP_EMOTES = {
+      aim: { id: 'hp-aim', duration: 1.2, face: { eyes: 'normal', mouth: 'w', brows: 'angry' }, symbols: { emojis: ['✨'], every: 0.6, count: 1 },
+        pose(p, t) { const k = Math.sin(Math.min(1, t / 0.25) * Math.PI / 2); p.headX = 0.12 * k; p.arms = { lz: 0.35, rz: -0.35, lx: -1.25 * k, rx: -1.25 * k }; } }
+    };
+    function hpResetBall() { HP.ball = { x: HP_START.x, y: HP_START.y, vx: 0, vy: 0, fly: false, rim: false, scored: false, prevY: HP_START.y, rot: 0, spin: 0 }; }
     function hpSay(t) { hpEl('hp-say').textContent = t; }
     function hpHud() {
       hpEl('hp-time').textContent = Math.ceil(Math.max(0, HP.time));
+      hpEl('hp-time').parentElement.classList.toggle('hp-hurry', HP.phase === 'play' && HP.time <= 5);   // last 5 s: red/gold pulse
       hpEl('hp-score').textContent = HP.score.toLocaleString();
       hpEl('hp-combo').textContent = HP.combo;
       hpEl('hp-aff').textContent = `+${HP.phase === 'end' ? HP.affection : Math.floor(HP.score / 100)}`;
@@ -14113,7 +14135,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function hpShoot(v) {
       if (!HP.on || HP.phase !== 'play' || HP.ball.fly || !v) return false;
-      Object.assign(HP.ball, { vx: v.vx, vy: v.vy, fly: true, rim: false, scored: false });
+      // Spin follows the throw: sideways speed rolls the ball, a harder throw spins faster (backspin feel on straight shots).
+      const sp = Math.hypot(v.vx, v.vy), spin = Math.max(-16, Math.min(16, v.vx / HP_BALL_R * 0.55 + (v.vx >= 0 ? -1 : 1) * sp / 260));
+      Object.assign(HP.ball, { vx: v.vx, vy: v.vy, fly: true, rim: false, scored: false, spin });
+      HP.trail = [];
       SoundFX.boing();
       return true;
     }
@@ -14130,7 +14155,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         b.rim = true;
         const nx = dx / d, ny = dy / d; b.x = rx + nx * min; b.y = ry + ny * min;
         const dot = b.vx * nx + b.vy * ny;
-        if (dot < 0) { b.vx = (b.vx - 1.72 * dot * nx) * 0.92; b.vy = (b.vy - 1.72 * dot * ny) * 0.92; SoundFX.squish && SoundFX.squish(); }
+        if (dot < 0) {
+          b.vx = (b.vx - 1.72 * dot * nx) * 0.92; b.vy = (b.vy - 1.72 * dot * ny) * 0.92; SoundFX.squish && SoundFX.squish();
+          HP.rimV += Math.min(150, 40 + -dot * 0.18);                              // rim dips, then springs back (visual only)
+          b.spin *= -0.6;
+        }
       }
     }
     function hpGoal() {
@@ -14138,6 +14167,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       HP.combo++; HP.bestCombo = Math.max(HP.bestCombo, HP.combo); HP.misses = 0;
       const swish = !b.rim, gain = hpGoalPoints(swish, HP.combo);
       HP.score += gain;
+      HP.net = swish ? 1 : 0.75; HP.rimV += swish ? 30 : 60;
       hpBurst(HP.hoopX, HP_HOOP_Y + 12, '#ffd166', HP.combo >= 3 ? 28 : 18);
       hpText(HP.hoopX, HP_HOOP_Y - 18, `${swish ? 'SWISH!' : 'GOAL!'} +${gain}`);
       if (HP.combo === 3) {
@@ -14152,7 +14182,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       HP.misses++;
       const broke = HP.combo > 0; HP.combo = 0;
       if (HP.misses >= 2) { hpSay('살짝 높았어! 각도만 살짝 조절해 보자!'); csEmote(BC_EMOTES.comfort); }
-      else hpSay(broke ? '아깝다! 콤보가 끊겼지만 다시 가자!' : '조금만 더 힘 조절해서 골대 안으로!');
+      else { hpSay(broke ? '아깝다! 콤보가 끊겼지만 다시 가자!' : '조금만 더 힘 조절해서 골대 안으로!'); csEmote(CF_EMOTES.fluster); }
       hpHud();
     }
     function hpStep(dt) {                                       // physics in small steps so the rim never gets skipped
@@ -14162,8 +14192,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (HP.hoopX < 95) { HP.hoopX = 95; HP.hoopV = Math.abs(HP.hoopV); }
         if (HP.hoopX > HP_W - 95) { HP.hoopX = HP_W - 95; HP.hoopV = -Math.abs(HP.hoopV); }
       }
+      // Rim spring (k 220, damping 18, from the user's motion spec), clamped so the rim never visibly leaves its bracket.
+      HP.rimV += (-220 * HP.rimY - 18 * HP.rimV) * dt; HP.rimY = Math.max(-5, Math.min(7, HP.rimY + HP.rimV * dt));
+      HP.net = Math.max(0, HP.net - dt * 2.4);
       const b = HP.ball;
       if (b.fly) {
+        b.rot += b.spin * dt;
         b.prevY = b.y; b.vy += HP_G * dt; b.x += b.vx * dt; b.y += b.vy * dt;
         if (b.x - HP_BALL_R < 14) { b.x = 14 + HP_BALL_R; b.vx = Math.abs(b.vx) * 0.75; }
         else if (b.x + HP_BALL_R > HP_W - 14) { b.x = HP_W - 14 - HP_BALL_R; b.vx = -Math.abs(b.vx) * 0.75; }
@@ -14175,25 +14209,50 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       for (let i = HP.texts.length - 1; i >= 0; i--) { const t = HP.texts[i]; t.life -= dt; t.y -= 55 * dt; if (t.life <= 0) HP.texts.splice(i, 1); }
     }
 
+    // Court drawing (design pass, user 12-16): Seven Luck hall mood (purple/gold, spotlight cones, gold/red floor lines,
+    // chip stacks), gold trail, spinning ball, power ring + elastic band while aiming, springy rim and a net that flares on a goal.
+    // Layer order: back rim -> ball -> net -> front rim, so the ball drops *through* the hoop.
+    function hpChip(c, x, y, r, col) {
+      c.fillStyle = col; c.beginPath(); c.ellipse(x, y, r, r * 0.38, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(255, 240, 200, 0.85)'; c.lineWidth = 2; c.setLineDash([4, 5]);
+      c.beginPath(); c.ellipse(x, y, r * 0.78, r * 0.28, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+    }
     function hpDraw() {
       const c = HP.ctx; if (!c) return;
       c.setTransform(HP.dpr, 0, 0, HP.dpr, 0, 0);
+      c.textAlign = 'center';
       const g = c.createLinearGradient(0, 0, 0, HP_H);
       g.addColorStop(0, '#1d1338'); g.addColorStop(0.6, '#151029'); g.addColorStop(1, '#2a1a40');
       c.fillStyle = g; c.fillRect(0, 0, HP_W, HP_H);
-      c.strokeStyle = 'rgba(255, 209, 102, 0.18)'; c.lineWidth = 2;                 // floor + key arc
-      c.beginPath(); c.moveTo(20, HP_H - 30); c.lineTo(HP_W - 20, HP_H - 30); c.stroke();
-      c.beginPath(); c.arc(HP_W / 2, HP_H - 30, 150, Math.PI, 0); c.stroke();
-      const x = HP.hoopX, y = HP_HOOP_Y;
-      if (HP.combo >= 3) {                                                           // HOT GOLDEN ZONE aura
+      [[95, -0.18], [HP_W - 95, 0.18]].forEach(([sx, tilt], i) => {                  // spotlight cones from the ceiling
+        const sway = Math.sin(HP.clock * 0.7 + i * 2) * 14, ex = sx + tilt * 600 + sway;
+        const cg = c.createLinearGradient(sx, 0, ex, HP_H * 0.85);
+        cg.addColorStop(0, 'rgba(255, 223, 140, 0.22)'); cg.addColorStop(1, 'rgba(255, 223, 140, 0)');
+        c.fillStyle = cg; c.beginPath(); c.moveTo(sx - 10, 0); c.lineTo(sx + 10, 0); c.lineTo(ex + 95, HP_H * 0.85); c.lineTo(ex - 95, HP_H * 0.85); c.closePath(); c.fill();
+      });
+      const fg = c.createLinearGradient(0, HP_H - 120, 0, HP_H);                     // floor glow
+      fg.addColorStop(0, 'rgba(120, 30, 70, 0)'); fg.addColorStop(1, 'rgba(120, 30, 70, 0.45)');
+      c.fillStyle = fg; c.fillRect(0, HP_H - 120, HP_W, 120);
+      c.lineWidth = 2;                                                               // gold + red floor lines, key arc
+      c.strokeStyle = 'rgba(255, 209, 102, 0.55)'; c.beginPath(); c.moveTo(14, HP_H - 30); c.lineTo(HP_W - 14, HP_H - 30); c.stroke();
+      c.strokeStyle = 'rgba(214, 35, 63, 0.6)'; c.beginPath(); c.moveTo(14, HP_H - 24); c.lineTo(HP_W - 14, HP_H - 24); c.stroke();
+      c.strokeStyle = 'rgba(255, 209, 102, 0.22)'; c.beginPath(); c.arc(HP_W / 2, HP_H - 30, 150, Math.PI, 0); c.stroke();
+      [[38, '#d6233f'], [38, '#2f5fa8'], [38, '#d6233f']].forEach(([x, col], i) => hpChip(c, x, HP_H - 40 - i * 7, 20, col));      // chip stacks
+      [[HP_W - 40, '#1f8a5b'], [HP_W - 40, '#d6233f']].forEach(([x, col], i) => hpChip(c, x, HP_H - 40 - i * 7, 20, col));
+      const x = HP.hoopX, y = HP_HOOP_Y, ry = y + HP.rimY, hot = HP.combo >= 3;
+      if (hot) {                                                                     // HOT GOLDEN ZONE aura
         const a = c.createRadialGradient(x, y, 10, x, y, 120);
-        a.addColorStop(0, `rgba(255, 210, 90, ${0.45 + 0.15 * Math.sin(performance.now() / 120)})`); a.addColorStop(1, 'rgba(255, 150, 40, 0)');
+        a.addColorStop(0, `rgba(255, 210, 90, ${0.45 + 0.15 * Math.sin(HP.clock * 8)})`); a.addColorStop(1, 'rgba(255, 150, 40, 0)');
         c.fillStyle = a; c.fillRect(x - 130, y - 130, 260, 260);
       }
-      c.fillStyle = 'rgba(255, 253, 247, 0.12)'; c.strokeStyle = '#ffd166'; c.lineWidth = 3;   // backboard
+      c.fillStyle = 'rgba(255, 253, 247, 0.12)'; c.strokeStyle = '#ffd166'; c.lineWidth = 3;   // backboard + shooter's square
       c.fillRect(x - 63, y - 80, 126, 70); c.strokeRect(x - 63, y - 80, 126, 70);
-      c.strokeRect(x - 22, y - 46, 44, 32);
-      c.fillStyle = 'rgba(255, 209, 102, 0.8)'; c.font = '900 13px Arial, sans-serif'; c.textAlign = 'center'; c.fillText('CHIBION', x, y - 56);
+      c.lineWidth = 2.5; c.strokeRect(x - 22, y - 46, 44, 32);
+      c.fillStyle = 'rgba(255, 209, 102, 0.8)'; c.font = '900 13px Arial, sans-serif'; c.fillText('CHIBION', x, y - 56);
+      c.fillStyle = '#b8862a'; c.fillRect(x - 4, y - 12, 8, 12 + HP.rimY);           // bracket
+      const rimCol = hot ? '#ff5d8f' : '#ffd166';
+      c.strokeStyle = hot ? '#b8325c' : '#b8862a'; c.lineWidth = 5;                  // back rim (behind the ball)
+      c.beginPath(); c.ellipse(x, ry, HP_RIM_HALF, 7, 0, Math.PI, Math.PI * 2); c.stroke();
       const v = hpDragVelocity();                                                    // trajectory preview
       if (v) {
         c.fillStyle = 'rgba(255, 209, 102, 0.85)';
@@ -14203,22 +14262,45 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           c.beginPath(); c.arc(px, py, Math.max(2, 5.5 - s * 0.3), 0, Math.PI * 2); c.fill();
         }
       }
-      const b = HP.ball, bg = c.createRadialGradient(b.x - 6, b.y - 6, 3, b.x, b.y, HP_BALL_R);  // golden ball
+      const b = HP.ball;
+      c.globalCompositeOperation = 'lighter';                                        // additive gold trail (plain alpha read as grey on purple)
+      HP.trail.forEach((t) => { c.fillStyle = `rgba(255, 200, 80, ${Math.max(0, t.a) * 1.1})`; c.beginPath(); c.arc(t.x, t.y, t.r, 0, Math.PI * 2); c.fill(); });
+      c.globalCompositeOperation = 'source-over';
+      if (HP.drag) {                                                                 // aiming: elastic band, power ring, max marker
+        const d = HP.drag, dx = d.cx - d.sx, dy = d.cy - d.sy, pull = Math.hypot(dx, dy), k = Math.min(1, pull / 175);
+        const col = `rgb(255, ${Math.round(209 - 116 * k)}, ${Math.round(102 + 41 * k)})`;   // gold -> hot pink
+        if (pull > 4) {
+          const ux = dx / pull, uy = dy / pull, hx = d.sx + ux * Math.min(pull, 175), hy = d.sy + uy * Math.min(pull, 175);
+          c.strokeStyle = col; c.lineWidth = 3 - k; c.beginPath();
+          c.moveTo(d.sx - uy * 20, d.sy + ux * 20); c.lineTo(hx, hy); c.lineTo(d.sx + uy * 20, d.sy - ux * 20); c.stroke();
+          c.fillStyle = col; c.beginPath(); c.arc(hx, hy, 6, 0, Math.PI * 2); c.fill();
+          const mx = d.sx + ux * 175, my = d.sy + uy * 175;                           // max-power marker
+          c.strokeStyle = 'rgba(255, 247, 220, 0.6)'; c.lineWidth = 2; c.beginPath(); c.moveTo(mx - uy * 9, my + ux * 9); c.lineTo(mx + uy * 9, my - ux * 9); c.stroke();
+        }
+        c.strokeStyle = 'rgba(255, 255, 255, 0.18)'; c.lineWidth = 5; c.beginPath(); c.arc(b.x, b.y, HP_BALL_R + 9, 0, Math.PI * 2); c.stroke();
+        c.strokeStyle = col; c.lineWidth = 5; c.beginPath(); c.arc(b.x, b.y, HP_BALL_R + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); c.stroke();
+      }
+      const bg = c.createRadialGradient(b.x - 6, b.y - 6, 3, b.x, b.y, HP_BALL_R);  // golden ball
       bg.addColorStop(0, '#fff2b2'); bg.addColorStop(0.55, '#ffd166'); bg.addColorStop(1, '#d98200');
       c.save(); c.shadowColor = 'rgba(255, 209, 102, 0.6)'; c.shadowBlur = 14; c.fillStyle = bg;
       c.beginPath(); c.arc(b.x, b.y, HP_BALL_R, 0, Math.PI * 2); c.fill(); c.restore();
+      c.save(); c.translate(b.x, b.y); c.rotate(b.rot);                              // seams turn with the spin
+      c.beginPath(); c.arc(0, 0, HP_BALL_R - 0.5, 0, Math.PI * 2); c.clip();
       c.strokeStyle = 'rgba(110, 55, 0, 0.55)'; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(b.x - HP_BALL_R + 2, b.y); c.lineTo(b.x + HP_BALL_R - 2, b.y); c.stroke();
-      c.beginPath(); c.arc(b.x - HP_BALL_R * 1.1, b.y, HP_BALL_R * 0.95, -0.75, 0.75); c.stroke();
-      c.beginPath(); c.arc(b.x + HP_BALL_R * 1.1, b.y, HP_BALL_R * 0.95, Math.PI - 0.75, Math.PI + 0.75); c.stroke();
-      c.strokeStyle = 'rgba(255, 255, 255, 0.55)'; c.lineWidth = 1.5;                // net (drawn over the ball)
-      for (let k = 0; k <= 6; k++) {
-        const tx = x - HP_RIM_HALF + k * HP_RIM_HALF / 3, bx = x - 26 + k * 52 / 6;
-        c.beginPath(); c.moveTo(tx, y); c.lineTo(bx, y + 46); c.stroke();
-      }
-      [16, 32].forEach((dy) => { const w = HP_RIM_HALF - (dy / 46) * 16; c.beginPath(); c.moveTo(x - w, y + dy); c.lineTo(x + w, y + dy); c.stroke(); });
-      c.strokeStyle = HP.combo >= 3 ? '#ff5d8f' : '#ffd166'; c.lineWidth = 6;       // rim
-      c.beginPath(); c.moveTo(x - HP_RIM_HALF, y); c.lineTo(x + HP_RIM_HALF, y); c.stroke();
+      c.beginPath(); c.moveTo(-HP_BALL_R, 0); c.lineTo(HP_BALL_R, 0); c.stroke();
+      c.beginPath(); c.arc(-HP_BALL_R * 1.1, 0, HP_BALL_R * 0.95, -0.75, 0.75); c.stroke();
+      c.beginPath(); c.arc(HP_BALL_R * 1.1, 0, HP_BALL_R * 0.95, Math.PI - 0.75, Math.PI + 0.75); c.stroke();
+      c.restore();
+      // net (over the ball): bottom flares out and sways after a goal, then settles
+      const n = HP.net, nb = ry + 46 + n * 8, sway = (k) => Math.sin(HP.clock * 26 + k * 0.9) * 6 * n;
+      const top = (k) => [x - HP_RIM_HALF + k * HP_RIM_HALF / 3, ry + 2];
+      const bot = (k) => [x + (k - 3) / 3 * 26 * (1 + 0.35 * n) + sway(k), nb];
+      const at = (k, f) => { const a = top(k), z = bot(k); return [a[0] + (z[0] - a[0]) * f, a[1] + (z[1] - a[1]) * f]; };
+      c.strokeStyle = 'rgba(255, 255, 255, 0.6)'; c.lineWidth = 1.5;
+      for (let k = 0; k <= 6; k++) { const [tx, ty] = top(k), [bx, by] = bot(k); c.beginPath(); c.moveTo(tx, ty); c.lineTo(bx, by); c.stroke(); }
+      [0.35, 0.7].forEach((f) => { c.beginPath(); for (let k = 0; k <= 6; k++) { const [px, py] = at(k, f); k ? c.lineTo(px, py) : c.moveTo(px, py); } c.stroke(); });
+      c.strokeStyle = rimCol; c.lineWidth = 6;                                       // front rim (over ball and net)
+      c.beginPath(); c.ellipse(x, ry, HP_RIM_HALF, 7, 0, 0, Math.PI); c.stroke();
       HP.parts.forEach((p) => { c.globalAlpha = Math.max(0, p.life / 0.8); c.fillStyle = p.color; c.beginPath(); c.arc(p.x, p.y, p.size, 0, Math.PI * 2); c.fill(); });
       c.globalAlpha = 1; c.font = '900 20px Arial, sans-serif';
       HP.texts.forEach((t) => { c.globalAlpha = Math.max(0, t.life); c.fillStyle = t.color; c.fillText(t.text, t.x, t.y); });
@@ -14246,7 +14328,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const cv = hpEl('hp-court');
       HP.dpr = Math.min(window.devicePixelRatio || 1, 2); cv.width = HP_W * HP.dpr; cv.height = HP_H * HP.dpr; HP.ctx = cv.getContext('2d');
       Object.assign(HP, { on: true, phase: 'play', time: HP_SEC, score: 0, combo: 0, bestCombo: 0, misses: 0, hoopX: HP_W / 2, hoopV: 0,
-        drag: null, parts: [], texts: [], affection: 0 });
+        drag: null, parts: [], texts: [], affection: 0, rimY: 0, rimV: 0, net: 0, trail: [] });
       hpResetBall();
       document.body.classList.add('lp-on');
       hpEl('hoop').classList.add('open'); hpEl('hp-result').classList.remove('open');
@@ -14276,6 +14358,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function hoopFrame(dt) {
       lpFitBand(hpEl('hp-top'), hpEl('hp-court-wrap'), 10);
+      HP.clock += dt;
+      for (let i = HP.trail.length - 1; i >= 0; i--) { const t = HP.trail[i]; t.a -= dt * 1.4; t.r *= 0.96; if (t.a <= 0) HP.trail.splice(i, 1); }
+      if (HP.ball && HP.ball.fly) { HP.trail.push({ x: HP.ball.x, y: HP.ball.y, a: 0.55, r: HP_BALL_R * 0.85 }); if (HP.trail.length > 14) HP.trail.shift(); }
       if (HP.phase === 'play') {
         HP.time -= dt;
         if (HP.time <= 0) { HP.time = 0; hpEnd(); }
@@ -14288,7 +14373,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (!HP.on || HP.phase !== 'play' || HP.ball.fly) return;
       e.preventDefault();
       const p = hpPointer(e), b = HP.ball;
-      if (Math.hypot(p.x - b.x, p.y - b.y) <= 56) { HP.drag = { sx: b.x, sy: b.y, cx: p.x, cy: p.y }; hpEl('hp-court').setPointerCapture(e.pointerId); }
+      if (Math.hypot(p.x - b.x, p.y - b.y) <= 56) {
+        HP.drag = { sx: b.x, sy: b.y, cx: p.x, cy: p.y }; hpEl('hp-court').setPointerCapture(e.pointerId);
+        csEmote(HP_EMOTES.aim);                                                     // 3D Chibion leans in and focuses while you aim
+      }
       else hpShoot(hpAimFor(p.x, p.y));                                            // tap shot: arc tops out at the tap
     });
     hpEl('hp-court').addEventListener('pointermove', (e) => { if (HP.drag) { const p = hpPointer(e); HP.drag.cx = p.x; HP.drag.cy = p.y; } });

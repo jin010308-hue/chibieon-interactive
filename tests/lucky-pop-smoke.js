@@ -127,6 +127,8 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="card"]');
     const cf = await page.evaluate(() => {
       const out = { on: CF.on, cards: document.querySelectorAll('#cf-grid .cf-card').length, time: CF.time };
+      const em = document.querySelector('#cf-grid .cf-back .cf-emblem');
+      out.emblem = !!em && getComputedStyle(em).backgroundImage.startsWith('url("data:image/png') && em.getBoundingClientRect().width > 20;
       const pairs = {}; CF.deck.forEach((c, i) => { (pairs[c.rank] = pairs[c.rank] || []).push(i); });
       const P = Object.values(pairs);
       out.ranks = P.every((p) => p.length === 2) && P.length === 6;
@@ -148,6 +150,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       cfExit(); out.closed = !CF.on && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible';
       return out;
     });
+    check('카드 뒷면: 뿅망치와 같은 치비언 얼굴 문양', cf.emblem, cf.emblem);
     check('카드 플립: 🎮에서 열림, 12장(6쌍)·35초', cf.on && cf.cards === 12 && cf.ranks && cf.time > 34 && cf.time <= 35, cf);
     check('카드 플립: 매칭 +120, 두 장 열린 동안 잠금', cf.first === 'open' && cf.m1 === 'match' && cf.locked === null && cf.s1 === 120, cf);
     check('카드 플립: 오답 -20 · 콤보 0 · 카드 다시 덮임, 점수 0 아래로 안 내려감', cf.miss === 'miss' && cf.s2 === 100 && cf.c2 === 0 && cf.backDown && cf.floor === 0, cf);
@@ -160,6 +163,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="duel"]');
     const bc = await page.evaluate(() => {
       const out = { on: BC.on, overlay: document.getElementById('baccarat').classList.contains('open') };
+      out.emblem = document.querySelectorAll('#baccarat .cf-back .cf-emblem').length;
       const pt = (x, y) => bcPoint({ label: x }, { label: y });
       out.points = [pt('7', '8'), pt('9', '6'), pt('A', '9'), pt('K', 'Q'), pt('10', '5'), pt('2', '3')];
       const rounds = [{ p: ['7', '8'], b: ['2', '2'] }, { p: ['9', 'K'], b: ['3', '4'] }, { p: ['5', '5'], b: ['K', '10'] },
@@ -183,6 +187,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       bcExit(); out.closed = !BC.on && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible';
       return out;
     });
+    check('포인트 배틀 카드 뒷면: 치비언 얼굴 문양 4장', bc.emblem === 4, bc.emblem);
     check('포인트 배틀: 🎮에서 열림 · 카드 점수(A=1, 10/J/Q/K=0, 합의 일의 자리)', bc.on && bc.overlay && JSON.stringify(bc.points) === '[5,5,0,0,5,5]', bc);
     check('포인트 배틀: 베팅 전·뽑는 동안 잠금 · 승리 +120+연승×25, 타이 +180 연승 유지, 패배 +20 연승 0',
       bc.noPick === null && bc.drawLockedNoPick && bc.lockedDuring === null && bc.drawDisabled, bc);
@@ -197,9 +202,17 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     const hp = await page.evaluate(() => {
       const out = { on: HP.on, overlay: document.getElementById('hoop').classList.contains('open'), time: HP.time };
       out.pts = [hpGoalPoints(true, 1), hpGoalPoints(false, 1), hpGoalPoints(true, 2), hpGoalPoints(true, 3), hpGoalPoints(false, 3)];
-      const land = () => { for (let i = 0; i < 2000 && HP.ball.fly; i++) hpStep(1 / 120); };
+      let netMax = 0; const land = () => { for (let i = 0; i < 2000 && HP.ball.fly; i++) { hpStep(1 / 120); netMax = Math.max(netMax, HP.net); } };
       const swish = () => { const ok = hpShoot(hpAimFor(HP.hoopX, HP_HOOP_Y - 120)); const again = hpShoot(hpAimFor(HP.hoopX, HP_HOOP_Y - 120)); land(); return [ok, again]; };
-      out.s1 = swish(); out.r1 = [HP.score, HP.combo];
+      { // motion extras: spin, trail, rim spring on a rim hit, net wave on a goal (user 12-16)
+        hpShoot(hpAimFor(HP.hoopX + 30, HP_HOOP_Y - 120)); for (let i = 0; i < 6; i++) hoopFrame(1 / 30);
+        out.fx = { spin: HP.ball.spin !== 0, rot: HP.ball.rot !== 0, trail: HP.trail.length };
+        let rimMax = 0; for (let i = 0; i < 2000 && HP.ball.fly; i++) { hpStep(1 / 120); rimMax = Math.max(rimMax, Math.abs(HP.rimY)); }
+        out.fx.rimHit = HP.ball.rim || rimMax > 0; out.fx.rimMax = rimMax;
+        for (let i = 0; i < 400; i++) hpStep(1 / 120); out.fx.rimRest = Math.abs(HP.rimY) < 0.05;
+        Object.assign(HP, { score: 0, combo: 0, bestCombo: 0, misses: 0, net: 0 }); hpResetBall(); HP.trail = [];
+      }
+      out.s1 = swish(); out.r1 = [HP.score, HP.combo]; out.net = netMax > 0.9;
       swish(); out.r2 = [HP.score, HP.combo];
       swish(); out.r3 = [HP.score, HP.combo, document.getElementById('hp-zone').dataset.zone];
       hpShoot({ vx: -40, vy: -300 }); land(); out.miss = [HP.score, HP.combo, HP.misses];
@@ -212,6 +225,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       hpExit(); out.closed = !HP.on && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible';
       return out;
     });
+    check('농구 모션: 회전·골드 트레일, 림 반동 후 원위치, 골인 시 네트 출렁임', hp.fx.spin && hp.fx.rot && hp.fx.trail > 3 && hp.fx.rimMax > 0 && hp.fx.rimMax <= 7 && hp.fx.rimRest && hp.net, hp.fx);
     check('농구: 🎮에서 열림, 35초', hp.on && hp.overlay && hp.time > 34 && hp.time <= 35, hp);
     check('농구: 점수 일반 100 · 스위시 160 · 연속 골 ×30(2번째부터) · 3연속부터 1.5배', JSON.stringify(hp.pts) === '[160,100,220,375,285]', hp.pts);
     check('농구: 실제 궤적 스위시 3연속 160 → 380 → 755 + HOT GOLDEN, 날아가는 중 재발사 잠금',
