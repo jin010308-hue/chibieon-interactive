@@ -1801,7 +1801,7 @@ function serve() {
         return o;
       });
       check("일반 주소: 상단 '촉감' 버튼 → 찰흙 / 뽁뽁이 모드", /촉감/.test(n.label) && n.touchPanel && n.notClayYet && n.bubble && n.bubbleOff && n.clay, JSON.stringify(n));
-      check('일반 주소: 질감 7칸(기본·털·레고·유리·젤리·홀로그램·리퀴드 크롬)', ['clay', 'fur', 'brick', 'glass', 'jelly', 'holo', 'chrome'].every((id) => n.opts.includes(id)) && n.opts.length === 7, n.opts.join(','));
+      check('일반 주소: 질감 7칸(기본·털·레고·유리·젤리·홀로그램·크롬)', ['clay', 'fur', 'brick', 'glass', 'jelly', 'holo', 'chrome'].every((id) => n.opts.includes(id)) && n.opts.length === 7, n.opts.join(','));
       check("일반 주소: 배경 버튼 → 선택창 DRAGON·LOTTE·COEX·STUDIO, LOTTE 선택", n.bgPanel && n.lotte && ['DRAGON', 'LOTTE', 'COEX', 'STUDIO'].every((x) => n.bgNames.some((y) => y.includes(x))), JSON.stringify(n.bgNames));
       check("일반 주소: 레벨은 실제 진행 그대로(Lv.40 고정·'테스트' 표시 없음)", n.level < 40 && !n.tag, `Lv.${n.level}`);
       const n2 = await pg.evaluate(async () => {
@@ -1844,7 +1844,7 @@ function serve() {
           && Math.abs(torsoMesh.material.metalness - 1) < 1e-6 && Math.abs(torsoMesh.material.roughness - 0.12) < 1e-6
           && !!scene.environment && chromeRimLeft.intensity > 0;
         o.chromeRoles = {
-          backManeSilver: backManeMesh.material instanceof THREE.MeshPhysicalMaterial && backManeMesh.material.color.equals(srgbColor('#e6e2d3')),
+          backManeLikeBangs: backManeMesh.material instanceof THREE.MeshPhysicalMaterial && backManeMesh.material.color.equals(srgbColor('#f7d060')),
           bangsGold: bangsMesh.material instanceof THREE.MeshPhysicalMaterial && bangsMesh.material.color.equals(srgbColor('#f7d060')),
           torsoSilver: torsoMesh.material instanceof THREE.MeshPhysicalMaterial && torsoMesh.material.color.equals(srgbColor('#e6e2d3')),
           faceSilver: faceMesh.material instanceof THREE.MeshPhysicalMaterial && faceMesh.material.color.equals(srgbColor('#e6e2d3')),
@@ -1855,6 +1855,7 @@ function serve() {
         // Chrome follows the color studio (user report 12-16) and uses its own high-contrast env map.
         applyColorTheme('sky', true);
         o.chromeTheme = {
+          maneFollowsBangs: backManeMesh.material.color.equals(bangsMesh.material.color) && bangsMesh.material.color.equals(srgbColor('#4ec5ff')),
           ring: maneRing.material.map === LIQUID_CHROME.maneMap && LIQUID_CHROME.maneKey === '#1ba3e8|#f5d22e',
           tail: tailTip.material.color.equals(srgbColor('#1ba3e8')),
           ownEnv: !!LIQUID_CHROME.envMap && torsoMesh.material.envMap === LIQUID_CHROME.envMap && scene.environment !== LIQUID_CHROME.envMap
@@ -1871,11 +1872,11 @@ function serve() {
         return o;
       });
       check('일반 주소: 유리는 진한 유리 그대로', n2.darkGlass, JSON.stringify(n2));
-      check('리퀴드 크롬: Lv.12 잠김 · Lv.13에서 실제 버튼 클릭으로 물리 재질/PMREM/림 라이트 활성화', n2.chromeLocked && n2.chromeOn, JSON.stringify({ locked: n2.chromeLocked, on: n2.chromeOn }));
-      check('리퀴드 크롬: 앞머리 금색 · 뒤 갈기/얼굴/몸통/팔다리 은색 · 꼬리 끝 적색 · 칩 링 패턴 유지',
+      check('크롬: Lv.12 잠김 · Lv.13에서 실제 버튼 클릭으로 물리 재질/PMREM/림 라이트 활성화', n2.chromeLocked && n2.chromeOn, JSON.stringify({ locked: n2.chromeLocked, on: n2.chromeOn }));
+      check('크롬: 앞머리·뒷머리 같은 금색 · 얼굴/몸통/팔다리 은색 · 꼬리 끝 적색 · 칩 링 패턴 유지',
         Object.values(n2.chromeRoles || {}).every(Boolean), JSON.stringify(n2.chromeRoles));
-      check('리퀴드 크롬: 컬러 스튜디오 테마를 따름(링·꼬리 끝) · 오리지널은 시안 팔레트 · 전용 반사 환경', Object.values(n2.chromeTheme || {}).every(Boolean), JSON.stringify(n2.chromeTheme));
-      check('리퀴드 크롬: 기본 질감으로 돌아오면 모든 원본 재질과 림 라이트 복원', n2.chromeRestored, JSON.stringify({ restored: n2.chromeRestored }));
+      check('크롬: 컬러 스튜디오 테마를 따름(링·꼬리 끝) · 오리지널은 시안 팔레트 · 전용 반사 환경', Object.values(n2.chromeTheme || {}).every(Boolean), JSON.stringify(n2.chromeTheme));
+      check('크롬: 기본 질감으로 돌아오면 모든 원본 재질과 림 라이트 복원', n2.chromeRestored, JSON.stringify({ restored: n2.chromeRestored }));
       check('젤리·홀로그램: Lv.12까지 잠김(🔒, 눌러도 질감 그대로) · 유리는 Lv.6부터 그대로', n2.lock12.tex === 'clay' && !n2.lock12.style && n2.lock12.cls && n2.lock12.icon && n2.lock12.glass === 'glass', JSON.stringify(n2.lock12));
       check('젤리·홀로그램: Lv.13 레벨업 순간 해금 → 홀로그램 선택됨', n2.up13.level === 13 && n2.up13.open && n2.up13.tex === 'holo', JSON.stringify(n2.up13));
       check('일반 주소: 시선은 위아래만(옆 이동 없음, 정수리 2.45까지)', n2.noSide && n2.maxY <= 2.4501 && n2.maxY > 2.3, JSON.stringify(n2));

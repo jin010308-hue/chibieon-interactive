@@ -6663,7 +6663,7 @@ float furHash(vec3 p) {
       // 화풍 질감 = 친밀도 Lv.13 해금 (사용자 결정 2026-12-15). 기본·털·레고·유리는 Lv.6 그대로.
       jelly: { icon: '🍮', name: '젤리', speech: '탱글탱글~ 과즙 가득 젤리 치비언! 🍮', style: 1, level: 13 },
       holo: { icon: '💠', name: '홀로그램', speech: '삐빅~ 홀로그램 치비언 접속 완료! 💠', style: 3, level: 13 },
-      chrome: { icon: '🔩', name: '리퀴드 크롬', speech: '차르르~ 거울처럼 빛나는 크롬 치비언! ✨', level: 13 }
+      chrome: { icon: '🔩', name: '크롬', speech: '차르르~ 거울처럼 빛나는 크롬 치비언! ✨', level: 13 }
     };
     const STYLE_TEX_LEVEL = 13;
     // 레벨은 내려가지 않으므로 따로 저장 필드 없이 현재 레벨로 판단한다(테스트 모드 = Lv.40이라 전부 열림)
@@ -7081,8 +7081,8 @@ float furHash(vec3 p) {
     // Explicit mesh roles protect the main visible surfaces from any material-reference
     // changes made by other appearance systems. Remaining parts use the source-material map.
     const LIQUID_CHROME_MESH_ROLES = new Map([
-      // Design sheet back view: the back of the head is silver; only the forelock is gold (user 12-16).
-      [torsoMesh, 'silver'], [backManeMesh, 'silver'], [bangsMesh, 'gold'], [faceMesh, 'silver'],
+      // Back mane uses the same metal as the forelock (user decision 12-16, overrides the sheet's silver back view).
+      [torsoMesh, 'silver'], [backManeMesh, 'gold'], [bangsMesh, 'gold'], [faceMesh, 'silver'],
       [tailStem, 'silver'], [tailTip, 'red'], [maneRing, 'mane']
     ]);
     // Role mapping follows the actual model mesh assignments:
@@ -7180,8 +7180,8 @@ float furHash(vec3 p) {
         };
         if (TEST_MODE && on) {
           showToast('🔩', replacedMeshes
-            ? `리퀴드 크롬 적용 · 메시 ${replacedMeshes}개 / 재질 ${replacedMaterials}개`
-            : '리퀴드 크롬 오류 · 적용된 메시가 없습니다', 4200);
+            ? `크롬 적용 · 메시 ${replacedMeshes}개 / 재질 ${replacedMaterials}개`
+            : '크롬 오류 · 적용된 메시가 없습니다', 4200);
           console.info('[Liquid Chrome diagnostics]', LIQUID_CHROME.lastReport);
         }
       } catch (error) {
@@ -7532,7 +7532,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         grid.appendChild(b);
       });
       renderTextureGrid();
-      furBtnEl.title = '질감 고르기 (기본 · 털 · 레고 · 유리 · 젤리 · 홀로그램 · 리퀴드 크롬)';
+      furBtnEl.title = '질감 고르기 (기본 · 털 · 레고 · 유리 · 젤리 · 홀로그램 · 크롬)';
     }
     // 젤리·홀로그램 칸: Lv.13 전에는 🔒 + 'Lv.13'(누르면 안내), 해금되면 원래 아이콘·이름
     function renderTextureGrid() {
