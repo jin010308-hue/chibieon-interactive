@@ -12896,7 +12896,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
 
     // One round pit per slot (user 12-16: "more 3D"): a lathed mound with a rolled metal lip, a dark
-    // gradient shaft (targets rise out of it), studs, and a column theme (slot machine / lucky box / chip table).
+    // gradient shaft (targets rise out of it) and studs; the column theme is colour only.
     let lpPitKit = null;
     function lpPitKitGet() {
       if (lpPitKit) return lpPitKit;
@@ -12908,30 +12908,17 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const shaftTex = new THREE.CanvasTexture(c); shaftTex.encoding = THREE.sRGBEncoding;
       const glossy = (hex) => new THREE.MeshPhysicalMaterial({ color: srgbColor(hex), roughness: 0.32, metalness: 0.05, clearcoat: 0.8, clearcoatRoughness: 0.12, envMap: env, envMapIntensity: 0.6 });
       const metal = (hex, r = 0.18) => new THREE.MeshStandardMaterial({ color: srgbColor(hex), metalness: 1, roughness: r, envMap: env, envMapIntensity: 1.1 });
-      const plate = document.createElement('canvas'); plate.width = 256; plate.height = 96;
-      const px = plate.getContext('2d');
-      px.fillStyle = '#1a0d22'; px.fillRect(0, 0, 256, 96);
-      [0, 1, 2].forEach((k) => {
-        px.fillStyle = '#fff6e0'; px.fillRect(14 + k * 80, 12, 68, 72);
-        px.fillStyle = '#d6233f'; px.font = '900 64px Arial, sans-serif'; px.textAlign = 'center'; px.textBaseline = 'middle';
-        px.fillText('7', 48 + k * 80, 50);
-      });
-      const plateTex = new THREE.CanvasTexture(plate); plateTex.encoding = THREE.sRGBEncoding;
       lpPitKit = {
         body: { slot: glossy('#c8283c'), lucky: glossy('#f0bf3a'), table: glossy('#2f7a4c') },
         lip: { slot: metal('#f3c64a'), lucky: metal('#d9dde3', 0.12), table: metal('#b07a3e', 0.35) },
         stud: metal('#ffe08a', 0.15),
         shaft: new THREE.MeshStandardMaterial({ map: shaftTex, roughness: 0.95, side: THREE.BackSide }),
         floor: new THREE.MeshBasicMaterial({ color: 0x050205 }),
-        plate: new THREE.MeshBasicMaterial({ map: plateTex }),
-        ribbon: glossy('#d6233f'),
-        chips: ['#d6233f', '#fff6e0', '#1b5fd6', '#1f9e5a'].map((h) => new THREE.MeshStandardMaterial({ color: srgbColor(h), roughness: 0.4 })),
         gProfile: new THREE.LatheGeometry([[0.53, 0], [0.52, 0.04], [0.5, 0.12], [0.47, 0.24], [0.44, 0.32], [0.41, LP_TRAY_H]].map(([r, y]) => new THREE.Vector2(r, y)), 56),
         gLip: new THREE.TorusGeometry(0.39, 0.035, 14, 56),
         gShaft: new THREE.CylinderGeometry(0.37, 0.35, LP_TRAY_H - 0.02, 48, 1, true),
         gBottom: new THREE.CircleGeometry(0.35, 40),
-        gStud: new THREE.SphereGeometry(0.022, 10, 8),
-        gChip: new THREE.CylinderGeometry(0.075, 0.075, 0.028, 24)
+        gStud: new THREE.SphereGeometry(0.022, 10, 8)
       };
       return lpPitKit;
     }
@@ -12945,23 +12932,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const a = k / 12 * Math.PI * 2, st = new THREE.Mesh(K.gStud, K.stud);
         st.position.set(Math.cos(a) * 0.475, y0 + 0.235, Math.sin(a) * 0.475); g.add(st);
       }
-      if (kind === 'slot') {                                 // slot machine reel plate on the front
-        const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.16), K.plate);
-        pl.position.set(0, y0 + 0.15, 0.495); pl.rotation.x = -0.28; g.add(pl);
-      } else if (kind === 'lucky') {                         // ribbon bow on the front
-        [-1, 1].forEach((sd) => {
-          const loop = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.022, 8, 20), K.ribbon);
-          loop.position.set(sd * 0.065, y0 + 0.2, 0.5); loop.rotation.set(-0.3, sd * 0.5, 0); g.add(loop);
-        });
-        const knot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), K.ribbon); knot.position.set(0, y0 + 0.2, 0.51); g.add(knot);
-      } else {                                               // chip stacks beside the pit
-        [[0.5, 0.25, 5], [0.42, 0.42, 3]].forEach(([cx, cz, n], si) => {
-          for (let i = 0; i < n; i++) {
-            const ch = new THREE.Mesh(K.gChip, K.chips[(i + si) % 4]);
-            ch.position.set(cx, y0 + 0.014 + i * 0.03, cz); g.add(ch);
-          }
-        });
-      }
+      // No front decor (777 plate / ribbon bow / chip stacks): user 12-16 "they overlap and stick out, ugly". Colour = column theme.
       return lpNoShadow(g);
     }
 
