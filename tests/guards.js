@@ -1837,17 +1837,31 @@ function serve() {
         state.level = 12; renderTextureGrid(); setTexture('clay', { silent: true });
         document.querySelector('#texture-grid [data-tex="chrome"]').click();
         o.chromeLocked = TEXTURE.mode === 'clay' && document.querySelector('#texture-grid [data-tex="chrome"]').classList.contains('tex-locked');
-        state.level = 13; renderTextureGrid(); setTexture('chrome', { silent: true });
+        state.level = 13; renderTextureGrid();
+        // Exercise the actual user-facing button handler, not setTexture() directly.
+        document.querySelector('#texture-grid [data-tex="chrome"]').click();
         o.chromeOn = LIQUID_CHROME.active && torsoMesh.material instanceof THREE.MeshPhysicalMaterial
           && Math.abs(torsoMesh.material.metalness - 1) < 1e-6 && Math.abs(torsoMesh.material.roughness - 0.04) < 1e-6
           && !!scene.environment && chromeRimLeft.intensity > 0;
+        o.chromeRoles = {
+          backManeGold: backManeMesh.material instanceof THREE.MeshPhysicalMaterial && backManeMesh.material.color.equals(srgbColor('#f7d060')),
+          torsoSilver: torsoMesh.material instanceof THREE.MeshPhysicalMaterial && torsoMesh.material.color.equals(srgbColor('#e6e2d3')),
+          faceSilver: faceMesh.material instanceof THREE.MeshPhysicalMaterial && faceMesh.material.color.equals(srgbColor('#e6e2d3')),
+          armsAndTailStemSilver: tailStem.material instanceof THREE.MeshPhysicalMaterial && tailStem.material.color.equals(srgbColor('#e6e2d3')),
+          tailTipRed: tailTip.material instanceof THREE.MeshPhysicalMaterial && tailTip.material.color.equals(srgbColor('#d63344')),
+          chipManeMap: maneRing.material instanceof THREE.MeshPhysicalMaterial && maneRing.material.map === LIQUID_CHROME.maneMap
+        };
         setTexture('clay', { silent: true });
-        o.chromeRestored = !LIQUID_CHROME.active && torsoMesh.material === matTorso && chromeRimLeft.intensity === 0;
+        o.chromeRestored = !LIQUID_CHROME.active && torsoMesh.material === matTorso && chromeRimLeft.intensity === 0
+          && backManeMesh.material === matClayVertex && faceMesh.material === matFace
+          && tailStem.material === matYellow && tailTip.material === matTailTip && maneRing.material === matManeRing;
         return o;
       });
       check('일반 주소: 유리는 진한 유리 그대로', n2.darkGlass, JSON.stringify(n2));
-      check('리퀴드 크롬: Lv.12 잠김 · Lv.13에서 물리 재질/PMREM/림 라이트 활성화', n2.chromeLocked && n2.chromeOn, JSON.stringify({ locked: n2.chromeLocked, on: n2.chromeOn }));
-      check('리퀴드 크롬: 기본 질감으로 돌아오면 원본 재질과 림 라이트 복원', n2.chromeRestored, JSON.stringify({ restored: n2.chromeRestored }));
+      check('리퀴드 크롬: Lv.12 잠김 · Lv.13에서 실제 버튼 클릭으로 물리 재질/PMREM/림 라이트 활성화', n2.chromeLocked && n2.chromeOn, JSON.stringify({ locked: n2.chromeLocked, on: n2.chromeOn }));
+      check('리퀴드 크롬: 갈기 금색 · 얼굴/몸통/팔다리 은색 · 꼬리 끝 적색 · 칩 링 패턴 유지',
+        Object.values(n2.chromeRoles || {}).every(Boolean), JSON.stringify(n2.chromeRoles));
+      check('리퀴드 크롬: 기본 질감으로 돌아오면 모든 원본 재질과 림 라이트 복원', n2.chromeRestored, JSON.stringify({ restored: n2.chromeRestored }));
       check('젤리·홀로그램: Lv.12까지 잠김(🔒, 눌러도 질감 그대로) · 유리는 Lv.6부터 그대로', n2.lock12.tex === 'clay' && !n2.lock12.style && n2.lock12.cls && n2.lock12.icon && n2.lock12.glass === 'glass', JSON.stringify(n2.lock12));
       check('젤리·홀로그램: Lv.13 레벨업 순간 해금 → 홀로그램 선택됨', n2.up13.level === 13 && n2.up13.open && n2.up13.tex === 'holo', JSON.stringify(n2.up13));
       check('일반 주소: 시선은 위아래만(옆 이동 없음, 정수리 2.45까지)', n2.noSide && n2.maxY <= 2.4501 && n2.maxY > 2.3, JSON.stringify(n2));
