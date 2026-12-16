@@ -40,19 +40,23 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
 
     await page.waitForFunction(() => LP.phase === 'play', null, { timeout: 15000 });
     await page.waitForFunction(() => LP.targets.length >= 2, null, { timeout: 15000 });
+    const pools = await page.evaluate(() => ({ minis: LP.pool.lucky.length, coins: LP.pool.bonus.length, bombs: LP.pool.trap.length,
+      miniMeshes: (() => { let n = 0; LP.pool.lucky[0].obj.traverse((o) => { if (o.isMesh) n++; }); return n; })(),
+      sharesTheme: (() => { let same = false; LP.pool.lucky[0].obj.traverse((o) => { if (o.isMesh && o.material === matManeRing) same = true; }); return same; })() }));
+    check('3D 타깃: 미니 치비언 5 · 코인 5 · 폭탄 5 (종류별 동시 여러 개), 미니는 보이는 메시만(≤60) + 원본 재질 공유(테마 따라감)', pools.minis === 5 && pools.coins === 5 && pools.bombs === 5 && pools.miniMeshes > 10 && pools.miniMeshes <= 60 && pools.sharesTheme, pools);
     if (shot) { await page.waitForTimeout(250); await page.screenshot({ path: `${shot}-play.jpg`, type: 'jpeg', quality: 80 }); }
 
     // Real tap on a visible target goes through hit-testing (not just lpHit).
     const tapped = await page.evaluate(() => {
-      const t = LP.targets.find((x) => !x.hit && x.sprite.scale.x > 0.6) || LP.targets[0];
-      const s = lpScreenOf(t.sprite.position); return { x: s.x, y: s.y, type: t.type, score0: LP.score };
+      const t = LP.targets.find((x) => !x.hit && x.age > 0.2) || LP.targets[0];
+      const s = lpScreenOf(lpTargetCenter(t)); return { x: s.x, y: s.y, type: t.type, score0: LP.score };
     });
     await page.mouse.click(tapped.x, tapped.y);
     const afterTap = await page.evaluate(() => ({ score: LP.score, combo: LP.combo, hammer: LP.hammer.visible }));
     check('실제 탭으로 타깃 판정 + 뿅망치 휘두름', afterTap.hammer && (tapped.type === 'trap' ? afterTap.combo === 0 : afterTap.score > tapped.score0), { tapped, afterTap });
 
     const logic = await page.evaluate(() => {
-      const mk = (type) => ({ type, hit: false, out: 0, slot: LP.slots[0], sprite: new THREE.Sprite() });
+      const mk = (type) => ({ type, hit: false, out: 0, slot: LP.slots[0], obj: new THREE.Group(), item: { busy: true } });
       LP.score = 0; LP.combo = 0; LP.maxCombo = 0;
       const gains = []; for (let i = 0; i < 16; i++) gains.push(lpHit(mk('lucky'), 10, 10));
       const tiers = [lpMultiplier(0), lpMultiplier(4), lpMultiplier(5), lpMultiplier(9), lpMultiplier(10), lpMultiplier(15), lpMultiplier(40)];
@@ -67,10 +71,10 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('함정: -150, 점수 0 아래로 안 내려감, 콤보 0', logic.trap === -150 && logic.scoreAfterTrap === 0 && logic.comboAfterTrap === 0 && logic.maxCombo === 17, logic);
 
     const fever = await page.evaluate(async () => {
-      LP.time = 5.3; await new Promise((r) => setTimeout(r, 1200));
-      return { fever: LP.fever, speed: lpSpeed(), cls: document.getElementById('lucky-pop').classList.contains('lp-fever') };
+      const base = lpSpeed(); LP.time = 5.3; await new Promise((r) => setTimeout(r, 1200));
+      return { base, fever: LP.fever, speed: lpSpeed(), cls: document.getElementById('lucky-pop').classList.contains('lp-fever') };
     });
-    check('마지막 5초 피버: 속도 1.3배 + 조명', fever.fever && fever.speed === 1.3 && fever.cls, fever);
+    check('기본 속도 1.5배, 마지막 5초 피버는 그 위에 1.3배(=1.95) + 조명', fever.fever && Math.abs(fever.speed - 1.95) < 1e-9 && fever.base === 1.5 && fever.cls, fever);
     if (shot) await page.screenshot({ path: `${shot}-fever.jpg`, type: 'jpeg', quality: 80 });
 
     const ended = await page.evaluate(async () => {
