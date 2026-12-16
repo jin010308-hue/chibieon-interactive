@@ -49,7 +49,7 @@ check('상호작용: 카메라·선물·잠자리채·돋보기·뿅망치·광�
   ['camera', 'gift', 'net', 'magnifier', 'hammer', 'sword'].every((id) => new RegExp(`\\b${id}: \\{[^\\n]*dur:`).test(src.slice(src.indexOf('const ITEM_ACTIONS'), src.indexOf('const ITEM_ACTIONS') + 3000))));
 check("광선검 상호작용 대사 \"I'm your father\"", /showSpeech\("I'm your father"/.test(src));
 check("딜러 코스튬 = Lv.4 '세븐럭 크루' 그룹", /\{ level: 4, key: 'crew'/.test(src) && /id: 'dealer', name: '딜러'[^\n]*group: 'crew'/.test(src));
-check("질감 기본 4칸 이름: 기본 · 털 · 레고 · 유리 (젤리·홀로그램은 스크립트가 덧붙임)",
+check("질감 기본 4칸 이름: 기본 · 털 · 레고 · 유리 (추가 질감은 스크립트가 덧붙임)",
   ['clay"[^\\n]*>기본<', 'fur"[^\\n]*>털<', 'brick"[^\\n]*>레고<', 'glass"[^\\n]*>유리<'].every((r) => new RegExp('data-tex="' + r).test(src)));
 check('카지노(Dragon·Lotte·Coex) 배경은 AR에서 숨김 (updateBackground가 AR.mode 확인, animate에서 매 프레임 호출)',
   /const want = AR\.mode \? null : /.test(src) && /for \(const k in BG\.halls\) BG\.halls\[k\]\.visible = k === want;/.test(src)
@@ -1778,7 +1778,7 @@ function serve() {
       await c.close();
     }
 
-    console.log('\n[실행 가드] 일반 주소(본 서버): 테스트 페이지 기능 정식 반영 — 질감 6칸·촉감·배경 선택창·보이지 않는 벽 (사용자 결정 2026-12-14)');
+    console.log('\n[실행 가드] 일반 주소(본 서버): 테스트 페이지 기능 정식 반영 — 질감 7칸·촉감·배경 선택창·보이지 않는 벽 (사용자 결정 2026-12-14)');
     {
       const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const pg = await c.newPage();
@@ -1801,7 +1801,7 @@ function serve() {
         return o;
       });
       check("일반 주소: 상단 '촉감' 버튼 → 찰흙 / 뽁뽁이 모드", /촉감/.test(n.label) && n.touchPanel && n.notClayYet && n.bubble && n.bubbleOff && n.clay, JSON.stringify(n));
-      check('일반 주소: 질감 6칸(기본·털·레고·유리·젤리·홀로그램)', ['clay', 'fur', 'brick', 'glass', 'jelly', 'holo'].every((id) => n.opts.includes(id)) && n.opts.length === 6, n.opts.join(','));
+      check('일반 주소: 질감 7칸(기본·털·레고·유리·젤리·홀로그램·리퀴드 크롬)', ['clay', 'fur', 'brick', 'glass', 'jelly', 'holo', 'chrome'].every((id) => n.opts.includes(id)) && n.opts.length === 7, n.opts.join(','));
       check("일반 주소: 배경 버튼 → 선택창 DRAGON·LOTTE·COEX·STUDIO, LOTTE 선택", n.bgPanel && n.lotte && ['DRAGON', 'LOTTE', 'COEX', 'STUDIO'].every((x) => n.bgNames.some((y) => y.includes(x))), JSON.stringify(n.bgNames));
       check("일반 주소: 레벨은 실제 진행 그대로(Lv.40 고정·'테스트' 표시 없음)", n.level < 40 && !n.tag, `Lv.${n.level}`);
       const n2 = await pg.evaluate(async () => {
@@ -1833,9 +1833,21 @@ function serve() {
         state.level = 13; setTexture('holo', { silent: true }); setBackground('coex', { silent: true }); saveProgress();
         const raw = JSON.parse(localStorage.getItem('chibion-progress-v1') || '{}');
         o.saved = { texture: raw.texture, background: raw.background, version: raw.version, format: raw.format };
+        // Liquid Chrome unlocks at Lv.13, uses physical materials and restores source materials.
+        state.level = 12; renderTextureGrid(); setTexture('clay', { silent: true });
+        document.querySelector('#texture-grid [data-tex="chrome"]').click();
+        o.chromeLocked = TEXTURE.mode === 'clay' && document.querySelector('#texture-grid [data-tex="chrome"]').classList.contains('tex-locked');
+        state.level = 13; renderTextureGrid(); setTexture('chrome', { silent: true });
+        o.chromeOn = LIQUID_CHROME.active && torsoMesh.material instanceof THREE.MeshPhysicalMaterial
+          && Math.abs(torsoMesh.material.metalness - 1) < 1e-6 && Math.abs(torsoMesh.material.roughness - 0.04) < 1e-6
+          && !!scene.environment && chromeRimLeft.intensity > 0;
+        setTexture('clay', { silent: true });
+        o.chromeRestored = !LIQUID_CHROME.active && torsoMesh.material === matTorso && chromeRimLeft.intensity === 0;
         return o;
       });
       check('일반 주소: 유리는 진한 유리 그대로', n2.darkGlass, JSON.stringify(n2));
+      check('리퀴드 크롬: Lv.12 잠김 · Lv.13에서 물리 재질/PMREM/림 라이트 활성화', n2.chromeLocked && n2.chromeOn, JSON.stringify({ locked: n2.chromeLocked, on: n2.chromeOn }));
+      check('리퀴드 크롬: 기본 질감으로 돌아오면 원본 재질과 림 라이트 복원', n2.chromeRestored, JSON.stringify({ restored: n2.chromeRestored }));
       check('젤리·홀로그램: Lv.12까지 잠김(🔒, 눌러도 질감 그대로) · 유리는 Lv.6부터 그대로', n2.lock12.tex === 'clay' && !n2.lock12.style && n2.lock12.cls && n2.lock12.icon && n2.lock12.glass === 'glass', JSON.stringify(n2.lock12));
       check('젤리·홀로그램: Lv.13 레벨업 순간 해금 → 홀로그램 선택됨', n2.up13.level === 13 && n2.up13.open && n2.up13.tex === 'holo', JSON.stringify(n2.up13));
       check('일반 주소: 시선은 위아래만(옆 이동 없음, 정수리 2.45까지)', n2.noSide && n2.maxY <= 2.4501 && n2.maxY > 2.3, JSON.stringify(n2));
