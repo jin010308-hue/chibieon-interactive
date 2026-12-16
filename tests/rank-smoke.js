@@ -124,6 +124,19 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     await page.waitForFunction(() => /준비/.test(document.querySelector('[data-rk="hoop"] .rk-msg').textContent), null, { timeout: 10000 }).catch(() => {});
     const off = await page.evaluate(() => ({ msg: document.querySelector('[data-rk="hoop"] .rk-msg').textContent, replay: !!document.getElementById('hp-replay') }));
     check('화면: 저장소 미연결이면 "랭킹 서버 준비 중" 안내, 게임 결과는 그대로', /준비/.test(off.msg) && off.replay, off);
+    const closes = await page.evaluate(() => {   // exit button next to replay on every result card (user 12-16)
+      const o = {};
+      const go = (start, end, id, on) => { start(); end(); const b = document.getElementById(id), r = b.previousElementSibling;
+        const nextTo = r && /replay/.test(r.id) && Math.abs(b.getBoundingClientRect().top - r.getBoundingClientRect().top) < 4;
+        b.click(); return nextTo && !on() && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible'; };
+      o.pop = go(() => lpStart(), () => { LP.phase = 'play'; lpEnd(); }, 'lp-close', () => LP.on);
+      o.cup = go(() => csStart(), () => csSummary(), 'cs-close', () => CS.on);
+      o.card = go(() => cfStart(12), () => cfEnd(false), 'cf-close', () => CF.on);
+      o.duel = go(() => bcStart(), () => bcEnd(), 'bc-close', () => BC.on);
+      o.hoop = go(() => hpStart(), () => { HP.time = 0.01; hoopFrame(0.05); }, 'hp-close', () => HP.on);
+      return o;
+    });
+    check('결과 창: 5개 게임 모두 다시 하기 옆 나가기 → 게임 닫고 원래 화면', Object.values(closes).every(Boolean) && Object.keys(closes).length === 5, closes);
     check('페이지 JS 오류 없음', errors.length === 0, errors);
   } finally {
     await browser.close(); server.close();
