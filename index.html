@@ -12629,55 +12629,206 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       saved: null, fever: false
     };
     const LP_FLOOR_Y = -0.27, LP_TRAY_H = 0.36, LP_HAMMER_S = 1.7;
+    const LP_MINI_S = 0.34, LP_MINI_MAX = 5, LP_COIN_R = 0.3, LP_BOMB_R = 0.27;   // mini Chibion scale, max minis on screen
     // Combo tiers: every 5 consecutive good hits raises the multiplier (spec section 5).
     function lpMultiplier(combo) { return combo >= 15 ? 2.0 : combo >= 10 ? 1.5 : combo >= 5 ? 1.2 : 1.0; }
-    function lpSpeed() { return LP.fever ? LP_FEVER_SPEED : 1; }
+    // Base pace 1.5x (user 12-16: "not fast enough"); fever multiplies another 1.3x on top.
+    const LP_BASE_SPEED = 1.5;
+    function lpSpeed() { return LP_BASE_SPEED * (LP.fever ? LP_FEVER_SPEED : 1); }
 
-    function lpCanvas(draw) {
-      const c = document.createElement('canvas'); c.width = c.height = 256;
-      draw(c.getContext('2d'));
-      const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+    // ---- 3D targets (user 12-16: mini Chibion = the real character, detailed 3D coin and bomb) ----
+    function lpEnv() {
+      if (!LIQUID_CHROME.envMap) LIQUID_CHROME.envMap = buildChromeEnvironment();
+      return LIQUID_CHROME.envMap;
     }
-    function lpTargetTextures() {
-      if (LP.tex.lucky) return LP.tex;
-      const coin = (ctx, a, b) => {
-        const g = ctx.createRadialGradient(110, 96, 10, 128, 128, 124);
-        g.addColorStop(0, a); g.addColorStop(1, b);
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(128, 128, 120, 0, Math.PI * 2); ctx.fill();
-      };
-      // Lucky Chibion: the badge portrait (2D copy of the face) on a cream coin with a gold rim.
-      LP.tex.lucky = lpCanvas((ctx) => {
-        coin(ctx, '#fff8e6', '#f2d48a');
-        ctx.lineWidth = 10; ctx.strokeStyle = '#e0a526'; ctx.beginPath(); ctx.arc(128, 128, 114, 0, Math.PI * 2); ctx.stroke();
-        try { drawBadgePortrait(ctx, 128, 132, 96); } catch (e) { /* portrait is decoration only */ }
-      });
-      // Golden chip / lucky 7: gold chip with edge notches and a red 7.
-      LP.tex.bonus = lpCanvas((ctx) => {
-        coin(ctx, '#fff1a8', '#d79a12');
-        ctx.fillStyle = '#fffbe8';
-        for (let k = 0; k < 8; k++) {
-          const a = k * Math.PI / 4;
-          ctx.save(); ctx.translate(128 + Math.cos(a) * 104, 128 + Math.sin(a) * 104); ctx.rotate(a);
-          ctx.fillRect(-9, -18, 18, 36); ctx.restore();
+    function lpNoShadow(o) { o.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }); return o; }
+
+    // Mini Chibion: a clone of the live character (geometry and materials shared, so color studio themes and
+    // textures follow). Only what is visible is kept (hidden costumes/props/expressions dropped: 547 -> ~30
+    // meshes); fur/lego instanced meshes are skipped. Face fixed to happy eyes + smile, squish eyes on a hit.
+    function lpCloneCharacter() {
+      const dst = characterRoot.clone(true);
+      const a = [], b = [];
+      characterRoot.traverse((o) => a.push(o)); dst.traverse((o) => b.push(o));
+      const map = new Map(a.map((o, i) => [o, b[i]]));
+      Object.entries(EYE_SETS).forEach(([k, g]) => { const c = map.get(g); if (c) c.visible = k === 'happy' || k === 'squish'; });
+      Object.entries(BROW_SETS).forEach(([k, g]) => { const c = map.get(g); if (c) c.visible = k === 'normal'; });
+      Object.entries(MOUTH_SETS).forEach(([k, g]) => { const c = map.get(g); if (c) c.visible = k === 'smile'; });
+      const prune = (o) => {
+        for (const ch of [...o.children]) {
+          if (!ch.visible || ch.isInstancedMesh || ch.isPoints || ch.isSprite || ch.isLine || ch.userData.isBubble) o.remove(ch);
+          else prune(ch);
         }
-        ctx.lineWidth = 6; ctx.strokeStyle = '#b07508'; ctx.beginPath(); ctx.arc(128, 128, 78, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = '#d6233f'; ctx.font = '900 128px Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.lineWidth = 10; ctx.strokeStyle = '#fff3c4'; ctx.strokeText('7', 128, 136); ctx.fillText('7', 128, 136);
-      });
-      // Trap: a cartoon bomb with a lit fuse and an X mark (kid-friendly "dud").
-      LP.tex.trap = lpCanvas((ctx) => {
-        ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(168, 64); ctx.quadraticCurveTo(196, 30, 222, 40); ctx.stroke();
-        ctx.fillStyle = '#ffcf3a'; ctx.beginPath(); ctx.arc(224, 38, 16, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ff6a2a'; ctx.beginPath(); ctx.arc(224, 38, 8, 0, Math.PI * 2); ctx.fill();
-        const g = ctx.createRadialGradient(100, 112, 8, 124, 146, 104);
-        g.addColorStop(0, '#6d6a7c'); g.addColorStop(1, '#17151f');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(124, 148, 98, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#3a3746'; ctx.fillRect(146, 50, 40, 30);
-        ctx.strokeStyle = '#ff4d5e'; ctx.lineWidth = 18; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(90, 114); ctx.lineTo(158, 182); ctx.moveTo(158, 114); ctx.lineTo(90, 182); ctx.stroke();
-      });
-      return LP.tex;
+      };
+      prune(dst);
+      const happy = map.get(EYE_SETS.happy), squish = map.get(EYE_SETS.squish);
+      if (squish) squish.visible = false;
+      dst.position.set(0, 0, 0); dst.rotation.set(0, 0, 0); dst.scale.set(1, 1, 1);
+      const head = map.get(headModelGroup);
+      dst.updateMatrixWorld(true);
+      const hb = new THREE.Box3().setFromObject(head), inv = new THREE.Matrix4().copy(dst.matrixWorld).invert();
+      hb.applyMatrix4(inv);
+      const holder = new THREE.Group(); holder.add(dst);
+      dst.scale.setScalar(LP_MINI_S); dst.rotation.x = 0.18;           // lean the face toward the high camera
+      holder.userData = { happy, squish, headMin: hb.min.y * LP_MINI_S, headMax: hb.max.y * LP_MINI_S,
+        headR: Math.max(hb.max.x - hb.min.x, hb.max.y - hb.min.y) / 2 * LP_MINI_S };
+      return lpNoShadow(holder);
     }
+
+    // Golden chip / lucky 7: gold metal chip with embossed faces (bump map), a raised rim and casino edge spots.
+    let lpCoinKit = null;
+    function lpCoinFaceTextures() {
+      const paint = (bump) => {
+        const c = document.createElement('canvas'); c.width = c.height = 512;
+        const x = c.getContext('2d');
+        if (bump) { x.fillStyle = '#808080'; x.fillRect(0, 0, 512, 512); }
+        else {
+          const g = x.createRadialGradient(200, 180, 20, 256, 256, 260);
+          g.addColorStop(0, '#fff1b0'); g.addColorStop(0.6, '#f0bf45'); g.addColorStop(1, '#c58a12');
+          x.fillStyle = g; x.fillRect(0, 0, 512, 512);
+        }
+        x.lineWidth = 16; x.strokeStyle = bump ? '#c8c8c8' : '#b67d0c';
+        x.beginPath(); x.arc(256, 256, 172, 0, Math.PI * 2); x.stroke();            // inner raised ring
+        for (let k = 0; k < 24; k++) {                                               // fine ridges between rings
+          const a = k / 24 * Math.PI * 2;
+          x.lineWidth = 6; x.strokeStyle = bump ? '#a8a8a8' : '#d9a52a';
+          x.beginPath(); x.moveTo(256 + Math.cos(a) * 186, 256 + Math.sin(a) * 186); x.lineTo(256 + Math.cos(a) * 226, 256 + Math.sin(a) * 226); x.stroke();
+        }
+        x.font = '900 250px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+        if (bump) { x.fillStyle = '#ffffff'; x.fillText('7', 256, 272); }
+        else {
+          x.lineWidth = 18; x.strokeStyle = '#7a1020'; x.strokeText('7', 256, 272);
+          x.fillStyle = '#e02a44'; x.fillText('7', 256, 272);
+          x.fillStyle = 'rgba(255,255,255,0.35)'; x.fillText('7', 250, 264);
+        }
+        const t = new THREE.CanvasTexture(c); if (!bump) t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+      };
+      return { map: paint(false), bump: paint(true) };
+    }
+    function lpBuildCoin() {
+      if (!lpCoinKit) {
+        const env = lpEnv(), tex = lpCoinFaceTextures();
+        const face = (m, b) => new THREE.MeshStandardMaterial({ map: m, bumpMap: b, bumpScale: 0.035, metalness: 0.85, roughness: 0.28, envMap: env, envMapIntensity: 1.1 });
+        lpCoinKit = {
+          side: new THREE.MeshStandardMaterial({ color: srgbColor('#e9b23a'), metalness: 1, roughness: 0.2, envMap: env, envMapIntensity: 1.2 }),
+          front: face(tex.map, tex.bump),
+          rim: new THREE.MeshStandardMaterial({ color: srgbColor('#ffd760'), metalness: 1, roughness: 0.14, envMap: env, envMapIntensity: 1.3 }),
+          spotA: new THREE.MeshStandardMaterial({ color: srgbColor('#fff6e0'), roughness: 0.35, metalness: 0.1, envMap: env, envMapIntensity: 0.5 }),
+          spotB: new THREE.MeshStandardMaterial({ color: srgbColor('#d6233f'), roughness: 0.3, metalness: 0.3, envMap: env, envMapIntensity: 0.6 })
+        };
+      }
+      const K = lpCoinKit, R = LP_COIN_R, H = 0.08;
+      // obj -> tilt (fixed lean toward the camera) -> spinner (turns); parts go on the spinner.
+      const obj = new THREE.Group(), lean = new THREE.Group(), tilt = new THREE.Group(); obj.add(lean); lean.add(tilt);
+      // Faces are circles (standard UVs keep the 7 upright on both sides; cylinder caps showed it rotated).
+      lean.rotation.x = -0.32;                                       // face tipped up toward the high camera
+      const side = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 72, 1, true), K.side);
+      side.rotation.x = Math.PI / 2; tilt.add(side);
+      const front = new THREE.Mesh(new THREE.CircleGeometry(R, 72), K.front); front.position.z = H / 2; tilt.add(front);
+      const back = new THREE.Mesh(new THREE.CircleGeometry(R, 72), K.front); back.rotation.y = Math.PI; back.position.z = -H / 2; tilt.add(back);
+      [1, -1].forEach((sd) => {
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(R - 0.018, 0.016, 10, 72), K.rim);
+        rim.position.z = sd * H / 2; tilt.add(rim);
+      });
+      for (let k = 0; k < 8; k++) {                                  // casino edge spots
+        const a = k / 8 * Math.PI * 2;
+        const spot = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.075, H * 1.04), k % 2 ? K.spotB : K.spotA);
+        spot.position.set(Math.cos(a) * (R - 0.008), Math.sin(a) * (R - 0.008), 0); spot.rotation.z = a;
+        tilt.add(spot);
+      }
+      obj.userData = { r: R, top: R, spinner: tilt };
+      return lpNoShadow(obj);
+    }
+
+    // Trap bomb: glossy black shell, riveted metal collar, twisted rope fuse and a flickering additive spark.
+    let lpBombKit = null;
+    function lpGlowTexture() {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,240,150,0.95)');
+      g.addColorStop(0.55, 'rgba(255,140,40,0.55)'); g.addColorStop(1, 'rgba(255,80,0,0)');
+      x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    }
+    function lpRopeTexture() {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+      const x = c.getContext('2d'); x.fillStyle = '#c9a26a'; x.fillRect(0, 0, 64, 256);
+      for (let y = -64; y < 256; y += 22) {
+        x.strokeStyle = '#8a6434'; x.lineWidth = 7; x.beginPath(); x.moveTo(0, y); x.lineTo(64, y + 40); x.stroke();
+        x.strokeStyle = '#e8cc96'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, y + 8); x.lineTo(64, y + 48); x.stroke();
+      }
+      const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3);
+      return t;
+    }
+    function lpBuildBomb() {
+      if (!lpBombKit) {
+        const env = lpEnv();
+        lpBombKit = {
+          shell: new THREE.MeshPhysicalMaterial({ color: srgbColor('#1f1d28'), metalness: 0.25, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.06, envMap: env, envMapIntensity: 1.0 }),
+          metal: new THREE.MeshStandardMaterial({ color: srgbColor('#8b8f99'), metalness: 1, roughness: 0.3, envMap: env, envMapIntensity: 1.1 }),
+          rope: new THREE.MeshStandardMaterial({ map: lpRopeTexture(), roughness: 0.85 }),
+          glow: lpGlowTexture(),
+          mark: new THREE.MeshStandardMaterial({ color: srgbColor('#ff3b4e'), roughness: 0.4, emissive: srgbColor('#5a0010') })
+        };
+      }
+      const K = lpBombKit, R = LP_BOMB_R, g = new THREE.Group(), wob = new THREE.Group(); g.add(wob);
+      wob.add(new THREE.Mesh(new THREE.SphereGeometry(R, 48, 32), K.shell));
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 0.085, 32), K.metal);
+      collar.position.y = R * 0.95; wob.add(collar);
+      const lip = new THREE.Mesh(new THREE.TorusGeometry(0.086, 0.014, 10, 32), K.metal);
+      lip.rotation.x = Math.PI / 2; lip.position.y = R * 0.95 + 0.043; wob.add(lip);
+      for (let k = 0; k < 6; k++) {                                  // rivets around the collar
+        const a = k / 6 * Math.PI * 2, rv = new THREE.Mesh(new THREE.SphereGeometry(0.013, 10, 8), K.metal);
+        rv.position.set(Math.cos(a) * 0.1, R * 0.95 - 0.02, Math.sin(a) * 0.1); wob.add(rv);
+      }
+      // Warning X on the face so the trap reads at a glance on a small phone screen.
+      [1, -1].forEach((s) => {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.045, 0.02), K.mark);
+        bar.position.set(0, 0, R * 0.985); bar.rotation.z = s * Math.PI / 4;
+        const holder = new THREE.Group(); holder.add(bar); holder.rotation.x = -0.32; wob.add(holder);
+      });
+      const top = R * 0.95 + 0.04;
+      const curve = new THREE.CatmullRomCurve3([V3(0, top, 0), V3(0.02, top + 0.08, 0.01), V3(0.08, top + 0.14, 0.02), V3(0.16, top + 0.15, 0.0)]);
+      wob.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.017, 8, false), K.rope));
+      const spark = new THREE.Group(); spark.position.copy(curve.getPoint(1));
+      const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.glow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+      core.scale.setScalar(0.2); spark.add(core);
+      for (let k = 0; k < 4; k++) {
+        const em = new THREE.Sprite(new THREE.SpriteMaterial({ map: K.glow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+        em.scale.setScalar(0.05); spark.add(em);
+      }
+      wob.add(spark);
+      g.userData = { r: R, top: top + 0.15, wob, spark };
+      return lpNoShadow(g);
+    }
+
+    // Pools, rebuilt per game for the minis (so they wear the current theme/texture/outfit).
+    function lpBuildPools() {
+      const old = LP.pool || {};
+      (old.lucky || []).forEach((p) => LP.stage.remove(p.obj));
+      LP.pool = { lucky: [], bonus: old.bonus || [], trap: old.trap || [] };
+      for (let i = 0; i < LP_MINI_MAX; i++) LP.pool.lucky.push({ obj: lpCloneCharacter(), busy: false });
+      while (LP.pool.bonus.length < 5) LP.pool.bonus.push({ obj: lpBuildCoin(), busy: false });
+      while (LP.pool.trap.length < 5) LP.pool.trap.push({ obj: lpBuildBomb(), busy: false });
+      Object.values(LP.pool).flat().forEach((p) => { p.busy = false; p.obj.visible = false; if (p.obj.parent !== LP.stage) LP.stage.add(p.obj); });
+    }
+    const LP_RIM_Y = () => LP_FLOOR_Y + LP_TRAY_H;
+    // Down = hidden in the tray, up = popped. Minis show the head + ring above the rim.
+    function lpPose(t) {
+      const u = t.obj.userData, rim = LP_RIM_Y();
+      if (t.type === 'lucky') return { down: rim - u.headMax - 0.04, up: rim - u.headMin + 0.04, cy: (u.headMin + u.headMax) / 2, r: u.headR };
+      if (t.type === 'bonus') return { down: rim - u.r - 0.06, up: rim + u.r + 0.1, cy: 0, r: u.r * 1.1 };
+      return { down: rim - u.top - 0.02, up: rim + u.r + 0.06, cy: 0.03, r: u.r * 1.15 };
+    }
+    function lpTargetCenter(t) {
+      const p = lpPose(t); return new THREE.Vector3(t.obj.position.x, t.obj.position.y + p.cy, t.obj.position.z);
+    }
+    function lpReleaseTarget(t) {
+      t.obj.visible = false; t.obj.scale.setScalar(1); t.item.busy = false;
+      if (t.type === 'lucky' && t.obj.userData.squish) { t.obj.userData.squish.visible = false; t.obj.userData.happy.visible = true; }
+      if (t.slot.target === t) t.slot.target = null;
+    }
+    function lpClearTargets() { LP.targets.forEach(lpReleaseTarget); LP.targets = []; LP.slots.forEach((s) => { s.target = null; }); }
 
     function lpBackdropTexture() {
       const c = document.createElement('canvas'); c.width = 2048; c.height = 512;
@@ -12717,37 +12868,74 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
     }
 
-    // One spawn container per slot: open-top box (targets rise out of it), styled by column.
+    // One round pit per slot (user 12-16: "more 3D"): a lathed mound with a rolled metal lip, a dark
+    // gradient shaft (targets rise out of it), studs, and a column theme (slot machine / lucky box / chip table).
+    let lpPitKit = null;
+    function lpPitKitGet() {
+      if (lpPitKit) return lpPitKit;
+      const env = lpEnv();
+      const c = document.createElement('canvas'); c.width = 8; c.height = 128;
+      const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128);
+      g.addColorStop(0, '#5a3446'); g.addColorStop(0.35, '#2a1420'); g.addColorStop(1, '#050205');
+      x.fillStyle = g; x.fillRect(0, 0, 8, 128);
+      const shaftTex = new THREE.CanvasTexture(c); shaftTex.encoding = THREE.sRGBEncoding;
+      const glossy = (hex) => new THREE.MeshPhysicalMaterial({ color: srgbColor(hex), roughness: 0.32, metalness: 0.05, clearcoat: 0.8, clearcoatRoughness: 0.12, envMap: env, envMapIntensity: 0.6 });
+      const metal = (hex, r = 0.18) => new THREE.MeshStandardMaterial({ color: srgbColor(hex), metalness: 1, roughness: r, envMap: env, envMapIntensity: 1.1 });
+      const plate = document.createElement('canvas'); plate.width = 256; plate.height = 96;
+      const px = plate.getContext('2d');
+      px.fillStyle = '#1a0d22'; px.fillRect(0, 0, 256, 96);
+      [0, 1, 2].forEach((k) => {
+        px.fillStyle = '#fff6e0'; px.fillRect(14 + k * 80, 12, 68, 72);
+        px.fillStyle = '#d6233f'; px.font = '900 64px Arial, sans-serif'; px.textAlign = 'center'; px.textBaseline = 'middle';
+        px.fillText('7', 48 + k * 80, 50);
+      });
+      const plateTex = new THREE.CanvasTexture(plate); plateTex.encoding = THREE.sRGBEncoding;
+      lpPitKit = {
+        body: { slot: glossy('#c8283c'), lucky: glossy('#f0bf3a'), table: glossy('#2f7a4c') },
+        lip: { slot: metal('#f3c64a'), lucky: metal('#d9dde3', 0.12), table: metal('#b07a3e', 0.35) },
+        stud: metal('#ffe08a', 0.15),
+        shaft: new THREE.MeshStandardMaterial({ map: shaftTex, roughness: 0.95, side: THREE.BackSide }),
+        floor: new THREE.MeshBasicMaterial({ color: 0x050205 }),
+        plate: new THREE.MeshBasicMaterial({ map: plateTex }),
+        ribbon: glossy('#d6233f'),
+        chips: ['#d6233f', '#fff6e0', '#1b5fd6', '#1f9e5a'].map((h) => new THREE.MeshStandardMaterial({ color: srgbColor(h), roughness: 0.4 })),
+        gProfile: new THREE.LatheGeometry([[0.53, 0], [0.52, 0.04], [0.5, 0.12], [0.47, 0.24], [0.44, 0.32], [0.41, LP_TRAY_H]].map(([r, y]) => new THREE.Vector2(r, y)), 56),
+        gLip: new THREE.TorusGeometry(0.39, 0.035, 14, 56),
+        gShaft: new THREE.CylinderGeometry(0.37, 0.35, LP_TRAY_H - 0.02, 48, 1, true),
+        gBottom: new THREE.CircleGeometry(0.35, 40),
+        gStud: new THREE.SphereGeometry(0.022, 10, 8),
+        gChip: new THREE.CylinderGeometry(0.075, 0.075, 0.028, 24)
+      };
+      return lpPitKit;
+    }
     function lpBuildTray(kind) {
-      const g = new THREE.Group();
-      const col = { slot: '#c8283c', lucky: '#e8b730', table: '#2f7a4c' }[kind];
-      const trim = { slot: '#ffd24a', lucky: '#c8283c', table: '#7a4a24' }[kind];
-      const body = new THREE.MeshStandardMaterial({ color: srgbColor(col), roughness: 0.45, metalness: 0.15 });
-      const trimM = new THREE.MeshStandardMaterial({ color: srgbColor(trim), roughness: 0.35, metalness: kind === 'table' ? 0.05 : 0.6 });
-      const hidden = new THREE.MeshBasicMaterial({ visible: false });
-      const inner = new THREE.MeshStandardMaterial({ color: srgbColor('#1a1016'), roughness: 0.9, side: THREE.BackSide });
-      const w = 0.86, d = 0.62;
-      const box = new THREE.Mesh(new THREE.BoxGeometry(w, LP_TRAY_H, d), [body, body, hidden, body, body, body]);
-      box.position.y = LP_FLOOR_Y + LP_TRAY_H / 2; g.add(box);
-      const well = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, LP_TRAY_H - 0.02, d - 0.08), [inner, inner, hidden, inner, inner, inner]);
-      well.position.y = box.position.y + 0.01; g.add(well);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.035, 8, 4, Math.PI * 2), trimM);
-      rim.rotation.set(Math.PI / 2, 0, Math.PI / 4); rim.scale.set(w / 0.71, d / 0.71, 1);
-      rim.position.y = LP_FLOOR_Y + LP_TRAY_H; g.add(rim);
-      if (kind === 'slot') {                       // slot-machine style: a small lit screen on the front
-        const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.16), new THREE.MeshBasicMaterial({ color: srgbColor('#ffe9a0') }));
-        scr.position.set(0, LP_FLOOR_Y + LP_TRAY_H * 0.55, d / 2 + 0.002); g.add(scr);
-      } else if (kind === 'lucky') {                // lucky box: red ribbon across the front
-        const rib = new THREE.Mesh(new THREE.PlaneGeometry(0.12, LP_TRAY_H), trimM);
-        rib.position.set(0, LP_FLOOR_Y + LP_TRAY_H / 2, d / 2 + 0.002); g.add(rib);
-      } else {                                      // chip tray: a stack of chips beside the well
-        [0, 1, 2].forEach((i) => {
-          const chip = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 20),
-            new THREE.MeshStandardMaterial({ color: srgbColor(['#d6233f', '#ffffff', '#1b5fd6'][i]), roughness: 0.4 }));
-          chip.position.set(0.3, LP_FLOOR_Y + LP_TRAY_H + 0.02 + i * 0.032, d / 2 - 0.06); g.add(chip);
+      const K = lpPitKitGet(), g = new THREE.Group(), y0 = LP_FLOOR_Y;
+      const mound = new THREE.Mesh(K.gProfile, K.body[kind]); mound.position.y = y0; g.add(mound);
+      const lip = new THREE.Mesh(K.gLip, K.lip[kind]); lip.rotation.x = Math.PI / 2; lip.position.y = y0 + LP_TRAY_H; g.add(lip);
+      const shaft = new THREE.Mesh(K.gShaft, K.shaft); shaft.position.y = y0 + LP_TRAY_H / 2 + 0.01; g.add(shaft);
+      const bottom = new THREE.Mesh(K.gBottom, K.floor); bottom.rotation.x = -Math.PI / 2; bottom.position.y = y0 + 0.02; g.add(bottom);
+      for (let k = 0; k < 12; k++) {                         // studs on the shoulder of the mound
+        const a = k / 12 * Math.PI * 2, st = new THREE.Mesh(K.gStud, K.stud);
+        st.position.set(Math.cos(a) * 0.475, y0 + 0.235, Math.sin(a) * 0.475); g.add(st);
+      }
+      if (kind === 'slot') {                                 // slot machine reel plate on the front
+        const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.16), K.plate);
+        pl.position.set(0, y0 + 0.15, 0.495); pl.rotation.x = -0.28; g.add(pl);
+      } else if (kind === 'lucky') {                         // ribbon bow on the front
+        [-1, 1].forEach((sd) => {
+          const loop = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.022, 8, 20), K.ribbon);
+          loop.position.set(sd * 0.065, y0 + 0.2, 0.5); loop.rotation.set(-0.3, sd * 0.5, 0); g.add(loop);
+        });
+        const knot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), K.ribbon); knot.position.set(0, y0 + 0.2, 0.51); g.add(knot);
+      } else {                                               // chip stacks beside the pit
+        [[0.5, 0.25, 5], [0.42, 0.42, 3]].forEach(([cx, cz, n], si) => {
+          for (let i = 0; i < n; i++) {
+            const ch = new THREE.Mesh(K.gChip, K.chips[(i + si) % 4]);
+            ch.position.set(cx, y0 + 0.014 + i * 0.03, cz); g.add(ch);
+          }
         });
       }
-      return g;
+      return lpNoShadow(g);
     }
 
     function lpBuildStage() {
@@ -12787,12 +12975,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function lpStart() {
       if (AR.mode) { showToast('🎯', 'AR 화면에서는 미니 게임을 할 수 없어요'); return; }
       if (state.clayMode || (typeof BUBBLE !== 'undefined' && BUBBLE.on)) { showToast('🎯', '촉감 모드를 끄고 다시 눌러 주세요'); return; }
-      lpBuildStage(); lpTargetTextures();
+      lpBuildStage();
       if (!LP.on) LP.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
       state.turntableActive = false; turntableGroup.rotation.y = 0;
       try { stopEmote(); } catch (e) { /* no emote running */ }
-      LP.targets.forEach((t) => LP.stage.remove(t.sprite)); LP.targets = [];
-      LP.slots.forEach((s) => { s.target = null; });
+      if (LP.targets.length) lpClearTargets();
+      lpBuildPools();
       Object.assign(LP, { on: true, phase: 'ready', ready: LP_READY_SEC, time: LP_GAME_SEC, score: 0, combo: 0, maxCombo: 0, hits: 0, spawnIn: 0.3, fever: false, hammerT: -1 });
       LP.stage.visible = true;
       document.body.classList.add('lp-on');
@@ -12802,8 +12990,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function lpExit() {
       if (!LP.on) return;
-      LP.targets.forEach((t) => LP.stage.remove(t.sprite)); LP.targets = [];
-      LP.slots.forEach((s) => { s.target = null; });
+      lpClearTargets();
       Object.assign(LP, { on: false, phase: 'off', fever: false });
       LP.stage.visible = false; LP.hammer.visible = false;
       if (LP.saved) { state.turntableActive = LP.saved.turntable; turntableGroup.rotation.y = LP.saved.rotY; }
@@ -12812,8 +12999,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function lpEnd() {
       LP.phase = 'end'; LP.fever = false;
-      LP.targets.forEach((t) => LP.stage.remove(t.sprite)); LP.targets = [];
-      LP.slots.forEach((s) => { s.target = null; });
+      lpClearTargets();
       const best = Math.max(state.luckyPopBest || 0, LP.score), isNew = LP.score > (state.luckyPopBest || 0);
       state.luckyPopBest = best; saveProgress();
       lpEl('lp-final').textContent = LP.score.toLocaleString();
@@ -12830,24 +13016,36 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const slot = free[Math.floor(Math.random() * free.length)];
       let r = Math.random(), type = 'lucky';
       for (const [k, d] of Object.entries(LP_TYPES)) { if (r < d.weight) { type = k; break; } r -= d.weight; }
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: LP.tex[type], transparent: true }));
-      sprite.scale.setScalar(0.01);
-      sprite.position.set(slot.pos.x, LP_FLOOR_Y + 0.1, slot.pos.z);
-      LP.stage.add(sprite);
-      const t = { type, slot, sprite, age: 0, stay: LP_TYPES[type].stay, hit: false, out: 0 };
+      let item = LP.pool[type].find((p) => !p.busy);
+      if (!item) { for (const k of ['bonus', 'trap', 'lucky']) { item = LP.pool[k].find((p) => !p.busy); if (item) { type = k; break; } } }
+      if (!item) return;
+      item.busy = true;
+      const t = { type, slot, obj: item.obj, item, age: 0, stay: LP_TYPES[type].stay, hit: false, out: 0, seed: Math.random() * 10 };
+      t.obj.visible = true; t.obj.scale.setScalar(1); t.obj.rotation.set(0, 0, 0);
+      t.obj.position.set(slot.pos.x, lpPose(t).down, slot.pos.z);
       slot.target = t; LP.targets.push(t);
     }
-    const LP_POP_SEC = 0.16, LP_SIZE = 0.95;
+    const LP_POP_SEC = 0.16;
     function lpTargetFrame(t, dt) {
       const sp = lpSpeed();
       t.age += dt * sp;
       let k;                                   // 0 hidden in the tray .. 1 fully up
-      if (t.hit || t.age > LP_POP_SEC + t.stay) { t.out += dt * sp; k = Math.max(0, 1 - t.out / LP_POP_SEC); }
+      if (t.hit || t.age > LP_POP_SEC + t.stay) { t.out += dt * sp; k = Math.max(0, 1 - t.out / (t.hit ? LP_POP_SEC * 1.6 : LP_POP_SEC)); }
       else k = Math.min(1, t.age / LP_POP_SEC);
-      const e = k * k * (3 - 2 * k);
-      t.sprite.scale.setScalar(Math.max(0.01, LP_SIZE * (0.35 + 0.65 * e)) * (t.hit ? 1 + (1 - k) * 0.4 : 1));
-      t.sprite.position.y = LP_FLOOR_Y + LP_TRAY_H * 0.4 + e * (LP_SIZE * 0.62);
-      t.sprite.material.opacity = t.hit ? k : 1;
+      const e = k * k * (3 - 2 * k), p = lpPose(t), o = t.obj, now = clock.elapsedTime + t.seed;
+      o.position.y = p.down + (p.up - p.down) * e;
+      if (t.hit) { const q = 1 - k; o.scale.set(1 + 0.25 * q, 1 - 0.4 * q, 1 + 0.25 * q); }   // squash on hit
+      if (t.type === 'lucky') o.rotation.z = Math.sin(now * 6) * 0.06;
+      else if (t.type === 'bonus') o.userData.spinner.rotation.y += dt * sp * (t.hit ? 18 : 3.2);
+      else {
+        o.userData.wob.rotation.z = Math.sin(now * 9) * 0.1;
+        const sk = o.userData.spark.children;
+        sk[0].scale.setScalar(0.17 + Math.sin(now * 47) * 0.04 + Math.random() * 0.03);
+        for (let i = 1; i < sk.length; i++) {
+          const a = now * 7 + i * 1.7, rr = 0.05 + ((now * 3 + i) % 1) * 0.07;
+          sk[i].position.set(Math.cos(a) * rr, ((now * 2 + i * 0.3) % 1) * 0.1, Math.sin(a) * rr);
+        }
+      }
       return k <= 0 && (t.hit || t.age > LP_POP_SEC + t.stay);   // finished
     }
 
@@ -12873,6 +13071,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function lpHit(t, x, y) {
       if (!t || t.hit || LP.phase !== 'play') return 0;
       t.hit = true; t.out = 0;
+      if (t.type === 'lucky' && t.obj.userData.squish) { t.obj.userData.happy.visible = false; t.obj.userData.squish.visible = true; }
       let gain;
       if (t.type === 'trap') {
         gain = LP_TYPES.trap.pts; LP.combo = 0;
@@ -12900,9 +13099,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       return gain;
     }
     // Grip sits beside the target (left of right-column slots, right of the others) so the head lands on it.
-    function lpSwing(slot) {
+    function lpSwing(slot, topY) {
       const side = slot.pos.x > 0.1 ? -1 : 1, reach = 0.635 * LP_HAMMER_S;
-      const hitY = LP_FLOOR_Y + LP_TRAY_H * 0.4 + LP_SIZE * 0.62 + 0.1 * LP_HAMMER_S;
+      const hitY = (topY == null ? LP_RIM_Y() + 0.25 : topY) + 0.1 * LP_HAMMER_S;
       LP.hammer.position.set(slot.pos.x + side * reach, hitY, slot.pos.z + 0.05);
       LP.hammerSide = side; LP.hammer.rotation.z = side * 0.35;
       LP.hammer.visible = true; LP.hammerT = 0;
@@ -12913,8 +13112,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       let best = null, bestD = Infinity, nearSlot = null, nearD = Infinity;
       LP.targets.forEach((t) => {
         if (t.hit) return;
-        const s = lpScreenOf(t.sprite.position), d = Math.hypot(s.x - e.clientX, s.y - e.clientY);
-        const r = lpPixelRadius(t.sprite.position, t.sprite.scale.x) * 1.15;
+        const c = lpTargetCenter(t), s = lpScreenOf(c), d = Math.hypot(s.x - e.clientX, s.y - e.clientY);
+        const r = lpPixelRadius(c, lpPose(t).r * 2) * 1.2;
         if (d < r && d < bestD) { best = t; bestD = d; }
       });
       LP.slots.forEach((s) => {
@@ -12922,7 +13121,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (d < nearD) { nearD = d; nearSlot = s; }
       });
       const slot = best ? best.slot : (nearD < lpPixelRadius(nearSlot.pos, 1.1) ? nearSlot : null);
-      if (slot) lpSwing(slot);
+      if (slot) lpSwing(slot, best ? lpTargetCenter(best).y + lpPose(best).r : null);
       if (best) lpHit(best, e.clientX, e.clientY); else SoundFX.squish && SoundFX.squish();
     }
 
@@ -12950,14 +13149,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const fever = LP.time <= LP_FEVER_SEC;
       if (fever && !LP.fever) { LP.fever = true; lpEl('lp-banner').textContent = 'FEVER!'; lpEl('lp-banner').classList.add('show'); setTimeout(() => lpEl('lp-banner').classList.remove('show'), 900); SoundFX.chipSpin(); }
       LP.spawnIn -= dt * lpSpeed();
-      const maxUp = LP.fever ? 4 : 3;
+      const maxUp = LP.fever ? 7 : 5;   // several of every type can be up at once (user 12-16)
       if (LP.spawnIn <= 0) {
         if (LP.targets.filter((t) => !t.hit).length < maxUp) lpSpawn();
-        LP.spawnIn = 0.5 + Math.random() * 0.4;
+        LP.spawnIn = 0.32 + Math.random() * 0.3;
       }
       LP.targets = LP.targets.filter((t) => {
         if (!lpTargetFrame(t, dt)) return true;
-        LP.stage.remove(t.sprite); t.sprite.material.dispose(); if (t.slot.target === t) t.slot.target = null;
+        lpReleaseTarget(t);
         return false;
       });
       if (LP.time <= 0) { LP.time = 0; lpEnd(); return; }
