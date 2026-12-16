@@ -649,6 +649,29 @@
     #bc-result { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(10, 4, 18, 0.55); }
     #bc-result.open { display: flex; }
     .lp-card #bc-replay { width: 100%; background: #e8b730; color: #4a2410; }
+    /* Mini-game: Chibion Golden Ball Hoop (2D canvas court under the live 3D Chibion). */
+    #hoop { position: fixed; inset: 0; z-index: 28; display: none; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #hoop.open { display: block; }
+    #hp-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 56px; margin: 0 auto; max-width: 520px; }
+    #hp-hud { display: flex; gap: 6px; pointer-events: none; }
+    #hp-hud .lp-box { padding: 5px 4px; } #hp-hud .lp-box b { font-size: 19px; }
+    #hp-line { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+    #hp-say { flex: 1; min-width: 0; padding: 5px 10px; border-radius: 12px; background: rgba(255, 248, 232, 0.94); color: #4a2410; font-size: 13px; font-weight: 800;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 2px solid #e8b730; }
+    #hp-zone { padding: 4px 9px; border-radius: 999px; background: rgba(24, 8, 36, 0.8); border: 2px solid #e8b730; color: #ffd166; font-size: 11px; font-weight: 900; white-space: nowrap; }
+    #hp-zone[data-zone="move"] { background: #2f5fa8; color: #fff; }
+    #hp-zone[data-zone="hot"] { background: #d6233f; color: #fff; animation: lp-pulse 0.5s infinite alternate; }
+    #hp-exit { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; width: 38px; height: 38px; border-radius: 50%;
+      border: 2px solid #e8b730; background: rgba(24, 8, 36, 0.78); color: #fff; font-size: 18px; font-weight: 900; }
+    #hp-court-wrap { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(88vw, 380px, 40vh);   /* court 4:5; leave room for Chibion's body above it */
+      border-radius: 18px; border: 2px solid rgba(232, 183, 48, 0.7); overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
+    #hp-court { display: block; width: 100%; aspect-ratio: 4 / 5; touch-action: none; }
+    #hp-banner { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; pointer-events: none; white-space: nowrap;
+      font-size: 32px; font-weight: 900; color: #ffd34d; text-shadow: 0 3px 0 #7a1a10, 0 0 20px rgba(255,180,60,0.8); }
+    #hp-banner.show { animation: cf-hand 1.1s ease-out forwards; }
+    #hp-result { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(10, 4, 18, 0.55); }
+    #hp-result.open { display: flex; }
+    .lp-card #hp-replay { width: 100%; background: #e8b730; color: #4a2410; }
   </style>
 </head>
 <body>
@@ -688,8 +711,33 @@
       <button type="button" class="gp-item" data-game="cup"><span>🏆</span><b>골든 컵 셔플</b><small>황금 칩이 든 컵을 끝까지 따라가요</small></button>
       <button type="button" class="gp-item" data-game="card"><span>🃏</span><b>럭키 카드 플립</b><small>같은 랭크 카드 짝 맞추기, 족보까지!</small></button>
       <button type="button" class="gp-item" data-game="duel"><span>🎴</span><b>포인트 배틀</b><small>두 장 합의 일의 자리로 딜러와 승부!</small></button>
+      <button type="button" class="gp-item" data-game="hoop"><span>🏀</span><b>골든 볼 농구</b><small>금색 공을 당겼다 놓아 골인!</small></button>
       <button type="button" class="gp-item" data-game="pop"><span>🎯</span><b>럭키 팝</b><small>30초 동안 튀어나오는 치비언을 톡!</small></button>
       <button type="button" id="gp-close">닫기</button>
+    </div>
+  </div>
+  <!-- Mini-game: Chibion Golden Ball Hoop -->
+  <div id="hoop" aria-label="치비언 골든 볼 농구 미니 게임">
+    <div id="hp-top">
+      <div id="hp-hud">
+        <div class="lp-box"><small>TIME</small><b id="hp-time">35</b></div>
+        <div class="lp-box" style="flex:1.5"><small>SCORE</small><b id="hp-score">0</b></div>
+        <div class="lp-box"><small>연속 골</small><b id="hp-combo">0</b></div>
+        <div class="lp-box"><small>친밀도</small><b id="hp-aff">+0</b></div>
+      </div>
+      <div id="hp-line"><div id="hp-say">금색 공을 뒤로 당겼다가 놔서 골대에 넣어줘!</div><span id="hp-zone">NORMAL ZONE</span></div>
+    </div>
+    <button id="hp-exit" type="button" aria-label="미니 게임 나가기">✕</button>
+    <div id="hp-banner"></div>
+    <div id="hp-court-wrap"><canvas id="hp-court" aria-label="농구 코트"></canvas></div>
+    <div id="hp-result" role="dialog" aria-label="미니 게임 결과">
+      <div class="lp-card">
+        <h2>🏀 골든 볼 결과</h2>
+        <div class="lp-big" id="hp-final">0</div>
+        <div class="lp-row"><div>최대 연속 골<b id="hp-best">0</b></div><div>친밀도<b id="hp-resaff">+0</b></div></div>
+        <div class="cf-acts"><button id="hp-aegyo" type="button">💖 애교</button><button id="hp-greet" type="button">👋 인사</button><button id="hp-dress" type="button">👗 꾸미기</button></div>
+        <button id="hp-replay" type="button">다시 하기</button>
+      </div>
     </div>
   </div>
   <!-- Mini-game: Chibion Point Duel (simplified baccarat) -->
@@ -13166,6 +13214,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (CS.on) csExit();
       if (CF.on) cfExit();
       if (BC.on) bcExit();
+      if (HP.on) hpExit();
       lpBuildStage();
       if (!LP.on) LP.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
       state.turntableActive = false; turntableGroup.rotation.y = 0;
@@ -13508,6 +13557,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (LP.on) lpExit();
       if (CF.on) cfExit();
       if (BC.on) bcExit();
+      if (HP.on) hpExit();
       csBuildStage();
       if (!CS.on) CS.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
       state.turntableActive = false; turntableGroup.rotation.y = 0;
@@ -13706,6 +13756,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (LP.on) lpExit();
       if (CS.on) csExit();
       if (BC.on) bcExit();
+      if (HP.on) hpExit();
       if (!CF.on) CF.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
       state.turntableActive = false; turntableGroup.rotation.y = 0;
       try { stopEmote(); } catch (e) { /* none */ }
@@ -13866,6 +13917,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (LP.on) lpExit();
       if (CS.on) csExit();
       if (CF.on) cfExit();
+      if (HP.on) hpExit();
       if (!BC.on) BC.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
       state.turntableActive = false; turntableGroup.rotation.y = 0;
       try { stopEmote(); } catch (e) { /* none */ }
@@ -13962,6 +14014,238 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     bcEl('bc-greet').addEventListener('click', () => { bcExit(); triggerGreet(); });
     bcEl('bc-dress').addEventListener('click', () => { bcExit(); toggleCostumePanel(true); });
 
+    // ===== Mini-game: Chibion Golden Ball Hoop (test page only, user spec 12-16) =====
+    // 35 s. Drag the golden ball back and release (slingshot, dotted preview), or tap a point: the ball is thrown so
+    // the top of its arc is the tapped point. Goal +100, swish (no rim touch) +160. Every goal adds 1 to the combo;
+    // combo bonus = combo x 30 from the 2nd goal in a row (spec text: 3 in a row = +90). Combo 3+ = HOT GOLDEN ZONE,
+    // x1.5. A miss resets the combo. The hoop starts sliding after 15 s or at 800 points.
+    // End: affection = floor(score/100) + 2 when the best combo reached 3, coins = floor(score/25) (callback only).
+    const HP_W = 480, HP_H = 600, HP_G = 980, HP_BALL_R = 18, HP_RIM_HALF = 42, HP_RIM_R = 5, HP_HOOP_Y = 175;
+    const HP_SEC = 35, HP_MOVE_AFTER = 15, HP_MOVE_SCORE = 800, HP_HOOP_SPEED = 70;
+    const HP_START = { x: HP_W / 2, y: HP_H - 85 };
+    const HP = { on: false, phase: 'off', time: 0, score: 0, combo: 0, bestCombo: 0, misses: 0, hoopX: HP_W / 2, hoopV: 0,
+      ball: null, drag: null, parts: [], texts: [], saved: null, ctx: null, dpr: 1, affection: 0, fever: false };
+    const hpEl = (id) => document.getElementById(id);
+
+    function hpResetBall() { HP.ball = { x: HP_START.x, y: HP_START.y, vx: 0, vy: 0, fly: false, rim: false, scored: false, prevY: HP_START.y }; }
+    function hpSay(t) { hpEl('hp-say').textContent = t; }
+    function hpHud() {
+      hpEl('hp-time').textContent = Math.ceil(Math.max(0, HP.time));
+      hpEl('hp-score').textContent = HP.score.toLocaleString();
+      hpEl('hp-combo').textContent = HP.combo;
+      hpEl('hp-aff').textContent = `+${HP.phase === 'end' ? HP.affection : Math.floor(HP.score / 100)}`;
+      const zone = HP.combo >= 3 ? 'HOT GOLDEN 1.5x' : hpMoving() ? 'MOVING HOOP' : 'NORMAL ZONE';
+      const z = hpEl('hp-zone'); z.textContent = zone; z.dataset.zone = HP.combo >= 3 ? 'hot' : hpMoving() ? 'move' : '';
+    }
+    function hpMoving() { return HP_SEC - HP.time >= HP_MOVE_AFTER || HP.score >= HP_MOVE_SCORE; }
+    // Points for one goal (exposed for tests): base by swish, combo bonus from the 2nd goal, x1.5 from combo 3.
+    function hpGoalPoints(swish, combo) {
+      return Math.round(((swish ? 160 : 100) + (combo >= 2 ? combo * 30 : 0)) * (combo >= 3 ? 1.5 : 1));
+    }
+    // Launch velocity whose arc tops out at (x, y) in court units; null when the point is below the ball.
+    function hpAimFor(x, y) {
+      const b = HP.ball, h = b.y - y;
+      if (h < 20) return null;
+      const vy = -Math.sqrt(2 * HP_G * h), t = -vy / HP_G;
+      return { vx: (x - b.x) / t, vy };
+    }
+    function hpDragVelocity() {
+      const d = HP.drag; if (!d) return null;
+      const dx = d.sx - d.cx, dy = d.sy - d.cy, pull = Math.hypot(dx, dy);
+      if (pull < 12) return null;
+      const k = Math.min(pull, 175) / pull * 6.35;
+      return { vx: dx * k, vy: dy * k };
+    }
+    function hpShoot(v) {
+      if (!HP.on || HP.phase !== 'play' || HP.ball.fly || !v) return false;
+      Object.assign(HP.ball, { vx: v.vx, vy: v.vy, fly: true, rim: false, scored: false });
+      SoundFX.boing();
+      return true;
+    }
+    function hpBurst(x, y, color, n = 18) {
+      for (let i = 0; i < n; i++) {
+        const a = Math.PI * 2 * i / n + Math.random() * 0.3, s = 80 + Math.random() * 190;
+        HP.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, life: 0.55 + Math.random() * 0.25, size: 3 + Math.random() * 4, color });
+      }
+    }
+    function hpText(x, y, text, color = '#ffd166') { HP.texts.push({ x, y, text, color, life: 1 }); }
+    function hpRimHit(rx, ry) {
+      const b = HP.ball, dx = b.x - rx, dy = b.y - ry, d = Math.hypot(dx, dy), min = HP_BALL_R + HP_RIM_R;
+      if (d > 0 && d < min) {
+        b.rim = true;
+        const nx = dx / d, ny = dy / d; b.x = rx + nx * min; b.y = ry + ny * min;
+        const dot = b.vx * nx + b.vy * ny;
+        if (dot < 0) { b.vx = (b.vx - 1.72 * dot * nx) * 0.92; b.vy = (b.vy - 1.72 * dot * ny) * 0.92; SoundFX.squish && SoundFX.squish(); }
+      }
+    }
+    function hpGoal() {
+      const b = HP.ball; if (b.scored) return; b.scored = true;
+      HP.combo++; HP.bestCombo = Math.max(HP.bestCombo, HP.combo); HP.misses = 0;
+      const swish = !b.rim, gain = hpGoalPoints(swish, HP.combo);
+      HP.score += gain;
+      hpBurst(HP.hoopX, HP_HOOP_Y + 12, '#ffd166', HP.combo >= 3 ? 28 : 18);
+      hpText(HP.hoopX, HP_HOOP_Y - 18, `${swish ? 'SWISH!' : 'GOAL!'} +${gain}`);
+      if (HP.combo === 3) {
+        const bn = hpEl('hp-banner'); bn.textContent = 'HOT GOLDEN ZONE'; bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
+      }
+      hpSay(swish ? `노터치 스위시!! ${HP.combo}연속 골! (+${gain})` : `골인! 황금 슛 대박! (+${gain})`);
+      csEmote(swish || HP.combo >= 2 ? CF_EMOTES.cheer : CF_EMOTES.wave);
+      lpChime(); if (swish) SoundFX.chipSpin();
+      hpHud();
+    }
+    function hpMiss() {
+      HP.misses++;
+      const broke = HP.combo > 0; HP.combo = 0;
+      if (HP.misses >= 2) { hpSay('살짝 높았어! 각도만 살짝 조절해 보자!'); csEmote(BC_EMOTES.comfort); }
+      else hpSay(broke ? '아깝다! 콤보가 끊겼지만 다시 가자!' : '조금만 더 힘 조절해서 골대 안으로!');
+      hpHud();
+    }
+    function hpStep(dt) {                                       // physics in small steps so the rim never gets skipped
+      if (HP.phase === 'play' && hpMoving()) {
+        if (!HP.hoopV) HP.hoopV = HP_HOOP_SPEED;
+        HP.hoopX += HP.hoopV * dt;
+        if (HP.hoopX < 95) { HP.hoopX = 95; HP.hoopV = Math.abs(HP.hoopV); }
+        if (HP.hoopX > HP_W - 95) { HP.hoopX = HP_W - 95; HP.hoopV = -Math.abs(HP.hoopV); }
+      }
+      const b = HP.ball;
+      if (b.fly) {
+        b.prevY = b.y; b.vy += HP_G * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+        if (b.x - HP_BALL_R < 14) { b.x = 14 + HP_BALL_R; b.vx = Math.abs(b.vx) * 0.75; }
+        else if (b.x + HP_BALL_R > HP_W - 14) { b.x = HP_W - 14 - HP_BALL_R; b.vx = -Math.abs(b.vx) * 0.75; }
+        hpRimHit(HP.hoopX - HP_RIM_HALF, HP_HOOP_Y); hpRimHit(HP.hoopX + HP_RIM_HALF, HP_HOOP_Y);
+        if (b.vy > 0 && b.prevY <= HP_HOOP_Y + 6 && b.y >= HP_HOOP_Y - 4 && Math.abs(b.x - HP.hoopX) < HP_RIM_HALF - 4) hpGoal();
+        if (b.y - HP_BALL_R > HP_H - 22) { if (!b.scored) hpMiss(); hpResetBall(); }
+      }
+      for (let i = HP.parts.length - 1; i >= 0; i--) { const p = HP.parts[i]; p.life -= dt; p.vy += 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.life <= 0) HP.parts.splice(i, 1); }
+      for (let i = HP.texts.length - 1; i >= 0; i--) { const t = HP.texts[i]; t.life -= dt; t.y -= 55 * dt; if (t.life <= 0) HP.texts.splice(i, 1); }
+    }
+
+    function hpDraw() {
+      const c = HP.ctx; if (!c) return;
+      c.setTransform(HP.dpr, 0, 0, HP.dpr, 0, 0);
+      const g = c.createLinearGradient(0, 0, 0, HP_H);
+      g.addColorStop(0, '#1d1338'); g.addColorStop(0.6, '#151029'); g.addColorStop(1, '#2a1a40');
+      c.fillStyle = g; c.fillRect(0, 0, HP_W, HP_H);
+      c.strokeStyle = 'rgba(255, 209, 102, 0.18)'; c.lineWidth = 2;                 // floor + key arc
+      c.beginPath(); c.moveTo(20, HP_H - 30); c.lineTo(HP_W - 20, HP_H - 30); c.stroke();
+      c.beginPath(); c.arc(HP_W / 2, HP_H - 30, 150, Math.PI, 0); c.stroke();
+      const x = HP.hoopX, y = HP_HOOP_Y;
+      if (HP.combo >= 3) {                                                           // HOT GOLDEN ZONE aura
+        const a = c.createRadialGradient(x, y, 10, x, y, 120);
+        a.addColorStop(0, `rgba(255, 210, 90, ${0.45 + 0.15 * Math.sin(performance.now() / 120)})`); a.addColorStop(1, 'rgba(255, 150, 40, 0)');
+        c.fillStyle = a; c.fillRect(x - 130, y - 130, 260, 260);
+      }
+      c.fillStyle = 'rgba(255, 253, 247, 0.12)'; c.strokeStyle = '#ffd166'; c.lineWidth = 3;   // backboard
+      c.fillRect(x - 63, y - 80, 126, 70); c.strokeRect(x - 63, y - 80, 126, 70);
+      c.strokeRect(x - 22, y - 46, 44, 32);
+      c.fillStyle = 'rgba(255, 209, 102, 0.8)'; c.font = '900 13px Arial, sans-serif'; c.textAlign = 'center'; c.fillText('CHIBION', x, y - 56);
+      const v = hpDragVelocity();                                                    // trajectory preview
+      if (v) {
+        c.fillStyle = 'rgba(255, 209, 102, 0.85)';
+        for (let s = 1; s <= 12; s++) {
+          const t = s * 0.06, px = HP.ball.x + v.vx * t, py = HP.ball.y + v.vy * t + 0.5 * HP_G * t * t;
+          if (py > HP_H) break;
+          c.beginPath(); c.arc(px, py, Math.max(2, 5.5 - s * 0.3), 0, Math.PI * 2); c.fill();
+        }
+      }
+      const b = HP.ball, bg = c.createRadialGradient(b.x - 6, b.y - 6, 3, b.x, b.y, HP_BALL_R);  // golden ball
+      bg.addColorStop(0, '#fff2b2'); bg.addColorStop(0.55, '#ffd166'); bg.addColorStop(1, '#d98200');
+      c.save(); c.shadowColor = 'rgba(255, 209, 102, 0.6)'; c.shadowBlur = 14; c.fillStyle = bg;
+      c.beginPath(); c.arc(b.x, b.y, HP_BALL_R, 0, Math.PI * 2); c.fill(); c.restore();
+      c.strokeStyle = 'rgba(110, 55, 0, 0.55)'; c.lineWidth = 1.6;
+      c.beginPath(); c.moveTo(b.x - HP_BALL_R + 2, b.y); c.lineTo(b.x + HP_BALL_R - 2, b.y); c.stroke();
+      c.beginPath(); c.arc(b.x - HP_BALL_R * 1.1, b.y, HP_BALL_R * 0.95, -0.75, 0.75); c.stroke();
+      c.beginPath(); c.arc(b.x + HP_BALL_R * 1.1, b.y, HP_BALL_R * 0.95, Math.PI - 0.75, Math.PI + 0.75); c.stroke();
+      c.strokeStyle = 'rgba(255, 255, 255, 0.55)'; c.lineWidth = 1.5;                // net (drawn over the ball)
+      for (let k = 0; k <= 6; k++) {
+        const tx = x - HP_RIM_HALF + k * HP_RIM_HALF / 3, bx = x - 26 + k * 52 / 6;
+        c.beginPath(); c.moveTo(tx, y); c.lineTo(bx, y + 46); c.stroke();
+      }
+      [16, 32].forEach((dy) => { const w = HP_RIM_HALF - (dy / 46) * 16; c.beginPath(); c.moveTo(x - w, y + dy); c.lineTo(x + w, y + dy); c.stroke(); });
+      c.strokeStyle = HP.combo >= 3 ? '#ff5d8f' : '#ffd166'; c.lineWidth = 6;       // rim
+      c.beginPath(); c.moveTo(x - HP_RIM_HALF, y); c.lineTo(x + HP_RIM_HALF, y); c.stroke();
+      HP.parts.forEach((p) => { c.globalAlpha = Math.max(0, p.life / 0.8); c.fillStyle = p.color; c.beginPath(); c.arc(p.x, p.y, p.size, 0, Math.PI * 2); c.fill(); });
+      c.globalAlpha = 1; c.font = '900 20px Arial, sans-serif';
+      HP.texts.forEach((t) => { c.globalAlpha = Math.max(0, t.life); c.fillStyle = t.color; c.fillText(t.text, t.x, t.y); });
+      c.globalAlpha = 1;
+      if (HP.phase === 'play' && !b.fly && !HP.drag) {                                // hint
+        c.fillStyle = 'rgba(255, 247, 220, 0.75)'; c.font = '800 15px Arial, sans-serif';
+        c.fillText('공을 당겼다 놓거나, 공이 꼭대기에 닿을 곳을 톡!', HP_W / 2, HP_H - 8);
+      }
+    }
+    function hpPointer(e) {
+      const r = hpEl('hp-court').getBoundingClientRect();
+      return { x: (e.clientX - r.left) * HP_W / r.width, y: (e.clientY - r.top) * HP_H / r.height };
+    }
+
+    function hpStart() {
+      if (AR.mode) { showToast('🏀', 'AR 화면에서는 미니 게임을 할 수 없어요'); return; }
+      if (state.clayMode || (typeof BUBBLE !== 'undefined' && BUBBLE.on)) { showToast('🏀', '촉감 모드를 끄고 다시 눌러 주세요'); return; }
+      if (LP.on) lpExit();
+      if (CS.on) csExit();
+      if (CF.on) cfExit();
+      if (BC.on) bcExit();
+      if (!HP.on) HP.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
+      state.turntableActive = false; turntableGroup.rotation.y = 0;
+      try { stopEmote(); } catch (e) { /* none */ }
+      const cv = hpEl('hp-court');
+      HP.dpr = Math.min(window.devicePixelRatio || 1, 2); cv.width = HP_W * HP.dpr; cv.height = HP_H * HP.dpr; HP.ctx = cv.getContext('2d');
+      Object.assign(HP, { on: true, phase: 'play', time: HP_SEC, score: 0, combo: 0, bestCombo: 0, misses: 0, hoopX: HP_W / 2, hoopV: 0,
+        drag: null, parts: [], texts: [], affection: 0 });
+      hpResetBall();
+      document.body.classList.add('lp-on');
+      hpEl('hoop').classList.add('open'); hpEl('hp-result').classList.remove('open');
+      hpSay('금색 공을 뒤로 당겼다가 놔서 골대에 넣어줘!'); hpHud(); SoundFX.boing();
+    }
+    function hpExit() {
+      if (!HP.on) return;
+      Object.assign(HP, { on: false, phase: 'off', drag: null });
+      try { stopEmote(); } catch (e) { /* none */ }
+      if (HP.saved) { state.turntableActive = HP.saved.turntable; turntableGroup.rotation.y = HP.saved.rotY; }
+      document.body.classList.remove('lp-on');
+      hpEl('hoop').classList.remove('open'); hpEl('hp-result').classList.remove('open');
+    }
+    function hpEnd() {
+      HP.phase = 'end'; HP.drag = null;
+      HP.affection = Math.floor(HP.score / 100) + (HP.bestCombo >= 3 ? 2 : 0);
+      const coins = Math.floor(HP.score / 25);
+      if (HP.affection > 0) addAffection(HP.affection, window.innerWidth * 0.5, window.innerHeight * 0.3);
+      hpHud();
+      hpEl('hp-final').textContent = HP.score.toLocaleString();
+      hpEl('hp-best').textContent = HP.bestCombo;
+      hpEl('hp-resaff').textContent = `+${HP.affection}`;
+      hpEl('hp-result').classList.add('open');
+      hpSay('오늘 골든 볼 슛 정말 멋졌어!');
+      if (HP.bestCombo >= 3) { SoundFX.fanfare(); csEmote(CF_EMOTES.cheer); } else csEmote(CF_EMOTES.wave);
+      if (typeof window.onHoopComplete === 'function') window.onHoopComplete({ score: HP.score, bestCombo: HP.bestCombo, affectionGain: HP.affection, coinGain: coins });
+    }
+    function hoopFrame(dt) {
+      lpFitBand(hpEl('hp-top'), hpEl('hp-court-wrap'), 10);
+      if (HP.phase === 'play') {
+        HP.time -= dt;
+        if (HP.time <= 0) { HP.time = 0; hpEnd(); }
+        else { const n = Math.ceil(dt / (1 / 120)); for (let i = 0; i < n; i++) hpStep(dt / n); hpHud(); }
+      } else hpStep(dt);   // let particles finish under the result card
+      hpDraw();
+    }
+
+    hpEl('hp-court').addEventListener('pointerdown', (e) => {
+      if (!HP.on || HP.phase !== 'play' || HP.ball.fly) return;
+      e.preventDefault();
+      const p = hpPointer(e), b = HP.ball;
+      if (Math.hypot(p.x - b.x, p.y - b.y) <= 56) { HP.drag = { sx: b.x, sy: b.y, cx: p.x, cy: p.y }; hpEl('hp-court').setPointerCapture(e.pointerId); }
+      else hpShoot(hpAimFor(p.x, p.y));                                            // tap shot: arc tops out at the tap
+    });
+    hpEl('hp-court').addEventListener('pointermove', (e) => { if (HP.drag) { const p = hpPointer(e); HP.drag.cx = p.x; HP.drag.cy = p.y; } });
+    const hpRelease = () => { if (!HP.drag) return; const v = hpDragVelocity(); HP.drag = null; hpShoot(v); };
+    hpEl('hp-court').addEventListener('pointerup', hpRelease);
+    hpEl('hp-court').addEventListener('pointercancel', () => { HP.drag = null; });
+    hpEl('hp-exit').addEventListener('click', hpExit);
+    hpEl('hp-replay').addEventListener('click', hpStart);
+    hpEl('hp-aegyo').addEventListener('click', () => { hpExit(); triggerAegyo(); });
+    hpEl('hp-greet').addEventListener('click', () => { hpExit(); triggerGreet(); });
+    hpEl('hp-dress').addEventListener('click', () => { hpExit(); toggleCostumePanel(true); });
+
     // 🎮 one entry for every mini-game (user 12-16): a picker, then the chosen game's own screen.
     function openGamePicker() { csEl('game-picker').classList.add('open'); }
     function closeGamePicker() { csEl('game-picker').classList.remove('open'); }
@@ -13971,7 +14255,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     csEl('game-picker').addEventListener('click', (e) => {
       const item = e.target.closest('.gp-item');
-      if (item) { closeGamePicker(); ({ cup: csStart, pop: lpStart, card: () => cfStart(12), duel: bcStart })[item.dataset.game](); }
+      if (item) { closeGamePicker(); ({ cup: csStart, pop: lpStart, card: () => cfStart(12), duel: bcStart, hoop: hpStart })[item.dataset.game](); }
       else if (e.target.id === 'gp-close' || e.target.id === 'game-picker') closeGamePicker();
     });
     csEl('cup-shuffle').addEventListener('pointerdown', csTap);
@@ -14035,6 +14319,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (CS.on) cupShuffleFrame(dt);
       if (CF.on) cardFlipFrame(dt);
       if (BC.on) bcFrame(dt);
+      if (HP.on) hoopFrame(dt);
 
       // 2. 360° Turntable Auto-Rotation
       if (state.turntableActive) {

@@ -35,7 +35,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     await page.click('#btn-games');
     const picker = await page.evaluate(() => ({ open: document.getElementById('game-picker').classList.contains('open'),
       items: [...document.querySelectorAll('#game-picker .gp-item')].map((b) => b.dataset.game).join(',') }));
-    check('🎮 → 게임 고르기 창(컵 셔플 · 카드 플립 · 포인트 배틀 · 럭키 팝)', picker.open && picker.items === 'cup,card,duel,pop', picker);
+    check('🎮 → 게임 고르기 창(컵 셔플 · 카드 플립 · 포인트 배틀 · 농구 · 럭키 팝)', picker.open && picker.items === 'cup,card,duel,hoop,pop', picker);
     await page.click('#game-picker .gp-item[data-game="pop"]');
     const started = await page.evaluate(() => ({ on: LP.on, phase: LP.phase, slots: LP.slots.length, stage: LP.stage.visible,
       overlay: document.getElementById('lucky-pop').classList.contains('open'),
@@ -186,6 +186,34 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('포인트 배틀: 5라운드 후 정산(친밀도 = 100점당 1 + 3승 이상 +2) · onBattleComplete · 다시 하기 · 나가기',
       bc.score === 695 && bc.wins === 2 && bc.phase === 'summary' && bc.aff === Math.floor(695 / 100) && bc.modal && bc.payload && bc.payload.score === 695
       && bc.payload.maxCombo === 2 && bc.payload.affectionGain === 6 && bc.payload.coinGain === 27 && bc.replay && bc.closed, bc);
+
+    // ---- Golden Ball Hoop ----
+    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="hoop"]');
+    const hp = await page.evaluate(() => {
+      const out = { on: HP.on, overlay: document.getElementById('hoop').classList.contains('open'), time: HP.time };
+      out.pts = [hpGoalPoints(true, 1), hpGoalPoints(false, 1), hpGoalPoints(true, 2), hpGoalPoints(true, 3), hpGoalPoints(false, 3)];
+      const land = () => { for (let i = 0; i < 2000 && HP.ball.fly; i++) hpStep(1 / 120); };
+      const swish = () => { const ok = hpShoot(hpAimFor(HP.hoopX, HP_HOOP_Y - 120)); const again = hpShoot(hpAimFor(HP.hoopX, HP_HOOP_Y - 120)); land(); return [ok, again]; };
+      out.s1 = swish(); out.r1 = [HP.score, HP.combo];
+      swish(); out.r2 = [HP.score, HP.combo];
+      swish(); out.r3 = [HP.score, HP.combo, document.getElementById('hp-zone').dataset.zone];
+      hpShoot({ vx: -40, vy: -300 }); land(); out.miss = [HP.score, HP.combo, HP.misses];
+      const x0 = HP.hoopX; for (let i = 0; i < 60; i++) hpStep(1 / 60); out.still = HP.hoopX === x0;
+      HP.time = HP_SEC - 15.1; for (let i = 0; i < 60; i++) hpStep(1 / 60); out.moved = HP.hoopX !== x0;
+      let payload = null; window.onHoopComplete = (x) => { payload = x; };
+      HP.time = 0.01; hoopFrame(0.05);
+      out.phase = HP.phase; out.aff = HP.affection; out.payload = payload; out.modal = document.getElementById('hp-result').classList.contains('open');
+      document.getElementById('hp-replay').click(); out.replay = HP.phase === 'play' && HP.score === 0 && HP.time === HP_SEC;
+      hpExit(); out.closed = !HP.on && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible';
+      return out;
+    });
+    check('농구: 🎮에서 열림, 35초', hp.on && hp.overlay && hp.time > 34 && hp.time <= 35, hp);
+    check('농구: 점수 일반 100 · 스위시 160 · 연속 골 ×30(2번째부터) · 3연속부터 1.5배', JSON.stringify(hp.pts) === '[160,100,220,375,285]', hp.pts);
+    check('농구: 실제 궤적 스위시 3연속 160 → 380 → 755 + HOT GOLDEN, 날아가는 중 재발사 잠금',
+      hp.s1[0] === true && hp.s1[1] === false && JSON.stringify(hp.r1) === '[160,1]' && JSON.stringify(hp.r2) === '[380,2]' && JSON.stringify(hp.r3) === '[755,3,"hot"]', hp);
+    check('농구: 빗나가면 연속 골 0, 15초 전엔 골대 고정 → 15초 지나면 이동', JSON.stringify(hp.miss) === '[755,0,1]' && hp.still && hp.moved, hp);
+    check('농구: 끝 → 결과 창, 친밀도 = 100점당 1 + 3연속 +2, onHoopComplete · 다시 하기 · 나가기',
+      hp.phase === 'end' && hp.modal && hp.aff === 9 && hp.payload && hp.payload.score === 755 && hp.payload.bestCombo === 3 && hp.payload.affectionGain === 9 && hp.payload.coinGain === 30 && hp.replay && hp.closed, hp);
 
     // ?test=1 never writes progress (by design), so check the saved field on the normal URL.
     const base = `http://127.0.0.1:${server.address().port}/`;
