@@ -35,7 +35,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     await page.click('#btn-games');
     const picker = await page.evaluate(() => ({ open: document.getElementById('game-picker').classList.contains('open'),
       items: [...document.querySelectorAll('#game-picker .gp-item')].map((b) => b.dataset.game).join(',') }));
-    check('🎮 → 게임 고르기 창(컵 셔플 · 카드 플립 · 럭키 팝)', picker.open && picker.items === 'cup,card,pop', picker);
+    check('🎮 → 게임 고르기 창(컵 셔플 · 카드 플립 · 포인트 배틀 · 럭키 팝)', picker.open && picker.items === 'cup,card,duel,pop', picker);
     await page.click('#game-picker .gp-item[data-game="pop"]');
     const started = await page.evaluate(() => ({ on: LP.on, phase: LP.phase, slots: LP.slots.length, stage: LP.stage.visible,
       overlay: document.getElementById('lucky-pop').classList.contains('open'),
@@ -155,6 +155,37 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       && cf.final === 1020 + cf.left * 15 && cf.hand === 'ROYAL FLUSH' && cf.phase === 'end' && cf.modal, cf);
     check('카드 플립: 친밀도 = 100점당 1 + 올클리어 5', cf.aff === Math.floor(cf.final / 100) + 5, cf);
     check('카드 플립: 16장·45초, 시간 종료 → 결과, 다시 하기·나가기', cf.c16 === 16 && cf.t16 === 45 && cf.timeout === 'end' && cf.timeoutTitle === '시간 종료!' && cf.replay && cf.closed, cf);
+
+    // ---- Point Duel (simplified baccarat) ----
+    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="duel"]');
+    const bc = await page.evaluate(() => {
+      const out = { on: BC.on, overlay: document.getElementById('baccarat').classList.contains('open') };
+      const pt = (x, y) => bcPoint({ label: x }, { label: y });
+      out.points = [pt('7', '8'), pt('9', '6'), pt('A', '9'), pt('K', 'Q'), pt('10', '5'), pt('2', '3')];
+      const rounds = [{ p: ['7', '8'], b: ['2', '2'] }, { p: ['9', 'K'], b: ['3', '4'] }, { p: ['5', '5'], b: ['K', '10'] },
+        { p: ['5', '5'], b: ['9', '9'] }, { p: ['J', '4'], b: ['2', '2'] }];
+      rounds[2] = { p: ['4', '4'], b: ['5', '3'] };                          // tie: 8 vs 8
+      rounds[3] = { p: ['2', '2'], b: ['9', '9'] };                          // loss: 4 vs 8
+      const run = () => { for (let i = 0; i < 40 && BC.phase !== 'ready' && BC.phase !== 'summary'; i++) bcFrame(0.25); };
+      let payload = null; window.onBattleComplete = (x) => { payload = x; };
+      out.rows = [];
+      rounds.forEach((r, i) => {
+        const dealt = bcDraw(r);
+        if (i === 0) { out.lockedDuring = bcDraw(r); out.drawDisabled = document.getElementById('bc-draw').disabled; }
+        run(); out.rows.push([dealt.pp, dealt.bp, dealt.result, dealt.gain, BC.streak]);
+      });
+      out.score = BC.score; out.wins = BC.wins; out.maxStreak = BC.maxStreak; out.phase = BC.phase; out.aff = BC.affection; out.payload = payload;
+      out.modal = document.getElementById('bc-result').classList.contains('open'); out.final = document.getElementById('bc-final').textContent;
+      document.getElementById('bc-replay').click(); out.replay = BC.phase === 'ready' && BC.round === 1 && BC.score === 0;
+      bcExit(); out.closed = !BC.on && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible';
+      return out;
+    });
+    check('포인트 배틀: 🎮에서 열림 · 카드 점수(A=1, 10/J/Q/K=0, 합의 일의 자리)', bc.on && bc.overlay && JSON.stringify(bc.points) === '[5,5,0,0,5,5]', bc);
+    check('포인트 배틀: 뽑는 동안 버튼 잠금 · 승리 +120+연승×25(145, 170), 타이 +180 연승 유지, 패배 +20 연승 0',
+      bc.lockedDuring === null && bc.drawDisabled && JSON.stringify(bc.rows) === '[[5,4,"win",145,1],[9,7,"win",170,2],[8,8,"tie",180,2],[4,8,"lose",20,0],[4,4,"tie",180,0]]', bc.rows);
+    check('포인트 배틀: 5라운드 후 정산(친밀도 = 100점당 1 + 3승 이상 +2) · onBattleComplete · 다시 하기 · 나가기',
+      bc.score === 695 && bc.wins === 2 && bc.phase === 'summary' && bc.aff === Math.floor(695 / 100) && bc.modal && bc.payload && bc.payload.score === 695
+      && bc.payload.maxCombo === 2 && bc.payload.affectionGain === 6 && bc.payload.coinGain === 27 && bc.replay && bc.closed, bc);
 
     // ?test=1 never writes progress (by design), so check the saved field on the normal URL.
     const base = `http://127.0.0.1:${server.address().port}/`;
