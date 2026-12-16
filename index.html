@@ -8605,19 +8605,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
 
     // ---------- head parts (headModelGroup space) ----------
-    function headCrown(hex = '#1c1714') {
-      const g = new THREE.Group();
-      const m = accMat(hex, 0.55, 0.1);
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.30, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), m);
-      dome.scale.set(1, 0.85, 0.9); g.add(dome);
-      g.add(ball(0.17, hex, [-0.13, 0.25, -0.12], [1, 1.05, 0.8], 0.55));
-      g.add(ball(0.17, hex, [0.13, 0.25, -0.12], [1, 1.05, 0.8], 0.55));
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.05, 32, 1, true), accMat('#d9a441', 0.35, 0.7));
-      band.position.y = 0.02; g.add(band);
-      g.add(curveTube([[0, 0.255, 0.20], [0, 0.20, 0.25], [0, 0.10, 0.27]], 0.008, accMat('#d9a441', 0.35, 0.7), 12));
-      g.position.set(0, 0.86, -0.04); g.rotation.x = 0.1; g.scale.setScalar(1.12);
-      return g;
-    }
     function headGat(hex = '#1a1a1e', opacity = 0.82) {
       const g = new THREE.Group();
       const m = accMat(hex, 0.4, 0.1, { transparent: true, opacity, side: THREE.DoubleSide });
@@ -8646,8 +8633,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // 크라운 안쪽은 링에서 0.03(털 길이) 넘게 떨어진다(아랫단 띠 근처 제외) — 털 질감에서 털이 크라운을 뚫지 않게.
     const SEOUL_CAP = { A: 0.36, C: 0.245, n: 4, m: 2.6, rim: 0.018, D: 0.05, p: 6, top: 0.24, roll: -0.12 };
     const SEOUL_BILL = { W: 0.26, L: 0.27, th: 0.02, drop: 0.12 }; // 챙: 뿌리 반폭(둘레 방향), 길이, 두께, 앞으로 숙인 각
-    function seoulCapW(u, v) { // 크라운 표면 (s, ρ, z), u = 바닥 둘레 각(π/2 = 앞), v = 0 아랫단 … π/2 꼭대기
-      const { A, C, n, m, rim, D, p, top } = SEOUL_CAP;
+    function seoulCapW(u, v, cfg = SEOUL_CAP) { // 크라운 표면 (s, ρ, z), u = 바닥 둘레 각(π/2 = 앞), v = 0 아랫단 … π/2 꼭대기
+      const { A, C, n, m, rim, D, p, top } = cfg;
       const cu = Math.cos(u), su = Math.sin(u);
       const k = Math.pow(Math.pow(Math.abs(cu), n) + Math.pow(Math.abs(su), n), -1 / n);
       const S = Math.pow(Math.max(0, Math.cos(v)), 2 / m), h = Math.pow(Math.max(0, Math.sin(v)), 2 / m);
@@ -8658,8 +8645,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const R = CHIP_RING.outer, a = s / R, r = R + rho;
       return out.set(r * Math.sin(a), r * Math.cos(a), z);
     };
-    function seoulCapSdf(x, y, z) { // 크라운 안(−)/밖(+) 근사 거리 — 레고 옷 판정용(아랫단 아래는 항상 밖)
-      const { A, C, n, m, rim, D, p, top } = SEOUL_CAP, R = CHIP_RING.outer;
+    function seoulCapSdf(x, y, z, cfg = SEOUL_CAP) { // 크라운 안(−)/밖(+) 근사 거리 — 레고 옷 판정용(아랫단 아래는 항상 밖)
+      const { A, C, n, m, rim, D, p, top } = cfg, R = CHIP_RING.outer;
       const s = R * Math.atan2(x, y), rho = Math.hypot(x, y) - R;
       const F = Math.pow(Math.pow(Math.abs(s) / A, n) + Math.pow(Math.abs(z) / C, n), 1 / n);
       const su = Math.sin(Math.atan2(z / C, s / A)), r0 = rim - D * Math.pow(Math.abs(su), p);
@@ -8706,6 +8693,32 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       }
       geo.computeBoundingBox(); geo.computeBoundingSphere();
       return geo;
+    }
+    // 곤룡포 익선관 (사용자 요청 2026-12-16 '모자가 너무 붕 떠 있다, 머리에 꼭 맞게'):
+    // 예전엔 작은 반구(반지름 0.3)를 링 꼭대기 위(y 0.86)에 얹어 링 둘레에서 떠 보였다.
+    // 서울 여행자 모자와 같은 링 감싼 곡면(seoulCapW + ROYAL_CAP)으로 만들어 아랫단이 링 윗면·앞뒤 모서리를 따라 앉는다.
+    // 뒤쪽 위에 둥근 뒷턱 두 개(익선관의 매미 날개 자리), 금색 아랫단 띠.
+    const ROYAL_CAP = { A: 0.40, C: 0.25, n: 3.2, m: 2.2, rim: 0.018, D: 0.05, p: 6, top: 0.27 };
+    function headCrown(hex = '#1c1714') {
+      const g = new THREE.Group(); // 링 좌표계 (maneRing과 같은 위치·기울기)
+      g.position.set(0, 0, -0.02); g.rotation.x = -0.05;
+      const fn = (u, v) => seoulCapW(u, v, ROYAL_CAP);
+      const crown = new THREE.Mesh(wrappedSurfaceGeo(fn, 96, 20, 0, Math.PI * 2, 0, Math.PI / 2), accMat(hex, 0.55, 0.1, { side: THREE.DoubleSide }));
+      crown.userData.sdf = (x, y, z) => seoulCapSdf(x, y, z, ROYAL_CAP); crown.userData.royalCrown = true; g.add(crown);
+      const gold = accMat('#d9a441', 0.35, 0.7);
+      const rimPts = [];
+      for (let i = 0; i < 128; i++) rimPts.push(ringWrap(...fn((i / 128) * Math.PI * 2, 0)));
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPts, true), 160, 0.0125, 8, true), gold));
+      // 뒷턱: 크라운 뒤쪽 위로 솟은 둥근 산 두 개
+      [-1, 1].forEach((sg) => {
+        const P = ringWrap(sg * 0.13, ROYAL_CAP.top - 0.02, -0.11);
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.15, 32, 16), accMat(hex, 0.55, 0.1));
+        b.position.copy(P); b.scale.set(0.95, 0.9, 0.7); g.add(b);
+      });
+      // 앞 중앙 금색 선
+      const front = [0.15, 0.45, 0.8].map((v) => ringWrap(...fn(Math.PI / 2, v)).addScaledVector(new THREE.Vector3(0, 0, 1), 0.006));
+      g.add(curveTube(front.map((q) => [q.x, q.y, q.z]), 0.008, gold, 12));
+      return g;
     }
     function headCap(hex, text) {
       const g = new THREE.Group();        // 링 좌표계 (maneRing과 같은 위치·기울기, 링이 도는 회전은 따르지 않음 — 링은 원이라 무관)
