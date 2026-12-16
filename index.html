@@ -745,7 +745,7 @@
   <div id="hoop" aria-label="치비언 골든 볼 농구 미니 게임">
     <div id="hp-top">
       <div id="hp-hud">
-        <div class="lp-box"><small>TIME</small><b id="hp-time">35</b></div>
+        <div class="lp-box"><small>TIME</small><b id="hp-time">60</b></div>
         <div class="lp-box" style="flex:1.5"><small>SCORE</small><b id="hp-score">0</b></div>
         <div class="lp-box"><small>연속 골</small><b id="hp-combo">0</b></div>
         <div class="lp-box"><small>친밀도</small><b id="hp-aff">+0</b></div>
@@ -13462,6 +13462,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // near 2.5 s, so from round 3 the extra time up to 4.0 s goes to feints (half swaps that turn back), and cups hop.
     // A wrong pick ends that round only (streak resets); the session always plays 5 rounds (correctStreak would be
     // the same as correctCount otherwise). Reward = 100 chips x round number.
+    // Bonus rounds (user 12-16): a perfect 1-5 unlocks round 6, and every further correct pick unlocks the next one
+    // (no end); from round 6 a wrong pick ends the game. Scaling stays x1.5 per round (user decision), so round 6 swaps
+    // in 0.068 s, round 7 in 0.046 s and from ~round 9 several swaps land inside one 60 fps frame: past that it is luck.
     const CS_ROUNDS = 5, CS_SCALE = 1.5, CS_REVEAL_SEC = 1.2, CS_BASE_MOVES = 5, CS_BASE_SWAP = 0.52;
     const CS_X = [-1.0, 0, 1.0], CS_Z = 1.6, CS_LIFT = 0.8, CS_CUP_S = 0.85, CS_CUP_H = 0.64 * 0.85, CS_CHIP_S = 0.72;
     const CS = {
@@ -13573,7 +13576,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const el = csEl('cs-prompt'); el.textContent = text; el.dataset.phase = phase; el.classList.toggle('good', !!good);
     }
     function csHud() {
-      csEl('cs-round').textContent = `${CS.currentRound}/${CS_ROUNDS}`;
+      csEl('cs-round').textContent = CS.currentRound > CS_ROUNDS ? `${CS.currentRound}★` : `${CS.currentRound}/${CS_ROUNDS}`;
       csEl('cs-score').textContent = CS.score.toLocaleString();
       csEl('cs-streak').textContent = CS.correctStreak;
     }
@@ -13649,15 +13652,21 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       csHud();
       return ok;
     }
+    // Next round? Rounds 1-4 always; after 5 only when all 5 were right; after a bonus round only when it was right.
+    function csHasNext() {
+      if (CS.currentRound < CS_ROUNDS) return true;
+      if (CS.currentRound === CS_ROUNDS) return CS.correctCount === CS_ROUNDS;
+      return !!CS.lastOk;
+    }
     function csSummary() {
       CS.phase = 'SUMMARY';
       CS.beam.visible = false; CS.glow.visible = false;
-      csEl('cs-final').textContent = `${CS.correctCount} / ${CS_ROUNDS}`;
+      csEl('cs-final').textContent = CS.currentRound > CS_ROUNDS ? `${CS.currentRound}라운드 도달!` : `${CS.correctCount} / ${CS_ROUNDS}`;
       csEl('cs-dots').textContent = CS.results.map((r) => (r ? '🟡' : '⚪')).join('');
       csEl('cs-chips').textContent = CS.score.toLocaleString();
       csEl('cs-best').textContent = CS.bestStreak;
       csEl('cs-result').classList.add('open');
-      rankShow(document.querySelector('[data-rk="cup"]'), 'cup', CS.score);
+      rankShow(document.querySelector('[data-rk="cup"]'), 'cup2', CS.currentRound * 100000 + CS.score);   // rank by round reached, then chips
       csPrompt('결과', 'SUMMARY');
       if (CS.correctCount >= 3) { SoundFX.fanfare(); csEmote(CS_EMOTES.win); } else csEmote(CS_EMOTES.lose);
     }
@@ -13726,9 +13735,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         }
         if (CS.t > 2.0) {
           CS.beam.visible = false; CS.glow.visible = false;
-          if (CS.currentRound >= CS_ROUNDS) { csPlaceCups(); csSummary(); return; }
+          if (!csHasNext()) { csPlaceCups(); csSummary(); return; }
           CS.currentRound++; CS.phase = 'IDLE'; CS.t = 0; csPlaceCups(); CS.chip.visible = false;
-          csPrompt(`ROUND ${CS.currentRound} / ${CS_ROUNDS}`, 'IDLE'); csHud();
+          csPrompt(CS.currentRound > CS_ROUNDS ? `🌟 보너스 ROUND ${CS.currentRound}!` : `ROUND ${CS.currentRound} / ${CS_ROUNDS}`, 'IDLE'); csHud();
         }
       }
     }
@@ -13808,6 +13817,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       CF.hand = h; CF.bestHand = Math.max(CF.bestHand || 0, h);
     }
 
+    function cfRankScore(cleared, elapsedSec, score) {
+      const sc = Math.min(9999, Math.max(0, Math.round(score)));
+      return cleared ? 100000000 + (9999 - Math.min(9999, Math.round(elapsedSec * 100))) * 10000 + sc : sc;
+    }
     function cfStart(count) {
       if (AR.mode) { showToast('🃏', 'AR 화면에서는 미니 게임을 할 수 없어요'); return; }
       if (state.clayMode || (typeof BUBBLE !== 'undefined' && BUBBLE.on)) { showToast('🃏', '촉감 모드를 끄고 다시 눌러 주세요'); return; }
@@ -13887,7 +13900,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       cfEl('cf-reshand').textContent = CF_HANDS[CF.bestHand];
       cfEl('cf-resaff').textContent = `+${CF.affection}`;
       cfEl('cf-result').classList.add('open');
-      rankShow(document.querySelector('[data-rk="card"]'), `card${CF.count}`, CF.score);
+      // Rank (user 12-16): clears first, faster finish = higher, then score; time-outs after all clears, by score.
+      CF.elapsed = cleared ? Math.max(0, CF_MODES[CF.count].sec - CF.time) : null;
+      rankShow(document.querySelector('[data-rk="card"]'), `card${CF.count}t`, cfRankScore(cleared, CF.elapsed, CF.score));
       if (cleared) { SoundFX.fanfare(); csEmote(CF_EMOTES.cheer); } else csEmote(CF_EMOTES.wave);
     }
 
@@ -13926,6 +13941,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // 5 rounds. Win: +120 + streak x 25 (streak counts this win; first win = +145). Tie: +180, streak kept.
     // Loss: streak 0, +20 consolation. End: affection = floor(score/100) + 2 when 3+ rounds were won, coins = floor(score/25).
     // The coin has no currency in the app yet, so it only goes into the onBattleComplete payload (parent app hook).
+    // Bonus rounds (user 12-16): hitting the bet in all of rounds 1-5 unlocks round 6, and each further hit unlocks the
+    // next (no end). "Hit" = the bet won; a tie that pushes a Player/Banker bet is not a hit, so it ends the run.
     const BC_ROUNDS = 5, BC_WIN = 120, BC_STREAK = 25, BC_TIE = 180, BC_LOSE = 20, BC_STEP = 0.45;
     // Bet before every draw, like real baccarat (user 12-16): Player = Chibion team, Banker = dealer team. Bonus on a hit uses
     // the real payout ratios on a 100-point stake: Player 1:1 +100, Banker 0.95:1 +95, Tie 8:1 +800. A tie pushes Player and
@@ -13969,7 +13986,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function bcSay(t) { bcEl('bc-say').textContent = t; }
     function bcHud() {
-      bcEl('bc-round').textContent = `${Math.min(BC.round, BC_ROUNDS)}/${BC_ROUNDS}`;
+      bcEl('bc-round').textContent = BC.round > BC_ROUNDS ? `${BC.round}★` : `${BC.round}/${BC_ROUNDS}`;
       bcEl('bc-score').textContent = BC.score.toLocaleString();
       bcEl('bc-streak').textContent = BC.streak;
       bcEl('bc-aff').textContent = `+${BC.phase === 'summary' ? BC.affection : Math.floor(BC.score / 100)}`;
@@ -14060,11 +14077,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       BC.phase = 'result'; BC.t = 0; bcHud();
       const r = bcEl('bc-outcome').getBoundingClientRect(); lpFloat(`+${gain}`, r.left + r.width / 2, r.top, res === 'win' ? 'lp-gold' : 'lp-good');
     }
+    function bcHasNext() { return BC.round < BC_ROUNDS || BC.hits === BC.round; }   // every bet so far hit
     function bcNext() {
-      if (BC.round >= BC_ROUNDS) { bcEnd(); return; }
+      if (!bcHasNext()) { bcEnd(); return; }
       BC.round++; BC.phase = 'ready'; BC.cur = null;
       bcRenderCards(null); bcSetPick(null);
-      bcEl('bc-outcome').textContent = '다음 라운드: 베팅을 고르세요.';
+      bcEl('bc-outcome').textContent = BC.round > BC_ROUNDS ? `🌟 보너스 ${BC.round}라운드! 이번에도 맞히면 계속!` : '다음 라운드: 베팅을 고르세요.';
       bcSay('다음 판은 어디에 걸래?'); bcHud();
     }
     function bcEnd() {
@@ -14074,8 +14092,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (BC.affection > 0) addAffection(BC.affection, window.innerWidth * 0.5, window.innerHeight * 0.3);
       bcHud();
       bcEl('bc-final').textContent = BC.score.toLocaleString();
-      bcEl('bc-wins').textContent = `${BC.wins}/${BC_ROUNDS}`;
-      bcEl('bc-hits').textContent = `${BC.hits}/${BC_ROUNDS}`;
+      bcEl('bc-wins').textContent = `${BC.wins}/${BC.round}`;
+      bcEl('bc-hits').textContent = `${BC.hits}/${BC.round}`;
       bcEl('bc-maxstreak').textContent = BC.maxStreak;
       bcEl('bc-resaff').textContent = `+${BC.affection}`;
       rankShow(document.querySelector('[data-rk="duel"]'), 'duel', BC.score);
@@ -14105,13 +14123,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     bcEl('bc-dress').addEventListener('click', () => { bcExit(); toggleCostumePanel(true); });
 
     // ===== Mini-game: Chibion Golden Ball Hoop (test page only, user spec 12-16) =====
-    // 35 s. Drag the golden ball back and release (slingshot, dotted preview), or tap a point: the ball is thrown so
+    // 60 s (user 12-16; was 35 s). Drag the golden ball back and release (slingshot, dotted preview), or tap a point: the ball is thrown so
     // the top of its arc is the tapped point. Goal +100, swish (no rim touch) +160. Every goal adds 1 to the combo;
     // combo bonus = combo x 30 from the 2nd goal in a row (spec text: 3 in a row = +90). Combo 3+ = HOT GOLDEN ZONE,
     // x1.5. A miss resets the combo. The hoop starts sliding after 15 s or at 800 points.
     // End: affection = floor(score/100) + 2 when the best combo reached 3, coins = floor(score/25) (callback only).
     const HP_W = 480, HP_H = 600, HP_G = 980, HP_BALL_R = 18, HP_RIM_HALF = 42, HP_RIM_R = 5, HP_HOOP_Y = 175;
-    const HP_SEC = 35, HP_MOVE_AFTER = 15, HP_MOVE_SCORE = 800, HP_HOOP_SPEED = 70;
+    const HP_SEC = 60, HP_MOVE_AFTER = 15, HP_MOVE_SCORE = 800, HP_HOOP_SPEED = 70;
     const HP_START = { x: HP_W / 2, y: HP_H - 85 };
     const HP = { on: false, phase: 'off', time: 0, score: 0, combo: 0, bestCombo: 0, misses: 0, hoopX: HP_W / 2, hoopV: 0,
       ball: null, drag: null, parts: [], texts: [], saved: null, ctx: null, dpr: 1, affection: 0, fever: false,
@@ -14373,7 +14391,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       hpEl('hp-best').textContent = HP.bestCombo;
       hpEl('hp-resaff').textContent = `+${HP.affection}`;
       hpEl('hp-result').classList.add('open');
-      rankShow(document.querySelector('[data-rk="hoop"]'), 'hoop', HP.score);
+      rankShow(document.querySelector('[data-rk="hoop"]'), 'hoop60', HP.score);   // new board: 60 s scores don't compare with 35 s
       hpSay('오늘 골든 볼 슛 정말 멋졌어!');
       if (HP.bestCombo >= 3) { SoundFX.fanfare(); csEmote(CF_EMOTES.cheer); } else csEmote(CF_EMOTES.wave);
       if (typeof window.onHoopComplete === 'function') window.onHoopComplete({ score: HP.score, bestCombo: HP.bestCombo, affectionGain: HP.affection, coinGain: coins });
@@ -14430,6 +14448,17 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     const RANK_MSG = { 'no-store': '월드 랭킹 서버를 준비하고 있어요. 곧 열릴 거예요!', name: '이름은 1~10자로, 바른 말로 적어 주세요.',
       rate: '잠시 후 다시 등록해 주세요.', score: '이 점수는 등록할 수 없어요.', offline: '랭킹을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.' };
+    // Board scores are packed numbers for some games; this turns them back into what the player cares about.
+    function rankFmt(game, v) {
+      v = Number(v);
+      if (game === 'cup2') return `${Math.floor(v / 100000)}라운드 · ${(v % 100000).toLocaleString()}칩`;
+      if (/^card\d+t$/.test(game)) {
+        if (v < 100000000) return `${v.toLocaleString()}점 · 시간 초과`;
+        const cs = 9999 - Math.floor((v - 100000000) / 10000);
+        return `${(v % 10000).toLocaleString()}점 · ${(cs / 100).toFixed(2)}초`;
+      }
+      return `${v.toLocaleString()}점`;
+    }
     function rankEsc(t) { return String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
     async function rankCall(body) {
       const ns = TEST_MODE ? 'test' : 'live';
@@ -14445,9 +14474,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function rankDraw(data, msg) {
       const h = RANK_UI.host; if (!h) return;
       const list = data && data.ok ? (data.top.length ? data.top.map((e, i) =>
-        `<li class="${e.me ? 'me' : ''}"><i>${i + 1}</i><span>${rankEsc(e.name)}${e.me ? ' (나)' : ''}</span><b>${Number(e.score).toLocaleString()}</b></li>`).join('')
+        `<li class="${e.me ? 'me' : ''}"><i>${i + 1}</i><span>${rankEsc(e.name)}${e.me ? ' (나)' : ''}</span><b>${rankFmt(RANK_UI.game, e.score)}</b></li>`).join('')
         : '<li><span>아직 기록이 없어요. 첫 번째 주인공이 되어 보세요!</span></li>') : '';
-      const mine = data && data.ok && data.rank && data.rank > 10 ? `내 최고 기록 ${Number(data.best).toLocaleString()}점 · ${data.rank}위` : '';
+      const mine = data && data.ok && data.rank && data.rank > 10 ? `내 최고 기록 ${rankFmt(RANK_UI.game, data.best)} · ${data.rank}위` : '';
       h.querySelector('.rk-list').innerHTML = list;
       h.querySelector('.rk-msg').textContent = msg || mine || (data && !data.ok ? (RANK_MSG[data.reason] || RANK_MSG.offline) : '');
     }
@@ -14475,7 +14504,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (data.ok) {
         RANK_UI.sent = true; h.querySelector('.rk-form').remove();
         const kept = data.best !== null && data.best > RANK_UI.score;
-        rankDraw(data, kept ? `등록 완료! 최고 기록 ${Number(data.best).toLocaleString()}점이 유지돼요 (${data.rank}위)` : `등록 완료! 현재 ${data.rank}위예요 🎉`);
+        rankDraw(data, kept ? `등록 완료! 최고 기록 ${rankFmt(RANK_UI.game, data.best)}이 유지돼요 (${data.rank}위)` : `등록 완료! 현재 ${data.rank}위예요 🎉`);
         if (data.rank && data.rank <= 3) { SoundFX.fanfare(); csEmote(CF_EMOTES.cheer); }
       } else { btn.disabled = false; rankDraw(null, RANK_MSG[data.reason] || RANK_MSG.offline); }
       return data;

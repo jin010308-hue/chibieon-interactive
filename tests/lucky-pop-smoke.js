@@ -122,6 +122,22 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('컵 셔플: REVEAL·SHUFFLE 중 선택 잠금 → SELECT에서만', cs.p1 === 'REVEAL' && cs.lockReveal === null && cs.p2 === 'SHUFFLE' && cs.lockShuffle === null && cs.p3 === 'SELECT', cs);
     check('컵 셔플: 정답 +100×라운드 · 연속, 한 번 고르면 잠금, 다음 라운드', cs.right === true && cs.score === 100 && cs.streak === 1 && cs.twice === null && cs.round === 2, cs);
     check('컵 셔플: 오답 → 연속 0, 5라운드 후 결과 창 · 나가기 복구', cs.wrong === false && cs.streak2 === 0 && cs.p4 === 'SUMMARY' && cs.modal && cs.final === '1 / 5' && cs.closed, cs);
+    const csb = await page.evaluate(() => {            // bonus rounds (user 12-16)
+      const step = (sec) => { for (let i = 0; i < sec / 0.05; i++) cupShuffleFrame(0.05); };
+      const toSelect = () => { for (let i = 0; i < 400 && CS.phase !== 'SELECT'; i++) cupShuffleFrame(0.05); };
+      const o = {}; csStart();
+      Object.assign(CS, { currentRound: 5, correctCount: 4, results: [true, true, true, true], phase: 'IDLE', t: 0 });   // 1-4 right, now round 5
+      toSelect(); csPick(CS.chipSlotIndex); step(2.2); o.r6 = [CS.currentRound, CS.phase, document.getElementById('cs-round').textContent];
+      toSelect(); o.spec6 = +(csShuffleSpec(5).swapDur / csShuffleSpec(6).swapDur).toFixed(6); csPick(CS.chipSlotIndex); step(2.2); o.r7 = CS.currentRound;
+      toSelect(); csPick((CS.chipSlotIndex + 1) % 3); step(2.2);
+      o.end = [CS.phase, document.getElementById('cs-final').textContent, RANK_UI.game, rankFmt('cup2', 7 * 100000 + CS.score)];
+      csStart(); Object.assign(CS, { currentRound: 5, correctCount: 3, phase: 'IDLE', t: 0 }); /* one miss in 1-4 */ toSelect(); csPick(CS.chipSlotIndex); step(2.2);
+      o.not5 = CS.phase; csExit();
+      return o;
+    });
+    check('컵 셔플 보너스: 5/5면 6라운드(속도 계속 1.5배) → 맞히면 7 → 틀리면 끝, "7라운드 도달", 랭킹은 라운드·칩',
+      JSON.stringify(csb.r6) === '[6,"IDLE","6★"]' && csb.spec6 === 1.5 && csb.r7 === 7 && csb.end[0] === 'SUMMARY' && csb.end[1] === '7라운드 도달!' && csb.end[2] === 'cup2'
+      && /^7라운드 · /.test(csb.end[3]) && csb.not5 === 'SUMMARY', csb);
 
     // ---- Lucky Card Flip ----
     await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="card"]');
@@ -196,6 +212,20 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('포인트 배틀: 5라운드 후 정산(친밀도 = 100점당 1 + 3승 이상 +2) · onBattleComplete · 다시 하기 · 나가기',
       bc.score === 1690 && bc.wins === 2 && bc.phase === 'summary' && bc.aff === 16 && bc.modal && bc.payload && bc.payload.score === 1690
       && bc.payload.maxCombo === 2 && bc.payload.affectionGain === 16 && bc.payload.coinGain === 67 && bc.replay && bc.closed, bc);
+    const bcb = await page.evaluate(() => {            // bonus rounds (user 12-16)
+      const run = () => { for (let i = 0; i < 40 && BC.phase !== 'ready' && BC.phase !== 'summary'; i++) bcFrame(0.25); };
+      const win = { p: ['9', 'K'], b: ['2', '2'] }, o = { rounds: [] };
+      bcStart();
+      for (let i = 0; i < 7; i++) { bcDraw(win, 'player'); run(); o.rounds.push([BC.round, BC.phase]); }
+      o.hud = document.getElementById('bc-round').textContent;
+      bcDraw(win, 'banker'); run(); o.end = [BC.phase, BC.round, document.getElementById('bc-hits').textContent];
+      bcStart(); const tie = { p: ['4', '4'], b: ['5', '3'] };
+      for (let i = 0; i < 4; i++) { bcDraw(win, 'player'); run(); }
+      bcDraw(tie, 'player'); run(); o.push = [BC.phase, BC.round];
+      bcExit(); return o;
+    });
+    check('포인트 배틀 보너스: 5번 모두 적중 → 6·7·8…라운드 계속, 빗나가면 끝, 타이 무승부는 적중 아님',
+      JSON.stringify(bcb.rounds.map((r) => r[0])) === '[2,3,4,5,6,7,8]' && bcb.hud === '8★' && JSON.stringify(bcb.end) === '["summary",8,"7/8"]' && JSON.stringify(bcb.push) === '["summary",5]', bcb);
 
     // ---- Golden Ball Hoop ----
     await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="hoop"]');
@@ -226,7 +256,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       return out;
     });
     check('농구 모션: 회전·골드 트레일, 림 반동 후 원위치, 골인 시 네트 출렁임', hp.fx.spin && hp.fx.rot && hp.fx.trail > 3 && hp.fx.rimMax > 0 && hp.fx.rimMax <= 7 && hp.fx.rimRest && hp.net, hp.fx);
-    check('농구: 🎮에서 열림, 35초', hp.on && hp.overlay && hp.time > 34 && hp.time <= 35, hp);
+    check('농구: 🎮에서 열림, 60초', hp.on && hp.overlay && hp.time > 59 && hp.time <= 60, hp);
     check('농구: 점수 일반 100 · 스위시 160 · 연속 골 ×30(2번째부터) · 3연속부터 1.5배', JSON.stringify(hp.pts) === '[160,100,220,375,285]', hp.pts);
     check('농구: 실제 궤적 스위시 3연속 160 → 380 → 755 + HOT GOLDEN, 날아가는 중 재발사 잠금',
       hp.s1[0] === true && hp.s1[1] === false && JSON.stringify(hp.r1) === '[160,1]' && JSON.stringify(hp.r2) === '[380,2]' && JSON.stringify(hp.r3) === '[755,3,"hot"]', hp);

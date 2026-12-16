@@ -48,22 +48,22 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
   const none = await call('GET', { game: 'pop' });
   check('API: 저장소 미연결이면 503 no-store', none.status === 503 && none.body.reason === 'no-store', none);
   process.env.KV_REST_API_URL = 'https://fake.upstash.io'; process.env.KV_REST_API_TOKEN = 'tok';
-  for (let i = 1; i <= 12; i++) await call('POST', { game: 'hoop', score: i * 100, name: `선수${i}`, device: dev(i) }, `10.0.0.${i}`);
-  const top = await call('GET', { game: 'hoop', device: dev(1) });
+  for (let i = 1; i <= 12; i++) await call('POST', { game: 'hoop60', score: i * 100, name: `선수${i}`, device: dev(i) }, `10.0.0.${i}`);
+  const top = await call('GET', { game: 'hoop60', device: dev(1) });
   check('API: TOP 10만, 높은 점수 순, 11위 밖 내 순위·최고 기록', top.status === 200 && top.body.top.length === 10 && top.body.top[0].score === 1200 &&
     top.body.top[9].score === 300 && top.body.rank === 12 && top.body.best === 100 && !top.body.top.some((e) => e.me), top.body);
-  const lower = await call('POST', { game: 'hoop', score: 50, name: '새이름', device: dev(12) }, '10.0.1.1');
+  const lower = await call('POST', { game: 'hoop60', score: 50, name: '새이름', device: dev(12) }, '10.0.1.1');
   check('API: 기기당 한 줄, 낮은 점수는 최고 기록 유지 · 이름은 갱신', lower.body.best === 1200 && lower.body.rank === 1 && lower.body.top[0].name === '새이름' && lower.body.top[0].me, lower.body);
   const bad = await Promise.all([
-    call('POST', { game: 'chess', score: 10, name: 'a', device: dev(1) }), call('POST', { game: 'cup', score: 99999, name: 'a', device: dev(1) }),
-    call('POST', { game: 'cup', score: 0, name: 'a', device: dev(1) }), call('POST', { game: 'cup', score: 10.5, name: 'a', device: dev(1) }),
-    call('POST', { game: 'cup', score: 100, name: '', device: dev(1) }), call('POST', { game: 'cup', score: 100, name: '열한글자이름입니다요오', device: dev(1) }),
-    call('POST', { game: 'cup', score: 100, name: '시 발', device: dev(1) }), call('POST', { game: 'cup', score: 100, name: 'ok', device: 'x' })]);
+    call('POST', { game: 'chess', score: 10, name: 'a', device: dev(1) }), call('POST', { game: 'cup2', score: 99999999, name: 'a', device: dev(1) }),
+    call('POST', { game: 'cup2', score: 0, name: 'a', device: dev(1) }), call('POST', { game: 'cup2', score: 10.5, name: 'a', device: dev(1) }),
+    call('POST', { game: 'cup2', score: 100, name: '', device: dev(1) }), call('POST', { game: 'cup2', score: 100, name: '열한글자이름입니다요오', device: dev(1) }),
+    call('POST', { game: 'cup2', score: 100, name: '시 발', device: dev(1) }), call('POST', { game: 'cup2', score: 100, name: 'ok', device: 'x' })]);
   check('API: 없는 게임·상한 초과·0점·소수·빈 이름·11자·욕설·잘못된 기기 거부',
     JSON.stringify(bad.map((r) => r.body.reason)) === '["game","score","score","score","name","name","name","device"]', bad.map((r) => r.body));
-  const xss = await call('POST', { game: 'cup', score: 300, name: '<b>"치비"</b>', device: dev(1) });
+  const xss = await call('POST', { game: 'cup2', score: 300, name: '<b>"치비"</b>', device: dev(1) });
   check('API: 이름의 꺾쇠·따옴표 제거', xss.body.top[0].name === 'b치비/b', xss.body.top[0]);
-  let last = null; for (let i = 0; i < 31; i++) last = await call('POST', { game: 'cup', score: 100 + i, name: 'spam', device: dev(50) }, '9.9.9.9');
+  let last = null; for (let i = 0; i < 31; i++) last = await call('POST', { game: 'cup2', score: 100 + i, name: 'spam', device: dev(50) }, '9.9.9.9');
   check('API: 같은 IP 10분 30회 넘으면 429', last.status === 429 && last.body.reason === 'rate', last);
   await call('POST', { game: 'pop', score: 500, name: '테스터', device: dev(60), ns: 'test' }, '8.8.8.1');
   const live = await call('GET', { game: 'pop' }), test = await call('GET', { game: 'pop', ns: 'test' });
@@ -109,12 +109,16 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     const boards = await page.evaluate(async () => {
       const wait = () => new Promise((r) => setTimeout(r, 400)); const out = {};
       hpExit(); lpStart(); LP.phase = 'play'; LP.score = 120; lpEnd(); await wait(); out.pop = RANK_UI.game; lpExit();
-      csStart(); CS.score = 300; csSummary(); await wait(); out.cup = RANK_UI.game; csExit();
-      cfStart(16); CF.score = 900; cfEnd(false); await wait(); out.card = RANK_UI.game; cfExit();
+      csStart(); CS.score = 300; csSummary(); await wait(); out.cup = RANK_UI.game; out.cupFmt = rankFmt('cup2', 7 * 100000 + 2800); csExit();
+      cfStart(16); CF.score = 900; CF.time = 45 - 31.25; cfEnd(true); await wait(); out.card = RANK_UI.game; out.cardFmt = [rankFmt('card16t', cfRankScore(true, 31.25, 1500)), rankFmt('card16t', cfRankScore(false, null, 820))];
+      out.cardOrder = cfRankScore(true, 20, 100) > cfRankScore(true, 21, 3000) && cfRankScore(true, 44.9, 0) > cfRankScore(false, null, 9999) && cfRankScore(true, 20, 200) > cfRankScore(true, 20, 100); cfExit();
       bcStart(); BC.score = 450; bcEnd(); await wait(); out.duel = RANK_UI.game; out.prefill = document.querySelector('[data-rk="duel"] .rk-form input').value; bcExit();
       return out;
     });
-    check('화면: 5개 게임 모두 결과 창에 랭킹 (카드는 16장 보드), 이름 미리 채움', JSON.stringify(boards) === '{"pop":"pop","cup":"cup","card":"card16","duel":"duel","prefill":"치비팬"}', boards);
+    check('랭킹 표시: 컵 = 도달 라운드·칩, 카드 = 점수·끝낸 시간 / 시간 초과', boards.cupFmt === '7라운드 · 2,800칩' && JSON.stringify(boards.cardFmt) === '["1,500점 · 31.25초","820점 · 시간 초과"]', boards);
+    check('카드 순위: 빨리 끝낸 사람이 위(점수 무관), 클리어 > 시간 초과, 같은 시간이면 점수', boards.cardOrder, boards);
+    delete boards.cupFmt; delete boards.cardFmt; delete boards.cardOrder;
+    check('화면: 5개 게임 모두 결과 창에 랭킹 (카드는 16장 시간 보드), 이름 미리 채움', JSON.stringify(boards) === '{"pop":"pop","cup":"cup2","card":"card16t","duel":"duel","prefill":"치비팬"}', boards);
     storeOn = false;
     await page.evaluate(() => { hpStart(); HP.score = 10; HP.time = 0.01; hoopFrame(0.05); });
     await page.waitForFunction(() => /준비/.test(document.querySelector('[data-rk="hoop"] .rk-msg').textContent), null, { timeout: 10000 }).catch(() => {});
