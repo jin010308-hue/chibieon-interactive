@@ -4241,6 +4241,9 @@
       // 3. Update Tail Tuft Material Color
       matTailTip.color.copy(srgbColor(theme.baseHex));
 
+      // Liquid chrome swaps in its own clones, so repaint them from the new theme too.
+      if (LIQUID_CHROME.active) applyLiquidChromePalette();
+
       // 4. Update Profile Icon & Studio Cards
       profileChipIconEl.textContent = theme.emoji;
       renderColorStudioGrid();
@@ -6660,7 +6663,7 @@ float furHash(vec3 p) {
       // 화풍 질감 = 친밀도 Lv.13 해금 (사용자 결정 2026-12-15). 기본·털·레고·유리는 Lv.6 그대로.
       jelly: { icon: '🍮', name: '젤리', speech: '탱글탱글~ 과즙 가득 젤리 치비언! 🍮', style: 1, level: 13 },
       holo: { icon: '💠', name: '홀로그램', speech: '삐빅~ 홀로그램 치비언 접속 완료! 💠', style: 3, level: 13 },
-      chrome: { icon: '🪞', name: '리퀴드 크롬', speech: '차르르~ 거울처럼 빛나는 크롬 치비언! ✨', level: 13 }
+      chrome: { icon: '🔩', name: '리퀴드 크롬', speech: '차르르~ 거울처럼 빛나는 크롬 치비언! ✨', level: 13 }
     };
     const STYLE_TEX_LEVEL = 13;
     // 레벨은 내려가지 않으므로 따로 저장 필드 없이 현재 레벨로 판단한다(테스트 모드 = Lv.40이라 전부 열림)
@@ -7015,11 +7018,71 @@ float furHash(vec3 p) {
 
     // Liquid Chrome uses dedicated physical-material clones so the existing clay,
     // glass, style, fur and colour-theme source materials remain intact on exit.
-    const LIQUID_CHROME = { active: false, clones: new Map(), maneMap: null, lastReport: null };
+    const LIQUID_CHROME = { active: false, clones: new Map(), maneMap: null, maneKey: '', envMap: null, lastReport: null };
+    // A mirror looks like whatever it reflects. The shared studio env is an evenly bright beige room, so chrome
+    // read as cream plastic (user report 12-16). Chrome gets its own high-contrast studio: white top and softbox
+    // strips, grey horizon, charcoal floor and black flags, which give the bright/dark bands of the design sheet.
+    function buildChromeEnvironment() {
+      try {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const env = new THREE.Scene();
+        const geo = new THREE.SphereGeometry(20, 48, 24);
+        const stops = [[1.0, '#ffffff'], [0.45, '#e3e6eb'], [0.08, '#aeb3bb'], [-0.05, '#6a6e75'], [-1.0, '#3a3c41']];
+        const cols = [], pos = geo.attributes.position, c = new THREE.Color();
+        for (let i = 0; i < pos.count; i++) {
+          const y = pos.getY(i) / 20;
+          let k = 0; while (k < stops.length - 2 && y < stops[k + 1][0]) k++;
+          const [y0, h0] = stops[k], [y1, h1] = stops[k + 1], t = (y0 - y) / (y0 - y1);
+          c.copy(srgbColor(h0)).lerp(srgbColor(h1), Math.min(1, Math.max(0, t)));
+          cols.push(c.r, c.g, c.b);
+        }
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+        env.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+        const panel = (rgb, w, h, x, y, z) => {
+          const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(...rgb), side: THREE.DoubleSide }));
+          m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
+        };
+        panel([4, 4, 4], 10, 3, 0, 9, 2);          // overhead softbox (HDR, > 1)
+        panel([3, 3, 3], 1.4, 10, 7, 2, 3);        // tall strips left/right of the camera
+        panel([3, 3, 3], 1.4, 10, -7, 2, 3);
+        panel([2.2, 2.2, 2.2], 2, 8, 3, 1, -8);    // back kicker
+        panel([1.6, 1.6, 1.6], 9, 6, 0, 2, 10);     // big front fill behind the camera: front faces read bright silver
+        // Black flags at the sides only (front-facing flags turned the body into black chrome).
+        panel([0.01, 0.01, 0.01], 2.2, 10, 8, 1, -1);
+        panel([0.01, 0.01, 0.01], 2.2, 10, -8, 1, -1);
+        const rt = pmrem.fromScene(env, 0);
+        pmrem.dispose(); geo.dispose();
+        return rt.texture;
+      } catch (err) {
+        return null;
+      }
+    }
+    // Chrome follows the color studio (same rule as jelly/holo). The original theme uses the design-sheet
+    // palette (#E6E2D3 / #F7D060 / #D63344); other themes keep their own ring, mane and tail colors in metal.
+    function liquidChromePalette() {
+      const t = COLOR_THEMES.find((x) => x.id === state.activeThemeId) || COLOR_THEMES[0];
+      if (t.id === 'original') return { ring: '#d63344', stripe: '#f7d060', mane: '#f7d060', tail: '#d63344' };
+      return { ring: t.baseHex, stripe: t.stripeHex, mane: t.lightHex, tail: t.baseHex };
+    }
+    function applyLiquidChromePalette() {
+      const p = liquidChromePalette(), key = `${p.ring}|${p.stripe}`;
+      if (key !== LIQUID_CHROME.maneKey) {
+        if (LIQUID_CHROME.maneMap) LIQUID_CHROME.maneMap.dispose();
+        LIQUID_CHROME.maneMap = createManeTexture(p.ring, p.stripe);
+        LIQUID_CHROME.maneKey = key;
+      }
+      LIQUID_CHROME.clones.forEach((m) => {
+        const role = m.userData.chromeRole;
+        if (role === 'gold') m.color.copy(srgbColor(p.mane));
+        else if (role === 'red') m.color.copy(srgbColor(p.tail));
+        else if (role === 'mane' && m.map !== LIQUID_CHROME.maneMap) { m.map = LIQUID_CHROME.maneMap; m.needsUpdate = true; }
+      });
+    }
     // Explicit mesh roles protect the main visible surfaces from any material-reference
     // changes made by other appearance systems. Remaining parts use the source-material map.
     const LIQUID_CHROME_MESH_ROLES = new Map([
-      [torsoMesh, 'silver'], [backManeMesh, 'gold'], [faceMesh, 'silver'],
+      // Design sheet back view: the back of the head is silver; only the forelock is gold (user 12-16).
+      [torsoMesh, 'silver'], [backManeMesh, 'silver'], [bangsMesh, 'gold'], [faceMesh, 'silver'],
       [tailStem, 'silver'], [tailTip, 'red'], [maneRing, 'mane']
     ]);
     // Role mapping follows the actual model mesh assignments:
@@ -7033,19 +7096,21 @@ float furHash(vec3 p) {
       [matDarkBrown, 'enamel'], [matMouthPink, 'enamel']
     ]);
     function liquidChromeMaterial(base, role) {
-      if (LIQUID_CHROME.clones.has(base)) return LIQUID_CHROME.clones.get(base);
+      // Key by material + role: back mane and forelock share matClayVertex but get different metals.
+      const cacheKey = `${base.uuid}|${role}`;
+      if (LIQUID_CHROME.clones.has(cacheKey)) return LIQUID_CHROME.clones.get(cacheKey);
       // r128 MeshPhysicalMaterial.copy() reads source.clearcoatNormalScale, which a MeshStandardMaterial
       // does not have -> "Cannot read properties of undefined (reading 'x')" for every base material.
       // Copy only the shared Standard fields onto the Physical instance instead.
       const material = new THREE.MeshPhysicalMaterial();
       THREE.MeshStandardMaterial.prototype.copy.call(material, base);
       const specs = {
-        silver: { color: '#e6e2d3', metalness: 1.0, roughness: 0.04, clearcoat: 0.5, clearcoatRoughness: 0.03, envMapIntensity: 2.0 },
-        gold: { color: '#f7d060', metalness: 1.0, roughness: 0.05, clearcoat: 0.4, clearcoatRoughness: 0.04, envMapIntensity: 2.0 },
-        red: { color: '#d63344', metalness: 0.95, roughness: 0.06, clearcoat: 0.4, clearcoatRoughness: 0.04, envMapIntensity: 1.8 },
-        cheek: { color: '#e89ca2', metalness: 0.5, roughness: 0.15, clearcoat: 0.2, clearcoatRoughness: 0.08, envMapIntensity: 1.2 },
-        enamel: { color: '#1a1a1a', metalness: 0.3, roughness: 0.08, clearcoat: 0.6, clearcoatRoughness: 0.025, envMapIntensity: 1.4 },
-        mane: { color: '#ffffff', metalness: 0.95, roughness: 0.06, clearcoat: 0.4, clearcoatRoughness: 0.04, envMapIntensity: 1.8 }
+        silver: { color: '#e6e2d3', metalness: 1.0, roughness: 0.12, clearcoat: 0.2, clearcoatRoughness: 0.1, envMapIntensity: 1.0 },
+        gold: { color: '#f7d060', metalness: 1.0, roughness: 0.12, clearcoat: 0.4, clearcoatRoughness: 0.04, envMapIntensity: 1.0 },
+        red: { color: '#d63344', metalness: 0.95, roughness: 0.15, clearcoat: 0.0, clearcoatRoughness: 0.04, envMapIntensity: 0.75 },
+        cheek: { color: '#e89ca2', metalness: 0.5, roughness: 0.15, clearcoat: 0.2, clearcoatRoughness: 0.08, envMapIntensity: 0.7 },
+        enamel: { color: '#1a1a1a', metalness: 0.3, roughness: 0.08, clearcoat: 0.6, clearcoatRoughness: 0.025, envMapIntensity: 0.8 },
+        mane: { color: '#ffffff', metalness: 0.95, roughness: 0.15, clearcoat: 0.0, clearcoatRoughness: 0.04, envMapIntensity: 0.75 }
       }[role];
       material.color.copy(srgbColor(specs.color));
       material.metalness = specs.metalness;
@@ -7060,12 +7125,15 @@ float furHash(vec3 p) {
       material.defines = { STANDARD: '', PHYSICAL: '' };
       material.onBeforeCompile = () => {};
       material.customProgramCacheKey = () => `chibion-liquid-chrome-${role}-v1`;
+      if (!LIQUID_CHROME.envMap) LIQUID_CHROME.envMap = buildChromeEnvironment();
+      if (LIQUID_CHROME.envMap) material.envMap = LIQUID_CHROME.envMap; // own env, scene.environment untouched
+      material.userData = { chromeRole: role };
       if (role === 'mane') {
-        if (!LIQUID_CHROME.maneMap) LIQUID_CHROME.maneMap = createManeTexture('#d63344', '#f7d060');
+        if (!LIQUID_CHROME.maneMap) applyLiquidChromePalette();
         material.map = LIQUID_CHROME.maneMap;
       }
       material.needsUpdate = true;
-      LIQUID_CHROME.clones.set(base, material);
+      LIQUID_CHROME.clones.set(cacheKey, material);
       return material;
     }
     function setLiquidChrome(on) {
@@ -7100,6 +7168,7 @@ float furHash(vec3 p) {
             delete mesh.userData.liquidChromeOriginalMaterial;
           });
         }
+        if (on) { stage = 'theme palette'; applyLiquidChromePalette(); }
         stage = 'enable rim lights';
         chromeRimLeft.intensity = on ? 0.9 : 0.0;
         chromeRimRight.intensity = on ? 0.75 : 0.0;
@@ -7110,7 +7179,7 @@ float furHash(vec3 p) {
           rimLights: [chromeRimLeft.intensity, chromeRimRight.intensity]
         };
         if (TEST_MODE && on) {
-          showToast('🪞', replacedMeshes
+          showToast('🔩', replacedMeshes
             ? `리퀴드 크롬 적용 · 메시 ${replacedMeshes}개 / 재질 ${replacedMaterials}개`
             : '리퀴드 크롬 오류 · 적용된 메시가 없습니다', 4200);
           console.info('[Liquid Chrome diagnostics]', LIQUID_CHROME.lastReport);
