@@ -7065,49 +7065,73 @@ float furHash(vec3 p) {
     }
     function setLiquidChrome(on) {
       if (LIQUID_CHROME.active === on) return;
-      let replacedMeshes = 0, replacedMaterials = 0;
-      if (on) {
-        characterRoot.traverse((mesh) => {
-          if (!mesh.isMesh) return;
-          const explicitRole = LIQUID_CHROME_MESH_ROLES.get(mesh);
-          const replace = (base) => {
-            const role = explicitRole || LIQUID_CHROME_ROLES.get(base);
-            if (!role) return base;
-            replacedMaterials++;
-            return liquidChromeMaterial(base, role);
-          };
-          const original = mesh.material;
-          mesh.userData.liquidChromeOriginalMaterial = original;
-          const converted = Array.isArray(original) ? original.map(replace) : replace(original);
-          mesh.material = converted;
-          if (converted !== original &&
-              (Array.isArray(converted) ? converted.some((m, i) => m !== original[i]) : converted !== original)) {
-            replacedMeshes++;
-          }
-        });
-      } else {
+      let stage = 'begin', replacedMeshes = 0, replacedMaterials = 0;
+      try {
+        if (on) {
+          stage = 'mesh traversal';
+          characterRoot.traverse((mesh) => {
+            if (!mesh.isMesh) return;
+            stage = `material conversion: ${mesh.name || mesh.type || 'mesh'}`;
+            const explicitRole = LIQUID_CHROME_MESH_ROLES.get(mesh);
+            const replace = (base) => {
+              const role = explicitRole || LIQUID_CHROME_ROLES.get(base);
+              if (!role) return base;
+              replacedMaterials++;
+              return liquidChromeMaterial(base, role);
+            };
+            const original = mesh.material;
+            mesh.userData.liquidChromeOriginalMaterial = original;
+            const converted = Array.isArray(original) ? original.map(replace) : replace(original);
+            mesh.material = converted;
+            if (Array.isArray(converted)
+              ? converted.some((m, i) => m !== original[i])
+              : converted !== original) replacedMeshes++;
+          });
+        } else {
+          stage = 'restore original materials';
+          characterRoot.traverse((mesh) => {
+            if (!mesh.isMesh || !Object.prototype.hasOwnProperty.call(mesh.userData, 'liquidChromeOriginalMaterial')) return;
+            mesh.material = mesh.userData.liquidChromeOriginalMaterial;
+            delete mesh.userData.liquidChromeOriginalMaterial;
+          });
+        }
+        stage = 'enable rim lights';
+        chromeRimLeft.intensity = on ? 0.9 : 0.0;
+        chromeRimRight.intensity = on ? 0.75 : 0.0;
+        LIQUID_CHROME.active = on;
+        LIQUID_CHROME.lastReport = {
+          active: on, replacedMeshes, replacedMaterials,
+          environment: !!scene.environment,
+          rimLights: [chromeRimLeft.intensity, chromeRimRight.intensity]
+        };
+        if (TEST_MODE && on) {
+          showToast('🪞', replacedMeshes
+            ? `리퀴드 크롬 적용 · 메시 ${replacedMeshes}개 / 재질 ${replacedMaterials}개`
+            : '리퀴드 크롬 오류 · 적용된 메시가 없습니다', 4200);
+          console.info('[Liquid Chrome diagnostics]', LIQUID_CHROME.lastReport);
+        }
+      } catch (error) {
+        // Roll back partial swaps so a failed attempt never leaves a half-chrome model.
         characterRoot.traverse((mesh) => {
           if (!mesh.isMesh || !Object.prototype.hasOwnProperty.call(mesh.userData, 'liquidChromeOriginalMaterial')) return;
           mesh.material = mesh.userData.liquidChromeOriginalMaterial;
           delete mesh.userData.liquidChromeOriginalMaterial;
         });
-      }
-      LIQUID_CHROME.active = on;
-      chromeRimLeft.intensity = on ? 0.9 : 0.0;
-      chromeRimRight.intensity = on ? 0.75 : 0.0;
-      LIQUID_CHROME.lastReport = {
-        active: on, replacedMeshes, replacedMaterials,
-        environment: !!scene.environment,
-        rimLights: [chromeRimLeft.intensity, chromeRimRight.intensity]
-      };
-      if (TEST_MODE && on) {
-        showToast('🪞', replacedMeshes
-          ? `리퀴드 크롬 적용 · 메시 ${replacedMeshes}개 / 재질 ${replacedMaterials}개`
-          : '리퀴드 크롬 오류 · 적용된 메시가 없습니다', 4200);
-        console.info('[Liquid Chrome diagnostics]', LIQUID_CHROME.lastReport);
+        chromeRimLeft.intensity = 0;
+        chromeRimRight.intensity = 0;
+        LIQUID_CHROME.active = false;
+        LIQUID_CHROME.lastReport = {
+          active: false, stage, replacedMeshes, replacedMaterials,
+          environment: !!scene.environment,
+          error: String(error && error.message ? error.message : error)
+        };
+        console.error('[Liquid Chrome application failed]', LIQUID_CHROME.lastReport, error);
+        if (TEST_MODE) {
+          showToast('⚠️', `크롬 적용 오류 · ${stage}: ${LIQUID_CHROME.lastReport.error.slice(0, 65)}`, 6500);
+        }
+        throw error;
       }
     }
-
     // ==========================================================================
     // 화풍 질감(젤리·홀로그램): 치비언(characterRoot 아래 몸·옷·소품) 재질의 마지막 색을
     // 셰이더에서 바꾼다. 단상·바닥 소품·배경은 그대로(STYLE_SKIP). 재질마다 onBeforeCompile을 감싸고
@@ -7479,7 +7503,17 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function handleTextureOption(id) {
       if (BUBBLE.on) { bubbleTextureLocked(); return; }
       if (!texModeUnlocked(id)) { textureModeLocked(id); return; }
-      setTexture(id);
+      try {
+        setTexture(id);
+      } catch (error) {
+        console.error('[Chibion texture apply failed]', id, error);
+        if (TEST_MODE) {
+          const message = String(error && error.message ? error.message : error).slice(0, 90);
+          showToast('⚠️', `${id} 질감 적용 실패: ${message}`, 6500);
+        } else {
+          showToast('⚠️', '질감 적용 중 오류가 발생했어요. 다시 시도해 주세요.', 4000);
+        }
+      }
     }
     document.querySelectorAll('#texture-grid .tex-opt[data-tex]').forEach((button) => {
       button.addEventListener('click', () => handleTextureOption(button.dataset.tex));
