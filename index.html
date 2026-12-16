@@ -643,6 +643,13 @@
     #bc-outcome { margin: 8px 0 6px; min-height: 20px; text-align: center; font-size: 14px; font-weight: 900; color: #7ff0d8; }
     #bc-draw { width: 100%; padding: 11px 0; border: 0; border-radius: 14px; background: #e8b730; color: #4a2410; font-size: 16px; font-weight: 900; }
     #bc-draw:disabled { opacity: 0.45; }
+    #bc-picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+    #bc-picks button { padding: 6px 0 5px; border-radius: 12px; border: 2px solid rgba(232, 183, 48, 0.7); background: rgba(0, 0, 0, 0.28); color: #fff7dc;
+      font-size: 14px; font-weight: 900; line-height: 1.15; }
+    #bc-picks button small { display: block; font-size: 10px; font-weight: 800; color: #ffd166; }
+    #bc-picks button.on { background: #ffd166; color: #3a1a08; border-color: #fff3c4; box-shadow: 0 0 12px rgba(255, 209, 102, 0.7); }
+    #bc-picks button.on small { color: #7a3a10; }
+    #bc-picks button:disabled:not(.on) { opacity: 0.4; }
     #bc-banner { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; pointer-events: none; white-space: nowrap;
       font-size: 34px; font-weight: 900; color: #ffd34d; text-shadow: 0 3px 0 #7a1a10, 0 0 20px rgba(255,180,60,0.8); }
     #bc-banner.show { animation: cf-hand 1.1s ease-out forwards; }
@@ -755,17 +762,22 @@
     <div id="bc-banner"></div>
     <div id="bc-table">
       <div id="bc-sides">
-        <div class="bc-side"><div class="bc-head"><span>치비언 팀</span><span class="bc-pt" id="bc-ppt">- 점</span></div><div class="bc-cards" id="bc-pcards"></div></div>
-        <div class="bc-side"><div class="bc-head"><span>딜러 팀</span><span class="bc-pt" id="bc-bpt">- 점</span></div><div class="bc-cards" id="bc-bcards"></div></div>
+        <div class="bc-side"><div class="bc-head"><span>치비언 팀 · P</span><span class="bc-pt" id="bc-ppt">- 점</span></div><div class="bc-cards" id="bc-pcards"></div></div>
+        <div class="bc-side"><div class="bc-head"><span>딜러 팀 · B</span><span class="bc-pt" id="bc-bpt">- 점</span></div><div class="bc-cards" id="bc-bcards"></div></div>
       </div>
       <div id="bc-outcome">카드 뽑기 버튼으로 라운드를 시작하세요.</div>
-      <button id="bc-draw" type="button">카드 뽑기 (DRAW)</button>
+      <div id="bc-picks" role="group" aria-label="베팅 고르기">
+        <button type="button" data-pick="player">플레이어<small>치비언 · 1:1 +100</small></button>
+        <button type="button" data-pick="banker">뱅커<small>딜러 · 0.95:1 +95</small></button>
+        <button type="button" data-pick="tie">타이<small>8:1 +800</small></button>
+      </div>
+      <button id="bc-draw" type="button" disabled>베팅을 먼저 고르세요</button>
     </div>
     <div id="bc-result" role="dialog" aria-label="미니 게임 결과">
       <div class="lp-card">
         <h2>🎴 포인트 배틀 완료!</h2>
         <div class="lp-big" id="bc-final">0</div>
-        <div class="lp-row"><div>승리<b id="bc-wins">0/5</b></div><div>최대 연승<b id="bc-maxstreak">0</b></div><div>친밀도<b id="bc-resaff">+0</b></div></div>
+        <div class="lp-row"><div>승리<b id="bc-wins">0/5</b></div><div>베팅 적중<b id="bc-hits">0/5</b></div><div>최대 연승<b id="bc-maxstreak">0</b></div><div>친밀도<b id="bc-resaff">+0</b></div></div>
         <div class="cf-acts"><button id="bc-aegyo" type="button">💖 애교</button><button id="bc-greet" type="button">👋 인사</button><button id="bc-dress" type="button">👗 꾸미기</button></div>
         <button id="bc-replay" type="button">다시 하기</button>
       </div>
@@ -13868,8 +13880,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // Loss: streak 0, +20 consolation. End: affection = floor(score/100) + 2 when 3+ rounds were won, coins = floor(score/25).
     // The coin has no currency in the app yet, so it only goes into the onBattleComplete payload (parent app hook).
     const BC_ROUNDS = 5, BC_WIN = 120, BC_STREAK = 25, BC_TIE = 180, BC_LOSE = 20, BC_STEP = 0.45;
+    // Bet before every draw, like real baccarat (user 12-16): Player = Chibion team, Banker = dealer team. Bonus on a hit uses
+    // the real payout ratios on a 100-point stake: Player 1:1 +100, Banker 0.95:1 +95, Tie 8:1 +800. A tie pushes Player and
+    // Banker bets (0). A missed bet costs nothing (the spec keeps the game stress-free).
+    const BC_BETS = { player: { name: '플레이어', pay: 100 }, banker: { name: '뱅커', pay: 95 }, tie: { name: '타이', pay: 800 } };
     const BC_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-    const BC = { on: false, phase: 'off', round: 1, score: 0, streak: 0, maxStreak: 0, wins: 0, cur: null, shown: 0, t: 0, saved: null, affection: 0 };
+    const BC = { on: false, phase: 'off', round: 1, score: 0, streak: 0, maxStreak: 0, wins: 0, hits: 0, pick: null, cur: null, shown: 0, t: 0, saved: null, affection: 0 };
     const bcEl = (id) => document.getElementById(id);
     const bcValue = (label) => { const i = BC_RANKS.indexOf(label); return i < 0 ? 0 : i < 9 ? i + 1 : 0; };
     function bcPoint(a, b) { return (bcValue(a.label) + bcValue(b.label)) % 10; }
@@ -13921,12 +13937,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (!BC.on) BC.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
       state.turntableActive = false; turntableGroup.rotation.y = 0;
       try { stopEmote(); } catch (e) { /* none */ }
-      Object.assign(BC, { on: true, phase: 'ready', round: 1, score: 0, streak: 0, maxStreak: 0, wins: 0, cur: null, shown: 0, t: 0, affection: 0 });
+      Object.assign(BC, { on: true, phase: 'ready', round: 1, score: 0, streak: 0, maxStreak: 0, wins: 0, hits: 0, cur: null, shown: 0, t: 0, affection: 0 });
       document.body.classList.add('lp-on');
       bcEl('baccarat').classList.add('open'); bcEl('bc-result').classList.remove('open');
-      bcRenderCards(null); bcEl('bc-outcome').textContent = '카드 뽑기 버튼으로 라운드를 시작하세요.';
-      bcEl('bc-draw').disabled = false;
-      bcSay('카드를 뽑아 일의 자리 숫자로 승부하자!'); bcHud(); SoundFX.boing();
+      bcRenderCards(null); bcEl('bc-outcome').textContent = '플레이어 · 뱅커 · 타이 중 하나에 베팅하세요.';
+      bcSetPick(null);
+      bcSay('어디에 걸래? 이번 판은 치비언 쪽!'); bcHud(); SoundFX.boing();
     }
     function bcExit() {
       if (!BC.on) return;
@@ -13936,14 +13952,28 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       document.body.classList.remove('lp-on');
       bcEl('baccarat').classList.remove('open'); bcEl('bc-result').classList.remove('open');
     }
-    // Deal a round. `forced` = { p: ['7','8'], b: ['2','3'] } (rank labels) is for tests. Returns the dealt round or null when not allowed.
-    function bcDraw(forced) {
+    // Choose the bet for this round (only before the draw). null clears it.
+    function bcSetPick(pick) {
+      if (pick && (!BC.on || BC.phase !== 'ready' || !BC_BETS[pick])) return false;
+      BC.pick = pick || null;
+      document.querySelectorAll('#bc-picks button').forEach((b) => { b.classList.toggle('on', b.dataset.pick === BC.pick); b.disabled = BC.phase !== 'ready'; });
+      const d = bcEl('bc-draw'); d.disabled = !BC.pick || BC.phase !== 'ready';
+      d.textContent = BC.pick ? `${BC_BETS[BC.pick].name}에 베팅 · 카드 뽑기` : '베팅을 먼저 고르세요';
+      if (BC.pick) { SoundFX.pop(); bcSay(BC.pick === 'player' ? '치비언 쪽에 걸었구나! 고마워~' : BC.pick === 'tie' ? '타이에 한 방?! 두근두근!' : '딜러 쪽이라니… 그래도 응원할게!'); }
+      return true;
+    }
+    // Deal a round. `forced` = { p: ['7','8'], b: ['2','3'] } (rank labels) is for tests. Needs a bet (`pick` or the chosen one).
+    // Returns the dealt round, or null when not allowed.
+    function bcDraw(forced, pick) {
       if (!BC.on || BC.phase !== 'ready') return null;
+      if (pick) bcSetPick(pick);
+      if (!BC.pick) return null;
       const h = forced ? { p: bcMakeHand(forced.p), b: bcMakeHand(forced.b) } : bcDrawHands();
-      BC.cur = { p: h.p, b: h.b, pp: bcPoint(h.p[0], h.p[1]), bp: bcPoint(h.b[0], h.b[1]) };
+      BC.cur = { p: h.p, b: h.b, pp: bcPoint(h.p[0], h.p[1]), bp: bcPoint(h.b[0], h.b[1]), pick: BC.pick };
       bcRenderCards(h);
       BC.phase = 'reveal'; BC.t = 0; BC.shown = 0;
-      bcEl('bc-draw').disabled = true; bcEl('bc-outcome').textContent = '';
+      bcEl('bc-draw').disabled = true; document.querySelectorAll('#bc-picks button').forEach((x) => { x.disabled = true; });   // lock until the next round
+      bcEl('bc-outcome').textContent = '';
       csEmote(BC_EMOTES.cheerOn); bcSay('이번 판은 치비언 쪽! 두근두근…'); SoundFX.purr();
       return BC.cur;
     }
@@ -13969,16 +13999,26 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         bcSay('아쉽지만 괜찮아! 다음 판에 꼭 이기자!');
         csEmote(BC_EMOTES.comfort); SoundFX.sad();
       }
-      BC.score += gain; BC.cur.result = res; BC.cur.gain = gain;
+      // Bet: Player = Chibion team wins, Banker = dealer team wins, Tie = equal points; a tie pushes Player/Banker bets.
+      const pick = c.pick, hit = (pick === 'player' && res === 'win') || (pick === 'banker' && res === 'lose') || (pick === 'tie' && res === 'tie');
+      const bet = hit ? BC_BETS[pick].pay : 0;
+      if (hit) {
+        BC.hits++;
+        const b = bcEl('bc-banner'); b.textContent = pick === 'tie' ? 'TIE 8:1 !!' : `${pick === 'player' ? 'PLAYER' : 'BANKER'} WIN`;
+        b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+      }
+      bcEl('bc-outcome').textContent += hit ? ` · 베팅 적중 +${bet}` : res === 'tie' && pick !== 'tie' ? ' · 타이라 베팅은 무승부' : ' · 베팅 빗나감';
+      gain += bet;
+      BC.score += gain; BC.cur.result = res; BC.cur.gain = gain; BC.cur.bet = bet;
       BC.phase = 'result'; BC.t = 0; bcHud();
       const r = bcEl('bc-outcome').getBoundingClientRect(); lpFloat(`+${gain}`, r.left + r.width / 2, r.top, res === 'win' ? 'lp-gold' : 'lp-good');
     }
     function bcNext() {
       if (BC.round >= BC_ROUNDS) { bcEnd(); return; }
       BC.round++; BC.phase = 'ready'; BC.cur = null;
-      bcRenderCards(null); bcEl('bc-draw').disabled = false;
-      bcEl('bc-outcome').textContent = '카드 뽑기 버튼으로 다음 라운드를 시작하세요.';
-      bcSay('다음 판도 치비언 쪽으로!'); bcHud();
+      bcRenderCards(null); bcSetPick(null);
+      bcEl('bc-outcome').textContent = '다음 라운드: 베팅을 고르세요.';
+      bcSay('다음 판은 어디에 걸래?'); bcHud();
     }
     function bcEnd() {
       BC.phase = 'summary';
@@ -13988,6 +14028,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       bcHud();
       bcEl('bc-final').textContent = BC.score.toLocaleString();
       bcEl('bc-wins').textContent = `${BC.wins}/${BC_ROUNDS}`;
+      bcEl('bc-hits').textContent = `${BC.hits}/${BC_ROUNDS}`;
       bcEl('bc-maxstreak').textContent = BC.maxStreak;
       bcEl('bc-resaff').textContent = `+${BC.affection}`;
       bcEl('bc-result').classList.add('open');
@@ -14008,6 +14049,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       }
     }
     bcEl('bc-draw').addEventListener('click', () => bcDraw());
+    bcEl('bc-picks').addEventListener('click', (e) => { const b = e.target.closest('button[data-pick]'); if (b) bcSetPick(b.dataset.pick); });
     bcEl('bc-exit').addEventListener('click', bcExit);
     bcEl('bc-replay').addEventListener('click', bcStart);
     bcEl('bc-aegyo').addEventListener('click', () => { bcExit(); triggerAegyo(); });

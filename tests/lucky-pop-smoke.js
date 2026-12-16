@@ -169,23 +169,28 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       const run = () => { for (let i = 0; i < 40 && BC.phase !== 'ready' && BC.phase !== 'summary'; i++) bcFrame(0.25); };
       let payload = null; window.onBattleComplete = (x) => { payload = x; };
       out.rows = [];
+      out.noPick = bcDraw(rounds[0]);                                         // no bet yet -> locked
+      out.drawLockedNoPick = document.getElementById('bc-draw').disabled;
+      const picks = ['player', 'banker', 'tie', 'banker', 'player'];
       rounds.forEach((r, i) => {
-        const dealt = bcDraw(r);
+        const dealt = bcDraw(r, picks[i]);
         if (i === 0) { out.lockedDuring = bcDraw(r); out.drawDisabled = document.getElementById('bc-draw').disabled; }
-        run(); out.rows.push([dealt.pp, dealt.bp, dealt.result, dealt.gain, BC.streak]);
+        run(); out.rows.push([dealt.pp, dealt.bp, dealt.result, dealt.bet, dealt.gain, BC.streak]);
       });
-      out.score = BC.score; out.wins = BC.wins; out.maxStreak = BC.maxStreak; out.phase = BC.phase; out.aff = BC.affection; out.payload = payload;
+      out.score = BC.score; out.wins = BC.wins; out.hits = BC.hits; out.maxStreak = BC.maxStreak; out.phase = BC.phase; out.aff = BC.affection; out.payload = payload;
       out.modal = document.getElementById('bc-result').classList.contains('open'); out.final = document.getElementById('bc-final').textContent;
       document.getElementById('bc-replay').click(); out.replay = BC.phase === 'ready' && BC.round === 1 && BC.score === 0;
       bcExit(); out.closed = !BC.on && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible';
       return out;
     });
     check('포인트 배틀: 🎮에서 열림 · 카드 점수(A=1, 10/J/Q/K=0, 합의 일의 자리)', bc.on && bc.overlay && JSON.stringify(bc.points) === '[5,5,0,0,5,5]', bc);
-    check('포인트 배틀: 뽑는 동안 버튼 잠금 · 승리 +120+연승×25(145, 170), 타이 +180 연승 유지, 패배 +20 연승 0',
-      bc.lockedDuring === null && bc.drawDisabled && JSON.stringify(bc.rows) === '[[5,4,"win",145,1],[9,7,"win",170,2],[8,8,"tie",180,2],[4,8,"lose",20,0],[4,4,"tie",180,0]]', bc.rows);
+    check('포인트 배틀: 베팅 전·뽑는 동안 잠금 · 승리 +120+연승×25, 타이 +180 연승 유지, 패배 +20 연승 0',
+      bc.noPick === null && bc.drawLockedNoPick && bc.lockedDuring === null && bc.drawDisabled, bc);
+    check('포인트 배틀: 베팅 적중 플레이어 +100 · 뱅커 +95 · 타이 +800, 빗나감 0, 타이면 플레이어·뱅커 베팅 무승부',
+      JSON.stringify(bc.rows) === '[[5,4,"win",100,245,1],[9,7,"win",0,170,2],[8,8,"tie",800,980,2],[4,8,"lose",95,115,0],[4,4,"tie",0,180,0]]' && bc.hits === 3, bc.rows);
     check('포인트 배틀: 5라운드 후 정산(친밀도 = 100점당 1 + 3승 이상 +2) · onBattleComplete · 다시 하기 · 나가기',
-      bc.score === 695 && bc.wins === 2 && bc.phase === 'summary' && bc.aff === Math.floor(695 / 100) && bc.modal && bc.payload && bc.payload.score === 695
-      && bc.payload.maxCombo === 2 && bc.payload.affectionGain === 6 && bc.payload.coinGain === 27 && bc.replay && bc.closed, bc);
+      bc.score === 1690 && bc.wins === 2 && bc.phase === 'summary' && bc.aff === 16 && bc.modal && bc.payload && bc.payload.score === 1690
+      && bc.payload.maxCombo === 2 && bc.payload.affectionGain === 16 && bc.payload.coinGain === 67 && bc.replay && bc.closed, bc);
 
     // ---- Golden Ball Hoop ----
     await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="hoop"]');
