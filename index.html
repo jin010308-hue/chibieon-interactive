@@ -7449,14 +7449,15 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       SoundFX.locked();
       showToast('🫧', '뽁뽁이 모드에서는 질감을 바꿀 수 없어요.\n뽁뽁이 모드를 나가면 원래 질감으로 돌아와요');
     }
-    // Event delegation is required because LAB-only texture options (jelly/holo/chrome)
-    // are appended dynamically after the initial grid markup has been parsed.
-    document.getElementById('texture-grid').addEventListener('click', (event) => {
-      const b = event.target.closest('.tex-opt[data-tex]');
-      if (!b || !event.currentTarget.contains(b)) return;
+    // Bind after LAB-only options have been appended. The original static-only
+    // querySelectorAll ran before those buttons existed, leaving chrome unbound.
+    function handleTextureOption(id) {
       if (BUBBLE.on) { bubbleTextureLocked(); return; }
-      if (!texModeUnlocked(b.dataset.tex)) { textureModeLocked(b.dataset.tex); return; }
-      setTexture(b.dataset.tex);
+      if (!texModeUnlocked(id)) { textureModeLocked(id); return; }
+      setTexture(id);
+    }
+    document.querySelectorAll('#texture-grid .tex-opt[data-tex]').forEach((button) => {
+      button.addEventListener('click', () => handleTextureOption(button.dataset.tex));
     });
     document.getElementById('btn-close-texture').addEventListener('click', () => toggleTexturePanel(false));
     furBtnEl.addEventListener('click', () => toggleTexturePanel());
