@@ -245,7 +245,7 @@
           wrap.innerHTML='<form class="pang-rk-form"><input type="text" maxlength="10" placeholder="이름 (10자)" aria-label="랭킹에 올릴 이름" value="'+rankEscape(me.name||'')+'"><button type="submit">등록</button></form>';
           wrap.querySelector('form').addEventListener('submit',async event=>{
             event.preventDefault();
-            const input=wrap.querySelector('input'),name=input.value.replace(/\\s+/g,' ').trim();
+            const input=wrap.querySelector('input'),name=input.value.replace(/\s+/g,' ').trim();
             if(!name||[...name].length>10){rankDraw(null,'이름은 1~10자로 입력해 주세요.');return}
             const identity=rankMe();identity.name=name;
             try{localStorage.setItem(RANK_KEY,JSON.stringify(identity))}catch(_){}
@@ -326,6 +326,16 @@
       function startTimer(){stopTimer();timerInterval=setInterval(()=>{if(isGameOver)return;timeLeft-=1;updateHUD();if(timeLeft<=0){timeLeft=0;updateHUD();triggerGameOver()}},1000)}
       function stopTimer(){if(timerInterval){clearInterval(timerInterval);timerInterval=null}}
       function triggerGameOver(){isGameOver=true;isLocked=true;stopTimer();stopStreakGaugeLoop();sfx.gameOver();const isNewRecord=score>0&&score>=bestScore;updateAndRenderRanking(score,maxSpeedStreak);document.getElementById('finalScoreText').textContent=formatCompactScore(score);document.getElementById('finalBestText').textContent=formatCompactScore(bestScore);document.getElementById('finalStreakText').textContent=maxSpeedStreak+'회';document.getElementById('newRecordBadge').classList.toggle('hidden',!isNewRecord);gameOverModal.classList.remove('hidden');rankShowWorld(score)}
+      // Browser guard hook is only exposed on the isolated ?test=1 route; it never exists on the normal page.
+      if(TEST_MODE)window.__CHIBION_PANG_TEST__={
+        state:()=>({started:gameStarted,timeLeft,score,timerRunning:!!timerInterval,rankDevice:rankMe().device}),
+        finish:(nextScore,nextStreak=0)=>{
+          if(!gameStarted||isGameOver)return false;
+          score=Math.max(0,Math.floor(Number(nextScore)||0));
+          maxSpeedStreak=Math.max(0,Math.floor(Number(nextStreak)||0));
+          updateHUD();triggerGameOver();return true;
+        }
+      };
       function startGame(){stopTimer();stopStreakGaugeLoop();if(comboResetTimer){clearTimeout(comboResetTimer);comboResetTimer=null}gameStarted=false;activeCombo=0;score=0;timeLeft=INITIAL_TIME;isGameOver=false;isLocked=false;selected=null;hintCells=[];lastPopTime=0;speedStreak=0;maxSpeedStreak=0;fxLayer.innerHTML='';shuffleToast.classList.add('hidden');gameOverModal.classList.add('hidden');showComboBadge(0);updateStreakHUD(0,0);generateInitialBoard();updateHUD();renderBoard();document.getElementById('readyModal').classList.remove('hidden')}
        function beginGame(){if(gameStarted||isGameOver)return;gameStarted=true;document.getElementById('readyModal').classList.add('hidden');updateHUD();startTimer()}
       document.getElementById('restartBtn').addEventListener('click',startGame);
