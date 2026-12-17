@@ -153,6 +153,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     storeOn = true;
     await page.evaluate(() => {
       localStorage.setItem('chibion_pang_best_v1', '4321');
+      // Legacy Pang-only local TOP 5 data may remain in storage, but it must never be rendered.
       localStorage.setItem('chibion_pang_ranking_v1', JSON.stringify([{ score: 4000, maxStreak: 2 }]));
     });
     await page.goto(`http://127.0.0.1:${server.address().port}/pang.html?test=1`);
@@ -165,7 +166,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
       game: window.__CHIBION_PANG_TEST__ && window.__CHIBION_PANG_TEST__.state(),
       rank: JSON.parse(localStorage.getItem('chibion-rank-v1') || 'null')
     }));
-    check('Pang: 시작 버튼 전 60초 타이머 정지 + 이전 기기 기록·공유 랭킹 ID 유지',
+    check('Pang: 시작 버튼 전 60초 타이머 정지 + 공통 월드 랭킹 기기 ID 유지',
       pangWaiting.time === '01:00' && pangWaiting.best === '4.3K' && pangWaiting.game &&
       !pangWaiting.game.started && !pangWaiting.game.timerRunning && pangWaiting.rank &&
       pangWaiting.rank.name === '치비팬' && pangWaiting.rank.device === b2.saved.device, pangWaiting);
@@ -174,38 +175,43 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     const pangStarted = await page.evaluate(() => window.__CHIBION_PANG_TEST__.state());
     check('Pang: 시작하기를 누른 뒤에만 60초 카운트다운 작동', pangStarted.started && pangStarted.timerRunning && pangStarted.timeLeft < 60, pangStarted);
     const pangFinished = await page.evaluate(() => window.__CHIBION_PANG_TEST__.finish(9000000, 4));
-    await page.waitForSelector('#pangWorldRank .pang-rk-form input', { timeout: 10000 });
-    const pangBeforeSubmit = await page.evaluate(() => ({
-      form: !!document.querySelector('#pangWorldRank .pang-rk-form input'),
-      name: document.querySelector('#pangWorldRank .pang-rk-form input').value,
-      oldLocal: JSON.parse(localStorage.getItem('chibion_pang_ranking_v1') || '[]').some((x) => x.score === 4000),
-      best: document.getElementById('bestScoreDisplay').textContent
-    }));
-    check('Pang: 게임 종료 후 세계 랭킹 이름 입력 + 기존 로컬 랭킹 보존',
-      pangFinished && pangBeforeSubmit.form && pangBeforeSubmit.name === '치비팬' && pangBeforeSubmit.oldLocal && pangBeforeSubmit.best === '9.0M',
-      { pangFinished, pangBeforeSubmit });
-    await page.fill('#pangWorldRank .pang-rk-form input', '팡팬');
-    await page.click('#pangWorldRank .pang-rk-form button');
-    await page.waitForSelector('#pangWorldRank .pang-rk-list li.me', { timeout: 10000 });
+    await page.waitForSelector('[data-rk="pang"] .rk-form input', { timeout: 10000 });
+    const pangBeforeSubmit = await page.evaluate(() => {
+      const rank = document.querySelector('[data-rk="pang"]');
+      return {
+        form: !!rank?.querySelector('.rk-form input'),
+        name: rank?.querySelector('.rk-form input')?.value,
+        commonMarkup: !!rank?.querySelector('.rk-title') && !!rank?.querySelector('.rk-list') && !!rank?.querySelector('.rk-msg'),
+        noDeviceLeaderboard: !document.querySelector('#rankingList') && !document.querySelector('[data-rk="pang"] .pang-rk-list') &&
+          !document.body.innerText.includes('이 기기의 기록'),
+        best: document.getElementById('bestScoreDisplay').textContent
+      };
+    });
+    check('Pang: 다른 여섯 게임과 동일한 공통 랭킹 UI · 이름 입력 · 기기별 랭킹 목록 미표시',
+      pangFinished && pangBeforeSubmit.form && pangBeforeSubmit.name === '치비팬' && pangBeforeSubmit.commonMarkup &&
+      pangBeforeSubmit.noDeviceLeaderboard && pangBeforeSubmit.best === '9.0M', { pangFinished, pangBeforeSubmit });
+    await page.fill('[data-rk="pang"] .rk-form input', '팡팬');
+    await page.click('[data-rk="pang"] .rk-form button');
+    await page.waitForSelector('[data-rk="pang"] .rk-list li.me', { timeout: 10000 });
     const pangRegistered = await page.evaluate(() => ({
-      rows: document.querySelectorAll('#pangWorldRank .pang-rk-list li').length,
-      me: document.querySelector('#pangWorldRank .pang-rk-list li.me')?.textContent || '',
-      msg: document.querySelector('#pangWorldRank .pang-rk-msg')?.textContent || '',
+      rows: document.querySelectorAll('[data-rk="pang"] .rk-list li').length,
+      me: document.querySelector('[data-rk="pang"] .rk-list li.me')?.textContent || '',
+      msg: document.querySelector('[data-rk="pang"] .rk-msg')?.textContent || '',
       localName: JSON.parse(localStorage.getItem('chibion-rank-v1') || 'null')?.name,
       localBest: localStorage.getItem('chibion_pang_best_v1'),
-      oldLocal: JSON.parse(localStorage.getItem('chibion_pang_ranking_v1') || '[]').some((x) => x.score === 4000)
+      noDeviceLeaderboard: !document.querySelector('#rankingList') && !document.querySelector('[data-rk="pang"] .pang-rk-list')
     }));
-    check('Pang: 세계 랭킹 등록 · 내 순위 강조 · 닉네임 공유 저장 · 기기별 최고 기록과 기존 기록 유지',
+    check('Pang: 공통 TOP 10 등록 · 내 순위 강조 · 닉네임 공통 저장 · 기기 기록 UI 없음',
       pangRegistered.rows === 3 && /팡팬 \(나\)9,000,000점/.test(pangRegistered.me) && /등록 완료/.test(pangRegistered.msg) &&
-      pangRegistered.localName === '팡팬' && pangRegistered.localBest === '9000000' && pangRegistered.oldLocal, pangRegistered);
+      pangRegistered.localName === '팡팬' && pangRegistered.localBest === '9000000' && pangRegistered.noDeviceLeaderboard, pangRegistered);
     await page.reload();
     const pangAfterReload = await page.evaluate(() => ({
       best: document.getElementById('bestScoreDisplay').textContent,
       rankName: JSON.parse(localStorage.getItem('chibion-rank-v1') || 'null')?.name,
-      rows: JSON.parse(localStorage.getItem('chibion_pang_ranking_v1') || '[]')
+      noDeviceLeaderboard: !document.querySelector('#rankingList') && !document.querySelector('[data-rk="pang"] .pang-rk-list')
     }));
-    check('Pang: 새로고침 후에도 기기 로컬 기록과 공용 랭킹 이름 유지',
-      pangAfterReload.best === '9.0M' && pangAfterReload.rankName === '팡팬' && pangAfterReload.rows.some((x) => x.score === 9000000),
+    check('Pang: 새로고침 후에도 개인 최고 점수와 공통 닉네임 유지 · 기기 랭킹 목록 미표시',
+      pangAfterReload.best === '9.0M' && pangAfterReload.rankName === '팡팬' && pangAfterReload.noDeviceLeaderboard,
       pangAfterReload);
     check('Pang 페이지 JS 오류 없음', pangErrors.length === 0, pangErrors);
 
