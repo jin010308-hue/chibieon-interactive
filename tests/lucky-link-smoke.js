@@ -124,6 +124,19 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('셔플: 남은 패 종류 그대로, 선택·힌트 해제, 짝 존재', tools.kept && tools.sel === null && tools.hint === null && tools.pair, tools);
     check('20초 이하 TIME 경고 깜빡임', tools.warn, tools);
 
+    // Hint / shuffle cost (user 12-17): -50 / -100, combo ends, same lit hint not charged twice, floor 0, auto-shuffle free.
+    const cost = await page.evaluate(() => {
+      llStart(); LL.score = 1000; LL.combo = 4; LL.lastMatch = LL.clock;
+      llHint(); const h1 = { score: LL.score, combo: LL.combo }; llHint(); const h2 = LL.score;
+      LL.combo = 3; document.getElementById('ll-shuffle').click(); const s1 = { score: LL.score, combo: LL.combo };
+      LL.score = 30; llHint(); const floor = LL.score;
+      LL.score = 500; LL.board = llEmptyBoard(); [[3, 4, 'heart'], [3, 5, 'spade'], [4, 4, 'spade'], [4, 5, 'heart']].forEach(([r, c, t]) => { LL.board[r][c] = t; });
+      LL.hint = null; llEnsureMoves(); const auto = LL.score;
+      return { h1, h2, s1, floor, auto, label: document.getElementById('ll-hint').textContent + '/' + document.getElementById('ll-shuffle').textContent };
+    });
+    check('힌트 -50·셔플 -100, 콤보 끊김, 켜진 힌트 재차감 없음, 0점 아래로 안 내려감, 자동 셔플은 무료', cost.h1.score === 950 && cost.h1.combo === 0 &&
+      cost.h2 === 950 && cost.s1.score === 850 && cost.s1.combo === 0 && cost.floor === 0 && cost.auto === 500 && /-50/.test(cost.label) && /-100/.test(cost.label), cost);
+
     // Restart.
     const restart = await page.evaluate(() => {
       LL.score = 777; LL.combo = 3; LL.time = 50; LL.board[1][1] = null;

@@ -657,6 +657,7 @@
     #ll-tools button { flex: 1; padding: 7px 0; border-radius: 12px; border: 2px solid #d4af37; background: rgba(2, 44, 34, 0.9); color: #fde68a;
       font-size: 13px; font-weight: 900; }
     #ll-tools button:active { transform: scale(0.96); }
+    #ll-tools small { font-size: 10px; color: #fca5a5; font-weight: 800; }
     #ll-board { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin: 10px; }
     .ll-tile { position: relative; aspect-ratio: 4 / 5; padding: 0; border: 0; border-radius: 9px; cursor: pointer;
       background: linear-gradient(160deg, #fffdf5 0%, #fff8e1 70%, #efe3bf 100%);
@@ -902,7 +903,7 @@
     </div>
     <button id="ll-exit" type="button" aria-label="미니 게임 나가기">✕</button>
     <div id="ll-panel">
-      <div id="ll-tools"><button id="ll-hint" type="button">💡 힌트</button><button id="ll-shuffle" type="button">🔀 셔플</button><button id="ll-restart" type="button">🔄 다시하기</button></div>
+      <div id="ll-tools"><button id="ll-hint" type="button">💡 힌트 <small>-50</small></button><button id="ll-shuffle" type="button">🔀 셔플 <small>-100</small></button><button id="ll-restart" type="button">🔄 다시하기</button></div>
       <div id="ll-board"><svg id="ll-path" aria-hidden="true"></svg></div>
     </div>
     <div id="ll-result" role="dialog" aria-label="미니 게임 결과">
@@ -14536,6 +14537,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // so the shuffle retries, then also moves tiles to new cells as a last resort.
     const LL_COLS = 8, LL_ROWS = 6, LL_GC = LL_COLS + 2, LL_GR = LL_ROWS + 2, LL_SEC = 120;
     const LL_MATCH = 100, LL_COMBO_WINDOW = 4, LL_MULT = [1, 1.2, 1.5, 1.8, 2.0], LL_TIME_BONUS = 20, LL_PATH_MS = 260;
+    // Hint -50 / shuffle -100, and both end the combo (user 12-17). A cost alone did not stop hint spam: hint + tap within
+    // 4 s kept the x2.0 combo (+200 - 50 per pair), so the board became a tapping-speed race. Auto-shuffle on a dead board is free.
+    const LL_HINT_COST = 50, LL_SHUFFLE_COST = 100;
     const LL_TYPES = [
       { id: 'chibion', label: '치비언' }, { id: 'bok', label: '복(福) 메달' }, { id: 'spade', label: '스페이드' }, { id: 'club', label: '클로버' },
       { id: 'heart', label: '하트' }, { id: 'diamond', label: '다이아몬드' }, { id: 'chip', label: '골드칩' }, { id: 'triple7', label: '777' },
@@ -14805,13 +14809,21 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (!LL.on || LL.phase !== 'play') return null;
       const pair = llFindAnyPair(LL.board);
       if (!pair) { llEnsureMoves(); return null; }
+      if (LL.hint) return { ...LL.hint, path: llFindPath(LL.board, LL.hint.a, LL.hint.b) };   // still lit: no second charge
       LL.hint = { a: pair.a, b: pair.b }; llPaint(); SoundFX.playTone(880, 1320, 0.12, 'sine', 0.07);
+      llCharge(LL_HINT_COST, 'll-hint');
       return pair;
+    }
+    function llCharge(cost, btnId) {
+      LL.score = Math.max(0, LL.score - cost); LL.combo = 0;
+      const r = llEl(btnId).getBoundingClientRect(); lpFloat(`-${cost}`, r.left + r.width / 2, r.top, 'lp-bad');
+      llHud();
     }
     function llShuffleButton() {
       if (!LL.on || LL.phase !== 'play') return;
       LL.board = llShuffleRemaining(LL.board); LL.sel = null; LL.hint = null;
       llPaint(); llSfxShuffle(); csEmote(CF_EMOTES.curious);
+      llCharge(LL_SHUFFLE_COST, 'll-shuffle');
     }
     function llEnd(cleared) {
       LL.phase = 'end'; LL.sel = null; LL.hint = null;
