@@ -30,8 +30,8 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     await page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
 
     const before = await page.evaluate(() => ({ btn: getComputedStyle(document.getElementById('btn-games')).display !== 'none',
-      turntable: state.turntableActive, bg: BG.mode }));
-    check('테스트 페이지에 🎮 게임 버튼 표시', before.btn, before);
+      turntable: state.turntableActive, bg: BG.mode, level: state.level }));
+    check('테스트 페이지에 🎮 게임 버튼 표시 + 기본 레벨 40', before.btn && before.level === 40, before);
     await page.click('#btn-games');
     const picker = await page.evaluate(() => {
       const grid = document.querySelector('#game-picker .gp-grid'), cells = [...grid.children];
@@ -89,8 +89,8 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('보너스 250 × 2.0 = 500', logic.bonus === 500, logic.bonus);
     check('함정: -150, 점수 0 아래로 안 내려감, 콤보 0', logic.trap === -150 && logic.scoreAfterTrap === 0 && logic.comboAfterTrap === 0 && logic.maxCombo === 17, logic);
 
-    const fever = await page.evaluate(async () => {
-      const base = lpSpeed(); LP.time = 5.3; await new Promise((r) => setTimeout(r, 1200));
+    const fever = await page.evaluate(() => {
+      const base = lpSpeed(); LP.time = 5.01; luckyPopFrame(0.05);   // Advance one deterministic game frame; wall-clock waits are throttled in headless Chromium.
       return { base, fever: LP.fever, speed: lpSpeed(), cls: document.getElementById('lucky-pop').classList.contains('lp-fever') };
     });
     check('기본 속도 1.5배, 마지막 5초 피버는 그 위에 1.3배(=1.95) + 조명', fever.fever && Math.abs(fever.speed - 1.95) < 1e-9 && fever.base === 1.5 && fever.cls, fever);
