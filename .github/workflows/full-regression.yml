@@ -37,5 +37,13 @@ jobs:
       - name: Focused Liquid Chrome browser test
         run: node tests/liquid-chrome-smoke.js
 
+      - name: Mini-game start, mobile picker, and gameplay guards
+        run: |
+          node tests/lucky-pop-smoke.js
+          node tests/lucky-link-smoke.js
+
+      - name: Shared world ranking and Pang persistence guards
+        run: node tests/rank-smoke.js
+
       - name: Run complete browser regression
         run: npm test
