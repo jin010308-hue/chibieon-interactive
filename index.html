@@ -13454,11 +13454,36 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       bad: [160],             // mismatch / bet missed
       goal: [45, 35, 80]      // Hoop: goal
     };
+    // iPhone fallback (user 12-17, "아이폰 우회 시도"): Safari 18+ plays the system haptic when a <input type="checkbox" switch>
+    // is toggled by a tap, and label.click() counts while the page still holds the tap's user activation. Undocumented:
+    // one fixed tick only, so iPhone patterns differ by tick count (hit 2, miss / bomb 3); events that land well after
+    // the tap (hoop goal, duel reveal) may stay silent. Older iOS just ignores it. Used only when navigator.vibrate is missing.
+    const HAPTIC_IOS = { pop: [0], bomb: [0, 90, 180], cup: [0], good: [0, 110], bad: [0, 70, 140], goal: [0, 110] };
     const Haptic = {
       log: [],
+      iosTicks: 0,
+      ios: typeof navigator.vibrate !== 'function' &&
+        (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)),
+      iosLabel: null,
+      iosTick() {
+        try {
+          if (!this.iosLabel) {
+            const label = document.createElement('label'), input = document.createElement('input');
+            label.setAttribute('aria-hidden', 'true'); label.style.display = 'none';
+            input.type = 'checkbox'; input.setAttribute('switch', ''); input.tabIndex = -1;
+            label.addEventListener('click', (e) => e.stopPropagation());   // page-level click handlers never see it
+            label.appendChild(input); document.body.appendChild(label); this.iosLabel = label;
+          }
+          this.iosLabel.click(); this.iosTicks++;
+        } catch (e) { /* no haptic */ }
+      },
       play(name) {
         const pattern = HAPTIC[name]; if (!pattern) return false;
         this.log.push(name); if (this.log.length > 40) this.log.shift();
+        if (this.ios) {
+          HAPTIC_IOS[name].forEach((ms) => { if (ms) setTimeout(() => this.iosTick(), ms); else this.iosTick(); });
+          return true;
+        }
         try { return typeof navigator.vibrate === 'function' ? navigator.vibrate(pattern) : false; } catch (e) { return false; }
       }
     };
