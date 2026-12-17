@@ -13440,6 +13440,26 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       el.style.left = `${x}px`; el.style.top = `${y}px`; document.body.appendChild(el);
       setTimeout(() => el.remove(), 900);
     }
+    // Mini-game vibration (user 12-17). Vibration API: Android Chrome and most Android browsers; iPhone Safari has no
+    // navigator.vibrate, so iPhones stay silent (no error). Chrome only vibrates after the first tap on the page, which
+    // every game needs anyway. One vocabulary across games: success = two quick taps, failure = one long buzz.
+    // Every call is also kept in Haptic.log (last 40) so the guards can check which pattern fired.
+    const HAPTIC = {
+      pop: [22],              // Lucky Pop: Chibion and coin feel the same
+      bomb: [90, 50, 140],    // Lucky Pop: bomb, heavy double thud
+      cup: [14],              // Cup Shuffle: picking a cup
+      good: [28, 45, 28],     // match / bet hit
+      bad: [160],             // mismatch / bet missed
+      goal: [45, 35, 80]      // Hoop: goal
+    };
+    const Haptic = {
+      log: [],
+      play(name) {
+        const pattern = HAPTIC[name]; if (!pattern) return false;
+        this.log.push(name); if (this.log.length > 40) this.log.shift();
+        try { return typeof navigator.vibrate === 'function' ? navigator.vibrate(pattern) : false; } catch (e) { return false; }
+      }
+    };
     function lpChime() {
       [1318, 1760, 2093].forEach((f, i) => SoundFX.playTone(f, f, 0.14, 'triangle', 0.08, i * 0.07));
     }
@@ -13452,7 +13472,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (t.type === 'lucky' && t.obj.userData.squish) { t.obj.userData.happy.visible = false; t.obj.userData.squish.visible = true; }
       let gain;
       if (t.type === 'trap') {
-        gain = LP_TYPES.trap.pts; LP.combo = 0;
+        gain = LP_TYPES.trap.pts; LP.combo = 0; Haptic.play('bomb');
         LP.score = Math.max(0, LP.score + gain);
         setFace({ eyes: 'surprised', mouth: 'open', brows: 'sad' }, 1.3);
         const head = new THREE.Vector3(); headModelGroup.getWorldPosition(head); head.y += 0.35;
@@ -13460,7 +13480,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const cv = lpEl('canvas-container'); cv.classList.remove('lp-shake'); void cv.offsetWidth; cv.classList.add('lp-shake');
         lpBuzz(); lpFloat(`${gain}`, x, y, 'lp-bad');
       } else {
-        LP.combo++; LP.hits++; LP.maxCombo = Math.max(LP.maxCombo, LP.combo);
+        LP.combo++; LP.hits++; LP.maxCombo = Math.max(LP.maxCombo, LP.combo); Haptic.play('pop');
         gain = Math.round(LP_TYPES[t.type].pts * lpMultiplier(LP.combo));
         LP.score += gain;
         if (t.type === 'bonus') {
@@ -13723,7 +13743,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // Pick a cup by slot (0 left .. 2 right). Exposed for tests; taps call it after hit-testing. Returns true/false, or null when locked.
     function csPick(slot) {
       if (!CS.on || CS.phase !== 'SELECT' || slot < 0 || slot > 2) return null;
-      CS.picked = slot;
+      CS.picked = slot; Haptic.play('cup');
       const ok = slot === CS.chipSlotIndex;
       CS.results.push(ok);
       if (ok) {
@@ -13952,7 +13972,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const [a, b] = CF.open, A = CF.deck[a], B = CF.deck[b];
       CF.lock = true;
       if (A.rank === B.rank) {
-        A.matched = B.matched = true; CF.matched++; CF.combo++; CF.maxCombo = Math.max(CF.maxCombo, CF.combo);
+        A.matched = B.matched = true; CF.matched++; CF.combo++; Haptic.play('good'); CF.maxCombo = Math.max(CF.maxCombo, CF.combo);
         const gain = CF_MATCH + (CF.combo >= 2 ? CF.combo * CF_COMBO : 0);
         CF.score += gain;
         CF.wait = 0.22; CF.pending = 'match';
@@ -13965,7 +13985,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         cfHud();
         return 'match';
       }
-      CF.combo = 0; CF.score = Math.max(0, CF.score - CF_MISS);
+      CF.combo = 0; CF.score = Math.max(0, CF.score - CF_MISS); Haptic.play('bad');
       CF.wait = 0.55; CF.pending = 'miss';
       csEmote(CF_EMOTES.fluster); cfSay('앗, 엇갈렸어! 콤보가 처음부터야'); lpBuzz();
       cfSetHand(false); cfHud();
@@ -14160,6 +14180,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       // Bet: Player = Chibion team wins, Banker = dealer team wins, Tie = equal points; a tie pushes Player/Banker bets.
       const pick = c.pick, hit = (pick === 'player' && res === 'win') || (pick === 'banker' && res === 'lose') || (pick === 'tie' && res === 'tie');
       const bet = hit ? BC_BETS[pick].pay : 0;
+      Haptic.play(hit ? 'good' : 'bad');   // judged by the bet (a push is not a hit: it also ends the bonus run)
       if (hit) {
         BC.hits++;
         const b = bcEl('bc-banner'); b.textContent = pick === 'tie' ? 'TIE 8:1 !!' : `${pick === 'player' ? 'PLAYER' : 'BANKER'} WIN`;
@@ -14298,7 +14319,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function hpGoal() {
       const b = HP.ball; if (b.scored) return; b.scored = true;
-      HP.combo++; HP.bestCombo = Math.max(HP.bestCombo, HP.combo); HP.misses = 0;
+      HP.combo++; HP.bestCombo = Math.max(HP.bestCombo, HP.combo); HP.misses = 0; Haptic.play('goal');
       const swish = !b.rim, gain = hpGoalPoints(swish, HP.combo);
       HP.score += gain;
       HP.net = swish ? 1 : 0.75; HP.rimV += swish ? 30 : 60;
@@ -14777,13 +14798,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const a = LL.sel, path = llFindPath(LL.board, a, p);
       LL.sel = null;
       if (!path) {
-        LL.combo = 0;
+        LL.combo = 0; Haptic.play('bad');
         llPaint(); [a, p].forEach((q) => { const el = llTileEl(q); el.classList.remove('bad'); void el.offsetWidth; el.classList.add('bad'); });
         lpBuzz(); csEmote(CF_EMOTES.fluster); llHud();
         return 'miss';
       }
       LL.combo = LL.clock - LL.lastMatch <= LL_COMBO_WINDOW ? LL.combo + 1 : 1;
-      LL.lastMatch = LL.clock; LL.maxCombo = Math.max(LL.maxCombo, LL.combo);
+      LL.lastMatch = LL.clock; LL.maxCombo = Math.max(LL.maxCombo, LL.combo); Haptic.play('good');
       const gain = Math.round(LL_MATCH * llMult());
       LL.score += gain;
       LL.board[a.r][a.c] = null; LL.board[p.r][p.c] = null;
