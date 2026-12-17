@@ -14207,7 +14207,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       bcRenderCards(null); bcEl('bc-outcome').textContent = '플레이어 · 뱅커 · 타이 중 하나에 베팅하세요.';
       bcSetPick(null);
       bcSay('어디에 걸래? 이번 판은 치비언 쪽!'); bcHud(); SoundFX.boing();
-      showMiniReady('포인트 배틀', '시작하기를 누른 뒤 베팅을 선택해 주세요.', () => { BC.phase = 'ready'; }, bcExit);
+      showMiniReady('포인트 배틀', '시작하기를 누른 뒤 베팅을 선택해 주세요.', () => { BC.phase = 'ready'; bcSetPick(null); }, bcExit);
     }
     function bcExit() {
       if (!BC.on) return;
