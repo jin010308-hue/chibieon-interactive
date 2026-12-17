@@ -33,9 +33,16 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       turntable: state.turntableActive, bg: BG.mode }));
     check('테스트 페이지에 🎮 게임 버튼 표시', before.btn, before);
     await page.click('#btn-games');
-    const picker = await page.evaluate(() => ({ open: document.getElementById('game-picker').classList.contains('open'),
-      items: [...document.querySelectorAll('#game-picker .gp-item')].map((b) => b.dataset.game).join(',') }));
-    check('🎮 → 게임 고르기 창(럭키 팝 · 컵 셔플 · 카드 플립 · 포인트 배틀 · 농구 · 럭키 링크 · 치비언 팡!)', picker.open && picker.items === 'pop,cup,card,duel,hoop,link,pang', picker);
+    const picker = await page.evaluate(() => {
+      const grid = document.querySelector('#game-picker .gp-grid'), cells = [...grid.children];
+      const rects = cells.map((el) => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height }; });
+      return { open: document.getElementById('game-picker').classList.contains('open'),
+        items: [...document.querySelectorAll('#game-picker .gp-item')].map((b) => b.dataset.game).join(','),
+        columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length, tiles: cells.length,
+        square: rects.every((r) => Math.abs(r.w - r.h) <= 2), rects };
+    });
+    check('🎮 → 3×3 정사각형 모바일 타일(7개 게임 + 2개 준비 중)', picker.open && picker.items === 'pop,cup,card,duel,hoop,link,pang' &&
+      picker.columns === 3 && picker.tiles === 9 && picker.square, picker);
     await page.click('#game-picker .gp-item[data-game="pop"]');
     const beforeStart = await page.evaluate(() => ({ phase: LP.phase, time: LP.time, gate: document.getElementById('mini-start-gate').classList.contains('open'), targets: LP.targets.length }));
     await page.waitForTimeout(1200);
@@ -168,7 +175,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       out.gains = gains; out.hand = CF_HANDS[CF.bestHand]; out.phase = CF.phase;
       out.modal = document.getElementById('cf-result').classList.contains('open');
       out.left = Math.ceil(CF.time); out.final = CF.score; out.aff = CF.affection;
-      cfStart(16); out.c16 = document.querySelectorAll('#cf-grid .cf-card').length; out.t16 = CF.time;
+      cfStart(16); document.getElementById('mini-start-begin').click(); out.c16 = document.querySelectorAll('#cf-grid .cf-card').length; out.t16 = CF.time;
       CF.time = 0.01; cardFlipFrame(0.05); out.timeout = CF.phase; out.timeoutTitle = document.getElementById('cf-title').textContent;
       document.getElementById('cf-replay').click(); document.getElementById('mini-start-begin').click(); out.replay = CF.phase === 'play' && CF.count === 16;
       cfExit(); out.closed = !CF.on && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible';
