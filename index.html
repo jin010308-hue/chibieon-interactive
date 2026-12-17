@@ -567,14 +567,23 @@
       40% { transform: translate(6px,-4px); } 60% { transform: translate(-5px,2px); } 80% { transform: translate(4px,-2px); } }
     @keyframes lp-flash { 0% { filter: brightness(1); } 100% { filter: brightness(1.8); } }
     @keyframes lp-pulse { from { transform: scale(1); } to { transform: scale(1.15); } }
-    /* Mini-game picker (🎮). */
-    #game-picker { position: fixed; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center; background: rgba(10, 4, 18, 0.5); }
+    /* Mini-game picker: 3 × 3 tile launcher. */
+    #game-picker { position: fixed; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center;
+      padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); background: rgba(10, 4, 18, 0.62); }
     #game-picker.open { display: flex; }
-    .gp-card .gp-item { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: auto auto; width: 100%; margin: 8px 0 0; padding: 10px 12px;
-      border-radius: 18px; border: 2px solid #e8b730; background: #fff1c9; color: #4a2410; text-align: left; }
-    .gp-card .gp-item span { grid-row: 1 / 3; font-size: 30px; align-self: center; }
-    .gp-card .gp-item b { font-size: 16px; font-weight: 900; } .gp-card .gp-item small { font-size: 12px; font-weight: 700; color: #8a5a2a; }
+    .gp-card { width: min(94vw, 760px); max-height: 92vh; overflow-y: auto; padding: clamp(14px, 2.4vw, 24px); }
+    .gp-card .gp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 1.5vw, 12px); margin-top: 14px; }
+    .gp-card .gp-item { min-width: 0; aspect-ratio: 1 / 0.92; margin: 0; padding: 8px 5px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 5px; border-radius: 18px; border: 2px solid #e8b730;
+      background: linear-gradient(145deg, #fff8e6, #ffeab8); color: #4a2410; text-align: center; box-shadow: 0 4px 10px rgba(90,45,10,.10); }
+    .gp-card .gp-item:active { transform: scale(.96); }
+    .gp-card .gp-item .gp-icon { display: block; font-size: clamp(25px, 5vw, 38px); line-height: 1.05; }
+    .gp-card .gp-item b { display: block; font-size: clamp(11px, 2vw, 16px); line-height: 1.15; font-weight: 900; }
+    .gp-card .gp-item small { display: block; max-width: 100%; font-size: clamp(9px, 1.55vw, 11px); line-height: 1.25; font-weight: 700; color: #8a5a2a; }
+    .gp-card .gp-item.gp-soon { border-style: dashed; border-color: #d9c5aa; background: rgba(255,255,255,.55); color: #9a8a78; }
+    .gp-card .gp-item.gp-soon small { color: #a99a87; }
     #gp-close { width: 100%; margin-top: 12px; padding: 10px 0; border-radius: 16px; border: 0; background: #4a2a5e; color: #fff; font-size: 15px; font-weight: 900; }
+    @media (max-width: 380px) { .gp-card .gp-item { border-radius: 13px; gap: 3px; padding: 5px 3px; } .gp-card .gp-grid { gap: 5px; } }
     /* Mini-game: Chibion Golden Cup Shuffle (reuses the Lucky Pop HUD/card look). */
     #cup-shuffle { position: fixed; inset: 0; z-index: 28; display: none; touch-action: none; user-select: none; -webkit-user-select: none; }
     #cup-shuffle.open { display: block; }
@@ -778,16 +787,21 @@
     </div>
   </div>
 
-  <!-- Mini-game picker (🎮): choose Cup Shuffle or Lucky Pop -->
-  <div id="game-picker" role="dialog" aria-label="미니 게임 고르기">
+  <!-- Mini-game picker: 3 × 3 tiles -->
+  <div id="game-picker" role="dialog" aria-label="미니 게임 고르기" aria-modal="true">
     <div class="lp-card gp-card">
       <h2>🎮 미니 게임</h2>
-      <button type="button" class="gp-item" data-game="pop"><span>🎯</span><b>럭키 팝</b><small>1분 동안 튀어나오는 치비언을 톡!</small></button>
-      <button type="button" class="gp-item" data-game="cup"><span>🏆</span><b>골든 컵 셔플</b><small>황금 칩이 든 컵을 끝까지 따라가요</small></button>
-      <button type="button" class="gp-item" data-game="card"><span>🃏</span><b>럭키 카드 플립</b><small>같은 랭크 카드 짝 맞추기, 족보까지!</small></button>
-      <button type="button" class="gp-item" data-game="duel"><span>🎴</span><b>포인트 배틀</b><small>두 장 합의 일의 자리로 딜러와 승부!</small></button>
-      <button type="button" class="gp-item" data-game="hoop"><span>🏀</span><b>골든 볼 농구</b><small>금색 공을 당겼다 놓아 골인!</small></button>
-      <button type="button" class="gp-item" data-game="link"><span>🀄</span><b>치비언 럭키 링크</b><small>같은 패를 두 번 이내로 꺾어 이어요!</small></button>
+      <div class="gp-grid">
+        <button type="button" class="gp-item" data-game="pop"><span class="gp-icon">🎯</span><b>럭키 팝</b><small>튀어나오는 치비언을 톡!</small></button>
+        <button type="button" class="gp-item" data-game="cup"><span class="gp-icon">🏆</span><b>골든 컵 셔플</b><small>황금 칩이 든 컵 찾기</small></button>
+        <button type="button" class="gp-item" data-game="card"><span class="gp-icon">🃏</span><b>럭키 카드 플립</b><small>같은 카드 짝 맞추기</small></button>
+        <button type="button" class="gp-item" data-game="duel"><span class="gp-icon">🎴</span><b>포인트 배틀</b><small>딜러와 카드 승부</small></button>
+        <button type="button" class="gp-item" data-game="hoop"><span class="gp-icon">🏀</span><b>골든 볼 농구</b><small>공을 던져 골인!</small></button>
+        <button type="button" class="gp-item" data-game="link"><span class="gp-icon">🀄</span><b>치비언 럭키 링크</b><small>같은 패를 연결하기</small></button>
+        <button type="button" class="gp-item" data-game="pang"><span class="gp-icon">💥</span><b>치비언 팡!</b><small>9×9 칩 매치 퍼즐</small></button>
+        <button type="button" class="gp-item gp-soon" disabled aria-label="새 미니게임 준비 중"><span class="gp-icon">✨</span><b>COMING SOON</b><small>새 게임 준비 중</small></button>
+        <button type="button" class="gp-item gp-soon" disabled aria-label="새 미니게임 준비 중"><span class="gp-icon">⭐</span><b>COMING SOON</b><small>새 게임 준비 중</small></button>
+      </div>
       <button type="button" id="gp-close">닫기</button>
     </div>
   </div>
@@ -15008,8 +15022,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     csEl('btn-games').addEventListener('click', openGamePicker);
     csEl('game-picker').addEventListener('click', (e) => {
       const item = e.target.closest('.gp-item');
-      if (item) { closeGamePicker(); ({ cup: csStart, pop: lpStart, card: () => cfStart(12), duel: bcStart, hoop: hpStart, link: llStart })[item.dataset.game](); }
-      else if (e.target.id === 'gp-close' || e.target.id === 'game-picker') closeGamePicker();
+      if (item && !item.disabled) {
+        closeGamePicker();
+        if (item.dataset.game === 'pang') { window.location.href = './pang.html'; return; }
+        ({ cup: csStart, pop: lpStart, card: () => cfStart(12), duel: bcStart, hoop: hpStart, link: llStart })[item.dataset.game]();
+      } else if (e.target.id === 'gp-close' || e.target.id === 'game-picker') closeGamePicker();
     });
     csEl('cup-shuffle').addEventListener('pointerdown', csTap);
     csEl('cs-exit').addEventListener('click', csExit);
