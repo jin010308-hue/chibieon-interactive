@@ -11343,6 +11343,19 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     // 저장 데이터 복원이 실패해도 앱(렌더 루프·AR·캐릭터 표시)은 반드시 계속 시작한다.
     try { restoreProgress(); } catch (error) { console.warn('Chibion progress could not be restored:', error); progressStorageReady = true; }
+    // Hard guard: the visible test URL must never boot at the default Lv.1, even if a restore section fails.
+    // TEST_MODE bypasses readProgress/saveProgress, so this cannot overwrite real or test-user progress.
+    if (TEST_MODE) {
+      state.level = TEST_LEVEL;
+      state.affection = 20;
+      state.unlockedStudio = true;
+      state.unlockedEmotes = true;
+      state.unlockedAccessories = true;
+      state.unlockedFur = true;
+      levelLabelEl.textContent = `Lv. ${TEST_LEVEL}`;
+      affectionBarEl.style.width = '20%';
+      studioProgressPillEl.textContent = `✨ Lv.${TEST_LEVEL} 해금 완료`;
+    }
     // 브라우저가 저장 공간을 정리할 때(사파리 7일 규칙 등) 진행 저장이 지워지지 않도록 영구 저장을 요청한다.
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (error) { /* 지원 안 함 */ }
     window.addEventListener('pagehide', saveProgress);
