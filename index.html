@@ -567,23 +567,37 @@
       40% { transform: translate(6px,-4px); } 60% { transform: translate(-5px,2px); } 80% { transform: translate(4px,-2px); } }
     @keyframes lp-flash { 0% { filter: brightness(1); } 100% { filter: brightness(1.8); } }
     @keyframes lp-pulse { from { transform: scale(1); } to { transform: scale(1.15); } }
-    /* Mini-game picker: 3 × 3 tile launcher. */
+    /* Mobile-first mini-game picker: edge-to-edge card, genuine square touch targets. */
     #game-picker { position: fixed; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center;
-      padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); background: rgba(10, 4, 18, 0.62); }
+      padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); background: rgba(10, 4, 18, 0.68); }
     #game-picker.open { display: flex; }
-    .gp-card { width: min(94vw, 760px); max-height: 92vh; overflow-y: auto; padding: clamp(14px, 2.4vw, 24px); }
-    .gp-card .gp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 1.5vw, 12px); margin-top: 14px; }
-    .gp-card .gp-item { width: 100%; min-width: 0; aspect-ratio: 1 / 0.92; margin: 0; padding: 8px 5px; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 5px; border-radius: 18px; border: 2px solid #e8b730;
-      background: linear-gradient(145deg, #fff8e6, #ffeab8); color: #4a2410; text-align: center; box-shadow: 0 4px 10px rgba(90,45,10,.10); }
-    .gp-card .gp-item:active { transform: scale(.96); }
-    .gp-card .gp-item .gp-icon { display: block; font-size: clamp(25px, 5vw, 38px); line-height: 1.05; }
-    .gp-card .gp-item b { display: block; font-size: clamp(11px, 2vw, 16px); line-height: 1.15; font-weight: 900; }
-    .gp-card .gp-item small { display: block; max-width: 100%; font-size: clamp(9px, 1.55vw, 11px); line-height: 1.25; font-weight: 700; color: #8a5a2a; }
+    .gp-card { box-sizing: border-box; width: min(calc(100vw - 16px), 600px); max-height: min(94dvh, 900px); overflow-y: auto; padding: clamp(12px, 3vw, 22px); }
+    .gp-card .gp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr;
+      gap: clamp(8px, 2.2vw, 14px); margin-top: 14px; }
+    .gp-card .gp-item { box-sizing: border-box; width: 100%; min-width: 0; min-height: 0; aspect-ratio: 1 / 1; margin: 0; padding: 8px 5px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border-radius: 18px;
+      border: 2px solid #e8b730; background: linear-gradient(145deg, #fff8e6, #ffeab8); color: #4a2410;
+      text-align: center; box-shadow: 0 4px 10px rgba(90,45,10,.10); }
+    .gp-card .gp-item:active { transform: scale(.97); }
+    .gp-card .gp-item .gp-icon { display: block; font-size: clamp(28px, 8vw, 42px); line-height: 1.05; }
+    .gp-card .gp-item b { display: block; font-size: clamp(12px, 3.1vw, 17px); line-height: 1.18; font-weight: 900; }
+    .gp-card .gp-item small { display: block; max-width: 100%; font-size: clamp(9px, 2.35vw, 12px); line-height: 1.25; font-weight: 700; color: #8a5a2a; }
     .gp-card .gp-item.gp-soon { border-style: dashed; border-color: #d9c5aa; background: rgba(255,255,255,.55); color: #9a8a78; }
     .gp-card .gp-item.gp-soon small { color: #a99a87; }
-    #gp-close { width: 100%; margin-top: 12px; padding: 10px 0; border-radius: 16px; border: 0; background: #4a2a5e; color: #fff; font-size: 15px; font-weight: 900; }
-    @media (max-width: 380px) { .gp-card .gp-item { border-radius: 13px; gap: 3px; padding: 5px 3px; } .gp-card .gp-grid { gap: 5px; } }
+    #gp-close { width: 100%; margin-top: 12px; padding: 11px 0; border-radius: 16px; border: 0; background: #4a2a5e; color: #fff; font-size: 16px; font-weight: 900; }
+    /* Every mini-game waits for an explicit start tap; no timer runs behind this layer. */
+    #mini-ready { position: fixed; inset: 0; z-index: 90; display: none; align-items: center; justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background: rgba(10,4,18,.72); }
+    #mini-ready.open { display: flex; }
+    #mini-ready-card { box-sizing: border-box; width: min(88vw, 360px); padding: 24px 20px 18px; border: 3px solid #e8b730;
+      border-radius: 26px; background: linear-gradient(150deg, #fff9eb, #ffe9b9); color: #4a2410; text-align: center;
+      box-shadow: 0 14px 44px rgba(0,0,0,.42); }
+    #mini-ready-card h2 { margin: 0 0 8px; color: #c8283c; font-size: 23px; font-weight: 900; }
+    #mini-ready-card p { margin: 0 0 18px; font-size: 14px; line-height: 1.45; font-weight: 700; color: #80552c; }
+    #mini-ready-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    #mini-ready-actions button { min-height: 48px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 900; touch-action: manipulation; }
+    #mini-ready-start { background: linear-gradient(#ffd86e, #f0ad24); color: #4a2410; }
+    #mini-ready-cancel { background: #4a2a5e; color: #fff; }
     /* Mini-game: Chibion Golden Cup Shuffle (reuses the Lucky Pop HUD/card look). */
     #cup-shuffle { position: fixed; inset: 0; z-index: 28; display: none; touch-action: none; user-select: none; -webkit-user-select: none; }
     #cup-shuffle.open { display: block; }
@@ -803,6 +817,16 @@
         <button type="button" class="gp-item gp-soon" disabled aria-label="새 미니게임 준비 중"><span class="gp-icon">⭐</span><b>COMING SOON</b><small>새 게임 준비 중</small></button>
       </div>
       <button type="button" id="gp-close">닫기</button>
+    </div>
+  </div>
+  <div id="mini-ready" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="mini-ready-title">
+    <div id="mini-ready-card">
+      <h2 id="mini-ready-title">게임 준비 완료!</h2>
+      <p id="mini-ready-description">준비가 되면 시작 버튼을 눌러 주세요.</p>
+      <div id="mini-ready-actions">
+        <button type="button" id="mini-ready-cancel">나가기</button>
+        <button type="button" id="mini-ready-start">시작하기</button>
+      </div>
     </div>
   </div>
   <!-- Mini-game: Chibion Golden Ball Hoop -->
@@ -13032,6 +13056,22 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // a fixed game camera, and a full-screen DOM overlay that takes every tap, so the app's own
     // drag/sculpt/tap handlers never see game input. Test page only for now (user decision 12-16).
     // ==========================================================================
+    let miniReadyStartAction = null, miniReadyCancelAction = null;
+    function hideMiniReady() {
+      const overlay = document.getElementById('mini-ready');
+      if (overlay) { overlay.classList.remove('open'); overlay.setAttribute('aria-hidden', 'true'); }
+      miniReadyStartAction = null; miniReadyCancelAction = null;
+    }
+    function showMiniReady(title, description, onStart, onCancel) {
+      const overlay = document.getElementById('mini-ready');
+      if (!overlay) { if (onStart) onStart(); return; }
+      document.getElementById('mini-ready-title').textContent = title;
+      document.getElementById('mini-ready-description').textContent = description || '준비가 되면 시작 버튼을 눌러 주세요.';
+      miniReadyStartAction = onStart || null;
+      miniReadyCancelAction = onCancel || null;
+      overlay.classList.add('open'); overlay.setAttribute('aria-hidden', 'false');
+    }
+
     const LP_TYPES = {
       lucky: { pts: 100, stay: 1.15, weight: 0.58 },
       bonus: { pts: 250, stay: 0.62, weight: 0.18 },
@@ -13374,12 +13414,15 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       try { stopEmote(); } catch (e) { /* no emote running */ }
       if (LP.targets.length) lpClearTargets();
       lpBuildPools();
-      Object.assign(LP, { on: true, phase: 'ready', ready: LP_READY_SEC, time: LP_GAME_SEC, score: 0, combo: 0, maxCombo: 0, hits: 0, spawnIn: 0.3, fever: false, hammerT: -1 });
+      Object.assign(LP, { on: true, phase: 'waiting', ready: LP_READY_SEC, time: LP_GAME_SEC, score: 0, combo: 0, maxCombo: 0, hits: 0, spawnIn: 0.3, fever: false, hammerT: -1 });
       LP.stage.visible = true;
       document.body.classList.add('lp-on');
       lpEl('lucky-pop').classList.add('open'); lpEl('lp-result').classList.remove('open');
-      lpEl('lp-banner').textContent = 'READY'; lpEl('lp-banner').classList.add('show');
+      lpEl('lp-banner').classList.remove('show');
       lpHud(); SoundFX.boing();
+      showMiniReady('럭키 팝', '시작하기를 누르면 준비 카운트다운 후 60초 플레이가 시작돼요.', () => {
+        LP.phase = 'ready'; LP.ready = LP_READY_SEC; lpEl('lp-banner').textContent = 'READY'; lpEl('lp-banner').classList.add('show');
+      }, lpExit);
     }
     function lpExit() {
       if (!LP.on) return;
@@ -13770,7 +13813,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       document.body.classList.add('lp-on');
       csEl('cup-shuffle').classList.add('open'); csEl('cs-result').classList.remove('open');
       csPlaceCups(); CS.chip.visible = false;
-      CS.phase = 'IDLE'; CS.t = 0; csPrompt(`ROUND 1 / ${CS_ROUNDS}`, 'IDLE'); csHud(); SoundFX.boing();
+      CS.phase = 'WAIT'; CS.t = 0; csPrompt(`ROUND 1 / ${CS_ROUNDS}`, 'IDLE'); csHud(); SoundFX.boing();
+      showMiniReady('골든 컵 셔플', '준비가 되면 시작하기를 눌러 주세요.', () => { CS.phase = 'IDLE'; CS.t = 0; }, csExit);
     }
     function csExit() {
       if (!CS.on) return;
@@ -13985,11 +14029,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       state.turntableActive = false; turntableGroup.rotation.y = 0;
       try { stopEmote(); } catch (e) { /* none */ }
       if (count) CF.count = count;
-      Object.assign(CF, { on: true, phase: 'play', deck: cfBuildDeck(CF.count), open: [], lock: false, matched: 0, score: 0, combo: 0, maxCombo: 0,
+      Object.assign(CF, { on: true, phase: 'waiting', deck: cfBuildDeck(CF.count), open: [], lock: false, matched: 0, score: 0, combo: 0, maxCombo: 0,
         time: CF_MODES[CF.count].sec, hand: 0, bestHand: 0, affection: 0, wait: 0, firstFlipDone: false });
       document.body.classList.add('lp-on');
       cfEl('card-flip').classList.add('open'); cfEl('cf-result').classList.remove('open');
       cfRender(); cfHud(); cfSay('행운의 카드를 찾아봐!'); SoundFX.boing();
+      showMiniReady('럭키 카드 플립', '시작하기를 누르면 제한시간이 시작돼요.', () => { CF.phase = 'play'; }, cfExit);
     }
     function cfExit() {
       if (!CF.on) return;
@@ -14156,12 +14201,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (!BC.on) BC.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
       state.turntableActive = false; turntableGroup.rotation.y = 0;
       try { stopEmote(); } catch (e) { /* none */ }
-      Object.assign(BC, { on: true, phase: 'ready', round: 1, score: 0, streak: 0, maxStreak: 0, wins: 0, hits: 0, cur: null, shown: 0, t: 0, affection: 0 });
+      Object.assign(BC, { on: true, phase: 'waiting', round: 1, score: 0, streak: 0, maxStreak: 0, wins: 0, hits: 0, cur: null, shown: 0, t: 0, affection: 0 });
       document.body.classList.add('lp-on');
       bcEl('baccarat').classList.add('open'); bcEl('bc-result').classList.remove('open');
       bcRenderCards(null); bcEl('bc-outcome').textContent = '플레이어 · 뱅커 · 타이 중 하나에 베팅하세요.';
       bcSetPick(null);
       bcSay('어디에 걸래? 이번 판은 치비언 쪽!'); bcHud(); SoundFX.boing();
+      showMiniReady('포인트 배틀', '시작하기를 누른 뒤 베팅을 선택해 주세요.', () => { BC.phase = 'ready'; }, bcExit);
     }
     function bcExit() {
       if (!BC.on) return;
@@ -14524,12 +14570,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       try { stopEmote(); } catch (e) { /* none */ }
       const cv = hpEl('hp-court');
       HP.dpr = Math.min(window.devicePixelRatio || 1, 2); cv.width = HP_W * HP.dpr; cv.height = HP_H * HP.dpr; HP.ctx = cv.getContext('2d');
-      Object.assign(HP, { on: true, phase: 'play', time: HP_SEC, score: 0, combo: 0, bestCombo: 0, misses: 0, hoopX: HP_W / 2, hoopV: 0,
+      Object.assign(HP, { on: true, phase: 'waiting', time: HP_SEC, score: 0, combo: 0, bestCombo: 0, misses: 0, hoopX: HP_W / 2, hoopV: 0,
         drag: null, parts: [], texts: [], affection: 0, rimY: 0, rimV: 0, net: 0, trail: [] });
       hpResetBall();
       document.body.classList.add('lp-on');
       hpEl('hoop').classList.add('open'); hpEl('hp-result').classList.remove('open');
       hpSay('금색 공을 뒤로 당겼다가 놔서 골대에 넣어줘!'); hpHud(); SoundFX.boing();
+      showMiniReady('골든 볼 농구', '시작하기를 누르면 60초 슛 챌린지가 시작돼요.', () => { HP.phase = 'play'; }, hpExit);
     }
     function hpExit() {
       if (!HP.on) return;
@@ -14806,13 +14853,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (!LL.on) LL.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
       state.turntableActive = false; turntableGroup.rotation.y = 0;
       try { stopEmote(); } catch (e) { /* none */ }
-      Object.assign(LL, { on: true, phase: 'play', board: llCreateBoard(), sel: null, score: 0, combo: 0, maxCombo: 0, lastMatch: -99, clock: 0,
+      Object.assign(LL, { on: true, phase: 'waiting', board: llCreateBoard(), sel: null, score: 0, combo: 0, maxCombo: 0, lastMatch: -99, clock: 0,
         time: LL_SEC, hint: null, fx: [], affection: 0, bonus: 0 });
       document.body.classList.add('lp-on');
       llEl('lucky-link').classList.add('open'); llEl('ll-result').classList.remove('open');
       if (!LL.tiles.length) llBuildTiles();
       llEl('ll-path').innerHTML = '';
       llPaint(); llHud(); SoundFX.boing();
+      showMiniReady('치비언 럭키 링크', '시작하기를 누르면 120초 퍼즐이 시작돼요.', () => { LL.phase = 'play'; }, llExit);
     }
     function llExit() {
       if (!LL.on) return;
@@ -15027,6 +15075,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (item.dataset.game === 'pang') { window.location.href = './pang.html'; return; }
         ({ cup: csStart, pop: lpStart, card: () => cfStart(12), duel: bcStart, hoop: hpStart, link: llStart })[item.dataset.game]();
       } else if (e.target.id === 'gp-close' || e.target.id === 'game-picker') closeGamePicker();
+    });
+    document.getElementById('mini-ready-start').addEventListener('click', () => {
+      const action = miniReadyStartAction; hideMiniReady(); if (action) action();
+    });
+    document.getElementById('mini-ready-cancel').addEventListener('click', () => {
+      const action = miniReadyCancelAction; hideMiniReady(); if (action) action();
+      else closeGamePicker();
     });
     csEl('cup-shuffle').addEventListener('pointerdown', csTap);
     csEl('cs-exit').addEventListener('click', csExit);
