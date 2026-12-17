@@ -150,6 +150,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     });
     check('결과 창: 6개 게임 모두 다시 하기 옆 나가기 → 게임 닫고 원래 화면', Object.values(closes).every(Boolean) && Object.keys(closes).length === 6, closes);
     // ---- Chibion Pang: preserves local records and uses the same shared per-device TOP 10 ----
+    storeOn = true;
     await page.evaluate(() => {
       localStorage.setItem('chibion_pang_best_v1', '4321');
       localStorage.setItem('chibion_pang_ranking_v1', JSON.stringify([{ score: 4000, maxStreak: 2 }]));
