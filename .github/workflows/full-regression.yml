@@ -6,6 +6,8 @@ on:
       - claude/seoul-cap-fit
     paths:
       - "index.html"
+      - "pang.html"
+      - "api/rank.js"
       - "tests/**"
       - "package.json"
       - "package-lock.json"
