@@ -68,6 +68,15 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
   await call('POST', { game: 'pop60', score: 500, name: '테스터', device: dev(60), ns: 'test' }, '8.8.8.1');
   const live = await call('GET', { game: 'pop60' }), test = await call('GET', { game: 'pop60', ns: 'test' });
   check('API: ?test=1 점수는 테스트 보드에만', live.body.top.length === 0 && test.body.top.length === 1, { live: live.body, test: test.body });
+  await call('POST', { game: 'pang', score: 5000, name: '팡테스터', device: dev(70), ns: 'test' }, '8.8.8.8');
+  await call('POST', { game: 'pang', score: 1200, name: '팡테스터', device: dev(70), ns: 'test' }, '8.8.8.8');
+  await call('POST', { game: 'pang', score: 2600, name: '다른기기', device: dev(71), ns: 'test' }, '8.8.8.8');
+  const pangTest = await call('GET', { game: 'pang', device: dev(70), ns: 'test' });
+  const pangLive = await call('GET', { game: 'pang', device: dev(70), ns: 'live' });
+  check('API: Pang TOP 10 등록 · 기기별 최고 점수 유지 · 같은 IP의 별도 기기는 별도 항목 · test/live 분리',
+    pangTest.status === 200 && pangTest.body.top.length === 2 && pangTest.body.best === 5000 &&
+    pangTest.body.rank === 1 && pangTest.body.top[0].me && pangTest.body.top[0].name === '팡테스터' &&
+    pangLive.body.top.length === 0, { pangTest: pangTest.body, pangLive: pangLive.body });
 
   // ---- browser: real result cards ----
   const server = http.createServer((req, res) => {
@@ -94,7 +103,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
     // hoop: end a game with 777 points -> board shows 10 seeded entries, enter a name, rank 6
-    await page.evaluate(() => { hpStart(); HP.score = 777; HP.bestCombo = 1; HP.time = 0.01; hoopFrame(0.05); });
+    await page.evaluate(() => { hpStart(); document.getElementById('mini-start-begin').click(); HP.score = 777; HP.bestCombo = 1; HP.time = 0.01; hoopFrame(0.05); });
     await page.waitForFunction(() => document.querySelector('[data-rk="hoop"] .rk-list li b'), null, { timeout: 10000 });
     const b1 = await page.evaluate(() => ({ items: document.querySelectorAll('[data-rk="hoop"] .rk-list li').length, form: !!document.querySelector('[data-rk="hoop"] .rk-form input') }));
     await page.fill('[data-rk="hoop"] .rk-form input', '치비팬');
@@ -108,26 +117,27 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     // every game hooks its own board
     const boards = await page.evaluate(async () => {
       const wait = () => new Promise((r) => setTimeout(r, 400)); const out = {};
-      hpExit(); lpStart(); LP.phase = 'play'; LP.score = 120; lpEnd(); await wait(); out.pop = RANK_UI.game; lpExit();
-      csStart(); CS.score = 300; csSummary(); await wait(); out.cup = RANK_UI.game; out.cupFmt = rankFmt('cup2', 7 * 100000 + 2800); csExit();
-      cfStart(16); CF.score = 900; CF.time = 45 - 31.25; cfEnd(true); await wait(); out.card = RANK_UI.game; out.cardFmt = [rankFmt('card16t', cfRankScore(true, 31.25, 1500)), rankFmt('card16t', cfRankScore(false, null, 820))];
+      const start = (fn) => { fn(); document.getElementById('mini-start-begin').click(); };
+      hpExit(); start(lpStart); LP.phase = 'play'; LP.score = 120; lpEnd(); await wait(); out.pop = RANK_UI.game; lpExit();
+      start(csStart); CS.score = 300; csSummary(); await wait(); out.cup = RANK_UI.game; out.cupFmt = rankFmt('cup2', 7 * 100000 + 2800); csExit();
+      start(() => cfStart(16)); CF.score = 900; CF.time = 45 - 31.25; cfEnd(true); await wait(); out.card = RANK_UI.game; out.cardFmt = [rankFmt('card16t', cfRankScore(true, 31.25, 1500)), rankFmt('card16t', cfRankScore(false, null, 820))];
       out.cardOrder = cfRankScore(true, 20, 100) > cfRankScore(true, 21, 3000) && cfRankScore(true, 44.9, 0) > cfRankScore(false, null, 9999) && cfRankScore(true, 20, 200) > cfRankScore(true, 20, 100); cfExit();
-      bcStart(); BC.score = 450; bcEnd(); await wait(); out.duel = RANK_UI.game; out.prefill = document.querySelector('[data-rk="duel"] .rk-form input').value; bcExit();
-      llStart(); LL.score = 2400; llEnd(false); await wait(); out.link = RANK_UI.game; llExit();
+      start(bcStart); BC.score = 450; bcEnd(); await wait(); out.duel = RANK_UI.game; out.prefill = document.querySelector('[data-rk="duel"] .rk-form input').value; bcExit();
+      start(llStart); LL.score = 2400; llEnd(false); await wait(); out.link = RANK_UI.game; llExit();
       return out;
     });
     check('랭킹 표시: 컵 = 도달 라운드·칩, 카드 = 점수·끝낸 시간 / 시간 초과', boards.cupFmt === '7라운드 · 2,800칩' && JSON.stringify(boards.cardFmt) === '["1,500점 · 31.25초","820점 · 시간 초과"]', boards);
     check('카드 순위: 빨리 끝낸 사람이 위(점수 무관), 클리어 > 시간 초과, 같은 시간이면 점수', boards.cardOrder, boards);
     delete boards.cupFmt; delete boards.cardFmt; delete boards.cardOrder;
-    check('화면: 6개 게임 모두 결과 창에 랭킹 (카드는 16장 시간 보드), 이름 미리 채움', JSON.stringify(boards) === '{"pop":"pop60","cup":"cup2","card":"card16t","duel":"duel","prefill":"치비팬","link":"link"}', boards);
+    check('화면: 기존 6개 게임 모두 결과 창에 랭킹 (카드는 16장 시간 보드), 이름 미리 채움', JSON.stringify(boards) === '{"pop":"pop60","cup":"cup2","card":"card16t","duel":"duel","prefill":"치비팬","link":"link"}', boards);
     storeOn = false;
-    await page.evaluate(() => { hpStart(); HP.score = 10; HP.time = 0.01; hoopFrame(0.05); });
+    await page.evaluate(() => { hpStart(); document.getElementById('mini-start-begin').click(); HP.score = 10; HP.time = 0.01; hoopFrame(0.05); });
     await page.waitForFunction(() => /준비/.test(document.querySelector('[data-rk="hoop"] .rk-msg').textContent), null, { timeout: 10000 }).catch(() => {});
     const off = await page.evaluate(() => ({ msg: document.querySelector('[data-rk="hoop"] .rk-msg').textContent, replay: !!document.getElementById('hp-replay') }));
     check('화면: 저장소 미연결이면 "랭킹 서버 준비 중" 안내, 게임 결과는 그대로', /준비/.test(off.msg) && off.replay, off);
     const closes = await page.evaluate(() => {   // exit button next to replay on every result card (user 12-16)
       const o = {};
-      const go = (start, end, id, on) => { start(); end(); const b = document.getElementById(id), r = b.previousElementSibling;
+      const go = (start, end, id, on) => { start(); document.getElementById('mini-start-begin').click(); end(); const b = document.getElementById(id), r = b.previousElementSibling;
         const nextTo = r && /replay/.test(r.id) && Math.abs(b.getBoundingClientRect().top - r.getBoundingClientRect().top) < 4;
         b.click(); return nextTo && !on() && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible'; };
       o.pop = go(() => lpStart(), () => { LP.phase = 'play'; lpEnd(); }, 'lp-close', () => LP.on);
@@ -139,6 +149,65 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
       return o;
     });
     check('결과 창: 6개 게임 모두 다시 하기 옆 나가기 → 게임 닫고 원래 화면', Object.values(closes).every(Boolean) && Object.keys(closes).length === 6, closes);
+    // ---- Chibion Pang: preserves local records and uses the same shared per-device TOP 10 ----
+    await page.evaluate(() => {
+      localStorage.setItem('chibion_pang_best_v1', '4321');
+      localStorage.setItem('chibion_pang_ranking_v1', JSON.stringify([{ score: 4000, maxStreak: 2 }]));
+    });
+    await page.goto(`http://127.0.0.1:${server.address().port}/pang.html?test=1`);
+    const pangErrors = []; page.on('pageerror', (e) => pangErrors.push(e.message));
+    await page.waitForSelector('#startBtn', { timeout: 10000 });
+    await page.waitForTimeout(1200);
+    const pangWaiting = await page.evaluate(() => ({
+      time: document.getElementById('timerDisplay').textContent,
+      best: document.getElementById('bestScoreDisplay').textContent,
+      game: window.__CHIBION_PANG_TEST__ && window.__CHIBION_PANG_TEST__.state(),
+      rank: JSON.parse(localStorage.getItem('chibion-rank-v1') || 'null')
+    }));
+    check('Pang: 시작 버튼 전 60초 타이머 정지 + 이전 기기 기록·공유 랭킹 ID 유지',
+      pangWaiting.time === '01:00' && pangWaiting.best === '4.3K' && pangWaiting.game &&
+      !pangWaiting.game.started && !pangWaiting.game.timerRunning && pangWaiting.rank &&
+      pangWaiting.rank.name === '치비팬' && pangWaiting.rank.device === b2.saved.device, pangWaiting);
+    await page.click('#startBtn');
+    await page.waitForFunction(() => document.getElementById('timerDisplay').textContent !== '01:00', null, { timeout: 3000 });
+    const pangStarted = await page.evaluate(() => window.__CHIBION_PANG_TEST__.state());
+    check('Pang: 시작하기를 누른 뒤에만 60초 카운트다운 작동', pangStarted.started && pangStarted.timerRunning && pangStarted.timeLeft < 60, pangStarted);
+    const pangFinished = await page.evaluate(() => window.__CHIBION_PANG_TEST__.finish(9000000, 4));
+    await page.waitForSelector('#pangWorldRank .pang-rk-form input', { timeout: 10000 });
+    const pangBeforeSubmit = await page.evaluate(() => ({
+      form: !!document.querySelector('#pangWorldRank .pang-rk-form input'),
+      name: document.querySelector('#pangWorldRank .pang-rk-form input').value,
+      oldLocal: JSON.parse(localStorage.getItem('chibion_pang_ranking_v1') || '[]').some((x) => x.score === 4000),
+      best: document.getElementById('bestScoreDisplay').textContent
+    }));
+    check('Pang: 게임 종료 후 세계 랭킹 이름 입력 + 기존 로컬 랭킹 보존',
+      pangFinished && pangBeforeSubmit.form && pangBeforeSubmit.name === '치비팬' && pangBeforeSubmit.oldLocal && pangBeforeSubmit.best === '9.0M',
+      { pangFinished, pangBeforeSubmit });
+    await page.fill('#pangWorldRank .pang-rk-form input', '팡팬');
+    await page.click('#pangWorldRank .pang-rk-form button');
+    await page.waitForSelector('#pangWorldRank .pang-rk-list li.me', { timeout: 10000 });
+    const pangRegistered = await page.evaluate(() => ({
+      rows: document.querySelectorAll('#pangWorldRank .pang-rk-list li').length,
+      me: document.querySelector('#pangWorldRank .pang-rk-list li.me')?.textContent || '',
+      msg: document.querySelector('#pangWorldRank .pang-rk-msg')?.textContent || '',
+      localName: JSON.parse(localStorage.getItem('chibion-rank-v1') || 'null')?.name,
+      localBest: localStorage.getItem('chibion_pang_best_v1'),
+      oldLocal: JSON.parse(localStorage.getItem('chibion_pang_ranking_v1') || '[]').some((x) => x.score === 4000)
+    }));
+    check('Pang: 세계 랭킹 등록 · 내 순위 강조 · 닉네임 공유 저장 · 기기별 최고 기록과 기존 기록 유지',
+      pangRegistered.rows === 3 && /팡팬 \(나\)9,000,000점/.test(pangRegistered.me) && /등록 완료/.test(pangRegistered.msg) &&
+      pangRegistered.localName === '팡팬' && pangRegistered.localBest === '9000000' && pangRegistered.oldLocal, pangRegistered);
+    await page.reload();
+    const pangAfterReload = await page.evaluate(() => ({
+      best: document.getElementById('bestScoreDisplay').textContent,
+      rankName: JSON.parse(localStorage.getItem('chibion-rank-v1') || 'null')?.name,
+      rows: JSON.parse(localStorage.getItem('chibion_pang_ranking_v1') || '[]')
+    }));
+    check('Pang: 새로고침 후에도 기기 로컬 기록과 공용 랭킹 이름 유지',
+      pangAfterReload.best === '9.0M' && pangAfterReload.rankName === '팡팬' && pangAfterReload.rows.some((x) => x.score === 9000000),
+      pangAfterReload);
+    check('Pang 페이지 JS 오류 없음', pangErrors.length === 0, pangErrors);
+
     check('페이지 JS 오류 없음', errors.length === 0, errors);
   } finally {
     await browser.close(); server.close();
