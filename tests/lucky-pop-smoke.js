@@ -57,8 +57,12 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('럭키 팝: 1분(60초)', started.time === 60, started.time);
     check('게임 화면 열림: 9칸 무대 · 오버레이 · 기존 버튼 숨김', started.on && started.phase === 'ready' && started.slots === 9 && started.stage && started.overlay && started.uiHidden, started);
 
-    await page.waitForFunction(() => LP.phase === 'play', null, { timeout: 15000 });
-    await page.waitForFunction(() => LP.targets.length >= 2, null, { timeout: 15000 });
+    const advanced = await page.evaluate(() => {
+      LP.ready = 0.01; luckyPopFrame(0.05); // deterministic first frame after the Start tap
+      for (let i = 0; i < 40 && LP.targets.filter((t) => !t.hit).length < 2; i++) luckyPopFrame(0.05);
+      return { phase: LP.phase, targets: LP.targets.filter((t) => !t.hit).length, time: LP.time };
+    });
+    check('럭키 팝: 시작 버튼 후에만 카운트다운 → 플레이·타깃 생성', advanced.phase === 'play' && advanced.targets >= 2 && advanced.time < 60, advanced);
     const pools = await page.evaluate(() => ({ minis: LP.pool.lucky.length, coins: LP.pool.bonus.length, bombs: LP.pool.trap.length,
       miniMeshes: (() => { let n = 0; LP.pool.lucky[0].obj.traverse((o) => { if (o.isMesh) n++; }); return n; })(),
       sharesTheme: (() => { let same = false; LP.pool.lucky[0].obj.traverse((o) => { if (o.isMesh && o.material === matManeRing) same = true; }); return same; })() }));
@@ -96,9 +100,9 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('기본 속도 1.5배, 마지막 5초 피버는 그 위에 1.3배(=1.95) + 조명', fever.fever && Math.abs(fever.speed - 1.95) < 1e-9 && fever.base === 1.5 && fever.cls, fever);
     if (shot) await page.screenshot({ path: `${shot}-fever.jpg`, type: 'jpeg', quality: 80 });
 
-    const ended = await page.evaluate(async () => {
-      LP.score = 4321; LP.maxCombo = 12; LP.time = 0.05;
-      await new Promise((r) => setTimeout(r, 1000));
+    const ended = await page.evaluate(() => {
+      LP.score = 4321; LP.maxCombo = 12; LP.time = 0.01;
+      luckyPopFrame(0.05); // advance the final frame directly; headless RAF is intentionally throttled
       return { phase: LP.phase, modal: document.getElementById('lp-result').classList.contains('open'),
         final: document.getElementById('lp-final').textContent, combo: document.getElementById('lp-maxcombo').textContent, best: state.luckyPopBest };
     });
