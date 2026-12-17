@@ -35,7 +35,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     await page.click('#btn-games');
     const picker = await page.evaluate(() => ({ open: document.getElementById('game-picker').classList.contains('open'),
       items: [...document.querySelectorAll('#game-picker .gp-item')].map((b) => b.dataset.game).join(',') }));
-    check('🎮 → 게임 고르기 창(럭키 팝 · 컵 셔플 · 카드 플립 · 포인트 배틀 · 농구)', picker.open && picker.items === 'pop,cup,card,duel,hoop', picker);
+    check('🎮 → 게임 고르기 창(럭키 팝 · 컵 셔플 · 카드 플립 · 포인트 배틀 · 농구 · 럭키 링크)', picker.open && picker.items === 'pop,cup,card,duel,hoop,link', picker);
     await page.click('#game-picker .gp-item[data-game="pop"]');
     const started = await page.evaluate(() => ({ time: LP.time, on: LP.on, phase: LP.phase, slots: LP.slots.length, stage: LP.stage.visible,
       overlay: document.getElementById('lucky-pop').classList.contains('open'),
