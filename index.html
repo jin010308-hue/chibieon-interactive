@@ -15082,6 +15082,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const action = MINI_START_CANCEL; miniStartHide(); if (action) action();
     });
 
+    function openGamePicker() { csEl('game-picker').classList.add('open'); }
+    function closeGamePicker() { csEl('game-picker').classList.remove('open'); }
+
     // 🎮 one entry for every mini-game: a picker, then the chosen game's own screen.
     function closeGamePicker() { csEl('game-picker').classList.remove('open'); }
     // 일반 주소에도 공개 (사용자 결정 2026-12-16)
