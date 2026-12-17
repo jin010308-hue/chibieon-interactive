@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>치비언 팡! - Chibion Pang</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg-cream:#fff7eb; --card-bg:#fffdf9; --border-warm:#eed7bc; --text-brown:#4a2e1f; --accent-orange:#f59e0b; --board-bg:#f3e4cf; --cell-bg:#fbf3e6; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
+    body { margin:0; font-family:'Noto Sans KR',sans-serif; background:radial-gradient(circle at top,#fffcf6 0%,var(--bg-cream) 55%,#f9ebd4 100%); color:var(--text-brown); min-height:100vh; }
+    .font-jua { font-family:'Jua','Noto Sans KR',sans-serif; }
+    .board-frame { background:linear-gradient(145deg,#f7e9d5,#ebd3b4); box-shadow:0 14px 32px rgba(96,56,22,.14),inset 0 2px 4px rgba(255,255,255,.8),inset 0 -3px 8px rgba(133,82,36,.12); }
+    .board-grid { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); grid-template-rows:repeat(9,minmax(0,1fr)); gap:3px; touch-action:none; }
+    @media(min-width:640px){.board-grid{gap:4px;}}
+    .cell { position:relative; background:rgba(255,250,242,.78); border-radius:10px; aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; overflow:visible; box-shadow:inset 0 1px 2px rgba(120,74,34,.08); transition:background-color .15s ease; }
+    .cell.selected { background:#ffe8b6; box-shadow:0 0 0 2.5px #f59e0b,inset 0 0 8px rgba(245,158,11,.25); z-index:10; }
+    .cell.hint-pulse { animation:hintGlow 1.1s ease-in-out infinite; }
+    @keyframes hintGlow{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,0)}50%{box-shadow:0 0 0 3px rgba(245,158,11,.75)}}
+    .tile { width:88%; height:88%; display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative; transition:transform .16s cubic-bezier(.22,1,.36,1),opacity .16s ease; will-change:transform,opacity; }
+    .tile:active{transform:scale(.92)} .tile.selected-tile{transform:scale(1.1)}
+    .tile.anim-drop{animation:dropIn .26s cubic-bezier(.22,1,.36,1)}
+    @keyframes dropIn{0%{transform:translateY(-28%) scale(.92);opacity:.65}75%{transform:translateY(4%) scale(1.03);opacity:1}100%{transform:translateY(0) scale(1);opacity:1}}
+    .tile.anim-pop{animation:popOut .22s ease-out forwards}
+    @keyframes popOut{0%{transform:scale(1);opacity:1}45%{transform:scale(1.28);opacity:.9}100%{transform:scale(.15);opacity:0}}
+    .tile.anim-spawn-special{animation:specialSpawn .36s cubic-bezier(.34,1.56,.64,1)}
+    @keyframes specialSpawn{0%{transform:scale(.25) rotate(-16deg);opacity:0}65%{transform:scale(1.24) rotate(6deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
+    .special-icon{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:clamp(1.25rem,4.4vw,2.05rem);line-height:1;position:relative;filter:drop-shadow(0 3px 5px rgba(74,46,31,.28));animation:gentleFloat 1.8s ease-in-out infinite}
+    @keyframes gentleFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-2px) scale(1.06)}}
+    .special-club{filter:drop-shadow(0 0 8px rgba(34,197,94,.55)) drop-shadow(0 2px 4px rgba(0,0,0,.25))}
+    .special-diamond{filter:drop-shadow(0 0 8px rgba(239,68,68,.58)) drop-shadow(0 2px 4px rgba(0,0,0,.25))}
+    .special-spade{filter:drop-shadow(0 0 9px rgba(99,102,241,.6)) drop-shadow(0 2px 4px rgba(0,0,0,.32))}
+    .special-heart{filter:drop-shadow(0 0 9px rgba(244,63,94,.68)) drop-shadow(0 2px 4px rgba(0,0,0,.25))}
+    .dir-badge{position:absolute;bottom:-2px;right:-2px;background:#4a2e1f;color:#fff7eb;font-size:9px;font-weight:900;padding:0 3px;border-radius:6px;line-height:1.25;border:1.5px solid #fffdf9;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+    .chip-svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2.5px 3px rgba(64,38,18,.24))}
+    .float-popup{position:absolute;pointer-events:none;z-index:40;font-family:'Jua','Noto Sans KR',sans-serif;font-weight:700;white-space:nowrap;text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff,0 4px 10px rgba(74,46,31,.25);animation:floatUp .95s cubic-bezier(.22,1,.36,1) forwards}
+    @keyframes floatUp{0%{transform:translate(-50%,0) scale(.7);opacity:0}20%{transform:translate(-50%,-14px) scale(1.15);opacity:1}100%{transform:translate(-50%,-56px) scale(.95);opacity:0}}
+    .timer-danger{color:#dc2626!important;animation:pulseWarn .7s ease-in-out infinite}
+    @keyframes pulseWarn{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+    .combo-pop{animation:comboBounce .35s cubic-bezier(.34,1.56,.64,1)}
+    @keyframes comboBounce{0%{transform:scale(.6)}70%{transform:scale(1.18)}100%{transform:scale(1)}}
+    .streak-active{border-color:#f43f5e!important;background:linear-gradient(135deg,#fff1f2 0%,#fffdf9 100%)!important;box-shadow:0 4px 14px rgba(244,63,94,.16)}
+    .blast-ring{position:absolute;border-radius:9999px;pointer-events:none;z-index:30;border:3px solid rgba(251,146,60,.9);animation:ringExpand .42s ease-out forwards}
+    @keyframes ringExpand{0%{transform:translate(-50%,-50%) scale(.2);opacity:1}100%{transform:translate(-50%,-50%) scale(1.9);opacity:0}}
+    .line-beam{position:absolute;pointer-events:none;z-index:28;background:linear-gradient(90deg,rgba(239,68,68,0),rgba(251,113,133,.95),rgba(254,240,138,1),rgba(251,113,133,.95),rgba(239,68,68,0));border-radius:9999px;animation:beamFade .35s ease-out forwards}
+    .line-beam-col{background:linear-gradient(180deg,rgba(239,68,68,0),rgba(251,113,133,.95),rgba(254,240,138,1),rgba(251,113,133,.95),rgba(239,68,68,0))}
+    @keyframes beamFade{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.25)}}
+  </style>
+</head>
+<body class="py-3 px-2 sm:py-5 sm:px-4 flex flex-col items-center">
+  <div class="w-full max-w-4xl mx-auto">
+    <header class="flex items-center justify-between gap-2 mb-3 px-1">
+      <div class="flex items-center gap-2.5">
+        <a href="./" class="w-10 h-10 rounded-2xl bg-white border-2 border-[#eed7bc] shadow-sm flex items-center justify-center text-[#6d4528] text-lg font-bold" aria-label="치비언 메인으로">←</a>
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 shadow-md flex items-center justify-center text-white text-xl font-jua border-2 border-white">팡</div>
+        <div><h1 class="font-jua text-xl sm:text-2xl leading-none text-[#4a2e1f] tracking-tight">치비언 팡!</h1><p class="text-[11px] sm:text-xs font-medium text-[#8a6346] mt-0.5">9×9 컬러 스튜디오 매치-3</p></div>
+      </div>
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="soundToggleBtn" type="button" class="px-2.5 py-2 rounded-xl bg-white/90 border border-[#eed7bc] text-[#6d4528] text-xs font-bold shadow-sm hover:bg-amber-50 active:scale-95 transition flex items-center gap-1" aria-label="효과음 전환"><span id="soundIcon">🔊</span><span class="hidden sm:inline" id="soundLabel">효과음 ON</span></button>
+        <button id="hapticToggleBtn" type="button" class="px-2.5 py-2 rounded-xl bg-white/90 border border-[#eed7bc] text-[#6d4528] text-xs font-bold shadow-sm hover:bg-amber-50 active:scale-95 transition flex items-center gap-1" aria-label="진동 전환"><span id="hapticIcon">📳</span><span class="hidden sm:inline" id="hapticLabel">진동 ON</span></button>
+        <button id="hintBtn" type="button" class="px-2.5 py-2 rounded-xl bg-white/90 border border-[#eed7bc] text-[#6d4528] text-xs font-bold shadow-sm hover:bg-amber-50 active:scale-95 transition">💡 힌트</button>
+        <button id="restartBtn" type="button" class="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs sm:text-sm font-bold shadow-md hover:brightness-105 active:scale-95 transition">↻ 다시 시작</button>
+      </div>
+    </header>
+
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mb-3">
+      <div class="bg-[#fffdf9] border border-[#eed7bc] rounded-2xl px-2.5 sm:px-3 py-2 shadow-sm flex flex-col items-center justify-center relative overflow-hidden min-w-0"><span class="text-[10px] sm:text-xs font-bold text-[#9a7253] truncate">남은 시간</span><div id="timerDisplay" class="font-jua text-lg sm:text-2xl text-[#4a2e1f] leading-tight whitespace-nowrap">01:00</div><div class="w-full h-1.5 bg-[#f2e2cb] rounded-full mt-1 overflow-hidden"><div id="timerBar" class="h-full bg-gradient-to-r from-amber-400 to-orange-500 rounded-full transition-all duration-300" style="width:100%"></div></div></div>
+      <div class="bg-[#fffdf9] border border-[#eed7bc] rounded-2xl px-2.5 sm:px-3 py-2 shadow-sm flex flex-col items-center justify-center relative min-w-0"><span class="text-[10px] sm:text-xs font-bold text-[#9a7253] truncate">현재 점수</span><div id="scoreDisplay" class="font-jua text-lg sm:text-2xl text-orange-600 leading-tight whitespace-nowrap truncate max-w-full">0</div><div id="comboBadge" class="hidden absolute -top-1 -right-1 sm:top-1 sm:right-2 px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black shadow-md">2x COMBO!</div></div>
+      <div id="streakCard" class="bg-[#fffdf9] border border-[#eed7bc] rounded-2xl px-2.5 sm:px-3 py-2 shadow-sm flex flex-col items-center justify-center relative overflow-hidden transition-all min-w-0"><div class="flex items-center gap-1 min-w-0"><span class="text-[10px] sm:text-xs font-bold text-[#9a7253] truncate">2초 연속</span></div><div id="streakMultiplierDisplay" class="font-jua text-lg sm:text-2xl text-rose-500 leading-tight whitespace-nowrap">0회</div><div class="w-full h-1.5 bg-[#f2e2cb] rounded-full mt-1 overflow-hidden"><div id="streakBar" class="h-full bg-gradient-to-r from-rose-500 via-orange-400 to-amber-300 rounded-full" style="width:0%"></div></div></div>
+      <div class="bg-[#fffdf9] border border-[#eed7bc] rounded-2xl px-2.5 sm:px-3 py-2 shadow-sm flex flex-col items-center justify-center min-w-0"><span class="text-[10px] sm:text-xs font-bold text-[#9a7253] truncate">최고 기록</span><div id="bestScoreDisplay" class="font-jua text-lg sm:text-2xl text-[#4a2e1f] leading-tight whitespace-nowrap truncate max-w-full">0</div><span class="text-[10px] font-medium text-[#b08867] truncate">브라우저 자동 저장</span></div>
+    </section>
+
+    <main class="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-4">
+      <div class="w-full max-w-[490px] relative">
+        <div class="board-frame p-2 sm:p-3 rounded-[24px] border-2 border-white relative">
+          <div id="boardGrid" class="board-grid w-full"></div>
+          <div id="fxLayer" class="absolute inset-0 pointer-events-none overflow-hidden rounded-[22px]"></div>
+          <div id="shuffleToast" class="hidden absolute inset-x-0 top-1/2 -translate-y-1/2 flex justify-center z-50 pointer-events-none"><div class="px-5 py-2.5 rounded-2xl bg-[#4a2e1f]/90 text-white font-jua text-base sm:text-lg shadow-xl border-2 border-amber-300">움직일 수 있는 칩이 없어 셔플합니다!</div></div>
+        </div>
+        <p class="text-center text-[11px] sm:text-xs text-[#8a6346] mt-2 font-medium">칩을 누른 채 <strong>상하좌우로 밀어서</strong> 교환하세요! · <strong>♣️ ♦️ ❤️ ♠️</strong>는 터치하거나 밀어서 발동! (<strong>♠️</strong>는 아래 블록 색 전체 제거)</p>
+      </div>
+      <aside class="w-full max-w-[490px] lg:w-[300px] flex flex-col gap-3">
+        <div class="bg-[#fffdf9] border border-[#eed7bc] rounded-2xl p-3.5 shadow-sm">
+          <h2 class="font-jua text-base text-[#4a2e1f] mb-2.5 flex items-center gap-1.5"><span>✨</span> 특수 아이템 규칙</h2>
+          <ul class="space-y-2 text-xs text-[#5d3d28]">
+            <li class="flex items-start gap-2.5 bg-[#fff7eb] p-2 rounded-xl border border-[#f2e2cb]"><span class="text-xl leading-none shrink-0 mt-0.5">♣️</span><div><div class="font-bold text-[#4a2e1f]">교차 5개(가로3+세로3) → 클로버 폭탄</div><div class="text-[11px] text-[#7c563a]">터치/밀기 즉시 주변 <strong>3×3 범위</strong>를 폭발!</div></div></li>
+            <li class="flex items-start gap-2.5 bg-[#fff7eb] p-2 rounded-xl border border-[#f2e2cb]"><span class="text-xl leading-none shrink-0 mt-0.5">♦️</span><div><div class="font-bold text-[#4a2e1f]">4×1 / 1×4 일렬 → 다이아 레이저</div><div class="text-[11px] text-[#7c563a]">터치/밀기 즉시 <strong>세로(↕)</strong> 또는 <strong>가로(↔) 9개</strong> 제거!</div></div></li>
+            <li class="flex items-start gap-2.5 bg-[#fff7eb] p-2 rounded-xl border border-[#f2e2cb]"><span class="text-xl leading-none shrink-0 mt-0.5">♠️</span><div><div class="font-bold text-[#4a2e1f]">5×1 이상 → 스페이드 컬러밤</div><div class="text-[11px] text-[#7c563a]">터치/밀면 아래 블록 색을 <strong>전체 제거!</strong></div></div></li>
+            <li class="flex items-start gap-2.5 bg-[#fff7eb] p-2 rounded-xl border border-[#f2e2cb]"><span class="text-xl leading-none shrink-0 mt-0.5">❤️</span><div><div class="font-bold text-[#4a2e1f]">2×2 사각형 → 하트 타임</div><div class="text-[11px] text-[#7c563a]">터치/밀기 즉시 남은 시간 <strong>+5초</strong> 추가!</div></div></li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div id="gameOverModal" class="hidden fixed inset-0 z-50 bg-[#3a2214]/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#fffdf9] border-2 border-[#eed7bc] rounded-3xl p-5 sm:p-6 max-w-sm w-full text-center shadow-2xl">
+      <div class="text-3xl mb-1">⏱️</div><h2 class="font-jua text-2xl text-[#4a2e1f] mb-1">타임 오버!</h2><p class="text-xs text-[#8a6346] mb-4">이번 라운드 랭킹 정산 결과예요.</p>
+      <div class="grid grid-cols-3 gap-2 mb-4">
+        <div class="bg-[#fff7eb] border border-[#eed7bc] rounded-2xl p-2 min-w-0"><div class="text-[10px] font-bold text-[#9a7253]">최종 점수</div><div id="finalScoreText" class="font-jua text-lg sm:text-xl text-orange-600 mt-0.5 truncate">0</div></div>
+        <div class="bg-[#fff7eb] border border-[#eed7bc] rounded-2xl p-2 min-w-0"><div class="text-[10px] font-bold text-[#9a7253]">최고 기록</div><div id="finalBestText" class="font-jua text-lg sm:text-xl text-[#4a2e1f] mt-0.5 truncate">0</div></div>
+        <div class="bg-[#fff1f2] border border-[#fecdd3] rounded-2xl p-2 min-w-0"><div class="text-[10px] font-bold text-[#be123c]">최대 연속</div><div id="finalStreakText" class="font-jua text-lg sm:text-xl text-rose-500 mt-0.5 truncate">0회</div></div>
+      </div>
+      <div class="bg-[#fff7eb] border border-[#eed7bc] rounded-2xl p-3 mb-4 text-left"><div class="flex items-center justify-between mb-1.5"><span class="text-[11px] font-black text-[#6d4528]">🏅 마지막 랭킹</span><span class="text-[10px] text-[#9a7253]">일 단위 정밀 산정</span></div><ol id="rankingList" class="space-y-1 text-xs font-bold text-[#4a2e1f]"></ol></div>
+      <div id="newRecordBadge" class="hidden mb-4 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-100 text-rose-600 text-xs font-black">🏆 최고 기록 갱신!</div>
+      <button id="playAgainBtn" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-jua text-xl shadow-lg hover:brightness-105 active:scale-95 transition">다시 플레이</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const SIZE = 9, INITIAL_TIME = 60;
+      const STORAGE_KEY_BEST = 'chibion_pang_best_v1', STORAGE_KEY_RANKING = 'chibion_pang_ranking_v1';
+      const STREAK_WINDOW_MS = 2000, STREAK_BASE = 1.25;
+      const CHIP_TYPES = [
+        {id:0,name:'오리지널',sub:'오렌지 · 레드',ringA:'#F59E0B',ringB:'#E11D48',border:'#B91C1C',center:'#FEF08A',centerEdge:'#F59E0B',mark:'★',markColor:'#B45309'},
+        {id:1,name:'클로버 그린',sub:'연두 · 에메랄드',ringA:'#84CC16',ringB:'#15803D',border:'#14532D',center:'#ECFCCB',centerEdge:'#65A30D',mark:'♣',markColor:'#166534'},
+        {id:2,name:'스카이 옐로우',sub:'스카이 · 옐로우',ringA:'#0EA5E9',ringB:'#FACC15',border:'#0369A1',center:'#FEF9C3',centerEdge:'#38BDF8',mark:'▲',markColor:'#0284C7'},
+        {id:3,name:'스노우 화이트',sub:'화이트 · 아이스',ringA:'#FFFFFF',ringB:'#94A3B8',border:'#475569',center:'#E0F2FE',centerEdge:'#64748B',mark:'❄',markColor:'#334155'},
+        {id:4,name:'라벤더 화이트',sub:'라벤더 · 화이트',ringA:'#8B5CF6',ringB:'#F5F3FF',border:'#5B21B6',center:'#EDE9FE',centerEdge:'#7C3AED',mark:'◆',markColor:'#5B21B6'},
+        {id:5,name:'블라썸 핑크',sub:'피치 · 핫핑크',ringA:'#F9A8D4',ringB:'#DB2777',border:'#9D174D',center:'#FCE7F3',centerEdge:'#EC4899',mark:'●',markColor:'#BE185D'},
+        {id:6,name:'VIP 블랙',sub:'블랙 · 골드',ringA:'#1F2937',ringB:'#FBBF24',border:'#111827',center:'#FDE68A',centerEdge:'#B45309',mark:'♛',markColor:'#111827'}
+      ];
+      let audioCtx=null, soundEnabled=true, hapticEnabled=true;
+      const triggerHaptic=(pattern)=>{if(hapticEnabled&&typeof navigator!=='undefined'&&typeof navigator.vibrate==='function'){try{navigator.vibrate(pattern)}catch(_){}}};
+      function ensureAudio(){if(!soundEnabled)return null;if(!audioCtx){const Ctx=window.AudioContext||window.webkitAudioContext;if(Ctx)audioCtx=new Ctx()}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});return audioCtx}
+      function playTone(freq,duration=.08,type='sine',gainVal=.07,slideTo=null){try{const ctx=ensureAudio();if(!ctx)return;const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=type;osc.frequency.setValueAtTime(freq,ctx.currentTime);if(slideTo)osc.frequency.exponentialRampToValueAtTime(slideTo,ctx.currentTime+duration);gain.gain.setValueAtTime(gainVal,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+duration);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+duration)}catch(_){}}
+      const sfx={
+        select:()=>playTone(520,.05,'triangle',.05,620),swap:()=>playTone(380,.06,'sine',.05,480),invalid:()=>playTone(210,.14,'sawtooth',.04,150),
+        pop:(combo=1)=>{const base=360+Math.min(combo,8)*58;playTone(base,.09,'sine',.08,base*1.35)},
+        bomb:()=>{playTone(170,.24,'triangle',.12,55);playTone(320,.16,'sine',.06,90)},laser:()=>playTone(760,.22,'sawtooth',.045,220),
+        heart:()=>{playTone(587,.09,'sine',.08);setTimeout(()=>playTone(784,.12,'sine',.08),80);setTimeout(()=>playTone(1046,.18,'sine',.08),160)},
+        specialSpawn:()=>{playTone(660,.09,'triangle',.07);setTimeout(()=>playTone(880,.13,'triangle',.07),70)},
+        gameOver:()=>{playTone(440,.15,'triangle',.07);setTimeout(()=>playTone(349,.15,'triangle',.07),130);setTimeout(()=>playTone(293,.28,'triangle',.08),260)}
+      };
+      function buildChipSVG(typeId){
+        const c=CHIP_TYPES[typeId],segments=12,rOuter=46,rInner=31;let wedges='';
+        for(let i=0;i<segments;i++){const a0=i*2*Math.PI/segments,a1=(i+1)*2*Math.PI/segments,x0=50+rOuter*Math.cos(a0),y0=50+rOuter*Math.sin(a0),x1=50+rOuter*Math.cos(a1),y1=50+rOuter*Math.sin(a1),x2=50+rInner*Math.cos(a1),y2=50+rInner*Math.sin(a1),x3=50+rInner*Math.cos(a0),y3=50+rInner*Math.sin(a0),fill=i%2===0?c.ringA:c.ringB;wedges+='<path d="M '+x0+' '+y0+' A '+rOuter+' '+rOuter+' 0 0 1 '+x1+' '+y1+' L '+x2+' '+y2+' A '+rInner+' '+rInner+' 0 0 0 '+x3+' '+y3+' Z" fill="'+fill+'" />'}
+        return '<svg class="chip-svg" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47.5" fill="'+c.border+'"/>'+wedges+'<circle cx="50" cy="50" r="46" fill="none" stroke="'+c.border+'" stroke-width="2.6"/><circle cx="50" cy="50" r="31.5" fill="'+c.center+'" stroke="'+c.centerEdge+'" stroke-width="2.5"/><circle cx="50" cy="50" r="25" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="1.4" stroke-dasharray="3 3"/><text x="50" y="57.5" text-anchor="middle" font-size="24" font-weight="900" fill="'+c.markColor+'" font-family="sans-serif">'+c.mark+'</text><ellipse cx="38" cy="24" rx="18" ry="8" fill="rgba(255,255,255,.34)" transform="rotate(-18 38 24)"/></svg>';
+      }
+      let board=[],score=0,bestScore=Number(localStorage.getItem(STORAGE_KEY_BEST)||0),rankingEntries=loadRanking(),timeLeft=INITIAL_TIME,timerInterval=null,isLocked=false,isGameOver=false,selected=null,pointerStart=null,hintCells=[],tileUid=1,activeCombo=0,comboResetTimer=null,lastPopTime=0,speedStreak=0,maxSpeedStreak=0,streakRafId=null;
+      const boardGrid=document.getElementById('boardGrid'),fxLayer=document.getElementById('fxLayer'),timerDisplay=document.getElementById('timerDisplay'),timerBar=document.getElementById('timerBar'),scoreDisplay=document.getElementById('scoreDisplay'),bestScoreDisplay=document.getElementById('bestScoreDisplay'),comboBadge=document.getElementById('comboBadge'),streakCard=document.getElementById('streakCard'),streakMultiplierDisplay=document.getElementById('streakMultiplierDisplay'),streakBar=document.getElementById('streakBar'),shuffleToast=document.getElementById('shuffleToast'),gameOverModal=document.getElementById('gameOverModal');
+      const createTile=(kind,special=null,dir=null)=>({id:tileUid++,kind,special,dir});
+      function incrementCombo(){if(comboResetTimer){clearTimeout(comboResetTimer);comboResetTimer=null}activeCombo++;showComboBadge(activeCombo);return activeCombo}
+      function scheduleComboReset(){if(comboResetTimer)clearTimeout(comboResetTimer);comboResetTimer=setTimeout(()=>{if(!isLocked){activeCombo=0;showComboBadge(0)}},2000)}
+      const randomKind=()=>Math.floor(Math.random()*CHIP_TYPES.length);
+      function hasInitialMatchAt(grid,r,c,kind){if(c>=2&&grid[r][c-1]?.kind===kind&&grid[r][c-2]?.kind===kind)return true;if(r>=2&&grid[r-1]?.[c]?.kind===kind&&grid[r-2]?.[c]?.kind===kind)return true;if(r>=1&&c>=1&&grid[r-1][c]?.kind===kind&&grid[r][c-1]?.kind===kind&&grid[r-1][c-1]?.kind===kind)return true;return false}
+      function generateInitialBoard(){let attempts=0;do{const grid=Array.from({length:SIZE},()=>Array(SIZE).fill(null));for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){const candidates=CHIP_TYPES.map(t=>t.id).filter(k=>!hasInitialMatchAt(grid,r,c,k)),chosen=candidates.length?candidates[Math.floor(Math.random()*candidates.length)]:randomKind();grid[r][c]=createTile(chosen)}board=grid;attempts++}while(!findAnyValidMove()&&attempts<40)}
+      function detectMatches(grid=board){
+        const horizRuns=[],vertRuns=[],squares=[];
+        for(let r=0;r<SIZE;r++){let c=0;while(c<SIZE){const tile=grid[r][c];if(!tile||tile.special){c++;continue}let end=c+1;while(end<SIZE&&grid[r][end]&&!grid[r][end].special&&grid[r][end].kind===tile.kind)end++;const len=end-c;if(len>=3){const cells=[];for(let k=c;k<end;k++)cells.push({r,c:k});horizRuns.push({cells,len,kind:tile.kind,orientation:'row'})}c=end}}
+        for(let c=0;c<SIZE;c++){let r=0;while(r<SIZE){const tile=grid[r][c];if(!tile||tile.special){r++;continue}let end=r+1;while(end<SIZE&&grid[end][c]&&!grid[end][c].special&&grid[end][c].kind===tile.kind)end++;const len=end-r;if(len>=3){const cells=[];for(let k=r;k<end;k++)cells.push({r:k,c});vertRuns.push({cells,len,kind:tile.kind,orientation:'col'})}r=end}}
+        for(let r=0;r<SIZE-1;r++)for(let c=0;c<SIZE-1;c++){const t=grid[r][c],tr=grid[r][c+1],td=grid[r+1][c],tdiag=grid[r+1][c+1];if(t&&!t.special&&tr&&!tr.special&&tr.kind===t.kind&&td&&!td.special&&td.kind===t.kind&&tdiag&&!tdiag.special&&tdiag.kind===t.kind)squares.push({cells:[{r,c},{r,c:c+1},{r:r+1,c},{r:r+1,c:c+1}],kind:t.kind})}
+        return {hasMatch:horizRuns.length>0||vertRuns.length>0||squares.length>0,horizRuns,vertRuns,squares};
+      }
+      function findAnyValidMove(){
+        for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++)if(board[r][c]?.special)return [{r,c}];
+        const trySwap=(r1,c1,r2,c2)=>{const tmp=board[r1][c1];board[r1][c1]=board[r2][c2];board[r2][c2]=tmp;const ok=detectMatches(board).hasMatch;board[r2][c2]=board[r1][c1];board[r1][c1]=tmp;return ok};
+        for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){if(c+1<SIZE&&trySwap(r,c,r,c+1))return [{r,c},{r,c:c+1}];if(r+1<SIZE&&trySwap(r,c,r+1,c))return [{r,c},{r:r+1,c}]}
+        return null;
+      }
+      function renderBoard(opts={}){
+        const {dropSet=null,spawnSet=null}=opts;boardGrid.innerHTML='';
+        for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){
+          const cell=document.createElement('div');cell.className='cell';cell.dataset.r=r;cell.dataset.c=c;
+          if(selected&&selected.r===r&&selected.c===c)cell.classList.add('selected');
+          if(hintCells.some(h=>h.r===r&&h.c===c))cell.classList.add('hint-pulse');
+          const tile=board[r][c];
+          if(tile){const tileEl=document.createElement('div');tileEl.className='tile';if(selected&&selected.r===r&&selected.c===c)tileEl.classList.add('selected-tile');if(dropSet&&dropSet.has(r+','+c))tileEl.classList.add('anim-drop');if(spawnSet&&spawnSet.has(r+','+c))tileEl.classList.add('anim-spawn-special');
+            if(tile.special){const iconWrap=document.createElement('div');iconWrap.className='special-icon special-'+tile.special;if(tile.special==='club'){iconWrap.textContent='♣️';iconWrap.title='클로버 폭탄: 터치하면 3×3 폭발!'}else if(tile.special==='diamond'){iconWrap.textContent='♦️';const arrow=document.createElement('span');arrow.className='dir-badge';arrow.textContent=tile.dir==='col'?'↕':'↔';iconWrap.appendChild(arrow);iconWrap.title=tile.dir==='col'?'세로 9개 클리어!':'가로 9개 클리어!'}else if(tile.special==='spade'){iconWrap.textContent='♠️';iconWrap.title='스페이드 컬러밤: 터치/밀면 아래 블록 색 전체 제거!'}else if(tile.special==='heart'){iconWrap.textContent='❤️';iconWrap.title='하트 타임: 터치하면 +5초!'}tileEl.appendChild(iconWrap)}else tileEl.innerHTML=buildChipSVG(tile.kind);
+            cell.appendChild(tileEl)}
+          cell.addEventListener('pointerdown',onCellPointerDown);boardGrid.appendChild(cell);
+        }
+      }
+      function formatCompactScore(rawScore){const num=Math.max(0,Number(rawScore)||0);if(num>=1000000)return (num/1000000).toFixed(1)+'M';if(num>=1000)return (num/1000).toFixed(1)+'K';return String(Math.floor(num))}
+      function loadRanking(){try{const parsed=JSON.parse(localStorage.getItem(STORAGE_KEY_RANKING)||'[]');if(!Array.isArray(parsed))return [];return parsed.map(item=>({score:Number(item?.score)||0,maxStreak:Number(item?.maxStreak)||0,isCurrent:false})).sort((a,b)=>b.score-a.score||b.maxStreak-a.maxStreak).slice(0,5)}catch(_){return []}}
+      function saveRanking(entries){try{localStorage.setItem(STORAGE_KEY_RANKING,JSON.stringify(entries.map(({score:s,maxStreak:m})=>({score:Number(s)||0,maxStreak:Number(m)||0})).sort((a,b)=>b.score-a.score||b.maxStreak-a.maxStreak).slice(0,5)))}catch(_){}}
+      function updateAndRenderRanking(latestScore,latestStreak){const merged=[...rankingEntries.map(e=>({...e,isCurrent:false})),{score:Number(latestScore)||0,maxStreak:Number(latestStreak)||0,isCurrent:true}].sort((a,b)=>b.score-a.score||b.maxStreak-a.maxStreak).slice(0,5);rankingEntries=merged;saveRanking(merged);const listEl=document.getElementById('rankingList');if(!listEl)return;listEl.innerHTML=merged.map((entry,idx)=>{const medal=idx===0?'🥇':idx===1?'🥈':idx===2?'🥉':(idx+1)+'.',activeCls=entry.isCurrent?'bg-amber-100/90 text-orange-700 border border-amber-300 rounded-lg px-2 py-1':'px-2 py-0.5 text-[#5d3d28]';return '<li class="flex items-center justify-between '+activeCls+'"><span class="truncate">'+medal+' '+(entry.isCurrent?'이번 기록':'기록')+'</span><span class="font-jua text-sm shrink-0">'+formatCompactScore(entry.score)+'</span></li>'}).join('')}
+      function formatTime(sec){const s=Math.max(0,Math.floor(sec)),m=String(Math.floor(s/60)).padStart(2,'0'),rem=String(s%60).padStart(2,'0');return m+':'+rem}
+      function updateHUD(){timerDisplay.textContent=formatTime(timeLeft);timerDisplay.classList.toggle('timer-danger',timeLeft<=15);timerBar.style.width=Math.min(100,Math.max(0,timeLeft/INITIAL_TIME*100))+'%';scoreDisplay.textContent=formatCompactScore(score);if(score>bestScore){bestScore=score;localStorage.setItem(STORAGE_KEY_BEST,String(bestScore))}bestScoreDisplay.textContent=formatCompactScore(bestScore)}
+      function showComboBadge(combo){if(combo<2){comboBadge.classList.add('hidden');return}comboBadge.textContent=combo+'x COMBO!';comboBadge.classList.remove('hidden','combo-pop');void comboBadge.offsetWidth;comboBadge.classList.add('combo-pop')}
+      function registerPopAndGetMultiplier(){const now=performance.now();if(lastPopTime>0&&now-lastPopTime<=STREAK_WINDOW_MS)speedStreak++;else speedStreak=0;lastPopTime=now;maxSpeedStreak=Math.max(maxSpeedStreak,speedStreak);const multiplier=Math.pow(STREAK_BASE,speedStreak);updateStreakHUD(speedStreak,1);startStreakGaugeLoop();return multiplier}
+      function updateStreakHUD(streakCount=speedStreak,remainRatio=0){const activeCount=remainRatio>0?streakCount:0;streakMultiplierDisplay.textContent=activeCount+'회';streakBar.style.width=Math.max(0,Math.min(100,remainRatio*100))+'%';streakCard.classList.toggle('streak-active',activeCount>0)}
+      function startStreakGaugeLoop(){if(streakRafId)cancelAnimationFrame(streakRafId);const tick=()=>{if(isGameOver){streakRafId=null;return}const elapsed=performance.now()-lastPopTime;if(elapsed>=STREAK_WINDOW_MS){speedStreak=0;lastPopTime=0;updateStreakHUD(0,0);streakRafId=null;return}updateStreakHUD(speedStreak,1-elapsed/STREAK_WINDOW_MS);streakRafId=requestAnimationFrame(tick)};streakRafId=requestAnimationFrame(tick)}
+      function stopStreakGaugeLoop(){if(streakRafId){cancelAnimationFrame(streakRafId);streakRafId=null}}
+      const getCellCenterPercent=(r,c)=>({x:(c+.5)/SIZE*100,y:(r+.5)/SIZE*100});
+      function spawnPopup(r,c,text,color='#ea580c',sizeClass='text-base sm:text-lg'){const p=getCellCenterPercent(r,c),el=document.createElement('div');el.className='float-popup '+sizeClass;el.style.left=p.x+'%';el.style.top=p.y+'%';el.style.color=color;el.textContent=text;fxLayer.appendChild(el);setTimeout(()=>el.remove(),980)}
+      function spawnBlastRing(r,c){const p=getCellCenterPercent(r,c),el=document.createElement('div');el.className='blast-ring';el.style.left=p.x+'%';el.style.top=p.y+'%';el.style.width='28%';el.style.height='28%';fxLayer.appendChild(el);setTimeout(()=>el.remove(),440)}
+      function spawnLineBeam(r,c,dir){const beam=document.createElement('div');beam.className=dir==='col'?'line-beam line-beam-col':'line-beam';if(dir==='col'){beam.style.left=((c+.15)/SIZE*100)+'%';beam.style.top='0%';beam.style.width=(.7/SIZE*100)+'%';beam.style.height='100%'}else{beam.style.top=((r+.15)/SIZE*100)+'%';beam.style.left='0%';beam.style.height=(.7/SIZE*100)+'%';beam.style.width='100%'}fxLayer.appendChild(beam);setTimeout(()=>beam.remove(),380)}
+      const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+      function markPopAnimation(keySet){for(const key of keySet){const [r,c]=key.split(',').map(Number),el=boardGrid.querySelector('.cell[data-r="'+r+'"][data-c="'+c+'"] .tile');if(el)el.classList.add('anim-pop')}}
+      function onCellPointerDown(e){
+        if(isLocked||isGameOver)return;const r=Number(e.currentTarget.dataset.r),c=Number(e.currentTarget.dataset.c);if(!board[r]?.[c])return;
+        ensureAudio();hintCells=[];const tileEl=e.currentTarget.querySelector('.tile');pointerStart={r,c,x:e.clientX,y:e.clientY,el:tileEl};
+        const resetDragVisual=()=>{if(pointerStart&&pointerStart.el){pointerStart.el.style.transform='';pointerStart.el.style.zIndex=''}};
+        const cleanup=()=>{resetDragVisual();pointerStart=null;window.removeEventListener('pointermove',onMove);window.removeEventListener('pointerup',onUp);window.removeEventListener('pointercancel',onUp)};
+        const onMove=ev=>{if(!pointerStart||isLocked||isGameOver)return;const dx=ev.clientX-pointerStart.x,dy=ev.clientY-pointerStart.y,threshold=18;if(pointerStart.el){const clamp=(v,min,max)=>Math.max(min,Math.min(max,v)),moveX=Math.abs(dx)>=Math.abs(dy)?clamp(dx*.45,-14,14):0,moveY=Math.abs(dy)>Math.abs(dx)?clamp(dy*.45,-14,14):0;pointerStart.el.style.transform='translate('+moveX+'px, '+moveY+'px) scale(1.06)';pointerStart.el.style.zIndex='20'}
+          if(Math.abs(dx)>=threshold||Math.abs(dy)>=threshold){let tr=pointerStart.r,tc=pointerStart.c;if(Math.abs(dx)>Math.abs(dy))tc+=dx>0?1:-1;else tr+=dy>0?1:-1;const sr=pointerStart.r,sc=pointerStart.c;cleanup();const startTile=board[sr]?.[sc];if(startTile&&startTile.special){if(tr>=0&&tr<SIZE&&tc>=0&&tc<SIZE)activateSpecialDirectly(sr,sc,tr,tc);else activateSpecialDirectly(sr,sc,sr,sc);return}if(tr>=0&&tr<SIZE&&tc>=0&&tc<SIZE)attemptSwap(sr,sc,tr,tc)}};
+        const onUp=()=>{if(!pointerStart||isLocked||isGameOver){cleanup();return}const cr=pointerStart.r,cc=pointerStart.c;cleanup();const tile=board[cr][cc];if(tile&&tile.special)activateSpecialDirectly(cr,cc,cr,cc)};
+        window.addEventListener('pointermove',onMove);window.addEventListener('pointerup',onUp);window.addEventListener('pointercancel',onUp);
+      }
+      function expandSpecialTargets(initialKeys){
+        const cleared=new Set(initialKeys),queue=Array.from(initialKeys),triggered=new Set();
+        while(queue.length){const key=queue.shift();if(triggered.has(key))continue;const [r,c]=key.split(',').map(Number),t=board[r]?.[c];if(!t||!t.special)continue;triggered.add(key);
+          if(t.special==='club'){sfx.bomb();spawnBlastRing(r,c);for(let nr=r-1;nr<=r+1;nr++)for(let nc=c-1;nc<=c+1;nc++)if(nr>=0&&nr<SIZE&&nc>=0&&nc<SIZE){const nk=nr+','+nc;if(!cleared.has(nk)){cleared.add(nk);queue.push(nk)}}}
+          else if(t.special==='diamond'){sfx.laser();spawnLineBeam(r,c,t.dir||'row');if(t.dir==='col'){for(let nr=0;nr<SIZE;nr++){const nk=nr+','+c;if(!cleared.has(nk)){cleared.add(nk);queue.push(nk)}}}else{for(let nc=0;nc<SIZE;nc++){const nk=r+','+nc;if(!cleared.has(nk)){cleared.add(nk);queue.push(nk)}}}}
+          else if(t.special==='heart'){sfx.heart();timeLeft=Math.min(999,timeLeft+5);updateHUD();spawnPopup(r,c,'+5초! ❤️','#e11d48','text-lg sm:text-xl')}
+          else if(t.special==='spade'){sfx.bomb();const candidates=[board[r+1]?.[c],board[r-1]?.[c],board[r]?.[c+1],board[r]?.[c-1]];let targetKind=null;for(const cand of candidates)if(cand&&!cand.special){targetKind=cand.kind;break}if(targetKind===null){outer:for(let nr=0;nr<SIZE;nr++)for(let nc=0;nc<SIZE;nc++)if(board[nr][nc]&&!board[nr][nc].special){targetKind=board[nr][nc].kind;break outer}}if(targetKind!==null){spawnPopup(r,c,'♠️ '+(CHIP_TYPES[targetKind]?.name||'컬러')+' 전체 제거!','#4f46e5','text-base sm:text-lg');for(let nr=0;nr<SIZE;nr++)for(let nc=0;nc<SIZE;nc++)if(board[nr][nc]&&!board[nr][nc].special&&board[nr][nc].kind===targetKind){const nk=nr+','+nc;if(!cleared.has(nk)){cleared.add(nk);queue.push(nk)}}}}
+        }return cleared;
+      }
+      async function activateSpecialDirectly(srcR,srcC,targetR=srcR,targetC=srcC){
+        if(isLocked||isGameOver)return;isLocked=true;let r=srcR,c=srcC;
+        if(srcR!==targetR||srcC!==targetC){const specialTile=board[srcR][srcC],displacedTile=board[targetR][targetC];if(!specialTile){isLocked=false;return}board[targetR][targetC]=specialTile;board[srcR][srcC]=displacedTile;r=targetR;c=targetC;sfx.swap();renderBoard()}
+        const targetKeys=expandSpecialTargets(new Set([r+','+c])),combo=incrementCombo(),mult=registerPopAndGetMultiplier(),gained=Math.round(targetKeys.size*65*combo*mult);score+=gained;updateHUD();triggerHaptic([35,25,65]);spawnPopup(r,c,'+'+formatCompactScore(gained)+(speedStreak>0?' ('+speedStreak+'회)':''),speedStreak>0?'#e11d48':'#ea580c');markPopAnimation(targetKeys);await sleep(230);const dropSet=applyGravityAndRefill(targetKeys,[]);renderBoard({dropSet});await sleep(220);await resolveCascades();await checkDeadlockAndFinishMove();isLocked=false;
+      }
+      async function attemptSwap(r1,c1,r2,c2){
+        if(isLocked||isGameOver)return;isLocked=true;selected=null;const t1=board[r1][c1],t2=board[r2][c2];if(!t1||!t2){isLocked=false;return}
+        board[r1][c1]=t2;board[r2][c2]=t1;sfx.swap();renderBoard();
+        if(t1.special==='spade'||t2.special==='spade'){const isT1Spade=t1.special==='spade',spadePos=isT1Spade?{r:r2,c:c2}:{r:r1,c:c1},otherTile=isT1Spade?t2:t1,toClear=new Set([spadePos.r+','+spadePos.c]);if(otherTile.special===null){const targetColor=otherTile.kind;for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++)if(board[r][c]&&!board[r][c].special&&board[r][c].kind===targetColor)toClear.add(r+','+c);sfx.bomb();spawnPopup(spadePos.r,spadePos.c,'ALL CLEAR!','#4f46e5','text-lg sm:text-xl')}else toClear.add(isT1Spade?r1+','+c1:r2+','+c2);
+          const expanded=expandSpecialTargets(toClear),combo=incrementCombo(),mult=registerPopAndGetMultiplier(),gained=Math.round(expanded.size*80*combo*mult);score+=gained;updateHUD();triggerHaptic([45,25,80]);spawnPopup(r2,c2,'+'+formatCompactScore(gained)+(speedStreak>0?' ('+speedStreak+'회)':''),'#4f46e5');markPopAnimation(expanded);await sleep(260);const dropSet=applyGravityAndRefill(expanded,[]);renderBoard({dropSet});await sleep(230);await resolveCascades();await checkDeadlockAndFinishMove();isLocked=false;return}
+        if(!detectMatches(board).hasMatch){await sleep(140);sfx.invalid();board[r1][c1]=t1;board[r2][c2]=t2;renderBoard();isLocked=false;return}
+        await resolveCascades({r:r2,c:c2});await checkDeadlockAndFinishMove();isLocked=false;
+      }
+      async function resolveCascades(preferredPos=null){
+        while(true){const {hasMatch,horizRuns,vertRuns,squares}=detectMatches(board);if(!hasMatch)break;const combo=incrementCombo();sfx.pop(combo);triggerHaptic(combo>=3?[25,20,40]:22+Math.min(combo,5)*6);const toClear=new Set(),spawns=[],usedSpawnKeys=new Set();
+          const pickSpawnCell=cells=>{if(preferredPos&&cells.some(p=>p.r===preferredPos.r&&p.c===preferredPos.c)){const k=preferredPos.r+','+preferredPos.c;if(!usedSpawnKeys.has(k)){usedSpawnKeys.add(k);return preferredPos}}for(const p of cells){const k=p.r+','+p.c;if(!usedSpawnKeys.has(k)){usedSpawnKeys.add(k);return p}}return cells[0]};
+          for(const run of [...horizRuns,...vertRuns])if(run.len>=5){const pos=pickSpawnCell(run.cells);spawns.push({r:pos.r,c:pos.c,special:'spade',dir:null});sfx.specialSpawn();spawnPopup(pos.r,pos.c,'♠️ 생성!','#4338ca')}
+          const usedCrossKeys=new Set();for(const hRun of horizRuns)for(const vRun of vertRuns){if(hRun.kind!==vRun.kind)continue;const overlap=hRun.cells.find(hp=>vRun.cells.some(vp=>vp.r===hp.r&&vp.c===hp.c));if(overlap){const k=overlap.r+','+overlap.c;if(!usedCrossKeys.has(k)&&!usedSpawnKeys.has(k)){usedCrossKeys.add(k);usedSpawnKeys.add(k);spawns.push({r:overlap.r,c:overlap.c,special:'club',dir:null});sfx.specialSpawn();spawnPopup(overlap.r,overlap.c,'♣️ 폭탄!','#15803d')}}}
+          for(const run of [...horizRuns,...vertRuns])if(run.len===4){const pos=pickSpawnCell(run.cells),dir=run.orientation;spawns.push({r:pos.r,c:pos.c,special:'diamond',dir});sfx.specialSpawn();spawnPopup(pos.r,pos.c,dir==='col'?'♦️↕ 생성!':'♦️↔ 생성!','#dc2626')}
+          for(const sq of squares){const pos=pickSpawnCell(sq.cells);spawns.push({r:pos.r,c:pos.c,special:'heart',dir:null});sfx.heart();spawnPopup(pos.r,pos.c,'❤️ +5초 아이템!','#e11d48','text-base sm:text-lg')}
+          for(const run of [...horizRuns,...vertRuns])for(const p of run.cells)toClear.add(p.r+','+p.c);for(const sq of squares)for(const p of sq.cells)toClear.add(p.r+','+p.c);
+          const mult=registerPopAndGetMultiplier(),gained=Math.round(toClear.size*50*combo*mult);score+=gained;updateHUD();const sampleKey=Array.from(toClear)[0],[sr,sc]=sampleKey.split(',').map(Number);spawnPopup(sr,sc,'+'+formatCompactScore(gained)+(speedStreak>0?' ('+speedStreak+'회)':''),speedStreak>0?'#e11d48':'#ea580c');markPopAnimation(toClear);await sleep(220);const spawnSet=new Set(spawns.map(s=>s.r+','+s.c)),dropSet=applyGravityAndRefill(toClear,spawns);renderBoard({dropSet,spawnSet});await sleep(230);preferredPos=null;
+        }scheduleComboReset();
+      }
+      function applyGravityAndRefill(clearedKeys,spawns=[]){const spawnMap=new Map();for(const s of spawns)spawnMap.set(s.r+','+s.c,s);for(const key of clearedKeys){const [r,c]=key.split(',').map(Number);if(spawnMap.has(key)){const sp=spawnMap.get(key);board[r][c]=createTile(-1,sp.special,sp.dir)}else board[r][c]=null}const dropSet=new Set();for(let c=0;c<SIZE;c++){let writeRow=SIZE-1;for(let r=SIZE-1;r>=0;r--)if(board[r][c]!==null){if(writeRow!==r){board[writeRow][c]=board[r][c];board[r][c]=null;dropSet.add(writeRow+','+c)}writeRow--}while(writeRow>=0){board[writeRow][c]=createTile(randomKind());dropSet.add(writeRow+','+c);writeRow--}}return dropSet}
+      async function checkDeadlockAndFinishMove(){if(findAnyValidMove())return;shuffleToast.classList.remove('hidden');await sleep(850);let attempts=0;do{const normals=[];for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++)if(board[r][c]&&!board[r][c].special)normals.push(board[r][c]);for(let i=normals.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[normals[i],normals[j]]=[normals[j],normals[i]]}let idx=0;for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++)if(board[r][c]&&!board[r][c].special)board[r][c]=normals[idx++];attempts++}while((!findAnyValidMove()||detectMatches(board).hasMatch)&&attempts<25);shuffleToast.classList.add('hidden');renderBoard()}
+      function startTimer(){stopTimer();timerInterval=setInterval(()=>{if(isGameOver)return;timeLeft-=1;updateHUD();if(timeLeft<=0){timeLeft=0;updateHUD();triggerGameOver()}},1000)}
+      function stopTimer(){if(timerInterval){clearInterval(timerInterval);timerInterval=null}}
+      function triggerGameOver(){isGameOver=true;isLocked=true;stopTimer();stopStreakGaugeLoop();sfx.gameOver();const isNewRecord=score>0&&score>=bestScore;updateAndRenderRanking(score,maxSpeedStreak);document.getElementById('finalScoreText').textContent=formatCompactScore(score);document.getElementById('finalBestText').textContent=formatCompactScore(bestScore);document.getElementById('finalStreakText').textContent=maxSpeedStreak+'회';document.getElementById('newRecordBadge').classList.toggle('hidden',!isNewRecord);gameOverModal.classList.remove('hidden')}
+      function startGame(){stopTimer();stopStreakGaugeLoop();if(comboResetTimer){clearTimeout(comboResetTimer);comboResetTimer=null}activeCombo=0;score=0;timeLeft=INITIAL_TIME;isGameOver=false;isLocked=false;selected=null;hintCells=[];lastPopTime=0;speedStreak=0;maxSpeedStreak=0;fxLayer.innerHTML='';shuffleToast.classList.add('hidden');gameOverModal.classList.add('hidden');showComboBadge(0);updateStreakHUD(0,0);generateInitialBoard();updateHUD();renderBoard();startTimer()}
+      document.getElementById('restartBtn').addEventListener('click',startGame);
+      document.getElementById('playAgainBtn').addEventListener('click',startGame);
+      document.getElementById('hintBtn').addEventListener('click',()=>{if(isLocked||isGameOver)return;const move=findAnyValidMove();if(move){hintCells=move;renderBoard();setTimeout(()=>{hintCells=[];renderBoard()},1800)}});
+      document.getElementById('soundToggleBtn').addEventListener('click',()=>{soundEnabled=!soundEnabled;document.getElementById('soundIcon').textContent=soundEnabled?'🔊':'🔇';document.getElementById('soundLabel').textContent=soundEnabled?'효과음 ON':'효과음 OFF'});
+      document.getElementById('hapticToggleBtn').addEventListener('click',()=>{hapticEnabled=!hapticEnabled;document.getElementById('hapticIcon').textContent=hapticEnabled?'📳':'📴';document.getElementById('hapticLabel').textContent=hapticEnabled?'진동 ON':'진동 OFF';if(hapticEnabled)triggerHaptic(25)});
+      startGame();
+    })();
+  </script>
+</body>
+</html>
