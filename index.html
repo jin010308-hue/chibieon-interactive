@@ -3500,7 +3500,9 @@
     // C. CURVED TAIL WITH SCULPTED FLAME / TEARDROP TIP
     // --------------------------------------------------------------------------
     const tailPivot = new THREE.Group();
-    tailPivot.position.set(0, 0.24, -0.15);
+    // Root sits 0.03 inside the lower back (user 12-17: tail looked detached). Old y 0.24 was below the torso once it was
+    // shortened (TORSO.yBot 0.31): the root hung in the gap between the legs, 0.065 outside the body.
+    tailPivot.position.set(0, 0.40, -0.145);
     characterRoot.add(tailPivot);
 
     const tailCurve = new THREE.CatmullRomCurve3([
