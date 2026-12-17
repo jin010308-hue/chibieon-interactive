@@ -96,6 +96,13 @@
     </main>
   </div>
 
+  <div id="readyModal" class="fixed inset-0 z-[60] bg-[#3a2214]/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#fffdf9] border-2 border-[#eed7bc] rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl">
+      <div class="text-4xl mb-2">💥</div><h2 class="font-jua text-2xl text-[#4a2e1f] mb-2">치비언 팡! 준비 완료</h2>
+      <p class="text-sm text-[#8a6346] mb-5">시작하기를 누르는 순간부터 60초가 시작돼요.</p>
+      <button id="startBtn" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-jua text-xl shadow-lg active:scale-95 transition">게임 시작하기</button>
+    </div>
+  </div>
   <div id="gameOverModal" class="hidden fixed inset-0 z-50 bg-[#3a2214]/55 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-[#fffdf9] border-2 border-[#eed7bc] rounded-3xl p-5 sm:p-6 max-w-sm w-full text-center shadow-2xl">
       <div class="text-3xl mb-1">⏱️</div><h2 class="font-jua text-2xl text-[#4a2e1f] mb-1">타임 오버!</h2><p class="text-xs text-[#8a6346] mb-4">이번 라운드 랭킹 정산 결과예요.</p>
@@ -124,7 +131,7 @@
         {id:5,name:'블라썸 핑크',sub:'피치 · 핫핑크',ringA:'#F9A8D4',ringB:'#DB2777',border:'#9D174D',center:'#FCE7F3',centerEdge:'#EC4899',mark:'●',markColor:'#BE185D'},
         {id:6,name:'VIP 블랙',sub:'블랙 · 골드',ringA:'#1F2937',ringB:'#FBBF24',border:'#111827',center:'#FDE68A',centerEdge:'#B45309',mark:'♛',markColor:'#111827'}
       ];
-      let audioCtx=null, soundEnabled=true, hapticEnabled=true;
+      let audioCtx=null, soundEnabled=true, hapticEnabled=true, gameStarted=false;
       const triggerHaptic=(pattern)=>{if(hapticEnabled&&typeof navigator!=='undefined'&&typeof navigator.vibrate==='function'){try{navigator.vibrate(pattern)}catch(_){}}};
       function ensureAudio(){if(!soundEnabled)return null;if(!audioCtx){const Ctx=window.AudioContext||window.webkitAudioContext;if(Ctx)audioCtx=new Ctx()}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});return audioCtx}
       function playTone(freq,duration=.08,type='sine',gainVal=.07,slideTo=null){try{const ctx=ensureAudio();if(!ctx)return;const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=type;osc.frequency.setValueAtTime(freq,ctx.currentTime);if(slideTo)osc.frequency.exponentialRampToValueAtTime(slideTo,ctx.currentTime+duration);gain.gain.setValueAtTime(gainVal,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+duration);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+duration)}catch(_){}}
@@ -193,7 +200,7 @@
       const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
       function markPopAnimation(keySet){for(const key of keySet){const [r,c]=key.split(',').map(Number),el=boardGrid.querySelector('.cell[data-r="'+r+'"][data-c="'+c+'"] .tile');if(el)el.classList.add('anim-pop')}}
       function onCellPointerDown(e){
-        if(isLocked||isGameOver)return;const r=Number(e.currentTarget.dataset.r),c=Number(e.currentTarget.dataset.c);if(!board[r]?.[c])return;
+        if(!gameStarted||isLocked||isGameOver)return;const r=Number(e.currentTarget.dataset.r),c=Number(e.currentTarget.dataset.c);if(!board[r]?.[c])return;
         ensureAudio();hintCells=[];const tileEl=e.currentTarget.querySelector('.tile');pointerStart={r,c,x:e.clientX,y:e.clientY,el:tileEl};
         const resetDragVisual=()=>{if(pointerStart&&pointerStart.el){pointerStart.el.style.transform='';pointerStart.el.style.zIndex=''}};
         const cleanup=()=>{resetDragVisual();pointerStart=null;window.removeEventListener('pointermove',onMove);window.removeEventListener('pointerup',onUp);window.removeEventListener('pointercancel',onUp)};
@@ -240,10 +247,12 @@
       function startTimer(){stopTimer();timerInterval=setInterval(()=>{if(isGameOver)return;timeLeft-=1;updateHUD();if(timeLeft<=0){timeLeft=0;updateHUD();triggerGameOver()}},1000)}
       function stopTimer(){if(timerInterval){clearInterval(timerInterval);timerInterval=null}}
       function triggerGameOver(){isGameOver=true;isLocked=true;stopTimer();stopStreakGaugeLoop();sfx.gameOver();const isNewRecord=score>0&&score>=bestScore;updateAndRenderRanking(score,maxSpeedStreak);document.getElementById('finalScoreText').textContent=formatCompactScore(score);document.getElementById('finalBestText').textContent=formatCompactScore(bestScore);document.getElementById('finalStreakText').textContent=maxSpeedStreak+'회';document.getElementById('newRecordBadge').classList.toggle('hidden',!isNewRecord);gameOverModal.classList.remove('hidden')}
-      function startGame(){stopTimer();stopStreakGaugeLoop();if(comboResetTimer){clearTimeout(comboResetTimer);comboResetTimer=null}activeCombo=0;score=0;timeLeft=INITIAL_TIME;isGameOver=false;isLocked=false;selected=null;hintCells=[];lastPopTime=0;speedStreak=0;maxSpeedStreak=0;fxLayer.innerHTML='';shuffleToast.classList.add('hidden');gameOverModal.classList.add('hidden');showComboBadge(0);updateStreakHUD(0,0);generateInitialBoard();updateHUD();renderBoard();startTimer()}
+      function startGame(){stopTimer();stopStreakGaugeLoop();if(comboResetTimer){clearTimeout(comboResetTimer);comboResetTimer=null}gameStarted=false;activeCombo=0;score=0;timeLeft=INITIAL_TIME;isGameOver=false;isLocked=false;selected=null;hintCells=[];lastPopTime=0;speedStreak=0;maxSpeedStreak=0;fxLayer.innerHTML='';shuffleToast.classList.add('hidden');gameOverModal.classList.add('hidden');showComboBadge(0);updateStreakHUD(0,0);generateInitialBoard();updateHUD();renderBoard();document.getElementById('readyModal').classList.remove('hidden')}
+       function beginGame(){if(gameStarted||isGameOver)return;gameStarted=true;document.getElementById('readyModal').classList.add('hidden');updateHUD();startTimer()}
       document.getElementById('restartBtn').addEventListener('click',startGame);
+       document.getElementById('startBtn').addEventListener('click',beginGame);
       document.getElementById('playAgainBtn').addEventListener('click',startGame);
-      document.getElementById('hintBtn').addEventListener('click',()=>{if(isLocked||isGameOver)return;const move=findAnyValidMove();if(move){hintCells=move;renderBoard();setTimeout(()=>{hintCells=[];renderBoard()},1800)}});
+      document.getElementById('hintBtn').addEventListener('click',()=>{if(!gameStarted||isLocked||isGameOver)return;const move=findAnyValidMove();if(move){hintCells=move;renderBoard();setTimeout(()=>{hintCells=[];renderBoard()},1800)}});
       document.getElementById('soundToggleBtn').addEventListener('click',()=>{soundEnabled=!soundEnabled;document.getElementById('soundIcon').textContent=soundEnabled?'🔊':'🔇';document.getElementById('soundLabel').textContent=soundEnabled?'효과음 ON':'효과음 OFF'});
       document.getElementById('hapticToggleBtn').addEventListener('click',()=>{hapticEnabled=!hapticEnabled;document.getElementById('hapticIcon').textContent=hapticEnabled?'📳':'📴';document.getElementById('hapticLabel').textContent=hapticEnabled?'진동 ON':'진동 OFF';if(hapticEnabled)triggerHaptic(25)});
       startGame();
