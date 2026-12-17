@@ -35,8 +35,15 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     await page.click('#btn-games');
     const picker = await page.evaluate(() => ({ open: document.getElementById('game-picker').classList.contains('open'),
       items: [...document.querySelectorAll('#game-picker .gp-item')].map((b) => b.dataset.game).join(',') }));
-    check('🎮 → 게임 고르기 창(럭키 팝 · 컵 셔플 · 카드 플립 · 포인트 배틀 · 농구 · 럭키 링크)', picker.open && picker.items === 'pop,cup,card,duel,hoop,link', picker);
+    check('🎮 → 게임 고르기 창(럭키 팝 · 컵 셔플 · 카드 플립 · 포인트 배틀 · 농구 · 럭키 링크 · 치비언 팡!)', picker.open && picker.items === 'pop,cup,card,duel,hoop,link,pang', picker);
     await page.click('#game-picker .gp-item[data-game="pop"]');
+    const beforeStart = await page.evaluate(() => ({ phase: LP.phase, time: LP.time, gate: document.getElementById('mini-start-gate').classList.contains('open'), targets: LP.targets.length }));
+    await page.waitForTimeout(1200);
+    const stillWaiting = await page.evaluate(() => ({ phase: LP.phase, time: LP.time, targets: LP.targets.length }));
+    check('럭키 팝: 시작 버튼 전에는 60초·타깃 생성·카운트다운 모두 정지',
+      beforeStart.phase === 'wait' && beforeStart.time === 60 && beforeStart.gate && beforeStart.targets === 0 &&
+      stillWaiting.phase === 'wait' && stillWaiting.time === 60 && stillWaiting.targets === 0, { beforeStart, stillWaiting });
+    await page.click('#mini-start-begin');
     const started = await page.evaluate(() => ({ time: LP.time, on: LP.on, phase: LP.phase, slots: LP.slots.length, stage: LP.stage.visible,
       overlay: document.getElementById('lucky-pop').classList.contains('open'),
       uiHidden: getComputedStyle(document.getElementById('top-controls')).visibility === 'hidden' }));
@@ -88,7 +95,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       return { phase: LP.phase, modal: document.getElementById('lp-result').classList.contains('open'),
         final: document.getElementById('lp-final').textContent, combo: document.getElementById('lp-maxcombo').textContent, best: state.luckyPopBest };
     });
-    check('30초 끝 → 결과 창(점수·최대 콤보·최고 점수)', ended.phase === 'end' && ended.modal && ended.final === '4,321' && ended.combo === '12' && ended.best === 4321, ended);
+    check('60초 끝 → 결과 창(점수·최대 콤보·최고 점수)', ended.phase === 'end' && ended.modal && ended.final === '4,321' && ended.combo === '12' && ended.best === 4321, ended);
     if (shot) await page.screenshot({ path: `${shot}-result.jpg`, type: 'jpeg', quality: 80 });
 
     await page.evaluate(() => document.getElementById('lp-close').click());
@@ -97,7 +104,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('나가기: 무대·오버레이 닫힘, 회전·배경·버튼 원래대로', !exited.on && !exited.stage && !exited.overlay && exited.turntable === before.turntable && exited.bg === before.bg && exited.ui === 'visible', exited);
 
     // ---- Golden Cup Shuffle ----
-    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="cup"]');
+    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="cup"]'); await page.click('#mini-start-begin');
     const cs = await page.evaluate(() => {
       const step = (sec) => { for (let i = 0; i < sec / 0.05; i++) cupShuffleFrame(0.05); };
       const out = { on: CS.on, overlay: document.getElementById('cup-shuffle').classList.contains('open'), picker: document.getElementById('game-picker').classList.contains('open') };
@@ -126,13 +133,13 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     const csb = await page.evaluate(() => {            // bonus rounds (user 12-16)
       const step = (sec) => { for (let i = 0; i < sec / 0.05; i++) cupShuffleFrame(0.05); };
       const toSelect = () => { for (let i = 0; i < 400 && CS.phase !== 'SELECT'; i++) cupShuffleFrame(0.05); };
-      const o = {}; csStart();
+      const o = {}; csStart(); document.getElementById('mini-start-begin').click();
       Object.assign(CS, { currentRound: 5, correctCount: 4, results: [true, true, true, true], phase: 'IDLE', t: 0 });   // 1-4 right, now round 5
       toSelect(); csPick(CS.chipSlotIndex); step(2.2); o.r6 = [CS.currentRound, CS.phase, document.getElementById('cs-round').textContent];
       toSelect(); o.spec6 = +(csShuffleSpec(5).swapDur / csShuffleSpec(6).swapDur).toFixed(6); csPick(CS.chipSlotIndex); step(2.2); o.r7 = CS.currentRound;
       toSelect(); csPick((CS.chipSlotIndex + 1) % 3); step(2.2);
       o.end = [CS.phase, document.getElementById('cs-final').textContent, RANK_UI.game, rankFmt('cup2', 7 * 100000 + CS.score)];
-      csStart(); Object.assign(CS, { currentRound: 5, correctCount: 3, phase: 'IDLE', t: 0 }); /* one miss in 1-4 */ toSelect(); csPick(CS.chipSlotIndex); step(2.2);
+      csStart(); document.getElementById('mini-start-begin').click(); Object.assign(CS, { currentRound: 5, correctCount: 3, phase: 'IDLE', t: 0 }); /* one miss in 1-4 */ toSelect(); csPick(CS.chipSlotIndex); step(2.2);
       o.not5 = CS.phase; csExit();
       return o;
     });
@@ -141,7 +148,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       && /^7라운드 · /.test(csb.end[3]) && csb.not5 === 'SUMMARY', csb);
 
     // ---- Lucky Card Flip ----
-    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="card"]');
+    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="card"]'); await page.click('#mini-start-begin');
     const cf = await page.evaluate(() => {
       const out = { on: CF.on, cards: document.querySelectorAll('#cf-grid .cf-card').length, time: CF.time };
       const em = document.querySelector('#cf-grid .cf-back .cf-emblem');
@@ -163,7 +170,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       out.left = Math.ceil(CF.time); out.final = CF.score; out.aff = CF.affection;
       cfStart(16); out.c16 = document.querySelectorAll('#cf-grid .cf-card').length; out.t16 = CF.time;
       CF.time = 0.01; cardFlipFrame(0.05); out.timeout = CF.phase; out.timeoutTitle = document.getElementById('cf-title').textContent;
-      document.getElementById('cf-replay').click(); out.replay = CF.phase === 'play' && CF.count === 16;
+      document.getElementById('cf-replay').click(); document.getElementById('mini-start-begin').click(); out.replay = CF.phase === 'play' && CF.count === 16;
       cfExit(); out.closed = !CF.on && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible';
       return out;
     });
@@ -177,7 +184,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('카드 플립: 16장·45초, 시간 종료 → 결과, 다시 하기·나가기', cf.c16 === 16 && cf.t16 === 45 && cf.timeout === 'end' && cf.timeoutTitle === '시간 종료!' && cf.replay && cf.closed, cf);
 
     // ---- Point Duel (simplified baccarat) ----
-    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="duel"]');
+    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="duel"]'); await page.click('#mini-start-begin');
     const bc = await page.evaluate(() => {
       const out = { on: BC.on, overlay: document.getElementById('baccarat').classList.contains('open') };
       out.emblem = document.querySelectorAll('#baccarat .cf-back .cf-emblem').length;
@@ -200,7 +207,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       });
       out.score = BC.score; out.wins = BC.wins; out.hits = BC.hits; out.maxStreak = BC.maxStreak; out.phase = BC.phase; out.aff = BC.affection; out.payload = payload;
       out.modal = document.getElementById('bc-result').classList.contains('open'); out.final = document.getElementById('bc-final').textContent;
-      document.getElementById('bc-replay').click(); out.replay = BC.phase === 'ready' && BC.round === 1 && BC.score === 0;
+      document.getElementById('bc-replay').click(); document.getElementById('mini-start-begin').click(); out.replay = BC.phase === 'ready' && BC.round === 1 && BC.score === 0;
       bcExit(); out.closed = !BC.on && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible';
       return out;
     });
@@ -216,11 +223,11 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     const bcb = await page.evaluate(() => {            // bonus rounds (user 12-16)
       const run = () => { for (let i = 0; i < 40 && BC.phase !== 'ready' && BC.phase !== 'summary'; i++) bcFrame(0.25); };
       const win = { p: ['9', 'K'], b: ['2', '2'] }, o = { rounds: [] };
-      bcStart();
+      bcStart(); document.getElementById('mini-start-begin').click();
       for (let i = 0; i < 7; i++) { bcDraw(win, 'player'); run(); o.rounds.push([BC.round, BC.phase]); }
       o.hud = document.getElementById('bc-round').textContent;
       bcDraw(win, 'banker'); run(); o.end = [BC.phase, BC.round, document.getElementById('bc-hits').textContent];
-      bcStart(); const tie = { p: ['4', '4'], b: ['5', '3'] };
+      bcStart(); document.getElementById('mini-start-begin').click(); const tie = { p: ['4', '4'], b: ['5', '3'] };
       for (let i = 0; i < 4; i++) { bcDraw(win, 'player'); run(); }
       bcDraw(tie, 'player'); run(); o.push = [BC.phase, BC.round];
       bcExit(); return o;
@@ -229,7 +236,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       JSON.stringify(bcb.rounds.map((r) => r[0])) === '[2,3,4,5,6,7,8]' && bcb.hud === '8★' && JSON.stringify(bcb.end) === '["summary",8,"7/8"]' && JSON.stringify(bcb.push) === '["summary",5]', bcb);
 
     // ---- Golden Ball Hoop ----
-    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="hoop"]');
+    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="hoop"]'); await page.click('#mini-start-begin');
     const hp = await page.evaluate(() => {
       const out = { on: HP.on, overlay: document.getElementById('hoop').classList.contains('open'), time: HP.time };
       out.pts = [hpGoalPoints(true, 1), hpGoalPoints(false, 1), hpGoalPoints(true, 2), hpGoalPoints(true, 3), hpGoalPoints(false, 3)];
@@ -252,7 +259,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       let payload = null; window.onHoopComplete = (x) => { payload = x; };
       HP.time = 0.01; hoopFrame(0.05);
       out.phase = HP.phase; out.aff = HP.affection; out.payload = payload; out.modal = document.getElementById('hp-result').classList.contains('open');
-      document.getElementById('hp-replay').click(); out.replay = HP.phase === 'play' && HP.score === 0 && HP.time === HP_SEC;
+      document.getElementById('hp-replay').click(); document.getElementById('mini-start-begin').click(); out.replay = HP.phase === 'play' && HP.score === 0 && HP.time === HP_SEC;
       hpExit(); out.closed = !HP.on && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible';
       return out;
     });
