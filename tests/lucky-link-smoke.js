@@ -34,6 +34,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     // Open from the picker.
     await page.click('#btn-games');
     await page.click('#game-picker .gp-item[data-game="link"]');
+    await page.click('#mini-start-begin');
     const deal = await page.evaluate(() => {
       const tiles = [...document.querySelectorAll('#ll-board .ll-tile')], counts = {};
       for (let r = 1; r <= 6; r++) for (let c = 1; c <= 8; c++) counts[LL.board[r][c]] = (counts[LL.board[r][c]] || 0) + 1;
@@ -109,7 +110,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
 
     // Hint / shuffle / warning.
     const tools = await page.evaluate(() => {
-      llStart();
+      llStart(); document.getElementById('mini-start-begin').click();
       const pair = llHint(), lit = document.querySelectorAll('#ll-board .ll-tile.hint').length;
       const valid = !!(pair && llFindPath(LL.board, pair.a, pair.b));
       const types = llTilesOf(LL.board).map((p) => LL.board[p.r][p.c]).sort().join();
@@ -126,7 +127,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
 
     // Hint / shuffle cost (user 12-17): -50 / -100, combo ends, same lit hint not charged twice, floor 0, auto-shuffle free.
     const cost = await page.evaluate(() => {
-      llStart(); LL.score = 1000; LL.combo = 4; LL.lastMatch = LL.clock;
+      llStart(); document.getElementById('mini-start-begin').click(); LL.score = 1000; LL.combo = 4; LL.lastMatch = LL.clock;
       llHint(); const h1 = { score: LL.score, combo: LL.combo }; llHint(); const h2 = LL.score;
       LL.combo = 3; document.getElementById('ll-shuffle').click(); const s1 = { score: LL.score, combo: LL.combo };
       LL.score = 30; llHint(); const floor = LL.score;
@@ -140,7 +141,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     // Restart.
     const restart = await page.evaluate(() => {
       LL.score = 777; LL.combo = 3; LL.time = 50; LL.board[1][1] = null;
-      document.getElementById('ll-restart').click();
+      document.getElementById('ll-restart').click(); document.getElementById('mini-start-begin').click();
       return { score: LL.score, combo: LL.combo, time: LL.time, left: llPairsLeft(), phase: LL.phase };
     });
     check('다시하기: 판·점수·콤보·120초 초기화', restart.score === 0 && restart.combo === 0 && restart.time === 120 && restart.left === 24 && restart.phase === 'play', restart);
@@ -156,7 +157,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
 
     // Clear -> time bonus.
     await page.evaluate(() => {
-      document.getElementById('ll-replay').click();
+      document.getElementById('ll-replay').click(); document.getElementById('mini-start-begin').click();
       window.__ge = [];
       LL.board = llEmptyBoard(); LL.board[2][3] = 'bok'; LL.board[5][6] = 'bok'; LL.time = 60.4; llPaint();
       llTap({ r: 2, c: 3 }); llTap({ r: 5, c: 6 });
@@ -167,20 +168,20 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('올클리어: 남은 61초 × 20 = 1,220 보너스, onGameEnd cleared:true', clear.bonus === 1220 && clear.score === 1320 && clear.ge && clear.ge.cleared === true &&
       clear.ge.remainingPairs === 0 && clear.ge.score === 1320 && /1,220/.test(clear.bonusText), clear);
     if (shot) {
-      await page.evaluate(() => { llStart(); llHint(); });
+      await page.evaluate(() => { llStart(); document.getElementById('mini-start-begin').click(); llHint(); });
       await page.waitForTimeout(1500);
       await page.screenshot({ path: shot, type: 'jpeg', quality: 80 });
     }
 
     // Exit + mutual exits.
     const exit = await page.evaluate((t0) => {
-      llStart(); llTap(llTilesOf(LL.board)[0]);
+      llStart(); document.getElementById('mini-start-begin').click(); llTap(llTilesOf(LL.board)[0]);
       document.getElementById('ll-exit').click();
       const a = { on: LL.on, open: document.getElementById('lucky-link').classList.contains('open'), lpOn: document.body.classList.contains('lp-on'),
         turntable: state.turntableActive === t0, fx: LL.fx.length };
-      llStart(); cfStart(12);
+      llStart(); document.getElementById('mini-start-begin').click(); cfStart(12); document.getElementById('mini-start-begin').click();
       const b = { ll: LL.on, cf: CF.on };
-      llStart();
+      llStart(); document.getElementById('mini-start-begin').click();
       const c = { ll: LL.on, cf: CF.on };
       cfExit(); llExit();
       return { a, b, c };
