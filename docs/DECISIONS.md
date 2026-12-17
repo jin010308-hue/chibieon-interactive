@@ -178,3 +178,9 @@ and the guard that protects it. Edited only by the doc owner (see `AGENTS.md` se
 - `FACE_JPG` = 1024² JPEG of `headModelGroup` only, front orthographic camera on the head axes, ring filling the frame, outside the ring
   painted (238,190,80), blink frozen (`state.blinkTimer = 99`). Re-render when the head changes; verify the QR decodes (jsQR) after a click.
 - `QR_ROWS` = `QRCode.create(SITE_URL, { errorCorrectionLevel: 'Q' })` (npm `qrcode`), 33×33. Regenerate if the URL changes.
+
+## Mini-game world ranking UI
+- All seven mini-games use the same shared ranking contract: `/api/rank`, `chibion-rank-v1` device identity, one best score per device/game, shared nickname, TOP 10 list, name form, rank highlight, and `?test=1` test namespace.
+- The result UI must use the same `.rk` component/classes and wording implemented in `index.html`. Chibion Pang uses `[data-rk="pang"]` with `rankShow(host, 'pang', score)`.
+- Chibion Pang does **not** show a device-only/local TOP 5 history. Do not reintroduce `rankingList`, `chibion_pang_ranking_v1`, or a Pang-specific ranking widget. Its personal-best score may remain as a single game-stat field, but the only leaderboard shown is the shared world TOP 10.
+- Future mini-games must use the same world-ranking API/component and must not invent a separate local-history leaderboard.
