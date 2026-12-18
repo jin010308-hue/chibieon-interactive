@@ -65,7 +65,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
   check('API: 이름의 꺾쇠·따옴표 제거', xss.body.top[0].name === 'b치비/b', xss.body.top[0]);
   let last = null; for (let i = 0; i < 31; i++) last = await call('POST', { game: 'cup2', score: 100 + i, name: 'spam', device: dev(50) }, '9.9.9.9');
   check('API: 같은 IP·게임·네임스페이스에서 10분 30회 초과 시 429', last.status === 429 && last.body.reason === 'rate', last);
-  const otherGameAfterLimit = await call('POST', { game: 'pang', score: 100, name: '팡테스터', device: dev(51), ns: 'test' }, '9.9.9.9');
+  const otherGameAfterLimit = await call('POST', { game: 'pang', score: 100, name: '팡테스터', device: dev(51), ns: 'live' }, '9.9.9.9');
   check('API: 다른 게임의 등록 제한은 Pang 등록을 막지 않음', otherGameAfterLimit.status === 200 && otherGameAfterLimit.body.ok, otherGameAfterLimit);
   await call('POST', { game: 'pop60', score: 500, name: '테스터', device: dev(60), ns: 'test' }, '8.8.8.1');
   const live = await call('GET', { game: 'pop60' }), test = await call('GET', { game: 'pop60', ns: 'test' });
@@ -180,7 +180,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     await page.waitForFunction(() => document.getElementById('timerDisplay').textContent !== '01:00', null, { timeout: 3000 });
     const pangStarted = await page.evaluate(() => window.__CHIBION_PANG_TEST__.state());
     check('Pang: 시작하기를 누른 뒤에만 60초 카운트다운 작동', pangStarted.started && pangStarted.timerRunning && pangStarted.timeLeft < 60, pangStarted);
-    const pangFinished = await page.evaluate(() => window.__CHIBION_PANG_TEST__.finish(9000000, 4));
+    const pangFinished = await page.evaluate(() => window.__CHIBION_PANG_TEST__.finish(20000000, 4));
     await page.waitForSelector('[data-rk="pang"] .rk-form input', { timeout: 10000 });
     const pangBeforeSubmit = await page.evaluate(() => {
       const rank = document.querySelector('[data-rk="pang"]');
@@ -195,7 +195,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     });
     check('Pang: 다른 여섯 게임과 동일한 공통 랭킹 UI · 이름 입력 · 기기별 랭킹 목록 미표시',
       pangFinished && pangBeforeSubmit.form && pangBeforeSubmit.name === '치비팬' && pangBeforeSubmit.commonMarkup &&
-      pangBeforeSubmit.noDeviceLeaderboard && pangBeforeSubmit.best === '9.0M', { pangFinished, pangBeforeSubmit });
+      pangBeforeSubmit.noDeviceLeaderboard && pangBeforeSubmit.best === '20.0M', { pangFinished, pangBeforeSubmit });
     await page.fill('[data-rk="pang"] .rk-form input', '팡팬');
     await page.click('[data-rk="pang"] .rk-form button');
     await page.waitForSelector('[data-rk="pang"] .rk-list li.me', { timeout: 10000 });
@@ -208,8 +208,8 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
       noDeviceLeaderboard: !document.querySelector('#rankingList') && !document.querySelector('[data-rk="pang"] .pang-rk-list')
     }));
     check('Pang: 공통 TOP 10 등록 · 내 순위 강조 · 닉네임 공통 저장 · 기기 기록 UI 없음',
-      pangRegistered.rows === 3 && /팡팬 \(나\)9,000,000점/.test(pangRegistered.me) && /등록 완료/.test(pangRegistered.msg) &&
-      pangRegistered.localName === '팡팬' && pangRegistered.localBest === '9000000' && pangRegistered.noDeviceLeaderboard, pangRegistered);
+      pangRegistered.rows === 3 && /팡팬 \(나\)20,000,000점/.test(pangRegistered.me) && /등록 완료/.test(pangRegistered.msg) &&
+      pangRegistered.localName === '팡팬' && pangRegistered.localBest === '20000000' && pangRegistered.noDeviceLeaderboard, pangRegistered);
     await page.reload();
     const pangAfterReload = await page.evaluate(() => ({
       best: document.getElementById('bestScoreDisplay').textContent,
@@ -217,7 +217,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
       noDeviceLeaderboard: !document.querySelector('#rankingList') && !document.querySelector('[data-rk="pang"] .pang-rk-list')
     }));
     check('Pang: 새로고침 후에도 개인 최고 점수와 공통 닉네임 유지 · 기기 랭킹 목록 미표시',
-      pangAfterReload.best === '9.0M' && pangAfterReload.rankName === '팡팬' && pangAfterReload.noDeviceLeaderboard,
+      pangAfterReload.best === '20.0M' && pangAfterReload.rankName === '팡팬' && pangAfterReload.noDeviceLeaderboard,
       pangAfterReload);
     check('Pang 페이지 JS 오류 없음', pangErrors.length === 0, pangErrors);
 
