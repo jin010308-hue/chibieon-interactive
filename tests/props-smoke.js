@@ -28,17 +28,11 @@ function serve() {
   const src = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   check('신규 슬롯과 세 액세서리 카탈로그 등록',
     /back: '등'/.test(src) && /face: '얼굴'/.test(src) &&
-    /id: 'wings'[^
-]*slot: 'back'/.test(src) &&
-    /id: 'kf94Mask'[^
-]*slot: 'face'/.test(src) &&
-    /id: 'tumbler2_3'[^
-]*slot: 'hand'[^
-]*grip: 'one'/.test(src));
+    /id: 'wings'[^\n]*slot: 'back'/.test(src) &&
+    /id: 'kf94Mask'[^\n]*slot: 'face'/.test(src) &&
+    /id: 'tumbler2_3'[^\n]*slot: 'hand'[^\n]*grip: 'one'/.test(src));
   check('세 모델은 최초 장착 시 생성되고 교체·해제 시 GPU 리소스 해제',
-    ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => new RegExp("id: '" + id + "'[^
-]*lazy: true[^
-]*disposeOnUnequip: true").test(src)) &&
+    ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => new RegExp("id: '" + id + "'[^\n]*lazy: true[^\n]*disposeOnUnequip: true").test(src)) &&
     /function disposeAccessoryModel[\s\S]{0,1100}resource\.dispose\(\)[\s\S]{0,150}def\.group\.clear\(\)/.test(src));
   check('AR·촉감 모드·털 가림 계산에 신규 장착 그룹 포함',
     /accFaceGroup\.visible = !hidden/.test(src) && /accBackGroup\.visible = !hidden/.test(src) &&
