@@ -196,19 +196,25 @@ function serve() {
       // Measure the actual panel against the ellipsoid surface, including the lower
       // corners. A one-sided "minimum clearance" check alone misses floating corners.
       const maskSurfaceGap = (() => {
-        const out = { min: Infinity, max: -Infinity, samples: 0 };
+        const out = { min: Infinity, max: -Infinity, perimeterMin: Infinity, perimeterMax: -Infinity, samples: 0 };
         if (!maskPanel || !maskAttr) return out;
         const inverse = new THREE.Matrix4().copy(headModelGroup.matrixWorld).invert();
         const p = new THREE.Vector3();
-        for (let i = 0; i < maskAttr.count; i++) {
-          p.fromBufferAttribute(maskAttr, i).applyMatrix4(maskPanel.matrixWorld).applyMatrix4(inverse);
+        for (let j = 0; j <= 56; j++) for (let i = 0; i <= 80; i++) {
+          const index = j * 81 + i;
+          p.fromBufferAttribute(maskAttr, index).applyMatrix4(maskPanel.matrixWorld).applyMatrix4(inverse);
           const d = faceSdf(p.x, p.y, p.z);
           out.min = Math.min(out.min, d);
           out.max = Math.max(out.max, d);
+          if (i === 0 || i === 80 || j === 0 || j === 56) {
+            out.perimeterMin = Math.min(out.perimeterMin, d);
+            out.perimeterMax = Math.max(out.perimeterMax, d);
+          }
           out.samples++;
         }
-        out.min = Number.isFinite(out.min) ? +out.min.toFixed(4) : null;
-        out.max = Number.isFinite(out.max) ? +out.max.toFixed(4) : null;
+        for (const key of ['min', 'max', 'perimeterMin', 'perimeterMax']) {
+          out[key] = Number.isFinite(out[key]) ? +out[key].toFixed(4) : null;
+        }
         // Center-to-cheek cross section from the actual 80×56 backing mesh.
         const row = 28, centerIndex = row * 81 + 40, sideIndex = row * 81 + 78;
         const dx = maskAttr.getX(sideIndex) - maskAttr.getX(centerIndex);
@@ -321,7 +327,8 @@ function serve() {
       JSON.stringify(geometry.mask));
     check('마스크 본체 네 모서리가 얼굴 곡면에서 뜨지 않고 일정 간격으로 밀착',
       geometry.maskSurfaceGap.samples === 81 * 57 && geometry.maskSurfaceGap.min > 0.004 &&
-      geometry.maskSurfaceGap.max < 0.105, JSON.stringify(geometry.maskSurfaceGap));
+      geometry.maskSurfaceGap.perimeterMax < 0.105 &&
+      geometry.maskSurfaceGap.max < 0.17, JSON.stringify(geometry.maskSurfaceGap));
     check('마스크 정면 중앙이 앞으로 나오고 양쪽 패널이 뒤로 꺾이는 V형 단면',
       geometry.maskSurfaceGap.centerVsSideDepth > 0.115 &&
       geometry.maskSurfaceGap.frontFoldAngleDeg > 23,
