@@ -5593,7 +5593,8 @@
 
     // ---------- 🔍 Magnifying glass (raised beside the face, lens toward the viewer) ----------
     // Gripped by the right hand (mount: 'arm') so it never covers the face.
-    const MAGNIFIER_POSE = { z: 0.78, x: -0.95 };
+    const HAND_VISIBLE_POSE = { z: 0.55, x: -1.1 };
+    const MAGNIFIER_POSE = HAND_VISIBLE_POSE;
     function buildMagnifier() {
       const g = new THREE.Group();
       const wood = accMat('#8a5530', 0.6);
@@ -5614,6 +5615,7 @@
       g.add(hl);
       g.quaternion.copy(handQuat(MAGNIFIER_POSE, V3(0.42, 1, 0.12), V3(-0.1, 0, 1)));
       g.scale.setScalar(1.25);
+      alignHandPropGrip(g, V3(0, 0.08, 0));
       g.userData.baseQ = g.quaternion.clone(); g.userData.baseScale = 1.25;
       return g;
     }
@@ -5825,13 +5827,14 @@
       const Z = Zt.sub(Y.clone().multiplyScalar(Zt.dot(Y))).normalize();
       const X = new THREE.Vector3().crossVectors(Y, Z);
       const worldQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
-      const armQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.45, 0, 0.85));
+      const armQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(HAND_VISIBLE_POSE.x, 0, HAND_VISIBLE_POSE.z));
       g.quaternion.copy(armQ.invert().multiply(worldQ));
       g.userData.fly = fly;
       g.userData.flyBase = fly.position.clone();
       g.userData.hoop = hoopGroup;
       g.userData.bagGeo = bagGeo;
       g.userData.bagBase = Float32Array.from(bagGeo.attributes.position.array);
+      alignHandPropGrip(g, V3(0, -0.03, 0));
       g.userData.baseQ = g.quaternion.clone();
       return g;
     }
@@ -5911,7 +5914,7 @@
     // so they follow the right arm through every motion. The left hand stays free to wave.
     const HAMMER_POSE = { z: 0.62, x: -0.5 };
     const HAMMER_UP = V3(0.85, 1, 0.45);
-    const SWORD_POSE = { z: 0.42, x: -0.95 };
+    const SWORD_POSE = HAND_VISIBLE_POSE;
     const FAN_POSE = { z: 0.55, x: -1.1 };
 
     // ---------- 🔨 Squeaky toy hammer (뿅망치) ----------
@@ -6043,6 +6046,7 @@
       });
       g.userData.glows = glows;
       g.quaternion.copy(handQuat(SWORD_POSE, V3(0.3, 1, 0.18), V3(0, 0, 1)));
+      alignHandPropGrip(g, V3(0, 0, 0));
       g.userData.baseQ = g.quaternion.clone();
       return g;
     }
@@ -6423,60 +6427,88 @@
         return mesh;
       }
 
-      // Keep each elastic as one smooth, uninterrupted sweep. A direct chord between
-      // the mask and the hair-side ear anchor cuts through the face ellipsoid, so the
-      // curve makes a small outward/forward relief while preserving both real contacts.
-      function earCorner(side, corner) {
-        const wrapper = side < 0 ? earGroups[0] : earGroups[1];
-        const earNode = side < 0 ? wrapper.children[0] : wrapper;
-        const earMesh = earNode.children.find(child => child.isMesh);
-        if (!earMesh) throw new Error('KF-94 ear-loop anchor: ear mesh not found');
-        wrapper.updateMatrix();
-        earNode.updateMatrix();
-        earMesh.updateMatrix();
-        const earRadius = 0.178;
-        const localX = corner === 'upper' ? -0.155 : 0.12;
-        const localY = corner === 'upper' ? 0.08 : -0.12;
-        const localZ = Math.sqrt(Math.max(0, earRadius * earRadius - localX * localX - localY * localY));
-        const p = V3(localX, localY, localZ).applyMatrix4(earMesh.matrix).applyMatrix4(earNode.matrix);
-        if (side < 0) p.applyMatrix4(wrapper.matrix);
-        return { point: p, local: [localX, localY, localZ] };
+      // Both mask corners on each side travel over the cheek and disappear at
+      // the face/chip finishing seam. No ear loop or exposed terminal hook remains.
+      function faceChipSeamPoint(side) {
+        const x = side * 0.505;
+        const y = -0.015;
+        return { point: getFaceSurfacePoint(x, y, 0.018).pos, x, y };
       }
 
-      function clearanceEarBand(start, side, corner) {
-        const contact = earCorner(side, corner);
-        const end = contact.point;
-        const control = start.clone().add(end).multiplyScalar(0.5).add(V3(
-          side * (corner === 'upper' ? 0.08 : 0.18),
-          corner === 'upper' ? 0.02 : 0.02,
-          corner === 'upper' ? 0.12 : 0.10
-        ));
-        const curve = new THREE.QuadraticBezierCurve3(start, control, end);
-        // Fail fast if future head/ear changes make the elastic intersect the face.
-        let minClearance = Infinity;
-        for (let i = 0; i <= 96; i++) {
-          const p = curve.getPoint(i / 96);
-          minClearance = Math.min(minClearance, faceSdf(p.x, p.y, p.z));
+      function makeTaperedStrapGeometry(curve, segments = 80, radialSegments = 12, radius = 0.0058) {
+        const frames = curve.computeFrenetFrames(segments, false);
+        const positions = [], indices = [];
+        for (let i = 0; i <= segments; i++) {
+          const t = i / segments;
+          const p = curve.getPointAt(t);
+          const fade = THREE.MathUtils.clamp((t - 0.76) / 0.24, 0, 1);
+          const smoothFade = fade * fade * (3 - 2 * fade);
+          const r = radius * (1 - smoothFade);
+          for (let j = 0; j <= radialSegments; j++) {
+            const angle = (j / radialSegments) * Math.PI * 2;
+            const normal = frames.normals[i].clone().multiplyScalar(Math.cos(angle))
+              .addScaledVector(frames.binormals[i], Math.sin(angle));
+            const v = p.clone().addScaledVector(normal, r);
+            positions.push(v.x, v.y, v.z);
+          }
         }
-        if (minClearance <= 0.012) {
-          throw new Error('KF-94 ear-loop route intersects face: ' + corner + ' / ' + minClearance.toFixed(4));
+        for (let i = 0; i < segments; i++) for (let j = 0; j < radialSegments; j++) {
+          const a = i * (radialSegments + 1) + j;
+          const b = a + radialSegments + 1;
+          indices.push(a, b, a + 1, b, b + 1, a + 1);
         }
-        const band = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.0058, 12, false), strapMat);
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        geo.computeBoundingSphere();
+        geo.parameters = { radialSegments };
+        return geo;
+      }
+
+      function faceSeamStrap(start, side, corner) {
+        const seam = faceChipSeamPoint(side);
+        const end = seam.point;
+        const startSurface = getFaceSurfacePoint(start.x, start.y, 0);
+        const startDelta = start.clone().sub(startSurface.pos);
+        const startOffset = Math.max(0.028, startDelta.dot(startSurface.normal));
+        const startTangentCorrection = startDelta.clone()
+          .addScaledVector(startSurface.normal, -startOffset);
+        const curve = new THREE.Curve();
+        curve.arcLengthDivisions = 240;
+        curve.getPoint = (t) => {
+          if (t <= 0) return start.clone();
+          if (t >= 1) return end.clone();
+          const x = THREE.MathUtils.lerp(start.x, seam.x, t);
+          const y = THREE.MathUtils.lerp(start.y, seam.y, t);
+          const offset = 0.018 + (startOffset - 0.018) * Math.pow(1 - t, 1.6);
+          return getFaceSurfacePoint(x, y, offset).pos
+            .addScaledVector(startTangentCorrection, (1 - t) * (1 - t));
+        };
+        const geometry = makeTaperedStrapGeometry(curve);
+        let minFaceClearance = Infinity;
+        const attr = geometry.attributes.position;
+        for (let i = 0; i < attr.count; i++) {
+          minFaceClearance = Math.min(minFaceClearance,
+            faceSdf(attr.getX(i), attr.getY(i), attr.getZ(i)));
+        }
+        if (minFaceClearance <= 0.004) {
+          throw new Error('KF-94 face-seam strap intersects face: ' + corner + ' / ' + minFaceClearance.toFixed(4));
+        }
+        const band = new THREE.Mesh(geometry, strapMat);
         band.name = corner === 'upper'
           ? (side < 0 ? 'mask_ear_band_left' : 'mask_ear_band_right')
           : (side < 0 ? 'mask_ear_band_lower_left' : 'mask_ear_band_lower_right');
         band.userData.singleContinuousSweep = true;
-        band.userData.routeType = 'smooth-outward-clearance';
+        band.userData.routeType = 'face-surface-to-chip-seam';
         band.userData.routeSegmentCount = 1;
-        band.userData.routeControlPoint = control.toArray();
-        band.userData.routeMinFaceClearance = minClearance;
         band.userData.maskCorner = corner;
         band.userData.maskAnchorPoint = start.toArray();
-        band.userData.earCorner = corner === 'upper' ? 'forelock-side-upper-rim' : 'lower-outer';
-        band.userData.earContact = corner === 'upper' ? 'forelock-side-upper-rim' : 'lower-outer';
-        band.userData.earContactLocal = contact.local;
-        band.userData.earContactPoint = end.toArray();
-        band.userData.endsAtEarCorner = true;
+        band.userData.faceChipSeamPoint = end.toArray();
+        band.userData.faceChipSeamSide = side;
+        band.userData.endsAtFaceChipSeam = true;
+        band.userData.taperedToZero = true;
+        band.userData.minFaceClearance = minFaceClearance;
         band.userData.pathPointCount = 2;
         return band;
       }
@@ -6600,8 +6632,8 @@
       [-1, 1].forEach(side => {
         const upperStart = maskPoint(side * 0.985, 0.16, 0.008);
         const lowerStart = maskPoint(side * 0.985, 0.84, 0.008);
-        g.add(clearanceEarBand(upperStart, side, 'upper'));
-        g.add(clearanceEarBand(lowerStart, side, 'lower'));
+        g.add(faceSeamStrap(upperStart, side, 'upper'));
+        g.add(faceSeamStrap(lowerStart, side, 'lower'));
       });
 
       // Discreet outer-side product marking, as seen on some MFDS-listed models.
@@ -6869,7 +6901,7 @@
       { id: 'gift', name: '선물상자', icon: '🎁', slot: 'hand', grip: 'two', build: buildGift, speech: '짜잔~ 당신을 위한 선물이에요! 🎁',
         arms: { l: { z: -0.12, x: -0.85 }, r: { z: 0.12, x: -0.85 } } },
       { id: 'net', name: '잠자리채', icon: '🦋', slot: 'hand', grip: 'one', holdHand: 'r', build: buildNet, mount: 'arm', speech: '잠자리 잡으러 가요~ 🦋',
-        arms: { l: null, r: { z: 0.85, x: -0.45 } } },
+        arms: { l: null, r: HAND_VISIBLE_POSE } },
       { id: 'hammer', name: '뿅망치', icon: '🔨', slot: 'hand', grip: 'one', holdHand: 'r', build: buildHammer, mount: 'arm', speech: '뿅! 뿅! 장난칠 준비 완료~ 🔨',
         arms: { l: null, r: HAMMER_POSE } },
       { id: 'sword', name: '광선검', icon: '⚔️', slot: 'hand', grip: 'one', holdHand: 'r', build: buildGlowSword, mount: 'arm', speech: '위잉~ 빛의 검을 뽑았어요! ✨',
@@ -7172,8 +7204,8 @@
     // ⚔️ the X is cut in front of the chest (arm reaching forward, blade leaning toward the viewer)
     // so the blade never passes through the head: high right → low left, high left → low right, pose
     const SWORD_X = {
-      z: [[0, 0.42], [0.3, 0.6], [0.5, -0.3], [0.75, -0.15], [0.95, 0.65], [1.3, 0.5], [2.2, 0.5], [2.6, 0.42]],
-      x: [[0, -0.95], [0.3, -1.75], [0.5, -1.1], [0.75, -1.75], [0.95, -0.95], [1.3, -1.35], [2.2, -1.35], [2.6, -0.95]],
+      z: [[0, HAND_VISIBLE_POSE.z], [0.3, 0.6], [0.5, -0.3], [0.75, -0.15], [0.95, 0.65], [1.3, 0.5], [2.2, 0.5], [2.6, HAND_VISIBLE_POSE.z]],
+      x: [[0, HAND_VISIBLE_POSE.x], [0.3, -1.75], [0.5, -1.1], [0.75, -1.75], [0.95, -0.95], [1.3, -1.35], [2.2, -1.35], [2.6, HAND_VISIBLE_POSE.x]],
       up: [[0, [0.3, 1, 0.38]], [0.3, [0.6, 0.55, 0.6]], [0.5, [-0.7, -0.45, 0.55]], [0.75, [-0.55, 0.55, 0.65]], [0.95, [0.75, -0.45, 0.5]], [1.3, [0.5, 1, 0.55]], [2.2, [0.5, 1, 0.55]], [2.6, [0.3, 1, 0.38]]],
       rotY: [[0, 0], [0.3, 0.2], [0.5, -0.2], [0.75, -0.15], [0.95, 0.2], [1.3, 0], [2.6, 0]],
       rotX: [[0, 0], [0.3, -0.03], [0.5, 0.06], [0.75, -0.03], [0.95, 0.06], [1.3, 0], [2.6, 0]]
@@ -7232,8 +7264,8 @@
     // Net swing: wind-up (arm back & up, body turns away) -> fast diagonal
     // sweep across the front -> follow-through overshoot -> settle.
     const NET_SWING = {
-      z:    [[0, 0.85], [0.24, 1.05], [0.44, 1.3], [0.53, 0.95], [0.62, 0.3], [0.74, -0.05], [0.92, 0.12], [1.2, 0.72], [1.55, 0.85]],
-      x:    [[0, -0.45], [0.24, -0.12], [0.44, 0.32], [0.53, -0.35], [0.62, -1.2], [0.74, -1.55], [0.92, -1.3], [1.2, -0.6], [1.55, -0.45]],
+      z:    [[0, HAND_VISIBLE_POSE.z], [0.24, 1.05], [0.44, 1.3], [0.53, 0.95], [0.62, 0.3], [0.74, -0.05], [0.92, 0.12], [1.2, 0.72], [1.55, HAND_VISIBLE_POSE.z]],
+      x:    [[0, HAND_VISIBLE_POSE.x], [0.24, -0.12], [0.44, 0.32], [0.53, -0.35], [0.62, -1.2], [0.74, -1.55], [0.92, -1.3], [1.2, -0.6], [1.55, HAND_VISIBLE_POSE.x]],
       rotY: [[0, 0], [0.44, 0.32], [0.56, 0.05], [0.7, -0.3], [0.9, -0.24], [1.55, 0]],
       rotX: [[0, 0], [0.44, -0.06], [0.64, 0.12], [0.9, 0.06], [1.55, 0]],
       headY:[[0, 0], [0.44, -0.2], [0.66, 0.16], [0.95, 0.1], [1.55, 0]],
@@ -8935,6 +8967,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       m.position.set(...pos); m.scale.set(...scale);
       return m;
     }
+    function alignHandPropGrip(g, gripLocalPoint = V3(0, 0, 0)) {
+      const offset = gripLocalPoint.clone().multiply(g.scale).applyQuaternion(g.quaternion);
+      g.position.copy(offset.negate());
+      g.userData.gripAnchorLocal = gripLocalPoint.toArray();
+      g.userData.gripAnchorAtHand = true;
+    }
+
     function handQuat(pose, upW, fwdW) {
       const Y = upW.clone().normalize();
       const Z = fwdW.clone().sub(Y.clone().multiplyScalar(fwdW.dot(Y))).normalize();
