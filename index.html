@@ -6099,6 +6099,8 @@
       // face of the fan turned toward Chibion's face (and three-quarter to the viewer)
       g.quaternion.copy(handQuat(FAN_POSE, V3(0.6, 1, 0.4), V3(-0.75, 0.15, 0.65)));
       g.scale.setScalar(1.5);
+      g.userData.gripAnchorLocal = [0, 0, 0];
+      g.userData.gripAnchorAtHand = true;
       return g;
     }
 
