@@ -6331,10 +6331,11 @@
       g.add(accRod(V3(-0.105, 0.31, 0), V3(-0.137, 0.31, 0), 0.014, handleMat, 10));
       g.add(accRod(V3(-0.105, 0.10, 0), V3(-0.137, 0.10, 0), 0.014, handleMat, 10));
 
-      // A small outward/front offset clears the forearm while leaving the inward handle within the hand's grip.
-      g.position.set(0.03, 0, 0.025);
       g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0.10, 1, 0.12), V3(-0.45, 0, 0.9)));
       g.scale.setScalar(2 / 3);
+      // Center the handle opening around the tapered wrist tip; the cup body then sits outboard of the forearm.
+      const gripAnchor = V3(-0.151, 0.205, 0).multiplyScalar(2 / 3).applyQuaternion(g.quaternion);
+      g.position.set(-gripAnchor.x, -0.04 - gripAnchor.y, -gripAnchor.z);
       g.userData.baseQ = g.quaternion.clone();
       return g;
     }
