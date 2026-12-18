@@ -200,13 +200,14 @@ function serve() {
         if (!maskPanel || !maskAttr) return out;
         const inverse = new THREE.Matrix4().copy(headModelGroup.matrixWorld).invert();
         const p = new THREE.Vector3();
-        for (let j = 0; j <= 56; j++) for (let i = 0; i <= 80; i++) {
-          const index = j * 81 + i;
+        const rows = maskGridResolution.rows, cols = maskGridResolution.cols, stride = cols + 1;
+        for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+          const index = j * stride + i;
           p.fromBufferAttribute(maskAttr, index).applyMatrix4(maskPanel.matrixWorld).applyMatrix4(inverse);
           const d = faceSdf(p.x, p.y, p.z);
           out.min = Math.min(out.min, d);
           out.max = Math.max(out.max, d);
-          if (i === 0 || i === 80 || j === 0 || j === 56) {
+          if (i === 0 || i === cols || j === 0 || j === rows) {
             out.perimeterMin = Math.min(out.perimeterMin, d);
             out.perimeterMax = Math.max(out.perimeterMax, d);
           }
@@ -215,7 +216,7 @@ function serve() {
         for (const key of ['min', 'max', 'perimeterMin', 'perimeterMax']) {
           out[key] = Number.isFinite(out[key]) ? +out[key].toFixed(4) : null;
         }
-        // Center-to-cheek cross section from the actual 80×56 backing mesh.
+        // Center-to-cheek cross section from the actual 112×80 backing mesh.
         const row = 40, centerIndex = row * 113 + 56, sideIndex = row * 113 + 109;
         const dx = maskAttr.getX(sideIndex) - maskAttr.getX(centerIndex);
         const dz = maskAttr.getZ(centerIndex) - maskAttr.getZ(sideIndex);
@@ -233,7 +234,10 @@ function serve() {
           const pos = band.geometry.attributes.position, radial = band.geometry.parameters.radialSegments;
           const first = pos.count - (radial + 1);
           const c = new THREE.Vector3();
-          for (let i = 0; i <= radial; i++) c.add(new THREE.Vector3().fromBufferAttribute(pos, first + i));
+          for (let i = 0; i <= radial; i++) {
+            c.add(new THREE.Vector3().fromBufferAttribute(pos, first + i)
+              .applyMatrix4(band.matrixWorld).applyMatrix4(headInverse));
+          }
           c.multiplyScalar(1 / (radial + 1));
           return { center: c, expected: new THREE.Vector3(...band.userData.earContactPoint) };
         });
