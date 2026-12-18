@@ -230,3 +230,9 @@ and the guard that protects it. Edited only by the doc owner (see `AGENTS.md` se
 - Make the KF-94 mask visibly V-folded in front view/profile: the central nose bridge is the forward apex and both left/right shell halves recede toward the cheeks. Use a broad smooth fold profile plus a softly rounded central ridge, not a flat frontal plate.
 - Increase the shared rounded-rectangle corner radius to 0.064 on all four corners. The face-conforming backing mesh, four shell panels, perimeter binding and original straight ear loops all follow the same rounded silhouette.
 - Regression must measure the real center-to-cheek depth difference and fold angle on the generated 80×56 backing mesh, in addition to face clearance and corner radius.
+
+
+## KF-94 lower-corner finish and ear-loop contact (2026-12-18)
+- Both ear elastics keep their existing mask-side anchor, sweep around the outside of the cheeks, and physically terminate at the lower-outer corner of the corresponding ear. The endpoint is derived from the ear sphere's actual transform and mirrored for left/right.
+- All four mask corners use one 0.075 radius, with the upper and lower boundary profiles generated from the same symmetric rounded-rectangle function. Increase backing resolution to 112×80 and perimeter arc sampling to 48 steps per corner.
+- Regression compares the real upper/lower vertex profiles and the ear-loop tube end-ring centroids against the calculated ear-contact endpoints. Do not treat metadata flags alone as proof of contact or corner symmetry.
