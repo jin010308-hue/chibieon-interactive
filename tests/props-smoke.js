@@ -169,6 +169,7 @@ function serve() {
       const maskPanel = ACC_BY_ID.kf94Mask.group.getObjectByName('three_dimensional_tri_fold_panel');
       const maskRounded = !!maskPanel && maskPanel.userData.roundedCorners === true && maskPanel.userData.faceConformingGrid === true && maskPanel.userData.cornerRadius >= 0.045 && maskPanel.userData.bottomCornersMatchTop === true && Object.values(maskPanel.userData.cornerRadii || {}).every(r => Math.abs(r - maskPanel.userData.cornerRadius) < 1e-6);
       const maskAttr = maskPanel && maskPanel.geometry.attributes.position;
+      const maskGridResolution = maskPanel && maskPanel.userData.gridResolution;
       const maskBounds = { minY: Infinity, maxY: -Infinity, maxAbsX: 0 };
       if (maskAttr) for (let i = 0; i < maskAttr.count; i++) {
         const x = maskAttr.getX(i), y = maskAttr.getY(i);
@@ -240,7 +241,7 @@ function serve() {
       });
       return {
         equipped: { ...accEquipped },
-        wings, wingMane, ring, wingAnchor, wingBounds, wingFeatherCount, wingRootAnchors, wingDetails, miniWingLayerCount: wingVisual ? wingVisual.userData.miniWingLayerCount : 0, mask, maskBounds, maskRounded, straightBands, cup, cupFace, cupRing, arm, handleArm, handleCup, armCollisionInCup, handleBasisInArm, tumblerFrontWorld, tumblerLidAxisWorld, armHeadingDot, stanleySilhouette,
+        wings, wingMane, ring, wingAnchor, wingBounds, wingFeatherCount, wingRootAnchors, wingDetails, miniWingLayerCount: wingVisual ? wingVisual.userData.miniWingLayerCount : 0, mask, maskBounds, maskRounded, maskGridResolution, straightBands, cup, cupFace, cupRing, arm, handleArm, handleCup, armCollisionInCup, handleBasisInArm, tumblerFrontWorld, tumblerLidAxisWorld, armHeadingDot, stanleySilhouette,
         tumblerScale: ACC_BY_ID.tumbler2_3.group.children[0] && ACC_BY_ID.tumbler2_3.group.children[0].scale.x,
         allVisible: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => ACC_BY_ID[id].group.visible)
       };
@@ -269,6 +270,9 @@ function serve() {
       geometry.maskBounds.maxY < -0.125 && geometry.maskBounds.minY > -0.52 && geometry.maskBounds.maxAbsX < 0.31,
       JSON.stringify(geometry.maskBounds));
     check('마스크는 얼굴 곡면형 패널과 부드러운 둥근 네 모서리를 사용', geometry.maskRounded, String(geometry.maskRounded));
+    check('마스크 네 모서리의 실제 패널 메시가 충분히 촘촘하게 라운딩됨',
+      geometry.maskGridResolution && geometry.maskGridResolution.cols === 80 && geometry.maskGridResolution.rows === 56,
+      JSON.stringify(geometry.maskGridResolution));
     check('마스크 귀걸이 밴드가 직선이며 귀 바로 아래에서 끝남', geometry.straightBands, String(geometry.straightBands));
     check('마스크 패널·접힘선·귀걸이 밴드가 얼굴 표면 바깥', geometry.mask.vertices > 100 && geometry.mask.min > 0.004,
       JSON.stringify(geometry.mask));
