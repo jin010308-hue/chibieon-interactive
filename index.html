@@ -1109,7 +1109,7 @@
     <button id="btn-accessory"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="소품 26종 착용하기">
+            title="소품 29종 착용하기">
       <span>🎒</span>
       <span class="hidden sm:inline">소품</span>
     </button>
@@ -5402,7 +5402,7 @@
     const ACCESSORY_UNLOCK_LEVEL = 5;
     const ZODIAC_HAT_LEVEL = 9; // 십이지 수호단 모자 (accessory head slot)
     const ACC_SLOTS = {
-      head: '머리', eyes: '눈', neck: '목', hand: '손', ride: '탈것'
+      head: '머리', eyes: '눈', face: '얼굴', neck: '목', back: '등', hand: '손', ride: '탈것'
     };
 
     function accMat(hex, rough = 0.6, metal = 0.04, extra = {}) {
@@ -5426,6 +5426,10 @@
     headModelGroup.add(accHeadGroup);
     const accBodyGroup = new THREE.Group();
     characterRoot.add(accBodyGroup);
+    const accBackGroup = new THREE.Group();
+    headModelGroup.add(accBackGroup);
+    const accFaceGroup = new THREE.Group();
+    headModelGroup.add(accFaceGroup);
     // Items gripped by the right hand follow every arm motion (swings!)
     const accArmGroup = new THREE.Group();
     accArmGroup.position.set(0, -0.40, 0.0);
@@ -6093,6 +6097,246 @@
       return g;
     }
 
+
+    // ---------- 🪽 Large layered wings: stay behind the complete rear mane silhouette ----------
+    function appendWingFeather(positions, colors, indices, start, end, width, bend) {
+      const delta = end.clone().sub(start);
+      const side = V3(-delta.y, delta.x, 0).normalize();
+      const rows = 14, around = 10, base = positions.length / 3;
+      const ivory = srgbColor('#FDF9F0'), gold = srgbColor('#F2B438'), orange = srgbColor('#EE763C');
+      for (let row = 0; row <= rows; row++) {
+        const t = row / rows;
+        const taper = Math.pow(Math.sin(Math.PI * t), 0.68) * (0.84 + 0.16 * (1 - t));
+        const center = start.clone().addScaledVector(delta, t)
+          .addScaledVector(side, bend * Math.sin(Math.PI * t) * t);
+        const w = Math.max(0.0025, width * taper);
+        const d = Math.max(0.0018, width * 0.24 * taper);
+        const tint = t < 0.68
+          ? ivory.clone().lerp(gold, t / 0.68)
+          : gold.clone().lerp(orange, (t - 0.68) / 0.32);
+        for (let k = 0; k < around; k++) {
+          const a = k / around * Math.PI * 2;
+          const p = center.clone()
+            .addScaledVector(side, Math.cos(a) * w)
+            .add(V3(0, 0, Math.sin(a) * d));
+          positions.push(p.x, p.y, p.z);
+          colors.push(tint.r, tint.g, tint.b);
+        }
+      }
+      for (let row = 0; row < rows; row++) for (let k = 0; k < around; k++) {
+        const a = base + row * around + k;
+        const b = base + row * around + (k + 1) % around;
+        const c = base + (row + 1) * around + k;
+        const d = base + (row + 1) * around + (k + 1) % around;
+        indices.push(a, c, d, a, d, b);
+      }
+    }
+    function buildWings() {
+      const g = new THREE.Group();
+      g.name = 'chibion_prop_wings';
+      const positions = [], colors = [], indices = [];
+      const layers = [
+        { count: 9, rootX: 0.39, rootY: 0.17, z: -0.84, length: 1.02, width: 0.071 },
+        { count: 8, rootX: 0.35, rootY: 0.13, z: -0.88, length: 0.87, width: 0.084 },
+        { count: 7, rootX: 0.32, rootY: 0.09, z: -0.92, length: 0.73, width: 0.096 }
+      ];
+      [-1, 1].forEach((side) => {
+        layers.forEach((layer, layerIndex) => {
+          for (let i = 0; i < layer.count; i++) {
+            const t = i / (layer.count - 1);
+            const angle = 0.98 - t * 1.82;
+            const start = V3(side * layer.rootX, layer.rootY - t * 0.43, layer.z - layerIndex * 0.012);
+            const length = layer.length * (0.91 + 0.09 * Math.sin(Math.PI * t));
+            const end = V3(
+              side * (layer.rootX + Math.cos(angle) * length),
+              start.y + Math.sin(angle) * length,
+              layer.z - layerIndex * 0.012
+            );
+            appendWingFeather(positions, colors, indices, start, end, layer.width, 0.025 + layerIndex * 0.006);
+          }
+        });
+      });
+      const featherGeo = new THREE.BufferGeometry();
+      featherGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      featherGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      featherGeo.setIndex(indices);
+      featherGeo.computeVertexNormals();
+      const featherMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff, vertexColors: true, roughness: 0.58, metalness: 0.035, side: THREE.DoubleSide
+      });
+      const feathers = new THREE.Mesh(featherGeo, featherMat);
+      feathers.name = 'layered_wing_feathers';
+      feathers.castShadow = true;
+      feathers.receiveShadow = true;
+      g.add(feathers);
+
+      // Gold lucky-star accents sit outside the rear dome, not through it.
+      const starShape = new THREE.Shape();
+      for (let i = 0; i < 10; i++) {
+        const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.04 : 0.095;
+        if (!i) starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      starShape.closePath();
+      const starGeo = new THREE.ExtrudeGeometry(starShape, {
+        depth: 0.022, bevelEnabled: true, bevelSize: 0.007, bevelThickness: 0.007, bevelSegments: 2
+      });
+      const starMat = accMat('#F2B438', 0.28, 0.52, { emissive: srgbColor('#7a4b08'), emissiveIntensity: 0.12 });
+      [-1, 1].forEach((side) => {
+        const star = new THREE.Mesh(starGeo, starMat);
+        star.position.set(side * 0.47, -0.24, -0.975);
+        star.rotation.y = Math.PI;
+        star.scale.setScalar(0.78);
+        star.castShadow = true;
+        g.add(star);
+      });
+      return g;
+    }
+
+    // ---------- 😷 KF-94 tri-fold mask: the whole fabric surface floats off the face SDF ----------
+    function buildKF94Mask() {
+      const g = new THREE.Group();
+      g.name = 'chibion_prop_kf94_mask';
+      const fabric = accMat('#F8F8F4', 0.88, 0.0, { side: THREE.DoubleSide });
+      const piping = accMat('#D9DDE0', 0.72, 0.02);
+      const foldMat = accMat('#D5D9DD', 0.78, 0.0);
+      const strapMat = accMat('#E5E8EB', 0.82, 0.0);
+      const wireMat = accMat('#B9BEC4', 0.32, 0.62);
+
+      function maskPoint(u, v, extra = 0) {
+        const x = u * 0.34, y = -0.055 - v * 0.29;
+        const surface = getFaceSurfacePoint(x, y, 0.016);
+        const dome = 0.050 + 0.020 * (1 - Math.abs(u)) * (0.72 + 0.28 * Math.sin(Math.PI * v));
+        return surface.pos.addScaledVector(surface.normal, dome + extra);
+      }
+      function maskTube(points, radius, material, segments = 48) {
+        return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), segments, radius, 8, false), material);
+      }
+
+      const cols = 28, rows = 18, pos = [], idx = [];
+      for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+        const p = maskPoint(-1 + 2 * i / cols, j / rows);
+        pos.push(p.x, p.y, p.z);
+      }
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+        const a = j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1;
+        idx.push(a, c, d, a, d, b);
+      }
+      const maskGeo = new THREE.BufferGeometry();
+      maskGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      maskGeo.setIndex(idx);
+      maskGeo.computeVertexNormals();
+      const panel = new THREE.Mesh(maskGeo, fabric);
+      panel.name = 'three_dimensional_tri_fold_panel';
+      panel.castShadow = true;
+      g.add(panel);
+
+      const outline = [];
+      for (let i = 0; i <= 24; i++) outline.push(maskPoint(-1 + 2 * i / 24, 0, 0.006));
+      for (let i = 1; i <= 18; i++) outline.push(maskPoint(1, i / 18, 0.006));
+      for (let i = 1; i <= 24; i++) outline.push(maskPoint(1 - 2 * i / 24, 1, 0.006));
+      for (let i = 1; i < 18; i++) outline.push(maskPoint(-1, 1 - i / 18, 0.006));
+      g.add(maskTube(outline, 0.006, piping, 112));
+
+      // Raised folds and the nose wire stay on the outside of the curved fabric.
+      [0.32, 0.68].forEach((v) => {
+        const line = [];
+        for (let i = 0; i <= 28; i++) line.push(maskPoint(-0.96 + 1.92 * i / 28, v, 0.010));
+        g.add(maskTube(line, 0.0045, foldMat, 56));
+      });
+      const noseWire = [];
+      for (let i = 0; i <= 22; i++) noseWire.push(maskPoint(-0.83 + 1.66 * i / 22, 0.105, 0.014));
+      g.add(maskTube(noseWire, 0.0048, wireMat, 44));
+
+      // Ear loops run in front of the chip ring/ear shells with a visible clearance.
+      [-1, 1].forEach((side) => {
+        const p0 = maskPoint(side * 0.98, 0.11, 0.012);
+        const loop = [
+          p0,
+          V3(side * 0.49, -0.055, 0.405),
+          V3(side * 0.60, 0.035, 0.385),
+          V3(side * 0.65, 0.22, 0.375),
+          V3(side * 0.61, 0.42, 0.375),
+          V3(side * 0.50, 0.49, 0.385)
+        ];
+        g.add(maskTube(loop, 0.0075, strapMat, 64));
+      });
+
+      // A small KF94 surface mark is artwork on the mask, not a separate floating label.
+      const labelCanvas = document.createElement('canvas');
+      labelCanvas.width = 192; labelCanvas.height = 80;
+      const labelCtx = labelCanvas.getContext('2d');
+      labelCtx.clearRect(0, 0, 192, 80);
+      labelCtx.fillStyle = '#7E858A';
+      labelCtx.font = '700 34px Arial, sans-serif';
+      labelCtx.textAlign = 'center';
+      labelCtx.textBaseline = 'middle';
+      labelCtx.fillText('KF94', 96, 42);
+      const labelTex = new THREE.CanvasTexture(labelCanvas);
+      labelTex.encoding = THREE.sRGBEncoding;
+      labelTex.anisotropy = 4;
+      const labelMat = new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.036), labelMat);
+      label.position.copy(maskPoint(0.67, 0.86, 0.016));
+      const labelSurface = getFaceSurfacePoint(0.67 * 0.34, -0.055 - 0.86 * 0.29, 0.016);
+      label.quaternion.setFromUnitVectors(V3(0, 0, 1), labelSurface.normal);
+      label.renderOrder = 2;
+      g.add(label);
+      return g;
+    }
+
+    // ---------- 🥤 Logo-free warm-cream tumbler, uniformly reduced to 2/3 size ----------
+    const TUMBLER_POSE = { z: 0.55, x: -1.0 };
+    function buildLogoFreeTumbler() {
+      const g = new THREE.Group();
+      g.name = 'chibion_prop_tumbler_2_3';
+      const bodyMat = accMat('#F7EEDC', 0.76, 0.015);
+      const rimMat = accMat('#D8D8D8', 0.26, 0.78);
+      const handleMat = accMat('#F7EEDC', 0.72, 0.02);
+      const clearMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff, roughness: 0.12, metalness: 0, transmission: 0.72,
+        transparent: true, opacity: 0.62, depthWrite: false
+      });
+      const strawMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff, roughness: 0.10, metalness: 0, transmission: 0.82,
+        transparent: true, opacity: 0.48, depthWrite: false
+      });
+
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.105, 0.44, 32, 1, false), bodyMat);
+      body.position.y = 0.205;
+      body.castShadow = true;
+      g.add(body);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.106, 0.106, 0.018, 32), bodyMat);
+      base.position.y = -0.017;
+      g.add(base);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.144, 0.144, 0.024, 32), rimMat);
+      rim.position.y = 0.425;
+      g.add(rim);
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.137, 0.14, 0.022, 32), clearMat);
+      lid.position.y = 0.448;
+      g.add(lid);
+      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.19, 14), strawMat);
+      straw.position.set(0.035, 0.545, 0.012);
+      g.add(straw);
+      const strawTip = new THREE.Mesh(new THREE.TorusGeometry(0.010, 0.0025, 6, 16), rimMat);
+      strawTip.position.set(0.035, 0.64, 0.012);
+      g.add(strawTip);
+
+      // Inward-facing compact handle: its inner edge meets the cup wall without cutting into the body.
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.016, 10, 28), handleMat);
+      handle.rotation.y = Math.PI / 2;
+      handle.position.set(-0.151, 0.205, 0);
+      handle.scale.set(1, 1.26, 0.92);
+      g.add(handle);
+      g.add(accRod(V3(-0.105, 0.31, 0), V3(-0.137, 0.31, 0), 0.014, handleMat, 10));
+      g.add(accRod(V3(-0.105, 0.10, 0), V3(-0.137, 0.10, 0), 0.014, handleMat, 10));
+
+      g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0.10, 1, 0.12), V3(-0.45, 0, 0.9)));
+      g.scale.setScalar(2 / 3);
+      g.userData.baseQ = g.quaternion.clone();
+      return g;
+    }
+
     // ---------- 🏍️ Scooter-style motorcycle (rides like the bike) ----------
     let motoWheels = [];
     function buildMotorcycle() {
@@ -6185,6 +6429,8 @@
       { id: 'glasses', name: '안경', icon: '👓', slot: 'eyes', build: () => buildGlasses(false), speech: '어때요, 똑똑해 보이죠? 🤓' },
       { id: 'sunglasses', name: '선글라스', icon: '🕶️', slot: 'eyes', build: () => buildGlasses(true), speech: '오늘은 좀 멋있게 가볼게요 😎' },
       { id: 'scarf', name: '목도리', icon: '🧣', slot: 'neck', build: buildScarf, speech: '목도리 두르니까 포근해요~ 🍂' },
+      { id: 'wings', name: '대형 날개', icon: '🪽', slot: 'back', build: buildWings, lazy: true, disposeOnUnequip: true, speech: '행운의 날개를 활짝 펼쳤어요! 🪽' },
+      { id: 'kf94Mask', name: 'KF-94 마스크', icon: '😷', slot: 'face', build: buildKF94Mask, lazy: true, disposeOnUnequip: true, speech: '마스크 착용 완료! 건강하게 함께해요 😷' },
       { id: 'camera', name: '카메라', icon: '📷', slot: 'hand', grip: 'two', build: buildCamera, speech: '자, 찍을게요~ 하나 둘 셋! 📸',
         arms: { l: { z: -0.12, x: -1.05 }, r: { z: 0.12, x: -1.05 } } },
       { id: 'magnifier', name: '돋보기', icon: '🔍', slot: 'hand', grip: 'one', holdHand: 'r', build: buildMagnifier, mount: 'arm', speech: '어디 보자~ 뭐가 숨어 있을까? 🔍',
@@ -6201,6 +6447,8 @@
         arms: { l: null, r: SWORD_POSE } },
       { id: 'fan', name: '손선풍기', icon: '🌀', slot: 'hand', grip: 'one', holdHand: 'r', build: buildHandFan, mount: 'arm', speech: '시원하다~ 바람 솔솔! 🌀',
         arms: { l: null, r: FAN_POSE } },
+      { id: 'tumbler2_3', name: '2/3 텀블러', icon: '🥤', slot: 'hand', grip: 'one', holdHand: 'r', build: buildLogoFreeTumbler, mount: 'arm', lazy: true, disposeOnUnequip: true, speech: '작고 가벼운 텀블러로 수분 충전! 🥤',
+        arms: { l: null, r: TUMBLER_POSE } },
       { id: 'bike', name: '자전거', icon: '🚲', slot: 'ride', build: buildBike, rideLift: BIKE_LIFT, speech: '따릉따릉~ 같이 달려요! 🚲',
         arms: { l: { z: -0.08, x: -0.68 }, r: { z: 0.08, x: -0.68 } } },
       { id: 'moto', name: '오토바이', icon: '🏍️', slot: 'ride', build: buildMotorcycle, rideLift: BIKE_LIFT, speech: '부릉부릉~ 출발합니다! 🏍️',
@@ -6212,17 +6460,35 @@
       if (!ACCESSORIES.includes(def)) ACCESSORIES.push(def);
       def.group = def.lazy ? new THREE.Group() : def.build();
       def.group.visible = false;
-      (def.mount === 'arm' ? accArmGroup : (def.slot === 'head' || def.slot === 'eyes') ? accHeadGroup : accBodyGroup).add(def.group);
+      (def.mount === 'arm' ? accArmGroup : (def.slot === 'head' || def.slot === 'eyes') ? accHeadGroup : def.slot === 'face' ? accFaceGroup : def.slot === 'back' ? accBackGroup : accBodyGroup).add(def.group);
       def.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
       if (def.slot === 'hand' || def.slot === 'ride') def.group.userData.noBadgeLift = true;
       ACC_BY_ID[def.id] = def;
     }
     function ensureAccessoryBuilt(def) {
       if (!def.lazy || def.built) return;
-      def.built = true;
       const m = def.build();
       m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       def.group.add(m);
+      def.built = true;
+    }
+    // Only the three new detailed props release their private GPU resources on unmount; they rebuild lazily on the next equip.
+    function disposeAccessoryModel(def) {
+      if (!def || !def.disposeOnUnequip || !def.built) return;
+      const resources = new Set();
+      def.group.traverse((o) => {
+        if (!o.isMesh) return;
+        if (o.geometry) resources.add(o.geometry);
+        const materials = Array.isArray(o.material) ? o.material : [o.material];
+        materials.forEach((mat) => {
+          if (!mat) return;
+          resources.add(mat);
+          Object.values(mat).forEach((value) => { if (value && value.isTexture) resources.add(value); });
+        });
+      });
+      resources.forEach((resource) => resource.dispose());
+      def.group.clear();
+      def.built = false;
     }
     // level gate for single items (십이지 모자 = Lv.9) on top of the Lv.5 accessory unlock
     function accessoryItemUnlocked(def) {
@@ -6268,11 +6534,12 @@
       if (accEquipped[def.slot] === id) {
         accEquipped[def.slot] = null;
         def.group.visible = false;
+        disposeAccessoryModel(def);
         SoundFX.pop();
         showToast(def.icon, `${def.name}을(를) 벗었어요`);
       } else {
         const prev = accEquipped[def.slot] && ACC_BY_ID[accEquipped[def.slot]];
-        if (prev) prev.group.visible = false;
+        if (prev) { prev.group.visible = false; disposeAccessoryModel(prev); }
         accEquipped[def.slot] = id;
         ACC_TIME[def.slot] = ++COS.seq;
         def.group.visible = true;
@@ -6288,7 +6555,7 @@
     function clearAccessories() {
       Object.keys(accEquipped).forEach((slot) => {
         const def = accEquipped[slot] && ACC_BY_ID[accEquipped[slot]];
-        if (def) def.group.visible = false;
+        if (def) { def.group.visible = false; disposeAccessoryModel(def); }
         accEquipped[slot] = null;
       });
       resetItemAction();
@@ -6365,6 +6632,8 @@
     }
     function setAccessoriesHidden(hidden) {
       accHeadGroup.visible = !hidden;
+      accFaceGroup.visible = !hidden;
+      accBackGroup.visible = !hidden;
       accBodyGroup.visible = !hidden;
       accArmGroup.visible = !hidden;
       COS_CONTAINERS.forEach((g) => { g.visible = !hidden; });
@@ -7006,7 +7275,7 @@ float furHash(vec3 p) {
     function furCoverKey() {
       const parts = [COS.active ? COS.active.id : '-', Object.entries(accEquipped).map(([k, v]) => `${k}:${v || ''}`).join(',')];
       if (COS.active && COS.active.slotGroups) parts.push(COS.active.slotGroups.map((g) => (g.group.visible ? 1 : 0)).join(''));
-      parts.push([...COS_CONTAINERS, accHeadGroup, accBodyGroup, accArmGroup].map((g) => (g.visible ? 1 : 0)).join(''));
+      parts.push([...COS_CONTAINERS, accHeadGroup, accFaceGroup, accBackGroup, accBodyGroup, accArmGroup].map((g) => (g.visible ? 1 : 0)).join(''));
       FUR.shells.forEach((sh) => { if (sh.layer === 1) parts.push(sh.base.geometry.uuid); });
       return parts.join('|');
     }
@@ -7028,7 +7297,7 @@ float furHash(vec3 p) {
       const skip = new Set(ACCESSORIES.filter((d) => d.slot === 'hand' || d.slot === 'ride').map((d) => d.group));
       const held = (o) => { for (let q = o; q; q = q.parent) if (skip.has(q) || q.userData.noBadgeLift || ALL_PROPS.includes(q)) return true; return false; };
       const byAnchor = new Map(), A = new THREE.Vector3(), B = new THREE.Vector3(), Cv = new THREE.Vector3();
-      [cosHead, cosBody, cosArmL, cosArmR, cosTail, accHeadGroup, accBodyGroup, accArmGroup].forEach((root) => root.traverse((o) => {
+      [cosHead, cosBody, cosArmL, cosArmR, cosTail, accHeadGroup, accFaceGroup, accBackGroup, accBodyGroup, accArmGroup].forEach((root) => root.traverse((o) => {
         if (!o.isMesh || o.userData.isBrick || o.userData.isBubble || o.userData.isFurShell || !shownInChain(o) || held(o)) return;
         const pos = o.geometry.attributes.position;
         if (!pos) return;
@@ -10562,7 +10831,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       COS.t += dt;
       const def = COS.active;
       // accessory groups give way to newer costume parts in the same slot
-      ['head', 'eyes', 'hand', 'ride'].forEach((slot) => {
+      ['head', 'eyes', 'face', 'neck', 'back', 'hand', 'ride'].forEach((slot) => {
         const id = accEquipped[slot];
         if (!id) return;
         const g = ACC_BY_ID[id].group;
