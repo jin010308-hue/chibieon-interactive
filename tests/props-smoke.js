@@ -67,18 +67,24 @@ function serve() {
     const geometry = await page.evaluate(() => {
       scene.updateMatrixWorld(true);
       const sampleMin = (root, inverse, sdf) => {
-        let min = Infinity, count = 0, at = null, objectName = '';
+        let min = Infinity, count = 0, at = null, worldAt = null, objectName = '';
         root.traverse((obj) => {
           if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes.position) return;
           const attr = obj.geometry.attributes.position, p = new THREE.Vector3();
           for (let i = 0; i < attr.count; i++) {
-            p.fromBufferAttribute(attr, i).applyMatrix4(obj.matrixWorld).applyMatrix4(inverse);
+            p.fromBufferAttribute(attr, i).applyMatrix4(obj.matrixWorld);
+            const worldPoint = p.clone();
+            p.applyMatrix4(inverse);
             const d = sdf(p.x, p.y, p.z);
-            if (d < min) { min = d; at = p.toArray().map((v) => +v.toFixed(4)); objectName = obj.name || obj.geometry.type; }
+            if (d < min) {
+              min = d; at = p.toArray().map((v) => +v.toFixed(4));
+              worldAt = worldPoint.toArray().map((v) => +v.toFixed(4));
+              objectName = obj.name || obj.geometry.type;
+            }
             count++;
           }
         });
-        return { min: Number.isFinite(min) ? +min.toFixed(4) : null, vertices: count, at, objectName };
+        return { min: Number.isFinite(min) ? +min.toFixed(4) : null, vertices: count, at, worldAt, objectName };
       };
       const headInverse = new THREE.Matrix4().copy(headModelGroup.matrixWorld).invert();
       const rootInverse = new THREE.Matrix4().copy(characterRoot.matrixWorld).invert();
@@ -103,9 +109,11 @@ function serve() {
         const r = armRadiusAt(y);
         return r === null ? 99 : Math.hypot(x, z / 0.9) - r;
       });
+      const cupInverse = new THREE.Matrix4().copy(ACC_BY_ID.tumbler2_3.group.matrixWorld).invert();
+      const armCollisionInCup = arm.worldAt ? new THREE.Vector3(...arm.worldAt).applyMatrix4(cupInverse).toArray().map((v) => +v.toFixed(4)) : null;
       return {
         equipped: { ...accEquipped },
-        wings, ring, mask, cup, cupFace, cupRing, arm,
+        wings, ring, mask, cup, cupFace, cupRing, arm, armCollisionInCup,
         tumblerScale: ACC_BY_ID.tumbler2_3.group.children[0] && ACC_BY_ID.tumbler2_3.group.children[0].scale.x,
         allVisible: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => ACC_BY_ID[id].group.visible)
       };
