@@ -134,7 +134,7 @@ function serve() {
     check('텀블러가 카지노 칩 갈기 링을 관통하지 않음', geometry.cupRing.vertices > 100 && geometry.cupRing.min > 0.002,
       JSON.stringify(geometry.cupRing));
     check('텀블러가 오른팔 표면을 관통하지 않음', geometry.arm.vertices > 100 && geometry.arm.min > 0.002,
-      JSON.stringify(geometry.arm));
+      JSON.stringify({ ...geometry.arm, tumblerLocal: geometry.armCollisionInCup }));
     check('텀블러 전체 스케일이 2/3', Math.abs(geometry.tumblerScale - 2 / 3) < 0.0001, String(geometry.tumblerScale));
     check('브랜드 로고·브랜드 텍스트를 텀블러 모델에 추가하지 않음',
       /function buildLogoFreeTumbler[\s\S]{0,4500}g\.scale\.setScalar\(2 \/ 3\)/.test(src));
