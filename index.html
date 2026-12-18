@@ -6263,7 +6263,7 @@
 
       function maskPoint(u, v, extra = 0) {
         // Eyes sit at y=-0.083. Keep the smaller panel below their lower edge and over the nose/mouth only.
-        const x = u * 0.265, y = -0.13 - v * 0.30;
+        const x = u * 0.265, y = -0.13 - v * 0.34;
         const surface = getFaceSurfacePoint(x, y, 0.018);
         const dome = 0.024 + 0.012 * (1 - Math.abs(u)) * (0.72 + 0.28 * Math.sin(Math.PI * v));
         return surface.pos.addScaledVector(surface.normal, dome + extra);
@@ -6339,7 +6339,7 @@
       const labelMat = new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
       const label = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.025), labelMat);
       label.position.copy(maskPoint(0.58, 0.77, 0.014));
-      const labelSurface = getFaceSurfacePoint(0.58 * 0.265, -0.13 - 0.77 * 0.30, 0.018);
+      const labelSurface = getFaceSurfacePoint(0.58 * 0.265, -0.13 - 0.77 * 0.34, 0.018);
       label.quaternion.setFromUnitVectors(V3(0, 0, 1), labelSurface.normal);
       label.renderOrder = 2;
       g.add(label);

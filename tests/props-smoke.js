@@ -240,7 +240,7 @@ function serve() {
       geometry.ring.vertices > 1000 && geometry.ring.min > 0.005,
       JSON.stringify({ mane: geometry.wingMane, ring: geometry.ring }));
     check('마스크 패널이 눈 아래의 코·입 영역에 맞게 축소·하향 배치됨',
-      geometry.maskBounds.maxY < -0.125 && geometry.maskBounds.minY > -0.445 && geometry.maskBounds.maxAbsX < 0.29,
+      geometry.maskBounds.maxY < -0.125 && geometry.maskBounds.minY > -0.52 && geometry.maskBounds.maxAbsX < 0.29,
       JSON.stringify(geometry.maskBounds));
     check('마스크 귀걸이 밴드가 직선이며 귀 바로 아래에서 끝남', geometry.straightBands, String(geometry.straightBands));
     check('마스크 패널·접힘선·귀걸이 밴드가 얼굴 표면 바깥', geometry.mask.vertices > 100 && geometry.mask.min > 0.004,
