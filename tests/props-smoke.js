@@ -168,7 +168,7 @@ function serve() {
       const mask = sampleMin(ACC_BY_ID.kf94Mask.group, headInverse, faceSdf);
       const maskModel = ACC_BY_ID.kf94Mask.group;
       const maskPanel = maskModel.getObjectByName('three_dimensional_tri_fold_panel');
-      const maskRounded = !!maskPanel && maskPanel.userData.roundedCorners === true && maskPanel.userData.faceConformingGrid === true && maskPanel.userData.cornerRadius >= 0.060 && maskPanel.userData.bottomCornersMatchTop === true && Object.values(maskPanel.userData.cornerRadii || {}).every(r => Math.abs(r - maskPanel.userData.cornerRadius) < 1e-6);
+      const maskRounded = !!maskPanel && maskPanel.userData.roundedCorners === true && maskPanel.userData.faceConformingGrid === true && maskPanel.userData.cornerRadius >= 0.070 && maskPanel.userData.bottomCornersMatchTop === true && Object.values(maskPanel.userData.cornerRadii || {}).every(r => Math.abs(r - maskPanel.userData.cornerRadius) < 1e-6);
       const maskPanelNames = ['mask_panel_upper_left', 'mask_panel_upper_right', 'mask_panel_lower_left', 'mask_panel_lower_right'];
       const maskPanelPieces = maskPanelNames.map(name => maskModel.getObjectByName(name));
       const maskCenterSeam = maskModel.getObjectByName('mask_center_vertical_seam');
@@ -216,7 +216,7 @@ function serve() {
           out[key] = Number.isFinite(out[key]) ? +out[key].toFixed(4) : null;
         }
         // Center-to-cheek cross section from the actual 80×56 backing mesh.
-        const row = 28, centerIndex = row * 81 + 40, sideIndex = row * 81 + 78;
+        const row = 40, centerIndex = row * 113 + 56, sideIndex = row * 113 + 109;
         const dx = maskAttr.getX(sideIndex) - maskAttr.getX(centerIndex);
         const dz = maskAttr.getZ(centerIndex) - maskAttr.getZ(sideIndex);
         out.centerVsSideDepth = +dz.toFixed(4);
@@ -224,7 +224,42 @@ function serve() {
         return out;
       })();
       const maskBands = ['mask_ear_band_left', 'mask_ear_band_right'].map((name) => ACC_BY_ID.kf94Mask.group.getObjectByName(name));
-      const straightBands = maskBands.length === 2 && maskBands.every((band) => band && band.userData.straightBand && band.userData.endsBelowEar);
+      const earLoopBands = maskBands.length === 2 && maskBands.every((band) => band &&
+        band.userData.curvedEarLoop === true && band.userData.endsAtEarLowerCorner === true &&
+        band.userData.earContact === 'lower-outer' && band.userData.pathPointCount >= 6);
+      const earLoopContact = (() => {
+        if (!earLoopBands) return { maxEndError: Infinity, symmetric: false };
+        const ends = maskBands.map((band) => {
+          const pos = band.geometry.attributes.position, radial = band.geometry.parameters.radialSegments;
+          const first = pos.count - (radial + 1);
+          const c = new THREE.Vector3();
+          for (let i = 0; i <= radial; i++) c.add(new THREE.Vector3().fromBufferAttribute(pos, first + i));
+          c.multiplyScalar(1 / (radial + 1));
+          return { center: c, expected: new THREE.Vector3(...band.userData.earContactPoint) };
+        });
+        const maxEndError = Math.max(...ends.map(e => e.center.distanceTo(e.expected)));
+        const symmetric = Math.abs(ends[0].center.x + ends[1].center.x) < 1e-5 &&
+          Math.abs(ends[0].center.y - ends[1].center.y) < 1e-5 &&
+          Math.abs(ends[0].center.z - ends[1].center.z) < 1e-5;
+        return { maxEndError: +maxEndError.toFixed(6), symmetric };
+      })();
+      const maskCornerProfiles = (() => {
+        const out = { upperLowerMaxDelta: 0, topRadius: null, bottomRadius: null };
+        if (!maskAttr || !maskPanel) return out;
+        const cols = maskGridResolution.cols, rows = maskGridResolution.rows, stride = cols + 1;
+        for (let j = 0; j <= rows; j++) {
+          const mirrorJ = rows - j;
+          for (const i of [0, cols]) {
+            const a = Math.abs(maskAttr.getX(j * stride + i));
+            const b = Math.abs(maskAttr.getX(mirrorJ * stride + i));
+            out.upperLowerMaxDelta = Math.max(out.upperLowerMaxDelta, Math.abs(a - b));
+          }
+        }
+        out.topRadius = +(maskPanel.userData.halfWidth - Math.abs(maskAttr.getX(0))).toFixed(4);
+        out.bottomRadius = +(maskPanel.userData.halfWidth - Math.abs(maskAttr.getX(rows * stride))).toFixed(4);
+        out.upperLowerMaxDelta = +out.upperLowerMaxDelta.toFixed(6);
+        return out;
+      })();
       const vesselGroup = ACC_BY_ID.tumbler2_3.group.getObjectByName('tumbler_vessel');
       const cup = sampleMin(vesselGroup, rootInverse, (x, y, z) => torsoSdf(x, y, z, false));
       const cupFace = sampleMin(vesselGroup, headInverse, faceSdf);
@@ -288,7 +323,7 @@ function serve() {
       return {
         equipped: { ...accEquipped },
         wings, wingMane, ring, wingAnchor, wingBounds, wingFeatherCount, wingRootAnchors, wingDetails, miniWingLayerCount: wingVisual ? wingVisual.userData.miniWingLayerCount : 0,
-        mask, maskBounds, maskRounded, maskGridResolution, maskPanelTopology, maskSurfaceGap, straightBands, cup, cupFace, cupRing, arm, handleArm, handleCup, armCollisionInCup, handleBasisInArm, tumblerFrontWorld, tumblerLidAxisWorld, armHeadingDot, stanleySilhouette,
+        mask, maskBounds, maskRounded, maskGridResolution, maskPanelTopology, maskSurfaceGap, maskCornerProfiles, earLoopBands, earLoopContact, cup, cupFace, cupRing, arm, handleArm, handleCup, armCollisionInCup, handleBasisInArm, tumblerFrontWorld, tumblerLidAxisWorld, armHeadingDot, stanleySilhouette,
         tumblerScale: ACC_BY_ID.tumbler2_3.group.children[0] && ACC_BY_ID.tumbler2_3.group.children[0].scale.x,
         allVisible: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => ACC_BY_ID[id].group.visible)
       };
@@ -320,13 +355,20 @@ function serve() {
     check('KF94 실물 구조: 좌우·상하 4개 독립 곡면 패널, 중앙 접합선, 상·하 접힘선, 측면 거싯, 코편',
       geometry.maskPanelTopology, String(geometry.maskPanelTopology));
     check('마스크 네 모서리의 실제 패널 메시가 충분히 촘촘하게 라운딩됨',
-      geometry.maskGridResolution && geometry.maskGridResolution.cols === 80 && geometry.maskGridResolution.rows === 56,
+      geometry.maskGridResolution && geometry.maskGridResolution.cols === 112 && geometry.maskGridResolution.rows === 80,
       JSON.stringify(geometry.maskGridResolution));
-    check('마스크 귀걸이 밴드가 직선이며 귀 바로 아래에서 끝남', geometry.straightBands, String(geometry.straightBands));
+    check('양쪽 마스크 밴드가 곡선으로 볼을 돌아 귀 아래 바깥 모서리에서 끝남',
+      geometry.earLoopBands && geometry.earLoopContact.maxEndError < 0.0001 &&
+      geometry.earLoopContact.symmetric, JSON.stringify({ bands: geometry.earLoopBands, contact: geometry.earLoopContact }));
+    check('마스크 상·하단 네 모서리의 실제 메시 라운딩이 좌우·상하 대칭',
+      geometry.maskCornerProfiles.upperLowerMaxDelta < 0.00001 &&
+      Math.abs(geometry.maskCornerProfiles.topRadius - 0.075) < 0.002 &&
+      Math.abs(geometry.maskCornerProfiles.bottomRadius - 0.075) < 0.002,
+      JSON.stringify(geometry.maskCornerProfiles));
     check('마스크 패널·접힘선·귀걸이 밴드가 얼굴 표면 바깥', geometry.mask.vertices > 100 && geometry.mask.min > 0.004,
       JSON.stringify(geometry.mask));
     check('마스크 본체 네 모서리가 얼굴 곡면에서 뜨지 않고 일정 간격으로 밀착',
-      geometry.maskSurfaceGap.samples === 81 * 57 && geometry.maskSurfaceGap.min > 0.004 &&
+      geometry.maskSurfaceGap.samples === 113 * 81 && geometry.maskSurfaceGap.min > 0.004 &&
       geometry.maskSurfaceGap.perimeterMax < 0.105 &&
       geometry.maskSurfaceGap.max < 0.17, JSON.stringify(geometry.maskSurfaceGap));
     check('마스크 정면 중앙이 앞으로 나오고 양쪽 패널이 뒤로 꺾이는 V형 단면',
