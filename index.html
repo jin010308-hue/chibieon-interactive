@@ -6326,17 +6326,19 @@
       // Inward-facing compact handle: its inner edge meets the cup wall without cutting into the body.
       const handle = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.012, 10, 40), handleMat);
       handle.name = 'tumbler_handle';
-      // The wrist runs along the arm's Y axis: put the handle ring in the XZ plane, not across the forearm.
-      handle.rotation.x = Math.PI / 2;
       handle.position.set(-0.22, 0.205, 0);
       handle.scale.set(1, 1.18, 0.95);
-      // The loop embeds shallowly into the cup wall; separate cross-bars were removed because they crossed the forearm axis.
+      // The grip is mounted under rightArmPivot. Align the loop plane normal to that arm's Y axis;
+      // a fixed Euler tilt made the ring slice diagonally through the forearm.
+      g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0.10, 1, 0.12), V3(-0.45, 0, 0.9)));
+      const wristAxisInProp = V3(0, 1, 0).applyQuaternion(g.quaternion.clone().invert()).normalize();
+      handle.quaternion.setFromUnitVectors(V3(0, 0, 1), wristAxisInProp);
+      // The loop embeds shallowly into the cup wall; no cross-bars run through the wrist.
       g.add(handle);
 
-      g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0.10, 1, 0.12), V3(-0.45, 0, 0.9)));
       g.scale.setScalar(2 / 3);
-      // Center the handle opening around the tapered wrist tip; the cup body then sits outboard of the forearm.
-      const gripAnchor = V3(-0.22, 0.205, 0).multiplyScalar(2 / 3).applyQuaternion(g.quaternion);
+      // Center the handle opening just beyond the tapered wrist tip; the cup body sits outboard of the forearm.
+      const gripAnchor = handle.position.clone().multiplyScalar(2 / 3).applyQuaternion(g.quaternion);
       g.position.set(-gripAnchor.x, -0.04 - gripAnchor.y, -gripAnchor.z);
       g.userData.baseQ = g.quaternion.clone();
       return g;
@@ -6460,6 +6462,8 @@
         arms: { l: { z: -0.08, x: -0.68 }, r: { z: 0.08, x: -0.68 } } }
     ];
     const ACC_BY_ID = {};
+    // Independent prop toggles saved in addition to the legacy slot map for robust v1 save migration.
+    const CHIBION_PROP_IDS = ['wings', 'kf94Mask', 'tumbler2_3'];
     // def.lazy: the model is built the first time it is worn (heavy SDF hats)
     function registerAccessory(def) {
       if (!ACCESSORIES.includes(def)) ACCESSORIES.push(def);
@@ -6656,7 +6660,7 @@
       updateItemActionButton();
       const unlocked = accessoriesUnlocked();
       accStatusEl.textContent = unlocked
-        ? '부위가 다르면 여러 개를 함께 착용할 수 있어요!'
+        ? '대형 날개·KF-94 마스크·2/3 텀블러는 각각 눌러 켜고 끌 수 있어요. 세 가지를 동시에 착용할 수 있어요!'
         : `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성 시 소품이 해금돼요! (현재 Lv.${state.level})`;
       accGridEl.innerHTML = '';
       const ACC_SECTIONS = { zodiac: { title: `🐯 십이지 수호단 모자 · Lv.${ZODIAC_HAT_LEVEL}` } };
@@ -6676,9 +6680,11 @@
         btn.className = `emote-card rounded-2xl py-2 px-1 border flex flex-col items-center gap-0.5 ${
           isOn ? 'active border-amber-500' : 'border-amber-900/10 bg-white/75 hover:bg-white'
         } ${open ? '' : 'locked opacity-55'}`;
+        btn.setAttribute('aria-pressed', String(isOn));
+        btn.setAttribute('aria-label', `${def.name} · ${isOn ? '착용 중, 다시 누르면 해제' : '미착용, 누르면 착용'}`);
         btn.innerHTML = `
           <span class="text-2xl leading-none">${open ? def.icon : '🔒'}</span>
-          <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>${
+          <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>${CHIBION_PROP_IDS.includes(def.id) ? '<span class="text-[9px] font-bold ' + (isOn ? 'text-amber-700' : 'text-slate-500') + '">' + (isOn ? '✓ 착용 중 · 다시 누르면 해제' : '눌러서 착용') + '</span>' : ''}${
           def.grip ? `<span class="text-[9px] font-bold ${def.grip === 'one' ? 'text-sky-700' : 'text-rose-700'}">${def.grip === 'one' ? '✋ 한 손' : '🙌 두 손'}</span>` : ''}${
           def.level && !open && accessoriesUnlocked() ? `<span class="text-[9px] font-bold text-amber-700">Lv.${def.level}</span>` : ''}`;
         btn.addEventListener('click', () => {
@@ -11434,6 +11440,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function saveProgress() {
       if (!progressStorageReady || TEST_MODE) return;
       try {
+        const accessorySnapshot = state.bubbleOutfit ? state.bubbleOutfit.acc : accEquipped;
         const snapshot = {
           format: 'chibion-progress',
           version: 1,
@@ -11446,7 +11453,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           unlockedFur: state.unlockedFur,
           activeThemeId: state.activeThemeId,
           // 뽁뽁이 모드 중엔 잠깐 벗겨 둔 상태가 아니라 나오면 다시 입을 원래 상태를 저장한다
-          accessories: { ...(state.bubbleOutfit ? state.bubbleOutfit.acc : accEquipped) },
+          accessories: { ...accessorySnapshot },
+          equippedProps: CHIBION_PROP_IDS.filter((id) => {
+            const def = ACC_BY_ID[id];
+            return !!def && accessorySnapshot[def.slot] === id;
+          }),
           accessoryTimes: { ...(state.bubbleOutfit ? state.bubbleOutfit.accTime : ACC_TIME) },
           costumeId: state.bubbleOutfit ? state.bubbleOutfit.cos : (COS.active ? COS.active.id : null),
           costumeTime: state.bubbleOutfit ? state.bubbleOutfit.cosTime : COS.time,
@@ -11538,21 +11549,34 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           }
         }],
         ['accessories', () => {
-          if (!saved.accessories || typeof saved.accessories !== 'object') return;
-          Object.entries(saved.accessories).forEach(([slot, id]) => {
+          const restoreOne = (slot, id, rawTime) => {
             const def = ACC_BY_ID[id];
-            if (!def || def.slot !== slot || state.level < (def.level || 0)) return;
+            if (!def || def.slot !== slot || state.level < (def.level || 0) || accEquipped[slot]) return;
             try {
               ensureAccessoryBuilt(def);
               accEquipped[slot] = id;
               def.group.visible = true;
-              const storedTime = Number(saved.accessoryTimes && saved.accessoryTimes[slot]);
+              const storedTime = Number(rawTime);
               ACC_TIME[slot] = Number.isFinite(storedTime) && storedTime > 0 ? storedTime : ++COS.seq;
               COS.seq = Math.max(COS.seq, ACC_TIME[slot]);
             } catch (error) {
               if (accEquipped[slot] === id) accEquipped[slot] = null;
               throw error;
             }
+          };
+          // Legacy v1 slot maps remain authoritative; malformed/missing entries are simply skipped.
+          if (saved.accessories && typeof saved.accessories === 'object' && !Array.isArray(saved.accessories)) {
+            Object.entries(saved.accessories).forEach(([slot, id]) => {
+              restoreOne(slot, id, saved.accessoryTimes && saved.accessoryTimes[slot]);
+            });
+          }
+          // New compact id list is an additive fallback for the three independently-toggleable props.
+          // It fills only empty slots, so an existing valid hand prop is never overwritten.
+          const storedProps = Array.isArray(saved.equippedProps) ? saved.equippedProps : [];
+          storedProps.forEach((id) => {
+            if (!CHIBION_PROP_IDS.includes(id)) return;
+            const def = ACC_BY_ID[id];
+            if (def) restoreOne(def.slot, id, saved.accessoryTimes && saved.accessoryTimes[def.slot]);
           });
         }],
         ['theme', () => {
