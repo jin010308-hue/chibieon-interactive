@@ -6446,12 +6446,26 @@
 
       function straightEarBand(start, side) {
         const end = earLowerCorner(side);
-        // Keep the elastic as a direct straight run from the mask edge to the
-        // lower-outer ear corner. Only the route changes; both anchors stay fixed.
-        const line = new THREE.LineCurve3(start, end);
+        // A direct chord from the mask to the ear cuts through the ellipsoidal
+        // cheek. Pull the elastic clear of the head with one short straight
+        // egress segment, then keep the long visible run perfectly straight.
+        const escape = start.clone().add(V3(side * 0.10, 0.02, 0.015));
+        const line = new THREE.LineCurve3(escape, end);
         const band = new THREE.Mesh(new THREE.TubeGeometry(line, 48, 0.0058, 8, false), strapMat);
         band.name = side < 0 ? 'mask_ear_band_left' : 'mask_ear_band_right';
+
+        const rootLine = new THREE.LineCurve3(start, escape);
+        const rootConnector = new THREE.Mesh(
+          new THREE.TubeGeometry(rootLine, 16, 0.0058, 8, false), strapMat
+        );
+        rootConnector.name = 'mask_ear_band_root_connector';
+        rootConnector.userData.straightEgress = true;
+        band.add(rootConnector);
+
         band.userData.straightEarLoop = true;
+        band.userData.hasRootEgress = true;
+        band.userData.routeSegmentCount = 2;
+        band.userData.escapeOffset = 0.10;
         band.userData.endsAtEarLowerCorner = true;
         band.userData.earContact = 'lower-outer';
         band.userData.earContactPoint = end.toArray();
