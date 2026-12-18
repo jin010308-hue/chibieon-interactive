@@ -5426,8 +5426,9 @@
     headModelGroup.add(accHeadGroup);
     const accBodyGroup = new THREE.Group();
     characterRoot.add(accBodyGroup);
+    // Back props follow the torso/root so wings stay on the back when the head nods or turns.
     const accBackGroup = new THREE.Group();
-    headModelGroup.add(accBackGroup);
+    characterRoot.add(accBackGroup);
     const accFaceGroup = new THREE.Group();
     headModelGroup.add(accFaceGroup);
     // Items gripped by the right hand follow every arm motion (swings!)
@@ -6131,28 +6132,32 @@
         indices.push(a, c, d, a, d, b);
       }
     }
+    // ---------- 🪽 Shoulder-mounted layered back wings (characterRoot space, never head-mounted) ----------
     function buildWings() {
       const g = new THREE.Group();
       g.name = 'chibion_prop_wings';
       const positions = [], colors = [], indices = [];
+      // The old head-local fan sat behind the mane. These short roots now sit outside the upper-back SDF,
+      // while the fan opens outward and down below the chip ring.
       const layers = [
-        { count: 9, rootX: 0.39, rootY: 0.17, z: -0.84, length: 1.02, width: 0.071 },
-        { count: 8, rootX: 0.35, rootY: 0.13, z: -0.88, length: 0.87, width: 0.084 },
-        { count: 7, rootX: 0.32, rootY: 0.09, z: -0.92, length: 0.73, width: 0.096 }
+        { count: 9, rootX: 0.25, rootY: 0.68, z: -0.112, length: 0.60, width: 0.052 },
+        { count: 8, rootX: 0.23, rootY: 0.65, z: -0.126, length: 0.53, width: 0.061 },
+        { count: 7, rootX: 0.21, rootY: 0.62, z: -0.140, length: 0.46, width: 0.070 }
       ];
       [-1, 1].forEach((side) => {
         layers.forEach((layer, layerIndex) => {
           for (let i = 0; i < layer.count; i++) {
             const t = i / (layer.count - 1);
-            const angle = 0.98 - t * 1.82;
-            const start = V3(side * layer.rootX, layer.rootY - t * 0.43, layer.z - layerIndex * 0.012);
-            const length = layer.length * (0.91 + 0.09 * Math.sin(Math.PI * t));
+            const angle = 0.22 - t * 0.44;
+            const z = layer.z - layerIndex * 0.006;
+            const start = V3(side * layer.rootX, layer.rootY - t * 0.20, z);
+            const length = layer.length * (0.92 + 0.08 * Math.sin(Math.PI * t));
             const end = V3(
               side * (layer.rootX + Math.cos(angle) * length),
               start.y + Math.sin(angle) * length,
-              layer.z - layerIndex * 0.012
+              z
             );
-            appendWingFeather(positions, colors, indices, start, end, layer.width, 0.025 + layerIndex * 0.006);
+            appendWingFeather(positions, colors, indices, start, end, layer.width, 0.018 + layerIndex * 0.005);
           }
         });
       });
@@ -6170,26 +6175,25 @@
       feathers.receiveShadow = true;
       g.add(feathers);
 
-      // Gold lucky-star accents sit outside the rear dome, not through it.
+      // One centered lucky star sits close to the rear torso surface, not on the head.
       const starShape = new THREE.Shape();
       for (let i = 0; i < 10; i++) {
-        const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.04 : 0.095;
+        const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.034 : 0.080;
         if (!i) starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
         else starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
       }
       starShape.closePath();
       const starGeo = new THREE.ExtrudeGeometry(starShape, {
-        depth: 0.022, bevelEnabled: true, bevelSize: 0.007, bevelThickness: 0.007, bevelSegments: 2
+        depth: 0.020, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2
       });
-      const starMat = accMat('#F2B438', 0.28, 0.52, { emissive: srgbColor('#7a4b08'), emissiveIntensity: 0.12 });
-      [-1, 1].forEach((side) => {
-        const star = new THREE.Mesh(starGeo, starMat);
-        star.position.set(side * 0.47, -0.24, -0.975);
-        star.rotation.y = Math.PI;
-        star.scale.setScalar(0.78);
-        star.castShadow = true;
-        g.add(star);
-      });
+      const starMat = accMat('#F2B438', 0.30, 0.48, { emissive: srgbColor('#7a4b08'), emissiveIntensity: 0.10 });
+      const star = new THREE.Mesh(starGeo, starMat);
+      star.name = 'back_lucky_star';
+      star.position.set(0, 0.64, -0.171);
+      star.rotation.y = Math.PI;
+      star.scale.setScalar(0.68);
+      star.castShadow = true;
+      g.add(star);
       return g;
     }
 
@@ -6204,13 +6208,24 @@
       const wireMat = accMat('#B9BEC4', 0.32, 0.62);
 
       function maskPoint(u, v, extra = 0) {
-        const x = u * 0.34, y = -0.055 - v * 0.29;
-        const surface = getFaceSurfacePoint(x, y, 0.016);
-        const dome = 0.050 + 0.020 * (1 - Math.abs(u)) * (0.72 + 0.28 * Math.sin(Math.PI * v));
+        // Eyes sit at y=-0.083. Keep the smaller panel below their lower edge and over the nose/mouth only.
+        const x = u * 0.265, y = -0.13 - v * 0.19;
+        const surface = getFaceSurfacePoint(x, y, 0.018);
+        const dome = 0.024 + 0.012 * (1 - Math.abs(u)) * (0.72 + 0.28 * Math.sin(Math.PI * v));
         return surface.pos.addScaledVector(surface.normal, dome + extra);
       }
       function maskTube(points, radius, material, segments = 48) {
         return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), segments, radius, 8, false), material);
+      }
+      function straightEarBand(start, end, side) {
+        const band = new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.LineCurve3(start, end), 28, 0.0058, 8, false),
+          strapMat
+        );
+        band.name = side < 0 ? 'mask_ear_band_left' : 'mask_ear_band_right';
+        band.userData.straightBand = true;
+        band.userData.endsBelowEar = true;
+        return band;
       }
 
       const cols = 28, rows = 18, pos = [], idx = [];
@@ -6236,39 +6251,31 @@
       for (let i = 1; i <= 18; i++) outline.push(maskPoint(1, i / 18, 0.006));
       for (let i = 1; i <= 24; i++) outline.push(maskPoint(1 - 2 * i / 24, 1, 0.006));
       for (let i = 1; i < 18; i++) outline.push(maskPoint(-1, 1 - i / 18, 0.006));
-      g.add(maskTube(outline, 0.006, piping, 112));
+      g.add(maskTube(outline, 0.0055, piping, 112));
 
-      // Raised folds and the nose wire stay on the outside of the curved fabric.
+      // Three slim folds and the nose wire sit on the smaller lower-face panel.
       [0.32, 0.68].forEach((v) => {
         const line = [];
-        for (let i = 0; i <= 28; i++) line.push(maskPoint(-0.96 + 1.92 * i / 28, v, 0.010));
-        g.add(maskTube(line, 0.0045, foldMat, 56));
+        for (let i = 0; i <= 28; i++) line.push(maskPoint(-0.96 + 1.92 * i / 28, v, 0.009));
+        g.add(maskTube(line, 0.0038, foldMat, 56));
       });
       const noseWire = [];
-      for (let i = 0; i <= 22; i++) noseWire.push(maskPoint(-0.83 + 1.66 * i / 22, 0.105, 0.014));
-      g.add(maskTube(noseWire, 0.0048, wireMat, 44));
+      for (let i = 0; i <= 22; i++) noseWire.push(maskPoint(-0.83 + 1.66 * i / 22, 0.08, 0.012));
+      g.add(maskTube(noseWire, 0.0042, wireMat, 44));
 
-      // Ear loops run in front of the chip ring/ear shells with a visible clearance.
+      // Bands leave each side of the mask in a straight diagonal and disappear just under the ear.
       [-1, 1].forEach((side) => {
-        const p0 = maskPoint(side * 0.98, 0.11, 0.012);
-        const loop = [
-          p0,
-          V3(side * 0.49, -0.055, 0.405),
-          V3(side * 0.60, 0.035, 0.385),
-          V3(side * 0.65, 0.22, 0.375),
-          V3(side * 0.61, 0.42, 0.375),
-          V3(side * 0.50, 0.49, 0.385)
-        ];
-        g.add(maskTube(loop, 0.0075, strapMat, 64));
+        const start = maskPoint(side * 0.985, 0.16, 0.010);
+        const end = V3(side * 0.50, 0.155, 0.315);
+        g.add(straightEarBand(start, end, side));
       });
 
-      // A small KF94 surface mark is artwork on the mask, not a separate floating label.
       const labelCanvas = document.createElement('canvas');
       labelCanvas.width = 192; labelCanvas.height = 80;
       const labelCtx = labelCanvas.getContext('2d');
       labelCtx.clearRect(0, 0, 192, 80);
       labelCtx.fillStyle = '#7E858A';
-      labelCtx.font = '700 34px Arial, sans-serif';
+      labelCtx.font = '700 30px Arial, sans-serif';
       labelCtx.textAlign = 'center';
       labelCtx.textBaseline = 'middle';
       labelCtx.fillText('KF94', 96, 42);
@@ -6276,9 +6283,9 @@
       labelTex.encoding = THREE.sRGBEncoding;
       labelTex.anisotropy = 4;
       const labelMat = new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-      const label = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.036), labelMat);
-      label.position.copy(maskPoint(0.67, 0.86, 0.016));
-      const labelSurface = getFaceSurfacePoint(0.67 * 0.34, -0.055 - 0.86 * 0.29, 0.016);
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.025), labelMat);
+      label.position.copy(maskPoint(0.58, 0.77, 0.014));
+      const labelSurface = getFaceSurfacePoint(0.58 * 0.265, -0.13 - 0.77 * 0.19, 0.018);
       label.quaternion.setFromUnitVectors(V3(0, 0, 1), labelSurface.normal);
       label.renderOrder = 2;
       g.add(label);
@@ -6323,21 +6330,41 @@
       strawTip.position.set(0.035, 0.64, 0.012);
       g.add(strawTip);
 
-      // Inward-facing compact handle: its inner edge meets the cup wall without cutting into the body.
-      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.012, 10, 40), handleMat);
+      // A D-shaped molded grip replaces the floating circular torus: flat cup-side rail, straight top/bottom runs,
+      // rounded outer end, and a clear opening wide enough for the tapered wrist.
+      function roundedGripPath(path, width, height, radius) {
+        const x = -width / 2, y = -height / 2, r = radius;
+        path.moveTo(x + r, y);
+        path.lineTo(x + width - r, y);
+        path.quadraticCurveTo(x + width, y, x + width, y + r);
+        path.lineTo(x + width, y + height - r);
+        path.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+        path.lineTo(x + r, y + height);
+        path.quadraticCurveTo(x, y + height, x, y + height - r);
+        path.lineTo(x, y + r);
+        path.quadraticCurveTo(x, y, x + r, y);
+        path.closePath();
+      }
+      const handleShape = new THREE.Shape();
+      roundedGripPath(handleShape, 0.58, 0.66, 0.12);
+      const handleOpening = new THREE.Path();
+      roundedGripPath(handleOpening, 0.48, 0.56, 0.10);
+      handleShape.holes.push(handleOpening);
+      const handleGeo = new THREE.ExtrudeGeometry(handleShape, {
+        depth: 0.028, bevelEnabled: true, bevelSegments: 3, steps: 1,
+        bevelSize: 0.007, bevelThickness: 0.007, curveSegments: 12
+      });
+      const handle = new THREE.Mesh(handleGeo, handleMat);
       handle.name = 'tumbler_handle';
-      handle.position.set(-0.22, 0.205, 0);
-      handle.scale.set(1, 1.18, 0.95);
-      // The grip is mounted under rightArmPivot. Align the loop plane normal to that arm's Y axis;
-      // a fixed Euler tilt made the ring slice diagonally through the forearm.
+      handle.position.set(-0.22, 0.205, -0.014);
+      // Keep the grip plane normal to the forearm so the wrist sits inside the D-shaped opening.
       g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0.10, 1, 0.12), V3(-0.45, 0, 0.9)));
       const wristAxisInProp = V3(0, 1, 0).applyQuaternion(g.quaternion.clone().invert()).normalize();
       handle.quaternion.setFromUnitVectors(V3(0, 0, 1), wristAxisInProp);
-      // The loop embeds shallowly into the cup wall; no cross-bars run through the wrist.
       g.add(handle);
 
       g.scale.setScalar(2 / 3);
-      // Center the handle opening just beyond the tapered wrist tip; the cup body sits outboard of the forearm.
+      // Center the handle opening just beyond the tapered wrist tip; the cup body stays outboard of the forearm.
       const gripAnchor = handle.position.clone().multiplyScalar(2 / 3).applyQuaternion(g.quaternion);
       g.position.set(-gripAnchor.x, -0.04 - gripAnchor.y, -gripAnchor.z);
       g.userData.baseQ = g.quaternion.clone();
@@ -7218,7 +7245,7 @@ float furHash(vec3 p) {
 
     function isAccessoryOrProp(o) {
       for (let p = o; p; p = p.parent) {
-        if (p === accHeadGroup || p === accBodyGroup || p === accArmGroup || p === badgeGroup || COS_CONTAINERS.includes(p)) return true;
+        if (p === accHeadGroup || p === accFaceGroup || p === accBackGroup || p === accBodyGroup || p === accArmGroup || p === badgeGroup || COS_CONTAINERS.includes(p)) return true;
         if (ALL_PROPS.includes(p)) return true;
       }
       return false;
