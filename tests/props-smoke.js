@@ -67,18 +67,18 @@ function serve() {
     const geometry = await page.evaluate(() => {
       scene.updateMatrixWorld(true);
       const sampleMin = (root, inverse, sdf) => {
-        let min = Infinity, count = 0, at = null;
+        let min = Infinity, count = 0, at = null, objectName = '';
         root.traverse((obj) => {
           if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes.position) return;
           const attr = obj.geometry.attributes.position, p = new THREE.Vector3();
           for (let i = 0; i < attr.count; i++) {
             p.fromBufferAttribute(attr, i).applyMatrix4(obj.matrixWorld).applyMatrix4(inverse);
             const d = sdf(p.x, p.y, p.z);
-            if (d < min) { min = d; at = p.toArray().map((v) => +v.toFixed(4)); }
+            if (d < min) { min = d; at = p.toArray().map((v) => +v.toFixed(4)); objectName = obj.name || obj.geometry.type; }
             count++;
           }
         });
-        return { min: Number.isFinite(min) ? +min.toFixed(4) : null, vertices: count, at };
+        return { min: Number.isFinite(min) ? +min.toFixed(4) : null, vertices: count, at, objectName };
       };
       const headInverse = new THREE.Matrix4().copy(headModelGroup.matrixWorld).invert();
       const rootInverse = new THREE.Matrix4().copy(characterRoot.matrixWorld).invert();
