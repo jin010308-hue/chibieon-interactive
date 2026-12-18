@@ -39,7 +39,7 @@ jobs:
       - name: Focused Liquid Chrome browser test
         run: node tests/liquid-chrome-smoke.js
 
-      - name: New accessories: geometry clearance and persistence
+      - name: "New accessories: geometry clearance and persistence"
         run: node tests/props-smoke.js
 
       - name: Mini-game start, mobile picker, and gameplay guards
