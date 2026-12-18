@@ -102,7 +102,7 @@ function serve() {
       return {
         equipped: { ...accEquipped },
         wings, ring, mask, cup, arm,
-        tumblerScale: ACC_BY_ID.tumbler2_3.group.scale.x,
+        tumblerScale: ACC_BY_ID.tumbler2_3.group.children[0] && ACC_BY_ID.tumbler2_3.group.children[0].scale.x,
         allVisible: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => ACC_BY_ID[id].group.visible)
       };
     });
