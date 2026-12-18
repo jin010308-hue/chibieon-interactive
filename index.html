@@ -6423,9 +6423,9 @@
         return mesh;
       }
 
-      // The four elastics terminate on the actual ear mesh: upper mask corners
-      // meet the upper-inner ear corners beside the forelock; lower mask corners
-      // meet the lower-outer ear corners. Resolve both with the live ear transforms.
+      // Each elastic is one uninterrupted straight line from the mask corner to the ear.
+      // The upper contact is on the visible upper-inner outer rim, beside the forelock,
+      // not in the recessed ear opening. Lower contacts remain on the lower-outer rim.
       function earCorner(side, corner) {
         const wrapper = side < 0 ? earGroups[0] : earGroups[1];
         const earNode = side < 0 ? wrapper.children[0] : wrapper;
@@ -6435,8 +6435,8 @@
         earNode.updateMatrix();
         earMesh.updateMatrix();
         const earRadius = 0.178;
-        const localX = corner === 'upper' ? -0.12 : 0.12;
-        const localY = corner === 'upper' ? 0.12 : -0.12;
+        const localX = corner === 'upper' ? -0.155 : 0.12;
+        const localY = corner === 'upper' ? 0.08 : -0.12;
         const localZ = Math.sqrt(Math.max(0, earRadius * earRadius - localX * localX - localY * localY));
         const p = V3(localX, localY, localZ).applyMatrix4(earMesh.matrix).applyMatrix4(earNode.matrix);
         if (side < 0) p.applyMatrix4(wrapper.matrix);
@@ -6446,35 +6446,18 @@
       function straightEarBand(start, side, corner) {
         const contact = earCorner(side, corner);
         const end = contact.point;
-        // The long run remains straight. First pull the elastic laterally away
-        // from the cheek so neither upper nor lower strap cuts through the head.
-        const escape = start.clone().add(V3(
-          side * 0.36,
-          corner === 'upper' ? 0.02 : -0.01,
-          0.035
-        ));
-        const line = new THREE.LineCurve3(escape, end);
-        const band = new THREE.Mesh(new THREE.TubeGeometry(line, 48, 0.0058, 8, false), strapMat);
+        const line = new THREE.LineCurve3(start, end);
+        const band = new THREE.Mesh(new THREE.TubeGeometry(line, 64, 0.0058, 8, false), strapMat);
         band.name = corner === 'upper'
           ? (side < 0 ? 'mask_ear_band_left' : 'mask_ear_band_right')
           : (side < 0 ? 'mask_ear_band_lower_left' : 'mask_ear_band_lower_right');
-
-        const rootLine = new THREE.LineCurve3(start, escape);
-        const rootConnector = new THREE.Mesh(
-          new THREE.TubeGeometry(rootLine, 16, 0.0058, 8, false), strapMat
-        );
-        rootConnector.name = 'mask_ear_band_root_connector';
-        rootConnector.userData.straightEgress = true;
-        band.add(rootConnector);
-
         band.userData.straightEarLoop = true;
-        band.userData.hasRootEgress = true;
-        band.userData.routeSegmentCount = 2;
-        band.userData.escapeOffset = 0.36;
+        band.userData.singleStraightSegment = true;
+        band.userData.routeSegmentCount = 1;
         band.userData.maskCorner = corner;
         band.userData.maskAnchorPoint = start.toArray();
-        band.userData.earCorner = corner === 'upper' ? 'upper-inner' : 'lower-outer';
-        band.userData.earContact = corner === 'upper' ? 'upper-inner' : 'lower-outer';
+        band.userData.earCorner = corner === 'upper' ? 'forelock-side-upper-rim' : 'lower-outer';
+        band.userData.earContact = corner === 'upper' ? 'forelock-side-upper-rim' : 'lower-outer';
         band.userData.earContactLocal = contact.local;
         band.userData.earContactPoint = end.toArray();
         band.userData.endsAtEarCorner = true;
