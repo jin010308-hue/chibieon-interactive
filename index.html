@@ -6444,26 +6444,18 @@
         return p;
       }
 
-      function curvedEarBand(start, side) {
+      function straightEarBand(start, side) {
         const end = earLowerCorner(side);
-        // Sweep outward beyond the cheek silhouette, then tuck into the ear's
-        // lower outer corner. The curve remains clear of the face and ends on ear.
-        const points = [
-          start,
-          V3(side * 0.35, -0.17, 0.405),
-          V3(side * 0.445, -0.055, 0.360),
-          V3(side * 0.535, 0.040, 0.280),
-          V3(side * 0.545, 0.120, 0.235),
-          end
-        ];
-        const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal', 0.42);
-        const band = new THREE.Mesh(new THREE.TubeGeometry(curve, 72, 0.0058, 8, false), strapMat);
+        // Keep the elastic as a direct straight run from the mask edge to the
+        // lower-outer ear corner. Only the route changes; both anchors stay fixed.
+        const line = new THREE.LineCurve3(start, end);
+        const band = new THREE.Mesh(new THREE.TubeGeometry(line, 48, 0.0058, 8, false), strapMat);
         band.name = side < 0 ? 'mask_ear_band_left' : 'mask_ear_band_right';
-        band.userData.curvedEarLoop = true;
+        band.userData.straightEarLoop = true;
         band.userData.endsAtEarLowerCorner = true;
         band.userData.earContact = 'lower-outer';
         band.userData.earContactPoint = end.toArray();
-        band.userData.pathPointCount = points.length;
+        band.userData.pathPointCount = 2;
         return band;
       }
 
@@ -6581,11 +6573,11 @@
       g.add(maskTube(topStitch, 0.00155, stitchMat, 72, false, 'mask_top_edge_stitch'));
       g.add(maskTube(bottomStitch, 0.00155, stitchMat, 72, false, 'mask_bottom_edge_stitch'));
 
-      // Preserve the same mask-side attachment point, but route each elastic
-      // around the cheek and finish precisely at the lower outer corner of its ear.
+      // Preserve both attachment points and connect them with a straight elastic
+      // from the mask edge to the lower outer corner of each ear.
       [-1, 1].forEach(side => {
         const start = maskPoint(side * 0.985, 0.16, 0.008);
-        g.add(curvedEarBand(start, side));
+        g.add(straightEarBand(start, side));
       });
 
       // Discreet outer-side product marking, as seen on some MFDS-listed models.
