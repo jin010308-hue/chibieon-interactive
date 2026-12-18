@@ -6301,40 +6301,93 @@
       return g;
     }
 
-    // ---------- 😷 KF-94 tri-fold mask: the whole fabric surface floats off the face SDF ----------
+    // ---------- 😷 KF-94 four-panel tri-fold respirator ----------
+    // The face-following substrate preserves Chibion's fit; four raised shell panels,
+    // a vertical welded seam, angled fold seams, side gussets and a shaped nose wire
+    // reproduce the construction visible on real Korean KF-94 3D masks.
     function buildKF94Mask() {
       const g = new THREE.Group();
       g.name = 'chibion_prop_kf94_mask';
       const fabric = accMat('#F8F8F4', 0.88, 0.0, { side: THREE.DoubleSide });
       const piping = accMat('#D9DDE0', 0.72, 0.02);
-      const foldMat = accMat('#D5D9DD', 0.78, 0.0);
+      const foldMat = accMat('#D1D6DA', 0.78, 0.0);
+      const stitchMat = accMat('#E1E4E5', 0.84, 0.0);
       const strapMat = accMat('#E5E8EB', 0.82, 0.0);
       const wireMat = accMat('#B9BEC4', 0.32, 0.62);
 
-      // Restore the curved face-conforming 3D grid; round the four corners in the mesh boundary itself.
+      // Keep the approved scale and lower-face placement. All four corner radii use
+      // the same physical radius and are rounded in the actual mesh boundary.
       const HALF_W = 0.282, TOP_Y = -0.13, BOTTOM_Y = -0.47;
       const HEIGHT = TOP_Y - BOTTOM_Y, CORNER_R = 0.050;
       const cornerRadii = { topLeft: CORNER_R, topRight: CORNER_R, bottomLeft: CORNER_R, bottomRight: CORNER_R };
+
       function roundedHalfWidth(v) {
         const fromEdge = Math.min(v, 1 - v) * HEIGHT;
         if (fromEdge >= CORNER_R) return HALF_W;
         const q = THREE.MathUtils.clamp((CORNER_R - fromEdge) / CORNER_R, 0, 1);
         return HALF_W - CORNER_R + CORNER_R * Math.sqrt(Math.max(0, 1 - q * q));
       }
+
       function maskPoint(u, v, extra = 0) {
         const x = u * roundedHalfWidth(v), y = TOP_Y - v * HEIGHT;
         const surface = getFaceSurfacePoint(x, y, 0.018);
         const edge = Math.pow(Math.abs(u), 2.2);
-        const dome = 0.022 + 0.018 * (1 - Math.abs(u)) * (0.74 + 0.26 * Math.sin(Math.PI * v)) + edge * 0.014;
-        const p = surface.pos.addScaledVector(surface.normal, dome + extra);
-        // Wrap the widened cheeks slightly rearward while the extra normal offset preserves face clearance.
-        p.z -= edge * 0.008;
+        const center = 1 - Math.abs(u);
+        // A broad center dome gives the mask its breathing chamber; the keel is
+        // slightly proud while the cheek wings taper backwards to seal the sides.
+        const dome = 0.022 + 0.018 * center * (0.74 + 0.26 * Math.sin(Math.PI * v)) + edge * 0.014;
+        const noseCup = 0.006 * Math.exp(-Math.pow((v - 0.08) / 0.105, 2)) * (0.30 + 0.70 * center);
+        const chinCup = 0.006 * Math.exp(-Math.pow((v - 0.92) / 0.115, 2)) * (0.38 + 0.62 * center);
+        const centerKeel = 0.009 * Math.exp(-Math.pow(u / 0.12, 2)) * (0.68 + 0.32 * Math.sin(Math.PI * v));
+        const p = surface.pos.addScaledVector(surface.normal, dome + noseCup + chinCup + centerKeel + extra);
+        p.z -= edge * 0.010;
         return p;
       }
-      function maskTube(points, radius, material, segments = 64, closed = false) {
+
+      function maskTube(points, radius, material, segments = 64, closed = false, name = '') {
         const curve = new THREE.CatmullRomCurve3(points, closed, 'centripetal', 0.5);
-        return new THREE.Mesh(new THREE.TubeGeometry(curve, segments, radius, 8, closed), material);
+        const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, radius, 8, closed), material);
+        if (name) mesh.name = name;
+        return mesh;
       }
+
+      function uvSeam(name, uvPoints, radius, material, extra = 0.010) {
+        const points = uvPoints.map(([u, v]) => maskPoint(u, v, extra));
+        const mesh = maskTube(points, radius, material, Math.max(48, uvPoints.length * 16), false, name);
+        mesh.userData.maskSeam = true;
+        g.add(mesh);
+        return mesh;
+      }
+
+      function makePanelPiece(name, u0, u1, v0, v1, extra = 0.0022) {
+        const cols = 26, rows = 24, positions = [], indices = [];
+        for (let j = 0; j <= rows; j++) {
+          const v = v0 + (v1 - v0) * j / rows;
+          for (let i = 0; i <= cols; i++) {
+            const u = u0 + (u1 - u0) * i / cols;
+            const p = maskPoint(u, v, extra);
+            positions.push(p.x, p.y, p.z);
+          }
+        }
+        for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+          const a = j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1;
+          indices.push(a, c, d, a, d, b);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        const mesh = new THREE.Mesh(geo, fabric);
+        mesh.name = name;
+        mesh.userData.panelPiece = true;
+        mesh.userData.faceConforming = true;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.renderOrder = 1;
+        g.add(mesh);
+        return mesh;
+      }
+
       function straightEarBand(start, end, side) {
         const band = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(start, end), 28, 0.0058, 8, false), strapMat);
         band.name = side < 0 ? 'mask_ear_band_left' : 'mask_ear_band_right';
@@ -6342,11 +6395,15 @@
         band.userData.endsBelowEar = true;
         return band;
       }
+
+      // Continuous backing mesh: 80 × 56 samples make the four rounded corners
+      // genuinely smooth instead of relying on corner metadata or a flat 2D decal.
       const cols = 80, rows = 56, positions = [], indices = [];
       for (let j = 0; j <= rows; j++) {
         const v = j / rows;
         for (let i = 0; i <= cols; i++) {
-          const p = maskPoint(-1 + 2 * i / cols, v);
+          const u = -1 + 2 * i / cols;
+          const p = maskPoint(u, v);
           positions.push(p.x, p.y, p.z);
         }
       }
@@ -6364,71 +6421,127 @@
       panel.userData.cornerRadius = CORNER_R;
       panel.userData.cornerRadii = { ...cornerRadii };
       panel.userData.halfWidth = HALF_W;
-      panel.userData.sideWrapDepth = 0.008;
+      panel.userData.sideWrapDepth = 0.010;
       panel.userData.bottomCornersMatchTop = cornerRadii.bottomLeft === cornerRadii.topLeft && cornerRadii.bottomRight === cornerRadii.topRight;
       panel.userData.faceConformingGrid = true;
       panel.userData.gridResolution = { cols, rows };
+      panel.userData.panelTopology = 'four-panel-kf94';
+      panel.userData.panelCount = 4;
       panel.castShadow = true;
+      panel.receiveShadow = true;
       g.add(panel);
 
+      // Four actual raised, face-conforming shell pieces form the left/right and
+      // upper/lower panels. The seams between them are visible geometry below.
+      makePanelPiece('mask_panel_upper_left', -1, 0, 0, 0.5);
+      makePanelPiece('mask_panel_upper_right', 0, 1, 0, 0.5);
+      makePanelPiece('mask_panel_lower_left', -1, 0, 0.5, 1);
+      makePanelPiece('mask_panel_lower_right', 0, 1, 0.5, 1);
+
+      // Soft rolled binding around the complete silhouette, with all four corners
+      // traced from the same radius and the same face-conforming surface function.
       const contour = [];
       const line = (a, b, count, first = false) => {
         for (let i = first ? 0 : 1; i <= count; i++) {
           const t = i / count;
-          contour.push(V3(a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t, 0));
+          contour.push(V3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 0));
         }
       };
-      const arc = (cx, cy, start, end, count = 20) => {
+      const arc = (cx, cy, start, end, count = 28) => {
         for (let i = 1; i <= count; i++) {
-          const a = start + (end-start)*i/count;
-          contour.push(V3(cx + Math.cos(a)*CORNER_R, cy + Math.sin(a)*CORNER_R, 0));
+          const a = start + (end - start) * i / count;
+          contour.push(V3(cx + Math.cos(a) * CORNER_R, cy + Math.sin(a) * CORNER_R, 0));
         }
       };
-      const xl=-HALF_W+CORNER_R, xr=HALF_W-CORNER_R;
-      line(V3(xl,TOP_Y,0),V3(xr,TOP_Y,0),16,true);
-      arc(xr,TOP_Y-CORNER_R,Math.PI/2,0);
-      line(V3(HALF_W,TOP_Y-CORNER_R,0),V3(HALF_W,BOTTOM_Y+CORNER_R,0),20);
-      arc(xr,BOTTOM_Y+CORNER_R,0,-Math.PI/2);
-      line(V3(xr,BOTTOM_Y,0),V3(xl,BOTTOM_Y,0),16);
-      arc(xl,BOTTOM_Y+CORNER_R,-Math.PI/2,-Math.PI);
-      line(V3(-HALF_W,BOTTOM_Y+CORNER_R,0),V3(-HALF_W,TOP_Y-CORNER_R,0),20);
-      arc(xl,TOP_Y-CORNER_R,Math.PI,Math.PI/2);
-      const outline=contour.map(p=>{
-        const v=(TOP_Y-p.y)/HEIGHT;
-        return maskPoint(p.x/roundedHalfWidth(v),v,0.005);
+      const xl = -HALF_W + CORNER_R, xr = HALF_W - CORNER_R;
+      line(V3(xl, TOP_Y, 0), V3(xr, TOP_Y, 0), 24, true);
+      arc(xr, TOP_Y - CORNER_R, Math.PI / 2, 0);
+      line(V3(HALF_W, TOP_Y - CORNER_R, 0), V3(HALF_W, BOTTOM_Y + CORNER_R, 0), 28);
+      arc(xr, BOTTOM_Y + CORNER_R, 0, -Math.PI / 2);
+      line(V3(xr, BOTTOM_Y, 0), V3(xl, BOTTOM_Y, 0), 24);
+      arc(xl, BOTTOM_Y + CORNER_R, -Math.PI / 2, -Math.PI);
+      line(V3(-HALF_W, BOTTOM_Y + CORNER_R, 0), V3(-HALF_W, TOP_Y - CORNER_R, 0), 28);
+      arc(xl, TOP_Y - CORNER_R, Math.PI, Math.PI / 2);
+      const outline = contour.map(p => {
+        const v = (TOP_Y - p.y) / HEIGHT;
+        return maskPoint(p.x / roundedHalfWidth(v), v, 0.005);
       });
-      g.add(maskTube(outline,0.0042,piping,160,true));
-      [0.32,0.68].forEach(v=>{
-        const crease=[];
-        for(let i=0;i<=36;i++) crease.push(maskPoint(-0.84+1.68*i/36,v,0.008));
-        g.add(maskTube(crease,0.0033,foldMat,72));
+      g.add(maskTube(outline, 0.0042, piping, 192, true, 'mask_rolled_perimeter'));
+
+      // Raised vertical welded nose-to-chin joint: this is the signature center
+      // ridge seen on molded/tri-fold KF94 masks, not a painted stripe.
+      uvSeam('mask_center_vertical_seam', [[0, 0.025], [0, 0.24], [0, 0.50], [0, 0.76], [0, 0.975]], 0.0046, piping, 0.013);
+
+      // Upper nose flap and lower chin flap are divided by paired swept fold lines.
+      // Their mirrored paths create a balanced four-panel silhouette around the keel.
+      const upperLeft = [[-0.985, 0.405], [-0.78, 0.385], [-0.55, 0.345], [-0.30, 0.275], [0, 0.205]];
+      const lowerLeft = [[-0.985, 0.595], [-0.78, 0.615], [-0.55, 0.655], [-0.30, 0.725], [0, 0.795]];
+      const mirror = points => points.map(([u, v]) => [-u, v]).reverse();
+      uvSeam('mask_fold_upper_left', upperLeft, 0.0029, foldMat, 0.010);
+      uvSeam('mask_fold_upper_right', mirror(upperLeft), 0.0029, foldMat, 0.010);
+      uvSeam('mask_fold_lower_left', lowerLeft, 0.0029, foldMat, 0.010);
+      uvSeam('mask_fold_lower_right', mirror(lowerLeft), 0.0029, foldMat, 0.010);
+
+      // Reinforced side gusset seams follow the cheek wrap; they meet the ear-band
+      // anchors without changing the existing band path, size or attachment points.
+      uvSeam('mask_side_gusset_left', [[-0.94, 0.18], [-0.965, 0.34], [-0.975, 0.50], [-0.965, 0.66], [-0.94, 0.82]], 0.0023, stitchMat, 0.009);
+      uvSeam('mask_side_gusset_right', [[0.94, 0.18], [0.965, 0.34], [0.975, 0.50], [0.965, 0.66], [0.94, 0.82]], 0.0023, stitchMat, 0.009);
+
+      // Flexible nose bridge wire follows the curved top edge instead of crossing
+      // the front as a straight bar.
+      const noseWire = [];
+      for (let i = 0; i <= 32; i++) {
+        const u = -0.82 + 1.64 * i / 32;
+        const v = 0.035 + 0.045 * Math.pow(Math.abs(u), 1.55);
+        noseWire.push(maskPoint(u, v, 0.012));
+      }
+      g.add(maskTube(noseWire, 0.0034, wireMat, 72, false, 'mask_flexible_nose_wire'));
+
+      // Subtle secondary top/bottom edge stitch: these are real raised curves,
+      // not texture-only lines, and remain inset from the rolled binding.
+      const topStitch = [], bottomStitch = [];
+      for (let i = 0; i <= 32; i++) {
+        const u = -0.86 + 1.72 * i / 32;
+        topStitch.push(maskPoint(u, 0.105 + 0.018 * Math.abs(u), 0.009));
+        bottomStitch.push(maskPoint(u, 0.895 - 0.018 * Math.abs(u), 0.009));
+      }
+      g.add(maskTube(topStitch, 0.00155, stitchMat, 72, false, 'mask_top_edge_stitch'));
+      g.add(maskTube(bottomStitch, 0.00155, stitchMat, 72, false, 'mask_bottom_edge_stitch'));
+
+      // Preserve the approved straight ear-band hangers and their exact endpoints.
+      [-1, 1].forEach(side => {
+        const start = maskPoint(side * 0.985, 0.16, 0.008);
+        g.add(straightEarBand(start, V3(side * 0.50, 0.155, 0.315), side));
       });
-      const noseWire=[];
-      for(let i=0;i<=24;i++) noseWire.push(maskPoint(-0.78+1.56*i/24,0.08,0.011));
-      g.add(maskTube(noseWire,0.0038,wireMat,52));
-      [-1,1].forEach(side=>{
-        const start=maskPoint(side*0.985,0.16,0.008);
-        g.add(straightEarBand(start,V3(side*0.50,0.155,0.315),side));
-      });
-      const labelCanvas=document.createElement('canvas');
-      labelCanvas.width=192; labelCanvas.height=80;
-      const labelCtx=labelCanvas.getContext('2d');
-      labelCtx.clearRect(0,0,192,80);
-      labelCtx.fillStyle='#7E858A';
-      labelCtx.font='700 30px Arial, sans-serif';
-      labelCtx.textAlign='center';
-      labelCtx.textBaseline='middle';
-      labelCtx.fillText('KF94',96,42);
-      const labelTex=new THREE.CanvasTexture(labelCanvas);
-      labelTex.encoding=THREE.sRGBEncoding;
-      labelTex.anisotropy=4;
-      const labelMat=new THREE.MeshBasicMaterial({map:labelTex,transparent:true,depthWrite:false,side:THREE.DoubleSide});
-      const label=new THREE.Mesh(new THREE.PlaneGeometry(0.062,0.023),labelMat);
-      label.position.copy(maskPoint(0.58,0.76,0.013));
-      const labelSurface=getFaceSurfacePoint(0.58*roundedHalfWidth(0.76),TOP_Y-0.76*HEIGHT,0.018);
-      label.quaternion.setFromUnitVectors(V3(0,0,1),labelSurface.normal);
-      label.renderOrder=2;
+
+      // Discreet outer-side product marking, as seen on some MFDS-listed models.
+      const labelCanvas = document.createElement('canvas');
+      labelCanvas.width = 192; labelCanvas.height = 80;
+      const labelCtx = labelCanvas.getContext('2d');
+      labelCtx.clearRect(0, 0, 192, 80);
+      labelCtx.fillStyle = '#7E858A';
+      labelCtx.font = '700 30px Arial, sans-serif';
+      labelCtx.textAlign = 'center';
+      labelCtx.textBaseline = 'middle';
+      labelCtx.fillText('KF94', 96, 42);
+      const labelTex = new THREE.CanvasTexture(labelCanvas);
+      labelTex.encoding = THREE.sRGBEncoding;
+      labelTex.anisotropy = 4;
+      const labelMat = new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(0.062, 0.023), labelMat);
+      label.name = 'mask_kf94_product_mark';
+      label.position.copy(maskPoint(0.58, 0.76, 0.013));
+      const labelSurface = getFaceSurfacePoint(0.58 * roundedHalfWidth(0.76), TOP_Y - 0.76 * HEIGHT, 0.018);
+      label.quaternion.setFromUnitVectors(V3(0, 0, 1), labelSurface.normal);
+      label.renderOrder = 2;
       g.add(label);
+
+      g.userData.construction = 'KF94-four-panel-tri-fold';
+      g.userData.panelCount = 4;
+      g.userData.centerSeam = true;
+      g.userData.foldSeamCount = 4;
+      g.userData.sideGussetCount = 2;
+      g.userData.earBandCount = 2;
       return g;
     }
 
