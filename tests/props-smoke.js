@@ -226,19 +226,36 @@ function serve() {
       })();
       const maskBands = ['mask_ear_band_left', 'mask_ear_band_right'].map((name) => ACC_BY_ID.kf94Mask.group.getObjectByName(name));
       const earLoopBands = maskBands.length === 2 && maskBands.every((band) => band &&
-        band.userData.curvedEarLoop === true && band.userData.endsAtEarLowerCorner === true &&
-        band.userData.earContact === 'lower-outer' && band.userData.pathPointCount >= 6);
+        band.userData.straightEarLoop === true && band.userData.endsAtEarLowerCorner === true &&
+        band.userData.earContact === 'lower-outer' && band.userData.pathPointCount === 2);
       const earLoopContact = (() => {
-        if (!earLoopBands) return { maxEndError: Infinity, symmetric: false };
+        if (!earLoopBands) return {
+          maxEndError: Infinity, actualEarSurfaceError: Infinity,
+          maxStraightnessError: Infinity, symmetric: false
+        };
         const ends = maskBands.map((band, index) => {
           const pos = band.geometry.attributes.position, radial = band.geometry.parameters.radialSegments;
-          const first = pos.count - (radial + 1);
-          const c = new THREE.Vector3();
-          for (let i = 0; i <= radial; i++) {
-            c.add(new THREE.Vector3().fromBufferAttribute(pos, first + i)
-              .applyMatrix4(band.matrixWorld).applyMatrix4(headInverse));
+          const ringCount = Math.floor(pos.count / (radial + 1));
+          const ringCenters = [];
+          for (let ring = 0; ring < ringCount; ring++) {
+            const first = ring * (radial + 1);
+            const center = new THREE.Vector3();
+            for (let i = 0; i <= radial; i++) {
+              center.add(new THREE.Vector3().fromBufferAttribute(pos, first + i));
+            }
+            center.multiplyScalar(1 / (radial + 1))
+              .applyMatrix4(band.matrixWorld).applyMatrix4(headInverse);
+            ringCenters.push(center);
           }
-          c.multiplyScalar(1 / (radial + 1));
+          const start = ringCenters[0], c = ringCenters[ringCenters.length - 1];
+          const direction = c.clone().sub(start);
+          const directionLengthSq = Math.max(direction.lengthSq(), 1e-12);
+          let straightnessError = 0;
+          ringCenters.forEach(point => {
+            const t = THREE.MathUtils.clamp(point.clone().sub(start).dot(direction) / directionLengthSq, 0, 1);
+            const projection = start.clone().addScaledVector(direction, t);
+            straightnessError = Math.max(straightnessError, point.distanceTo(projection));
+          });
           const expected = new THREE.Vector3(...band.userData.earContactPoint);
           const earNode = index === 0 ? earGroups[0].children[0] : earGroups[1];
           const earMesh = earNode.children.find(child => child.isMesh);
@@ -246,14 +263,20 @@ function serve() {
           const localZ = Math.sqrt(earRadius * earRadius - localX * localX - localY * localY);
           const actualEarSurface = new THREE.Vector3(localX, localY, localZ)
             .applyMatrix4(earMesh.matrixWorld).applyMatrix4(headInverse);
-          return { center: c, expected, actualEarSurface };
+          return { center: c, expected, actualEarSurface, straightnessError };
         });
         const maxEndError = Math.max(...ends.map(e => e.center.distanceTo(e.expected)));
         const actualEarSurfaceError = Math.max(...ends.map(e => e.expected.distanceTo(e.actualEarSurface)));
+        const maxStraightnessError = Math.max(...ends.map(e => e.straightnessError));
         const symmetric = Math.abs(ends[0].center.x + ends[1].center.x) < 1e-5 &&
           Math.abs(ends[0].center.y - ends[1].center.y) < 1e-5 &&
           Math.abs(ends[0].center.z - ends[1].center.z) < 1e-5;
-        return { maxEndError: +maxEndError.toFixed(6), actualEarSurfaceError: +actualEarSurfaceError.toFixed(6), symmetric };
+        return {
+          maxEndError: +maxEndError.toFixed(6),
+          actualEarSurfaceError: +actualEarSurfaceError.toFixed(6),
+          maxStraightnessError: +maxStraightnessError.toFixed(6),
+          symmetric
+        };
       })();
       const maskCornerProfiles = (() => {
         const out = { upperLowerMaxDelta: 0, topRadius: null, bottomRadius: null };
@@ -369,9 +392,11 @@ function serve() {
     check('마스크 네 모서리의 실제 패널 메시가 충분히 촘촘하게 라운딩됨',
       geometry.maskGridResolution && geometry.maskGridResolution.cols === 112 && geometry.maskGridResolution.rows === 80,
       JSON.stringify(geometry.maskGridResolution));
-    check('양쪽 마스크 밴드가 곡선으로 볼을 돌아 귀 아래 바깥 모서리에서 끝남',
+    check('양쪽 마스크 밴드가 직선으로 귀 아래 바깥 모서리에서 끝남',
       geometry.earLoopBands && geometry.earLoopContact.maxEndError < 0.0001 &&
-      geometry.earLoopContact.actualEarSurfaceError < 0.0001 && geometry.earLoopContact.symmetric, JSON.stringify({ bands: geometry.earLoopBands, contact: geometry.earLoopContact }));
+      geometry.earLoopContact.actualEarSurfaceError < 0.0001 &&
+      geometry.earLoopContact.maxStraightnessError < 0.0001 &&
+      geometry.earLoopContact.symmetric, JSON.stringify({ bands: geometry.earLoopBands, contact: geometry.earLoopContact }));
     check('마스크 상·하단 네 모서리의 실제 메시 라운딩이 좌우·상하 대칭',
       geometry.maskCornerProfiles.upperLowerMaxDelta < 0.00001 &&
       Math.abs(geometry.maskCornerProfiles.topRadius - 0.075) < 0.002 &&
