@@ -95,6 +95,15 @@ function serve() {
       const cupFace = sampleMin(ACC_BY_ID.tumbler2_3.group, headInverse, faceSdf);
       const cupRing = sampleMin(ACC_BY_ID.tumbler2_3.group, headInverse, chipRingSdf);
       const armInverse = new THREE.Matrix4().copy(rightArmPivot.matrixWorld).invert();
+      const handleMesh = ACC_BY_ID.tumbler2_3.group.getObjectByName('tumbler_handle');
+      const handleToArm = new THREE.Matrix4().multiplyMatrices(armInverse, handleMesh.matrixWorld);
+      const handleOrigin = new THREE.Vector3().setFromMatrixPosition(handleToArm);
+      const handleAxis = (v) => v.applyMatrix4(handleToArm).sub(handleOrigin).toArray().map((n) => +n.toFixed(4));
+      const handleBasisInArm = {
+        x: handleAxis(new THREE.Vector3(1, 0, 0)),
+        y: handleAxis(new THREE.Vector3(0, 1, 0)),
+        z: handleAxis(new THREE.Vector3(0, 0, 1))
+      };
       const armRadiusAt = (y) => {
         const profile = [[-0.44, 0.001], [-0.426, 0.062], [-0.390, 0.112], [-0.325, 0.136],
           [-0.235, 0.138], [-0.135, 0.124], [-0.040, 0.106], [0.032, 0.088], [0.068, 0.052], [0.080, 0.001]];
@@ -113,7 +122,7 @@ function serve() {
       const armCollisionInCup = arm.worldAt ? new THREE.Vector3(...arm.worldAt).applyMatrix4(cupInverse).toArray().map((v) => +v.toFixed(4)) : null;
       return {
         equipped: { ...accEquipped },
-        wings, ring, mask, cup, cupFace, cupRing, arm, armCollisionInCup,
+        wings, ring, mask, cup, cupFace, cupRing, arm, armCollisionInCup, handleBasisInArm,
         tumblerScale: ACC_BY_ID.tumbler2_3.group.children[0] && ACC_BY_ID.tumbler2_3.group.children[0].scale.x,
         allVisible: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => ACC_BY_ID[id].group.visible)
       };
@@ -134,7 +143,7 @@ function serve() {
     check('텀블러가 카지노 칩 갈기 링을 관통하지 않음', geometry.cupRing.vertices > 100 && geometry.cupRing.min > 0.002,
       JSON.stringify(geometry.cupRing));
     check('텀블러가 오른팔 표면을 관통하지 않음', geometry.arm.vertices > 100 && geometry.arm.min > 0.002,
-      JSON.stringify({ ...geometry.arm, tumblerLocal: geometry.armCollisionInCup }));
+      JSON.stringify({ ...geometry.arm, tumblerLocal: geometry.armCollisionInCup, handleBasisInArm: geometry.handleBasisInArm }));
     check('텀블러 전체 스케일이 2/3', Math.abs(geometry.tumblerScale - 2 / 3) < 0.0001, String(geometry.tumblerScale));
     check('브랜드 로고·브랜드 텍스트를 텀블러 모델에 추가하지 않음',
       /function buildLogoFreeTumbler[\s\S]{0,4500}g\.scale\.setScalar\(2 \/ 3\)/.test(src));
