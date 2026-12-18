@@ -6427,13 +6427,20 @@
       // in mid-air. This point is derived from the actual ear sphere, its non-uniform
       // scale and the ear's -0.34 rad rotation; the left endpoint mirrors the right.
       function earLowerCorner(side) {
+        // Use the live ear mesh transform (including scale, yaw/tilt and the left
+        // mirror group) so the elastic terminates on the actual lower-outer surface.
+        const wrapper = side < 0 ? earGroups[0] : earGroups[1];
+        const earNode = side < 0 ? wrapper.children[0] : wrapper;
+        const earMesh = earNode.children.find(child => child.isMesh);
+        if (!earMesh) throw new Error('KF-94 ear-loop anchor: ear mesh not found');
+        wrapper.updateMatrix();
+        earNode.updateMatrix();
+        earMesh.updateMatrix();
         const earRadius = 0.178;
         const localX = 0.12, localY = -0.12;
         const localZ = Math.sqrt(Math.max(0, earRadius * earRadius - localX * localX - localY * localY));
-        const p = V3(localX * 1.04, localY, localZ * 0.62)
-          .applyAxisAngle(V3(0, 0, 1), -0.34)
-          .add(V3(0.41, 0.36, 0.22));
-        p.x *= side;
+        const p = V3(localX, localY, localZ).applyMatrix4(earMesh.matrix).applyMatrix4(earNode.matrix);
+        if (side < 0) p.applyMatrix4(wrapper.matrix);
         return p;
       }
 
