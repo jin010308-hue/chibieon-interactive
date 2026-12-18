@@ -184,3 +184,9 @@ and the guard that protects it. Edited only by the doc owner (see `AGENTS.md` se
 - The result UI must use the same `.rk` component/classes and wording implemented in `index.html`. Chibion Pang uses `[data-rk="pang"]` with `rankShow(host, 'pang', score)`.
 - Chibion Pang does **not** show a device-only/local TOP 5 history. Do not reintroduce `rankingList`, `chibion_pang_ranking_v1`, or a Pang-specific ranking widget. Its personal-best score may remain as a single game-stat field, but the only leaderboard shown is the shared world TOP 10.
 - Future mini-games must use the same world-ranking API/component and must not invent a separate local-history leaderboard.
+
+
+## Ranking API isolation and Pang score ceiling
+- The API write throttle is scoped by namespace + game + client IP (30 writes / 10 minutes per board), so heavy testing of another mini-game or the live board cannot block Pang's test-board registration.
+- Pang's score validation ceiling is 100,000,000; cascades and speed-streak multipliers can exceed the former 10,000,000 ceiling. Keep malformed/implausible values rejected above 100M.
+- The shared ranking UI maps `device` and `store-error` responses to explicit, actionable messages in both the main app and standalone Pang page.
