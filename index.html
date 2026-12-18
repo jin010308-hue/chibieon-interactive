@@ -6324,7 +6324,8 @@
 
       // Inward-facing compact handle: its inner edge meets the cup wall without cutting into the body.
       const handle = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 10, 32), handleMat);
-      handle.rotation.y = Math.PI / 2;
+      // The wrist runs along the arm's Y axis: put the handle ring in the XZ plane, not across the forearm.
+      handle.rotation.x = Math.PI / 2;
       handle.position.set(-0.22, 0.205, 0);
       handle.scale.set(1, 1.18, 0.95);
       // The loop embeds shallowly into the cup wall; separate cross-bars were removed because they crossed the forearm axis.
