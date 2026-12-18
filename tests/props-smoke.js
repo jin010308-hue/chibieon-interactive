@@ -166,8 +166,24 @@ function serve() {
         wingBounds.maxAbsX = Math.max(wingBounds.maxAbsX, Math.abs(p.x));
       }
       const mask = sampleMin(ACC_BY_ID.kf94Mask.group, headInverse, faceSdf);
-      const maskPanel = ACC_BY_ID.kf94Mask.group.getObjectByName('three_dimensional_tri_fold_panel');
+      const maskModel = ACC_BY_ID.kf94Mask.group;
+      const maskPanel = maskModel.getObjectByName('three_dimensional_tri_fold_panel');
       const maskRounded = !!maskPanel && maskPanel.userData.roundedCorners === true && maskPanel.userData.faceConformingGrid === true && maskPanel.userData.cornerRadius >= 0.045 && maskPanel.userData.bottomCornersMatchTop === true && Object.values(maskPanel.userData.cornerRadii || {}).every(r => Math.abs(r - maskPanel.userData.cornerRadius) < 1e-6);
+      const maskPanelNames = ['mask_panel_upper_left', 'mask_panel_upper_right', 'mask_panel_lower_left', 'mask_panel_lower_right'];
+      const maskPanelPieces = maskPanelNames.map(name => maskModel.getObjectByName(name));
+      const maskCenterSeam = maskModel.getObjectByName('mask_center_vertical_seam');
+      const maskFoldSeams = ['mask_fold_upper_left', 'mask_fold_upper_right', 'mask_fold_lower_left', 'mask_fold_lower_right']
+        .map(name => maskModel.getObjectByName(name));
+      const maskSideGussets = ['mask_side_gusset_left', 'mask_side_gusset_right']
+        .map(name => maskModel.getObjectByName(name));
+      const maskNoseWire = maskModel.getObjectByName('mask_flexible_nose_wire');
+      const maskPanelTopology = !!maskPanel && maskPanel.userData.panelTopology === 'four-panel-kf94' &&
+        maskPanelPieces.length === 4 && maskPanelPieces.every(piece => piece && piece.isMesh && piece.userData.panelPiece &&
+          piece.geometry.attributes.position.count > 100) &&
+        !!maskCenterSeam && maskCenterSeam.geometry.attributes.position.count > 100 &&
+        maskFoldSeams.every(seam => seam && seam.userData.maskSeam) &&
+        maskSideGussets.every(seam => seam && seam.userData.maskSeam) &&
+        !!maskNoseWire && maskNoseWire.geometry.attributes.position.count > 100;
       const maskAttr = maskPanel && maskPanel.geometry.attributes.position;
       const maskGridResolution = maskPanel && maskPanel.userData.gridResolution;
       const maskBounds = { minY: Infinity, maxY: -Infinity, maxAbsX: 0 };
@@ -241,7 +257,8 @@ function serve() {
       });
       return {
         equipped: { ...accEquipped },
-        wings, wingMane, ring, wingAnchor, wingBounds, wingFeatherCount, wingRootAnchors, wingDetails, miniWingLayerCount: wingVisual ? wingVisual.userData.miniWingLayerCount : 0, mask, maskBounds, maskRounded, maskGridResolution, straightBands, cup, cupFace, cupRing, arm, handleArm, handleCup, armCollisionInCup, handleBasisInArm, tumblerFrontWorld, tumblerLidAxisWorld, armHeadingDot, stanleySilhouette,
+        wings, wingMane, ring, wingAnchor, wingBounds, wingFeatherCount, wingRootAnchors, wingDetails, miniWingLayerCount: wingVisual ? wingVisual.userData.miniWingLayerCount : 0,
+        mask, maskBounds, maskRounded, maskGridResolution, maskPanelTopology, straightBands, cup, cupFace, cupRing, arm, handleArm, handleCup, armCollisionInCup, handleBasisInArm, tumblerFrontWorld, tumblerLidAxisWorld, armHeadingDot, stanleySilhouette,
         tumblerScale: ACC_BY_ID.tumbler2_3.group.children[0] && ACC_BY_ID.tumbler2_3.group.children[0].scale.x,
         allVisible: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => ACC_BY_ID[id].group.visible)
       };
@@ -270,6 +287,8 @@ function serve() {
       geometry.maskBounds.maxY < -0.125 && geometry.maskBounds.minY > -0.52 && geometry.maskBounds.maxAbsX < 0.31,
       JSON.stringify(geometry.maskBounds));
     check('마스크는 얼굴 곡면형 패널과 부드러운 둥근 네 모서리를 사용', geometry.maskRounded, String(geometry.maskRounded));
+    check('KF94 실물 구조: 좌우·상하 4개 독립 곡면 패널, 중앙 접합선, 상·하 접힘선, 측면 거싯, 코편',
+      geometry.maskPanelTopology, String(geometry.maskPanelTopology));
     check('마스크 네 모서리의 실제 패널 메시가 충분히 촘촘하게 라운딩됨',
       geometry.maskGridResolution && geometry.maskGridResolution.cols === 80 && geometry.maskGridResolution.rows === 56,
       JSON.stringify(geometry.maskGridResolution));
