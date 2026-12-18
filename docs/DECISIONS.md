@@ -224,3 +224,9 @@ and the guard that protects it. Edited only by the doc owner (see `AGENTS.md` se
 - Reconstruct the face accessory as a four-panel, face-conforming KF-94 tri-fold shell: left/right and upper/lower fabric panels, a raised nose-to-chin center weld, paired angled upper/lower fold seams, wrapped cheek-side gusset seams, flexible shaped nose wire and rolled perimeter binding.
 - Keep the existing lower-face fit, identical rounded-corner radius, 80×56 backing mesh, KF94 product marking, and original straight ear-band endpoints. Do not change the hanger/ear-loop placement while refining the shell.
 - The user's current priority is the KF-94 mask only; wings are on hold and must not be modified as part of this task.
+
+
+## KF-94 front fold and rounded silhouette refinement (2026-12-18)
+- Make the KF-94 mask visibly V-folded in front view/profile: the central nose bridge is the forward apex and both left/right shell halves recede toward the cheeks. Use a broad smooth fold profile plus a softly rounded central ridge, not a flat frontal plate.
+- Increase the shared rounded-rectangle corner radius to 0.064 on all four corners. The face-conforming backing mesh, four shell panels, perimeter binding and original straight ear loops all follow the same rounded silhouette.
+- Regression must measure the real center-to-cheek depth difference and fold angle on the generated 80×56 backing mesh, in addition to face clearance and corner radius.
