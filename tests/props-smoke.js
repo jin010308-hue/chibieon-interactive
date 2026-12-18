@@ -60,10 +60,64 @@ function serve() {
     await page.evaluate(() => {
       state.level = 40;
       state.unlockedAccessories = true;
-      ['wings', 'kf94Mask', 'tumbler2_3'].forEach((id) => equipAccessory(id));
-      saveProgress();
+      toggleAccessoryPanel(true);
     });
+    // Exercise the real cards: each click toggles only its own slot and all three can stay active together.
+    for (const id of ['wings', 'kf94Mask', 'tumbler2_3']) await page.locator('[data-acc="' + id + '"]').click();
+    const firstWear = await page.evaluate(() => ({
+      equipped: { ...accEquipped },
+      buttons: ['wings', 'kf94Mask', 'tumbler2_3'].map((id) => {
+        const b = document.querySelector('[data-acc="' + id + '"]');
+        return { id, pressed: b && b.getAttribute('aria-pressed'), active: !!(b && b.classList.contains('active')) };
+      })
+    }));
+    check('UI 클릭으로 세 소품을 동시에 착용하고 활성 상태 표시',
+      firstWear.equipped.back === 'wings' && firstWear.equipped.face === 'kf94Mask' && firstWear.equipped.hand === 'tumbler2_3' &&
+      firstWear.buttons.every((b) => b.pressed === 'true' && b.active), JSON.stringify(firstWear));
+
+    await page.locator('[data-acc="kf94Mask"]').click();
+    const afterMaskOff = await page.evaluate(() => ({
+      equipped: { ...accEquipped },
+      maskBuilt: ACC_BY_ID.kf94Mask.built,
+      wingsBuilt: ACC_BY_ID.wings.built,
+      tumblerBuilt: ACC_BY_ID.tumbler2_3.built
+    }));
+    check('마스크만 끄면 날개·텀블러는 유지되고 마스크 리소스만 해제',
+      afterMaskOff.equipped.back === 'wings' && !afterMaskOff.equipped.face &&
+      afterMaskOff.equipped.hand === 'tumbler2_3' && !afterMaskOff.maskBuilt &&
+      afterMaskOff.wingsBuilt && afterMaskOff.tumblerBuilt, JSON.stringify(afterMaskOff));
+    await page.locator('[data-acc="kf94Mask"]').click();
+
+    await page.locator('[data-acc="wings"]').click();
+    const afterWingsOff = await page.evaluate(() => ({
+      equipped: { ...accEquipped },
+      maskBuilt: ACC_BY_ID.kf94Mask.built,
+      wingsBuilt: ACC_BY_ID.wings.built,
+      tumblerBuilt: ACC_BY_ID.tumbler2_3.built
+    }));
+    check('날개만 끄면 마스크·텀블러는 유지되고 날개 리소스만 해제',
+      !afterWingsOff.equipped.back && afterWingsOff.equipped.face === 'kf94Mask' &&
+      afterWingsOff.equipped.hand === 'tumbler2_3' && !afterWingsOff.wingsBuilt &&
+      afterWingsOff.maskBuilt && afterWingsOff.tumblerBuilt, JSON.stringify(afterWingsOff));
+    await page.locator('[data-acc="wings"]').click();
+
+    await page.locator('#btn-acc-clear').click();
+    const afterClear = await page.evaluate(() => ({
+      equipped: { ...accEquipped },
+      built: ['wings', 'kf94Mask', 'tumbler2_3'].map((id) => ACC_BY_ID[id].built)
+    }));
+    check('모두 해제 버튼이 세 소품을 한 번에 끄고 리소스 해제',
+      !afterClear.equipped.back && !afterClear.equipped.face && !afterClear.equipped.hand &&
+      afterClear.built.every((v) => !v), JSON.stringify(afterClear));
+
+    for (const id of ['wings', 'kf94Mask', 'tumbler2_3']) await page.locator('[data-acc="' + id + '"]').click();
     await page.waitForTimeout(500);
+    const savedSnapshot = await page.evaluate(() => JSON.parse(localStorage.getItem('chibion-progress-v1')));
+    check('활성 소품 목록이 기존 슬롯 맵과 equippedProps 배열에 저장',
+      savedSnapshot && savedSnapshot.accessories.back === 'wings' &&
+      savedSnapshot.accessories.face === 'kf94Mask' && savedSnapshot.accessories.hand === 'tumbler2_3' &&
+      ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => savedSnapshot.equippedProps.includes(id)),
+      JSON.stringify({ accessories: savedSnapshot && savedSnapshot.accessories, equippedProps: savedSnapshot && savedSnapshot.equippedProps }));
     const geometry = await page.evaluate(() => {
       scene.updateMatrixWorld(true);
       const sampleMin = (root, inverse, sdf) => {
@@ -148,15 +202,41 @@ function serve() {
     check('브랜드 로고·브랜드 텍스트를 텀블러 모델에 추가하지 않음',
       /function buildLogoFreeTumbler[\s\S]{0,4500}g\.scale\.setScalar\(2 \/ 3\)/.test(src));
 
+    // Legacy slot maps without the additive array must still restore.
+    await page.evaluate(() => {
+      const key = 'chibion-progress-v1';
+      const snapshot = JSON.parse(localStorage.getItem(key));
+      delete snapshot.equippedProps;
+      localStorage.setItem(key, JSON.stringify(snapshot));
+    });
     await page.reload(); await ready();
-    const restored = await page.evaluate(() => ({
+    const restoredLegacy = await page.evaluate(() => ({
       level: state.level,
       accessories: { ...accEquipped },
       built: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => ACC_BY_ID[id].built)
     }));
-    check('새로고침 후 세 소품 선택 상태 복원', restored.accessories.back === 'wings' &&
-      restored.accessories.face === 'kf94Mask' && restored.accessories.hand === 'tumbler2_3' && restored.built,
-      JSON.stringify(restored));
+    check('기존 v1 슬롯 맵만 있는 저장 데이터도 세 소품 복원',
+      restoredLegacy.accessories.back === 'wings' && restoredLegacy.accessories.face === 'kf94Mask' &&
+      restoredLegacy.accessories.hand === 'tumbler2_3' && restoredLegacy.built, JSON.stringify(restoredLegacy));
+
+    // If the old map is missing, the validated equippedProps list fills only its three empty slots.
+    await page.evaluate(() => {
+      const key = 'chibion-progress-v1';
+      const snapshot = JSON.parse(localStorage.getItem(key));
+      delete snapshot.accessories;
+      snapshot.equippedProps = ['wings', 'kf94Mask', 'tumbler2_3', 'not-a-prop', null];
+      localStorage.setItem(key, JSON.stringify(snapshot));
+    });
+    await page.reload(); await ready();
+    const restoredListFallback = await page.evaluate(() => ({
+      level: state.level,
+      accessories: { ...accEquipped },
+      built: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => ACC_BY_ID[id].built)
+    }));
+    check('슬롯 맵 누락 시 유효한 equippedProps만 폴백 복원',
+      restoredListFallback.accessories.back === 'wings' && restoredListFallback.accessories.face === 'kf94Mask' &&
+      restoredListFallback.accessories.hand === 'tumbler2_3' && restoredListFallback.built,
+      JSON.stringify(restoredListFallback));
 
     await page.evaluate(() => {
       ['wings', 'kf94Mask', 'tumbler2_3'].forEach((id) => equipAccessory(id));
