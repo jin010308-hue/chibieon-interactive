@@ -6324,7 +6324,7 @@
       g.add(strawTip);
 
       // Inward-facing compact handle: its inner edge meets the cup wall without cutting into the body.
-      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 10, 32), handleMat);
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.012, 10, 40), handleMat);
       handle.name = 'tumbler_handle';
       // The wrist runs along the arm's Y axis: put the handle ring in the XZ plane, not across the forearm.
       handle.rotation.x = Math.PI / 2;
