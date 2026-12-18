@@ -6099,100 +6099,155 @@
     }
 
 
-    // ---------- 🪽 Large layered wings: stay behind the complete rear mane silhouette ----------
-    function appendWingFeather(positions, colors, indices, start, end, width, bend) {
-      const delta = end.clone().sub(start);
-      const side = V3(-delta.y, delta.x, 0).normalize();
-      const rows = 14, around = 10, base = positions.length / 3;
-      const ivory = srgbColor('#FDF9F0'), gold = srgbColor('#F2B438'), orange = srgbColor('#EE763C');
-      for (let row = 0; row <= rows; row++) {
-        const t = row / rows;
-        const taper = Math.pow(Math.sin(Math.PI * t), 0.68) * (0.84 + 0.16 * (1 - t));
-        const center = start.clone().addScaledVector(delta, t)
-          .addScaledVector(side, bend * Math.sin(Math.PI * t) * t);
-        const w = Math.max(0.0025, width * taper);
-        const d = Math.max(0.0018, width * 0.24 * taper);
-        const tint = t < 0.68
-          ? ivory.clone().lerp(gold, t / 0.68)
-          : gold.clone().lerp(orange, (t - 0.68) / 0.32);
-        for (let k = 0; k < around; k++) {
-          const a = k / around * Math.PI * 2;
-          const p = center.clone()
-            .addScaledVector(side, Math.cos(a) * w)
-            .add(V3(0, 0, Math.sin(a) * d));
-          positions.push(p.x, p.y, p.z);
-          colors.push(tint.r, tint.g, tint.b);
-        }
-      }
-      for (let row = 0; row < rows; row++) for (let k = 0; k < around; k++) {
-        const a = base + row * around + k;
-        const b = base + row * around + (k + 1) % around;
-        const c = base + (row + 1) * around + k;
-        const d = base + (row + 1) * around + (k + 1) % around;
-        indices.push(a, c, d, a, d, b);
-      }
-    }
-    // ---------- 🪽 Shoulder-mounted layered back wings (characterRoot space, never head-mounted) ----------
-    // ---------- 🪽 Full, high-reaching layered wings (same shoulder roots; larger outer feathers) ----------
+    // ---------- 🪽 Layered ivory flight feathers (paired wings, body-rooted) ----------
     function buildWings() {
       const g = new THREE.Group();
       g.name = 'chibion_prop_wings';
-      const positions = [], colors = [], indices = [];
-      // Keep the old body-contact anchors and rear offsets; only the feather count, span and height grow.
-      const layers = [
-        { count: 11, rootX: 0.25, rootY: 0.68, z: -0.132, length: 1.55, width: 0.065 },
-        { count: 10, rootX: 0.23, rootY: 0.65, z: -0.165, length: 1.42, width: 0.076 },
-        { count: 9,  rootX: 0.21, rootY: 0.62, z: -0.198, length: 1.28, width: 0.086 }
-      ];
-      [-1, 1].forEach((side) => {
-        layers.forEach((layer, layerIndex) => {
-          for (let i = 0; i < layer.count; i++) {
-            const t = i / (layer.count - 1);
-            const angle = 0.58 - t * 0.46;
-            const start = V3(side * layer.rootX, layer.rootY - t * 0.18, layer.z);
-            const length = layer.length * (0.96 + 0.04 * Math.sin(Math.PI * t));
-            const end = V3(
-              side * (layer.rootX + Math.cos(angle) * length),
-              start.y + Math.sin(angle) * length,
-              layer.z
-            );
-            appendWingFeather(positions, colors, indices, start, end, layer.width, 0.026 + layerIndex * 0.006);
+      const featherPositions = [], featherColors = [], featherIndices = [];
+      const shaftPositions = [], barbPositions = [];
+      const ivory = srgbColor('#FFFDF7');
+      const warmIvory = srgbColor('#F2EDDF');
+      const featherShadow = srgbColor('#DCD5C7');
+
+      // Find the rear torso surface at each wing root. The first feather millimeters touch the body;
+      // the rest of the wing curves rearward instead of crossing the head ring.
+      function bodyBackSurfaceZ(x, y) {
+        if (Math.abs(x) > TORSO.W + 0.02 || y < TORSO.yBot - 0.02 || y > TORSO.yTop + 0.02) return null;
+        if (torsoSdf(x, y, 0, false) >= 0) return null;
+        let lo = -0.80, hi = 0.0;
+        for (let i = 0; i < 26; i++) {
+          const mid = (lo + hi) * 0.5;
+          if (torsoSdf(x, y, mid, false) > 0) lo = mid;
+          else hi = mid;
+        }
+        return (lo + hi) * 0.5;
+      }
+      function clearWingDepth(x, y, z) {
+        const surface = bodyBackSurfaceZ(x, y);
+        return surface === null ? Math.min(z, -0.265) : Math.min(z, surface - 0.012);
+      }
+      function appendFeather(start, end, halfWidth, bend, detail = true) {
+        const delta = end.clone().sub(start);
+        const side = V3(-delta.y, delta.x, 0).normalize();
+        const rows = 18, across = 6, base = featherPositions.length / 3;
+        const centerAt = (t) => start.clone().addScaledVector(delta, t)
+          .addScaledVector(side, bend * Math.sin(Math.PI * t));
+        const widthAt = (t) => halfWidth * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(t, 0.78))), 0.68) * (0.86 + 0.14 * t);
+
+        for (let row = 0; row <= rows; row++) {
+          const t = row / rows;
+          const center = centerAt(t);
+          const w = Math.max(0.0009, widthAt(t));
+          for (let col = 0; col <= across; col++) {
+            const s = -1 + 2 * col / across;
+            const edge = Math.abs(s);
+            const p = center.clone().addScaledVector(side, s * w);
+            p.z += (1 - edge) * (0.009 + 0.008 * Math.sin(Math.PI * t));
+            p.z = clearWingDepth(p.x, p.y, p.z);
+            featherPositions.push(p.x, p.y, p.z);
+            const shade = featherShadow.clone()
+              .lerp(warmIvory, 0.30 + (1 - edge) * 0.34)
+              .lerp(ivory, (1 - edge) * 0.34);
+            const grain = 0.965 + 0.035 * Math.sin(t * Math.PI * 2 + s * 3.1);
+            featherColors.push(shade.r * grain, shade.g * grain, shade.b * grain);
           }
+        }
+        for (let row = 0; row < rows; row++) for (let col = 0; col < across; col++) {
+          const a = base + row * (across + 1) + col;
+          const b = a + 1, c = a + across + 1, d = c + 1;
+          featherIndices.push(a, c, d, a, d, b);
+        }
+        if (!detail) return;
+        let prev = null;
+        for (let i = 1; i <= 14; i++) {
+          const t = 0.035 + 0.93 * i / 14;
+          const p = centerAt(t);
+          p.z = clearWingDepth(p.x, p.y, p.z + 0.021);
+          if (prev) shaftPositions.push(prev.x, prev.y, prev.z, p.x, p.y, p.z);
+          prev = p;
+        }
+        for (let i = 2; i <= 12; i += 2) {
+          const t = i / 14, center = centerAt(t), w = widthAt(t) * 0.88;
+          const root = center.clone();
+          root.z = clearWingDepth(root.x, root.y, root.z + 0.017);
+          [-1, 1].forEach((sign) => {
+            const tip = center.clone().addScaledVector(side, sign * w).addScaledVector(delta, -0.032);
+            tip.z = clearWingDepth(tip.x, tip.y, tip.z + 0.010);
+            barbPositions.push(root.x, root.y, root.z, tip.x, tip.y, tip.z);
+          });
+        }
+      }
+
+      const primary = [
+        [0.25,0.68,0.84,2.02,0.080], [0.26,0.70,1.05,1.99,0.085],
+        [0.27,0.72,1.25,1.90,0.089], [0.29,0.74,1.43,1.77,0.090],
+        [0.31,0.76,1.59,1.61,0.086], [0.33,0.78,1.70,1.44,0.082],
+        [0.35,0.80,1.73,1.25,0.078], [0.38,0.82,1.68,1.06,0.074],
+        [0.41,0.84,1.56,0.89,0.070], [0.44,0.86,1.40,0.75,0.066]
+      ];
+      const secondary = [
+        [0.25,0.68,0.91,0.47,0.104], [0.27,0.70,1.06,0.49,0.108],
+        [0.29,0.72,1.20,0.55,0.110], [0.31,0.74,1.34,0.64,0.108],
+        [0.33,0.76,1.46,0.76,0.104], [0.35,0.78,1.54,0.89,0.098],
+        [0.38,0.81,1.55,1.03,0.092], [0.41,0.84,1.49,1.16,0.086]
+      ];
+      let featherCount = 0;
+      [-1, 1].forEach((sideSign) => {
+        primary.forEach(([sx, sy, ex, ey, w], i) => {
+          const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.14) - 0.012;
+          appendFeather(V3(sideSign * sx, sy, zRoot), V3(sideSign * ex, ey, -0.43 - (i % 3) * 0.012),
+            w, 0.025 + (i % 3) * 0.008, true);
+          featherCount++;
         });
+        secondary.forEach(([sx, sy, ex, ey, w], i) => {
+          const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.16) - 0.014;
+          appendFeather(V3(sideSign * sx, sy, zRoot), V3(sideSign * ex, ey, -0.405 - (i % 2) * 0.012),
+            w, 0.020 + (i % 3) * 0.006, true);
+          featherCount++;
+        });
+        for (let row = 0; row < 3; row++) for (let col = 0; col < 9; col++) {
+          const sx = 0.285 + col * 0.035 + row * 0.018;
+          const sy = 0.695 + row * 0.086 + col * 0.020;
+          const ex = sx + 0.25 + row * 0.025, ey = sy + 0.075 - row * 0.018;
+          const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.17) - 0.016 - row * 0.006;
+          appendFeather(V3(sideSign * sx, sy, zRoot), V3(sideSign * ex, ey, -0.35 - row * 0.015),
+            0.050 + row * 0.003, 0.010, col % 2 === 0);
+          featherCount++;
+        }
       });
+
       const featherGeo = new THREE.BufferGeometry();
-      featherGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      featherGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-      featherGeo.setIndex(indices);
+      featherGeo.setAttribute('position', new THREE.Float32BufferAttribute(featherPositions, 3));
+      featherGeo.setAttribute('color', new THREE.Float32BufferAttribute(featherColors, 3));
+      featherGeo.setIndex(featherIndices);
       featherGeo.computeVertexNormals();
       const featherMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff, vertexColors: true, roughness: 0.58, metalness: 0.035, side: THREE.DoubleSide
+        color: 0xffffff, vertexColors: true, roughness: 0.88, metalness: 0.0, side: THREE.DoubleSide
       });
-      const feathers = new THREE.Mesh(featherGeo, featherMat);
-      feathers.name = 'layered_wing_feathers';
-      feathers.castShadow = true;
-      feathers.receiveShadow = true;
-      g.add(feathers);
+      const featherMesh = new THREE.Mesh(featherGeo, featherMat);
+      featherMesh.name = 'layered_wing_feathers';
+      featherMesh.castShadow = true;
+      featherMesh.receiveShadow = true;
+      g.add(featherMesh);
 
-      // One centered lucky star remains at the original back attachment point.
-      const starShape = new THREE.Shape();
-      for (let i = 0; i < 10; i++) {
-        const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.034 : 0.080;
-        if (!i) starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-        else starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      }
-      starShape.closePath();
-      const starGeo = new THREE.ExtrudeGeometry(starShape, {
-        depth: 0.020, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2
-      });
-      const starMat = accMat('#F2B438', 0.30, 0.48, { emissive: srgbColor('#7a4b08'), emissiveIntensity: 0.10 });
-      const star = new THREE.Mesh(starGeo, starMat);
-      star.name = 'back_lucky_star';
-      star.position.set(0, 0.64, -0.171);
-      star.rotation.y = Math.PI;
-      star.scale.setScalar(0.68);
-      star.castShadow = true;
-      g.add(star);
+      const shaftGeo = new THREE.BufferGeometry();
+      shaftGeo.setAttribute('position', new THREE.Float32BufferAttribute(shaftPositions, 3));
+      const shaftMat = new THREE.LineBasicMaterial({ color: srgbColor('#CBBF9F'), transparent: true, opacity: 0.86 });
+      const shafts = new THREE.LineSegments(shaftGeo, shaftMat);
+      shafts.name = 'wing_feather_shafts';
+      g.add(shafts);
+
+      const barbGeo = new THREE.BufferGeometry();
+      barbGeo.setAttribute('position', new THREE.Float32BufferAttribute(barbPositions, 3));
+      const barbMat = new THREE.LineBasicMaterial({ color: srgbColor('#E3DCCF'), transparent: true, opacity: 0.72 });
+      const barbs = new THREE.LineSegments(barbGeo, barbMat);
+      barbs.name = 'wing_feather_barbs';
+      g.add(barbs);
+
+      g.userData.featherCount = featherCount;
+      g.userData.rootAnchors = [
+        [-0.25,0.68], [0.25,0.68], [-0.23,0.65], [0.23,0.65], [-0.21,0.62], [0.21,0.62]
+      ];
       return g;
     }
 
@@ -6208,7 +6263,7 @@
 
       function maskPoint(u, v, extra = 0) {
         // Eyes sit at y=-0.083. Keep the smaller panel below their lower edge and over the nose/mouth only.
-        const x = u * 0.265, y = -0.13 - v * 0.23;
+        const x = u * 0.265, y = -0.13 - v * 0.30;
         const surface = getFaceSurfacePoint(x, y, 0.018);
         const dome = 0.024 + 0.012 * (1 - Math.abs(u)) * (0.72 + 0.28 * Math.sin(Math.PI * v));
         return surface.pos.addScaledVector(surface.normal, dome + extra);
@@ -6284,7 +6339,7 @@
       const labelMat = new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
       const label = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.025), labelMat);
       label.position.copy(maskPoint(0.58, 0.77, 0.014));
-      const labelSurface = getFaceSurfacePoint(0.58 * 0.265, -0.13 - 0.77 * 0.23, 0.018);
+      const labelSurface = getFaceSurfacePoint(0.58 * 0.265, -0.13 - 0.77 * 0.30, 0.018);
       label.quaternion.setFromUnitVectors(V3(0, 0, 1), labelSurface.normal);
       label.renderOrder = 2;
       g.add(label);
@@ -6385,19 +6440,36 @@
       strawTop.position.set(0.055, 0.942, 0.012);
       g.add(strawTop);
 
-      // The large molded U-shaped handle has straight grips and softly rounded outside corners.
-      // Its two ends sink into the cup wall so it reads as one attached handle, not a floating loop.
-      const gripPath = new THREE.CurvePath();
-      gripPath.add(new THREE.LineCurve3(V3(0.28, 0.31, 0), V3(-0.19, 0.31, 0)));
-      gripPath.add(new THREE.QuadraticBezierCurve3(V3(-0.19, 0.31, 0), V3(-0.275, 0.31, 0), V3(-0.275, 0.225, 0)));
-      gripPath.add(new THREE.LineCurve3(V3(-0.275, 0.225, 0), V3(-0.275, -0.225, 0)));
-      gripPath.add(new THREE.QuadraticBezierCurve3(V3(-0.275, -0.225, 0), V3(-0.275, -0.31, 0), V3(-0.19, -0.31, 0)));
-      gripPath.add(new THREE.LineCurve3(V3(-0.19, -0.31, 0), V3(0.28, -0.31, 0)));
-      const handle = new THREE.Mesh(new THREE.TubeGeometry(gripPath, 72, 0.034, 12, false), handleMat);
-      handle.name = 'tumbler_handle';
-      handle.position.set(-0.22, 0.205, -0.014);
+      // One-piece molded U grip: straight rails, rounded outer end and an aperture large enough for the wrist.
+      // Solid extrusion avoids the unstable frame twist of the old curved TubeGeometry loop.
+      const handleShape = new THREE.Shape();
+      handleShape.moveTo(0.29, -0.34);
+      handleShape.lineTo(-0.115, -0.34);
+      handleShape.bezierCurveTo(-0.225, -0.34, -0.29, -0.265, -0.29, -0.15);
+      handleShape.lineTo(-0.29, 0.15);
+      handleShape.bezierCurveTo(-0.29, 0.265, -0.225, 0.34, -0.115, 0.34);
+      handleShape.lineTo(0.29, 0.34);
+      handleShape.lineTo(0.29, -0.34);
+      handleShape.closePath();
 
-      // Grip plane remains perpendicular to the forearm so the wrist passes through the open center.
+      const handleOpening = new THREE.Path();
+      handleOpening.moveTo(0.205, -0.25);
+      handleOpening.lineTo(-0.105, -0.25);
+      handleOpening.quadraticCurveTo(-0.22, -0.25, -0.22, -0.135);
+      handleOpening.lineTo(-0.22, 0.135);
+      handleOpening.quadraticCurveTo(-0.22, 0.25, -0.105, 0.25);
+      handleOpening.lineTo(0.205, 0.25);
+      handleOpening.lineTo(0.205, -0.25);
+      handleOpening.closePath();
+      handleShape.holes.push(handleOpening);
+
+      const handleGeo = new THREE.ExtrudeGeometry(handleShape, {
+        depth: 0.052, bevelEnabled: true, bevelSegments: 4, steps: 1,
+        bevelSize: 0.008, bevelThickness: 0.010, curveSegments: 18
+      });
+      const handle = new THREE.Mesh(handleGeo, handleMat);
+      handle.name = 'tumbler_handle';
+      handle.position.set(-0.22, 0.205, -0.026);
       g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0.10, 1, 0.12), V3(-0.45, 0, 0.9)));
       const wristAxisInProp = V3(0, 1, 0).applyQuaternion(g.quaternion.clone().invert()).normalize();
       handle.quaternion.setFromUnitVectors(V3(0, 0, 1), wristAxisInProp);
