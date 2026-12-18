@@ -6423,9 +6423,9 @@
         return mesh;
       }
 
-      // Each elastic is one uninterrupted straight line from the mask corner to the ear.
-      // The upper contact is on the visible upper-inner outer rim, beside the forelock,
-      // not in the recessed ear opening. Lower contacts remain on the lower-outer rim.
+      // Keep each elastic as one smooth, uninterrupted sweep. A direct chord between
+      // the mask and the hair-side ear anchor cuts through the face ellipsoid, so the
+      // curve makes a small outward/forward relief while preserving both real contacts.
       function earCorner(side, corner) {
         const wrapper = side < 0 ? earGroups[0] : earGroups[1];
         const earNode = side < 0 ? wrapper.children[0] : wrapper;
@@ -6443,17 +6443,33 @@
         return { point: p, local: [localX, localY, localZ] };
       }
 
-      function straightEarBand(start, side, corner) {
+      function clearanceEarBand(start, side, corner) {
         const contact = earCorner(side, corner);
         const end = contact.point;
-        const line = new THREE.LineCurve3(start, end);
-        const band = new THREE.Mesh(new THREE.TubeGeometry(line, 64, 0.0058, 8, false), strapMat);
+        const control = start.clone().add(end).multiplyScalar(0.5).add(V3(
+          side * (corner === 'upper' ? 0.08 : 0.18),
+          corner === 'upper' ? 0.02 : 0.02,
+          corner === 'upper' ? 0.12 : 0.10
+        ));
+        const curve = new THREE.QuadraticBezierCurve3(start, control, end);
+        // Fail fast if future head/ear changes make the elastic intersect the face.
+        let minClearance = Infinity;
+        for (let i = 0; i <= 96; i++) {
+          const p = curve.getPoint(i / 96);
+          minClearance = Math.min(minClearance, faceSdf(p.x, p.y, p.z));
+        }
+        if (minClearance <= 0.012) {
+          throw new Error('KF-94 ear-loop route intersects face: ' + corner + ' / ' + minClearance.toFixed(4));
+        }
+        const band = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.0058, 12, false), strapMat);
         band.name = corner === 'upper'
           ? (side < 0 ? 'mask_ear_band_left' : 'mask_ear_band_right')
           : (side < 0 ? 'mask_ear_band_lower_left' : 'mask_ear_band_lower_right');
-        band.userData.straightEarLoop = true;
-        band.userData.singleStraightSegment = true;
+        band.userData.singleContinuousSweep = true;
+        band.userData.routeType = 'smooth-outward-clearance';
         band.userData.routeSegmentCount = 1;
+        band.userData.routeControlPoint = control.toArray();
+        band.userData.routeMinFaceClearance = minClearance;
         band.userData.maskCorner = corner;
         band.userData.maskAnchorPoint = start.toArray();
         band.userData.earCorner = corner === 'upper' ? 'forelock-side-upper-rim' : 'lower-outer';
@@ -6584,8 +6600,8 @@
       [-1, 1].forEach(side => {
         const upperStart = maskPoint(side * 0.985, 0.16, 0.008);
         const lowerStart = maskPoint(side * 0.985, 0.84, 0.008);
-        g.add(straightEarBand(upperStart, side, 'upper'));
-        g.add(straightEarBand(lowerStart, side, 'lower'));
+        g.add(clearanceEarBand(upperStart, side, 'upper'));
+        g.add(clearanceEarBand(lowerStart, side, 'lower'));
       });
 
       // Discreet outer-side product marking, as seen on some MFDS-listed models.
