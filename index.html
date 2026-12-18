@@ -6232,7 +6232,11 @@
           { scale: 0.78, depth: 0.045 },
           { scale: 0.78, depth: -0.075 },
           { scale: 0.58, depth: 0.075 },
-          { scale: 0.58, depth: -0.115 }
+          { scale: 0.58, depth: -0.115 },
+          { scale: 0.46, depth: 0.095 },
+          { scale: 0.46, depth: -0.145 },
+          { scale: 0.34, depth: 0.125 },
+          { scale: 0.34, depth: -0.175 }
         ];
         miniWingLayers.forEach((layer, layerIndex) => {
           primary.forEach(([ex, ey, w], i) => {
@@ -6289,8 +6293,8 @@
       g.add(barbs);
 
       g.userData.featherCount = featherCount;
-      g.userData.miniWingLayerCount = 4;
-      g.userData.miniWingDepths = [0.045, -0.075, 0.075, -0.115];
+      g.userData.miniWingLayerCount = 8;
+      g.userData.miniWingDepths = [0.045, -0.075, 0.075, -0.115, 0.095, -0.145, 0.125, -0.175];
       g.userData.rootAnchors = [
         [-0.25,0.68], [0.25,0.68], [-0.23,0.65], [0.23,0.65], [-0.21,0.62], [0.21,0.62]
       ];
@@ -6310,6 +6314,7 @@
       // Restore the curved face-conforming 3D grid; round the four corners in the mesh boundary itself.
       const HALF_W = 0.282, TOP_Y = -0.13, BOTTOM_Y = -0.47;
       const HEIGHT = TOP_Y - BOTTOM_Y, CORNER_R = 0.050;
+      const cornerRadii = { topLeft: CORNER_R, topRight: CORNER_R, bottomLeft: CORNER_R, bottomRight: CORNER_R };
       function roundedHalfWidth(v) {
         const fromEdge = Math.min(v, 1 - v) * HEIGHT;
         if (fromEdge >= CORNER_R) return HALF_W;
@@ -6357,8 +6362,10 @@
       panel.name = 'three_dimensional_tri_fold_panel';
       panel.userData.roundedCorners = true;
       panel.userData.cornerRadius = CORNER_R;
+      panel.userData.cornerRadii = { ...cornerRadii };
       panel.userData.halfWidth = HALF_W;
       panel.userData.sideWrapDepth = 0.008;
+      panel.userData.bottomCornersMatchTop = cornerRadii.bottomLeft === cornerRadii.topLeft && cornerRadii.bottomRight === cornerRadii.topRight;
       panel.userData.faceConformingGrid = true;
       panel.castShadow = true;
       g.add(panel);
@@ -6370,7 +6377,7 @@
           contour.push(V3(a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t, 0));
         }
       };
-      const arc = (cx, cy, start, end, count = 12) => {
+      const arc = (cx, cy, start, end, count = 20) => {
         for (let i = 1; i <= count; i++) {
           const a = start + (end-start)*i/count;
           contour.push(V3(cx + Math.cos(a)*CORNER_R, cy + Math.sin(a)*CORNER_R, 0));
@@ -6538,7 +6545,12 @@
 
       // Keep the established 2/3 wear scale and wrist anchor; no emblem, logo or lettering is modeled.
       // Keep the vessel upright while the right arm moves; the handle faces the wrist's projected approach.
-      g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0.04, 1, 0.03), V3(0.88, 0, 0.48)));
+      const armExtensionHeading = TUMBLER_POSE.z;
+      const armExtensionForward = V3(Math.sin(armExtensionHeading), 0, Math.cos(armExtensionHeading)).normalize();
+      // Local +Y (lid) stays vertical; local +Z faces along the arm's outward extension.
+      g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0, 1, 0), armExtensionForward));
+      g.userData.lidAxisWorld = [0, 1, 0];
+      g.userData.armExtensionForwardWorld = armExtensionForward.toArray();
       g.scale.setScalar(2 / 3);
       const gripAnchor = V3(-0.40, 0.384, 0).multiplyScalar(2 / 3).applyQuaternion(g.quaternion);
       g.position.set(-gripAnchor.x, -gripAnchor.y, -gripAnchor.z);

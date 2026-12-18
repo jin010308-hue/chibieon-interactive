@@ -167,7 +167,7 @@ function serve() {
       }
       const mask = sampleMin(ACC_BY_ID.kf94Mask.group, headInverse, faceSdf);
       const maskPanel = ACC_BY_ID.kf94Mask.group.getObjectByName('three_dimensional_tri_fold_panel');
-      const maskRounded = !!maskPanel && maskPanel.userData.roundedCorners === true && maskPanel.userData.faceConformingGrid === true && maskPanel.userData.cornerRadius >= 0.045;
+      const maskRounded = !!maskPanel && maskPanel.userData.roundedCorners === true && maskPanel.userData.faceConformingGrid === true && maskPanel.userData.cornerRadius >= 0.045 && maskPanel.userData.bottomCornersMatchTop === true && Object.values(maskPanel.userData.cornerRadii || {}).every(r => Math.abs(r - maskPanel.userData.cornerRadius) < 1e-6);
       const maskAttr = maskPanel && maskPanel.geometry.attributes.position;
       const maskBounds = { minY: Infinity, maxY: -Infinity, maxAbsX: 0 };
       if (maskAttr) for (let i = 0; i < maskAttr.count; i++) {
@@ -231,13 +231,16 @@ function serve() {
       const tumblerVisual = ACC_BY_ID.tumbler2_3.group.children[0];
       const tumblerWorldQ = tumblerVisual.getWorldQuaternion(new THREE.Quaternion());
       const tumblerFrontWorld = new THREE.Vector3(0, 0, 1).applyQuaternion(tumblerWorldQ).toArray();
+      const tumblerLidAxisWorld = new THREE.Vector3(0, 1, 0).applyQuaternion(tumblerWorldQ).toArray();
+      const armHeadingExpected = [Math.sin(-0.82 + 0.48), 0, Math.cos(-0.82 + 0.48)];
+      const armHeadingDot = tumblerFrontWorld[0] * armHeadingExpected[0] + tumblerFrontWorld[2] * armHeadingExpected[2];
       const handleCup = sampleMin(handleMesh, cupInverse, (x, y, z) => {
         const radius = cupRadiusAt(y);
         return radius === null ? 99 : Math.hypot(x, z) - radius;
       });
       return {
         equipped: { ...accEquipped },
-        wings, wingMane, ring, wingAnchor, wingBounds, wingFeatherCount, wingRootAnchors, wingDetails, miniWingLayerCount: wingVisual ? wingVisual.userData.miniWingLayerCount : 0, mask, maskBounds, maskRounded, straightBands, cup, cupFace, cupRing, arm, handleArm, handleCup, armCollisionInCup, handleBasisInArm, tumblerFrontWorld, stanleySilhouette,
+        wings, wingMane, ring, wingAnchor, wingBounds, wingFeatherCount, wingRootAnchors, wingDetails, miniWingLayerCount: wingVisual ? wingVisual.userData.miniWingLayerCount : 0, mask, maskBounds, maskRounded, straightBands, cup, cupFace, cupRing, arm, handleArm, handleCup, armCollisionInCup, handleBasisInArm, tumblerFrontWorld, tumblerLidAxisWorld, armHeadingDot, stanleySilhouette,
         tumblerScale: ACC_BY_ID.tumbler2_3.group.children[0] && ACC_BY_ID.tumbler2_3.group.children[0].scale.x,
         allVisible: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => ACC_BY_ID[id].group.visible)
       };
@@ -249,7 +252,7 @@ function serve() {
       geometry.wingAnchor && geometry.wings.vertices > 1000 && geometry.wings.min > 0.005,
       JSON.stringify({ anchor: geometry.wingAnchor, torso: geometry.wings }));
     check('날개가 90개 이상의 독립 깃털·깃대·잔깃 레이어로 모델링됨',
-      geometry.wingFeatherCount >= 230 && geometry.wingDetails && geometry.miniWingLayerCount === 4,
+      geometry.wingFeatherCount >= 400 && geometry.wingDetails && geometry.miniWingLayerCount === 8,
       JSON.stringify({ count: geometry.wingFeatherCount, layers: geometry.miniWingLayerCount, details: geometry.wingDetails }));
     check('날개 뿌리가 기존 몸 쪽 부착 좌표를 유지함',
       geometry.wingRootAnchors.length === 6 &&
@@ -282,9 +285,9 @@ function serve() {
       geometry.armCollisionInCup && geometry.armCollisionInCup[0] < -0.22 &&
       geometry.handleCup.min < -0.010 && geometry.stanleySilhouette,
       JSON.stringify({ vesselArm: geometry.arm, cupContact: geometry.handleCup, handContact: geometry.handleArm, gripLocal: geometry.armCollisionInCup }));
-    check('텀블러 앞면이 치비언 몸통 반대쪽(바깥)을 향함',
-      geometry.tumblerFrontWorld[0] > 0.70,
-      JSON.stringify(geometry.tumblerFrontWorld));
+    check('텀블러 뚜껑이 위를 향하고 팔이 뻗는 방향과 컵 방향이 일치함',
+      geometry.tumblerLidAxisWorld[1] > 0.985 && geometry.armHeadingDot > 0.985,
+      JSON.stringify({ lidAxis: geometry.tumblerLidAxisWorld, front: geometry.tumblerFrontWorld, armHeadingDot: geometry.armHeadingDot }));
     check('텀블러 전체 스케일이 2/3', Math.abs(geometry.tumblerScale - 2 / 3) < 0.0001, String(geometry.tumblerScale));
     check('텀블러가 컵 본체에 직접 연결된 U자형 손잡이를 가짐',
       geometry.stanleySilhouette);

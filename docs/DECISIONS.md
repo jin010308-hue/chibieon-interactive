@@ -207,3 +207,9 @@ and the guard that protects it. Edited only by the doc owner (see `AGENTS.md` se
 - KF-94: keep the face-conforming rounded grid style that the user approved; increase half-width from 0.265 to 0.282 and add only a subtle rear cheek wrap. Do not replace it with flat ShapeGeometry.
 - Wings: retain the primary reference silhouette and original six back anchors. Add four smaller feather-wing layers at stepped front/back depths (0.78× and 0.58×); keep all added roots on the same back surface and clamp their depth behind the torso.
 - Tumbler: the cup front points outward from Chibion (+world X). Mirror the handle to the negative local-X side and anchor the hand at the outer handle rail (local X≈-0.40), so the vessel body sits outboard from the hand. Test vessel-arm clearance separately from intended handle-hand contact.
+
+
+## Accessory follow-up: upright arm-aligned tumbler, symmetric mask corners, eight wing layers (2026-12-18)
+- Tumbler: keep local +Y (lid) aligned with world up; orient its local +Z facing axis along the horizontal projection of the right-arm extension heading. The hand stays on the outer handle rail and the vessel must not intersect the arm.
+- KF-94: preserve the approved face-conforming grid and use one identical corner radius for all four corners. Bottom-left and bottom-right must match the upper pair; piping follows the same rounded contour.
+- Wings: keep the existing four smaller layers and add four more, progressively smaller, at alternating front/back depths. Total mini-wing layer count is eight; preserve original six body anchors and torso/ring clearance.
