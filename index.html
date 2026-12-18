@@ -6323,18 +6323,18 @@
       g.add(strawTip);
 
       // Inward-facing compact handle: its inner edge meets the cup wall without cutting into the body.
-      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.016, 10, 28), handleMat);
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 10, 32), handleMat);
       handle.rotation.y = Math.PI / 2;
-      handle.position.set(-0.151, 0.205, 0);
-      handle.scale.set(1, 1.26, 0.92);
+      handle.position.set(-0.22, 0.205, 0);
+      handle.scale.set(1, 1.18, 0.95);
       g.add(handle);
-      g.add(accRod(V3(-0.105, 0.31, 0), V3(-0.137, 0.31, 0), 0.014, handleMat, 10));
-      g.add(accRod(V3(-0.105, 0.10, 0), V3(-0.137, 0.10, 0), 0.014, handleMat, 10));
+      g.add(accRod(V3(-0.125, 0.31, 0), V3(-0.205, 0.31, 0), 0.012, handleMat, 10));
+      g.add(accRod(V3(-0.125, 0.10, 0), V3(-0.205, 0.10, 0), 0.012, handleMat, 10));
 
       g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0.10, 1, 0.12), V3(-0.45, 0, 0.9)));
       g.scale.setScalar(2 / 3);
       // Center the handle opening around the tapered wrist tip; the cup body then sits outboard of the forearm.
-      const gripAnchor = V3(-0.151, 0.205, 0).multiplyScalar(2 / 3).applyQuaternion(g.quaternion);
+      const gripAnchor = V3(-0.22, 0.205, 0).multiplyScalar(2 / 3).applyQuaternion(g.quaternion);
       g.position.set(-gripAnchor.x, -0.04 - gripAnchor.y, -gripAnchor.z);
       g.userData.baseQ = g.quaternion.clone();
       return g;
