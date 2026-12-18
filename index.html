@@ -6423,12 +6423,10 @@
         return mesh;
       }
 
-      // The elastic must visibly meet the lower-outer edge of the ear, not stop
-      // in mid-air. This point is derived from the actual ear sphere, its non-uniform
-      // scale and the ear's -0.34 rad rotation; the left endpoint mirrors the right.
-      function earLowerCorner(side) {
-        // Use the live ear mesh transform (including scale, yaw/tilt and the left
-        // mirror group) so the elastic terminates on the actual lower-outer surface.
+      // The four elastics terminate on the actual ear mesh: upper mask corners
+      // meet the upper-inner ear corners beside the forelock; lower mask corners
+      // meet the lower-outer ear corners. Resolve both with the live ear transforms.
+      function earCorner(side, corner) {
         const wrapper = side < 0 ? earGroups[0] : earGroups[1];
         const earNode = side < 0 ? wrapper.children[0] : wrapper;
         const earMesh = earNode.children.find(child => child.isMesh);
@@ -6437,22 +6435,29 @@
         earNode.updateMatrix();
         earMesh.updateMatrix();
         const earRadius = 0.178;
-        const localX = 0.12, localY = -0.12;
+        const localX = corner === 'upper' ? -0.12 : 0.12;
+        const localY = corner === 'upper' ? 0.12 : -0.12;
         const localZ = Math.sqrt(Math.max(0, earRadius * earRadius - localX * localX - localY * localY));
         const p = V3(localX, localY, localZ).applyMatrix4(earMesh.matrix).applyMatrix4(earNode.matrix);
         if (side < 0) p.applyMatrix4(wrapper.matrix);
-        return p;
+        return { point: p, local: [localX, localY, localZ] };
       }
 
-      function straightEarBand(start, side) {
-        const end = earLowerCorner(side);
-        // A direct chord from the mask to the ear cuts through the ellipsoidal
-        // cheek. Pull the elastic clear of the head with one short straight
-        // egress segment, then keep the long visible run perfectly straight.
-        const escape = start.clone().add(V3(side * 0.10, 0.02, 0.015));
+      function straightEarBand(start, side, corner) {
+        const contact = earCorner(side, corner);
+        const end = contact.point;
+        // The long run remains straight. First pull the elastic laterally away
+        // from the cheek so neither upper nor lower strap cuts through the head.
+        const escape = start.clone().add(V3(
+          side * 0.36,
+          corner === 'upper' ? 0.02 : -0.01,
+          0.035
+        ));
         const line = new THREE.LineCurve3(escape, end);
         const band = new THREE.Mesh(new THREE.TubeGeometry(line, 48, 0.0058, 8, false), strapMat);
-        band.name = side < 0 ? 'mask_ear_band_left' : 'mask_ear_band_right';
+        band.name = corner === 'upper'
+          ? (side < 0 ? 'mask_ear_band_left' : 'mask_ear_band_right')
+          : (side < 0 ? 'mask_ear_band_lower_left' : 'mask_ear_band_lower_right');
 
         const rootLine = new THREE.LineCurve3(start, escape);
         const rootConnector = new THREE.Mesh(
@@ -6465,10 +6470,14 @@
         band.userData.straightEarLoop = true;
         band.userData.hasRootEgress = true;
         band.userData.routeSegmentCount = 2;
-        band.userData.escapeOffset = 0.10;
-        band.userData.endsAtEarLowerCorner = true;
-        band.userData.earContact = 'lower-outer';
+        band.userData.escapeOffset = 0.36;
+        band.userData.maskCorner = corner;
+        band.userData.maskAnchorPoint = start.toArray();
+        band.userData.earCorner = corner === 'upper' ? 'upper-inner' : 'lower-outer';
+        band.userData.earContact = corner === 'upper' ? 'upper-inner' : 'lower-outer';
+        band.userData.earContactLocal = contact.local;
         band.userData.earContactPoint = end.toArray();
+        band.userData.endsAtEarCorner = true;
         band.userData.pathPointCount = 2;
         return band;
       }
@@ -6587,11 +6596,13 @@
       g.add(maskTube(topStitch, 0.00155, stitchMat, 72, false, 'mask_top_edge_stitch'));
       g.add(maskTube(bottomStitch, 0.00155, stitchMat, 72, false, 'mask_bottom_edge_stitch'));
 
-      // Preserve both attachment points and connect them with a straight elastic
-      // from the mask edge to the lower outer corner of each ear.
+      // Four independent elastic straps: upper mask corners to the ear corners
+      // beside the forelock, plus lower mask corners to the lower ear corners.
       [-1, 1].forEach(side => {
-        const start = maskPoint(side * 0.985, 0.16, 0.008);
-        g.add(straightEarBand(start, side));
+        const upperStart = maskPoint(side * 0.985, 0.16, 0.008);
+        const lowerStart = maskPoint(side * 0.985, 0.84, 0.008);
+        g.add(straightEarBand(upperStart, side, 'upper'));
+        g.add(straightEarBand(lowerStart, side, 'lower'));
       });
 
       // Discreet outer-side product marking, as seen on some MFDS-listed models.
@@ -6621,8 +6632,8 @@
       g.userData.centerSeam = true;
       g.userData.foldSeamCount = 4;
       g.userData.sideGussetCount = 2;
-      g.userData.earBandCount = 2;
-      g.userData.earBandContact = 'lower-outer-corner';
+      g.userData.earBandCount = 4;
+      g.userData.earBandContact = 'upper-inner-and-lower-outer-corners';
       g.userData.cornerRadius = CORNER_R;
       g.userData.bottomCornersMatchTop = true;
       return g;
