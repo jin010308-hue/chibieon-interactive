@@ -84,6 +84,8 @@ function serve() {
       const ring = sampleMin(ACC_BY_ID.wings.group, headInverse, chipRingSdf);
       const mask = sampleMin(ACC_BY_ID.kf94Mask.group, headInverse, faceSdf);
       const cup = sampleMin(ACC_BY_ID.tumbler2_3.group, rootInverse, (x, y, z) => torsoSdf(x, y, z, false));
+      const cupFace = sampleMin(ACC_BY_ID.tumbler2_3.group, headInverse, faceSdf);
+      const cupRing = sampleMin(ACC_BY_ID.tumbler2_3.group, headInverse, chipRingSdf);
       const armInverse = new THREE.Matrix4().copy(rightArmPivot.matrixWorld).invert();
       const armRadiusAt = (y) => {
         const profile = [[-0.44, 0.001], [-0.426, 0.062], [-0.390, 0.112], [-0.325, 0.136],
@@ -101,7 +103,7 @@ function serve() {
       });
       return {
         equipped: { ...accEquipped },
-        wings, ring, mask, cup, arm,
+        wings, ring, mask, cup, cupFace, cupRing, arm,
         tumblerScale: ACC_BY_ID.tumbler2_3.group.children[0] && ACC_BY_ID.tumbler2_3.group.children[0].scale.x,
         allVisible: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => ACC_BY_ID[id].group.visible)
       };
@@ -117,6 +119,10 @@ function serve() {
       JSON.stringify(geometry.mask));
     check('텀블러가 몸통 SDF 바깥에 배치', geometry.cup.vertices > 100 && geometry.cup.min > 0.002,
       JSON.stringify(geometry.cup));
+    check('텀블러가 얼굴 표면을 관통하지 않음', geometry.cupFace.vertices > 100 && geometry.cupFace.min > 0.002,
+      JSON.stringify(geometry.cupFace));
+    check('텀블러가 카지노 칩 갈기 링을 관통하지 않음', geometry.cupRing.vertices > 100 && geometry.cupRing.min > 0.002,
+      JSON.stringify(geometry.cupRing));
     check('텀블러가 오른팔 표면을 관통하지 않음', geometry.arm.vertices > 100 && geometry.arm.min > 0.002,
       JSON.stringify(geometry.arm));
     check('텀블러 전체 스케일이 2/3', Math.abs(geometry.tumblerScale - 2 / 3) < 0.0001, String(geometry.tumblerScale));
