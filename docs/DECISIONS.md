@@ -196,3 +196,8 @@ and the guard that protects it. Edited only by the doc owner (see `AGENTS.md` se
 - KF-94 mask: use a rounded-rectangle ShapeGeometry panel and matching rounded piping; do not return to square-cornered grid geometry. Keep the straight ear bands and lower panel height.
 - Tumbler: the U-shaped handle belongs to the cup local frame and both ends embed into the tapered body. The hand may intersect the handle rails. Do not rotate or deform the handle independently around the wrist. The cup body itself must clear the forearm.
 - Wings: align primary/secondary rachises to a short regular shoulder-root seam; keep coverts in three orderly overlapping rows and extend shafts to the root. Preserve six body anchors and rear clearance.
+
+
+## Tumbler grip and KF-94 mask follow-up (2026-12-18)
+- Mask: retain the face-conforming curved grid. Round the four corners by narrowing the panel boundary per row; do not use a flat ShapeGeometry panel mapped onto the face. Match piping to the same contour.
+- Tumbler: use a compact cup-mounted U-handle (grip width < 0.20 and height < 0.28 local units). Compensate the accessory quaternion for the relaxed right-arm pose so the vessel remains upright and the handle faces the projected wrist approach. The vessel must clear torso and arm; only handle rails may intersect the mitten hand.

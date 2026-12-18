@@ -6257,15 +6257,23 @@
       const foldMat = accMat('#D5D9DD', 0.78, 0.0);
       const strapMat = accMat('#E5E8EB', 0.82, 0.0);
       const wireMat = accMat('#B9BEC4', 0.32, 0.62);
+
+      // Restore the curved face-conforming 3D grid; round the four corners in the mesh boundary itself.
       const HALF_W = 0.265, TOP_Y = -0.13, BOTTOM_Y = -0.47;
-      const HEIGHT = TOP_Y - BOTTOM_Y, CORNER_R = 0.058;
+      const HEIGHT = TOP_Y - BOTTOM_Y, CORNER_R = 0.050;
+      function roundedHalfWidth(v) {
+        const fromEdge = Math.min(v, 1 - v) * HEIGHT;
+        if (fromEdge >= CORNER_R) return HALF_W;
+        const q = THREE.MathUtils.clamp((CORNER_R - fromEdge) / CORNER_R, 0, 1);
+        return HALF_W - CORNER_R + CORNER_R * Math.sqrt(Math.max(0, 1 - q * q));
+      }
       function maskPoint(u, v, extra = 0) {
-        const x = u * HALF_W, y = TOP_Y - v * HEIGHT;
+        const x = u * roundedHalfWidth(v), y = TOP_Y - v * HEIGHT;
         const surface = getFaceSurfacePoint(x, y, 0.018);
-        const dome = 0.024 + 0.012 * (1 - Math.abs(u)) * (0.72 + 0.28 * Math.sin(Math.PI * v));
+        const dome = 0.022 + 0.018 * (1 - Math.abs(u)) * (0.74 + 0.26 * Math.sin(Math.PI * v));
         return surface.pos.addScaledVector(surface.normal, dome + extra);
       }
-      function maskTube(points, radius, material, segments = 48, closed = false) {
+      function maskTube(points, radius, material, segments = 64, closed = false) {
         const curve = new THREE.CatmullRomCurve3(points, closed, 'centripetal', 0.5);
         return new THREE.Mesh(new THREE.TubeGeometry(curve, segments, radius, 8, closed), material);
       }
@@ -6276,76 +6284,99 @@
         band.userData.endsBelowEar = true;
         return band;
       }
-      const maskShape = new THREE.Shape();
-      maskShape.moveTo(-HALF_W + CORNER_R, TOP_Y);
-      maskShape.lineTo(HALF_W - CORNER_R, TOP_Y);
-      maskShape.quadraticCurveTo(HALF_W, TOP_Y, HALF_W, TOP_Y - CORNER_R);
-      maskShape.lineTo(HALF_W, BOTTOM_Y + CORNER_R);
-      maskShape.quadraticCurveTo(HALF_W, BOTTOM_Y, HALF_W - CORNER_R, BOTTOM_Y);
-      maskShape.lineTo(-HALF_W + CORNER_R, BOTTOM_Y);
-      maskShape.quadraticCurveTo(-HALF_W, BOTTOM_Y, -HALF_W, BOTTOM_Y + CORNER_R);
-      maskShape.lineTo(-HALF_W, TOP_Y - CORNER_R);
-      maskShape.quadraticCurveTo(-HALF_W, TOP_Y, -HALF_W + CORNER_R, TOP_Y);
-      maskShape.closePath();
-      const maskGeo = new THREE.ShapeGeometry(maskShape, 16);
-      const pos = maskGeo.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), y = pos.getY(i), u = x / HALF_W, v = (TOP_Y - y) / HEIGHT;
-        const surface = getFaceSurfacePoint(x, y, 0.018);
-        const dome = 0.024 + 0.012 * (1 - Math.abs(u)) * (0.72 + 0.28 * Math.sin(Math.PI * v));
-        const p = surface.pos.addScaledVector(surface.normal, dome);
-        pos.setXYZ(i, p.x, p.y, p.z);
+      const cols = 40, rows = 28, positions = [], indices = [];
+      for (let j = 0; j <= rows; j++) {
+        const v = j / rows;
+        for (let i = 0; i <= cols; i++) {
+          const p = maskPoint(-1 + 2 * i / cols, v);
+          positions.push(p.x, p.y, p.z);
+        }
       }
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+        const a = j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1;
+        indices.push(a, c, d, a, d, b);
+      }
+      const maskGeo = new THREE.BufferGeometry();
+      maskGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      maskGeo.setIndex(indices);
       maskGeo.computeVertexNormals();
       const panel = new THREE.Mesh(maskGeo, fabric);
       panel.name = 'three_dimensional_tri_fold_panel';
       panel.userData.roundedCorners = true;
       panel.userData.cornerRadius = CORNER_R;
+      panel.userData.faceConformingGrid = true;
       panel.castShadow = true;
       g.add(panel);
-      const contour = maskShape.getPoints(16);
-      if (contour.length > 1 && contour[0].distanceTo(contour[contour.length - 1]) < 1e-6) contour.pop();
-      const outline = contour.map(p => maskPoint(p.x / HALF_W, (TOP_Y - p.y) / HEIGHT, 0.006));
-      g.add(maskTube(outline, 0.0055, piping, 128, true));
-      [0.32, 0.68].forEach(v => {
-        const line = [];
-        for (let i = 0; i <= 28; i++) line.push(maskPoint(-0.88 + 1.76 * i / 28, v, 0.009));
-        g.add(maskTube(line, 0.0038, foldMat, 56));
+
+      const contour = [];
+      const line = (a, b, count, first = false) => {
+        for (let i = first ? 0 : 1; i <= count; i++) {
+          const t = i / count;
+          contour.push(V3(a.x + (b.x-a.x)*t, a.y + (b.y-a.y)*t, 0));
+        }
+      };
+      const arc = (cx, cy, start, end, count = 12) => {
+        for (let i = 1; i <= count; i++) {
+          const a = start + (end-start)*i/count;
+          contour.push(V3(cx + Math.cos(a)*CORNER_R, cy + Math.sin(a)*CORNER_R, 0));
+        }
+      };
+      const xl=-HALF_W+CORNER_R, xr=HALF_W-CORNER_R;
+      line(V3(xl,TOP_Y,0),V3(xr,TOP_Y,0),16,true);
+      arc(xr,TOP_Y-CORNER_R,Math.PI/2,0);
+      line(V3(HALF_W,TOP_Y-CORNER_R,0),V3(HALF_W,BOTTOM_Y+CORNER_R,0),20);
+      arc(xr,BOTTOM_Y+CORNER_R,0,-Math.PI/2);
+      line(V3(xr,BOTTOM_Y,0),V3(xl,BOTTOM_Y,0),16);
+      arc(xl,BOTTOM_Y+CORNER_R,-Math.PI/2,-Math.PI);
+      line(V3(-HALF_W,BOTTOM_Y+CORNER_R,0),V3(-HALF_W,TOP_Y-CORNER_R,0),20);
+      arc(xl,TOP_Y-CORNER_R,Math.PI,Math.PI/2);
+      const outline=contour.map(p=>{
+        const v=(TOP_Y-p.y)/HEIGHT;
+        return maskPoint(p.x/roundedHalfWidth(v),v,0.005);
       });
-      const noseWire = [];
-      for (let i = 0; i <= 22; i++) noseWire.push(maskPoint(-0.82 + 1.64 * i / 22, 0.08, 0.012));
-      g.add(maskTube(noseWire, 0.0042, wireMat, 44));
-      [-1, 1].forEach(side => {
-        const start = maskPoint(side * 0.985, 0.16, 0.010);
-        g.add(straightEarBand(start, V3(side * 0.50, 0.155, 0.315), side));
+      g.add(maskTube(outline,0.0042,piping,160,true));
+      [0.32,0.68].forEach(v=>{
+        const crease=[];
+        for(let i=0;i<=36;i++) crease.push(maskPoint(-0.84+1.68*i/36,v,0.008));
+        g.add(maskTube(crease,0.0033,foldMat,72));
       });
-      const labelCanvas = document.createElement('canvas');
-      labelCanvas.width = 192; labelCanvas.height = 80;
-      const labelCtx = labelCanvas.getContext('2d');
-      labelCtx.clearRect(0, 0, 192, 80);
-      labelCtx.fillStyle = '#7E858A';
-      labelCtx.font = '700 30px Arial, sans-serif';
-      labelCtx.textAlign = 'center';
-      labelCtx.textBaseline = 'middle';
-      labelCtx.fillText('KF94', 96, 42);
-      const labelTex = new THREE.CanvasTexture(labelCanvas);
-      labelTex.encoding = THREE.sRGBEncoding;
-      labelTex.anisotropy = 4;
-      const labelMat = new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-      const label = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.025), labelMat);
-      label.position.copy(maskPoint(0.58, 0.77, 0.014));
-      const labelSurface = getFaceSurfacePoint(0.58 * HALF_W, TOP_Y - 0.77 * HEIGHT, 0.018);
-      label.quaternion.setFromUnitVectors(V3(0, 0, 1), labelSurface.normal);
-      label.renderOrder = 2;
+      const noseWire=[];
+      for(let i=0;i<=24;i++) noseWire.push(maskPoint(-0.78+1.56*i/24,0.08,0.011));
+      g.add(maskTube(noseWire,0.0038,wireMat,52));
+      [-1,1].forEach(side=>{
+        const start=maskPoint(side*0.985,0.16,0.008);
+        g.add(straightEarBand(start,V3(side*0.50,0.155,0.315),side));
+      });
+      const labelCanvas=document.createElement('canvas');
+      labelCanvas.width=192; labelCanvas.height=80;
+      const labelCtx=labelCanvas.getContext('2d');
+      labelCtx.clearRect(0,0,192,80);
+      labelCtx.fillStyle='#7E858A';
+      labelCtx.font='700 30px Arial, sans-serif';
+      labelCtx.textAlign='center';
+      labelCtx.textBaseline='middle';
+      labelCtx.fillText('KF94',96,42);
+      const labelTex=new THREE.CanvasTexture(labelCanvas);
+      labelTex.encoding=THREE.sRGBEncoding;
+      labelTex.anisotropy=4;
+      const labelMat=new THREE.MeshBasicMaterial({map:labelTex,transparent:true,depthWrite:false,side:THREE.DoubleSide});
+      const label=new THREE.Mesh(new THREE.PlaneGeometry(0.062,0.023),labelMat);
+      label.position.copy(maskPoint(0.58,0.76,0.013));
+      const labelSurface=getFaceSurfacePoint(0.58*roundedHalfWidth(0.76),TOP_Y-0.76*HEIGHT,0.018);
+      label.quaternion.setFromUnitVectors(V3(0,0,1),labelSurface.normal);
+      label.renderOrder=2;
       g.add(label);
       return g;
     }
 
     // ---------- 🥤 Tapered insulated tumbler with a wide U-grip, steel collar and straw lid ----------
-    const TUMBLER_POSE = { z: 0.55, x: -1.0 };
+    const TUMBLER_POSE = { z: 0.48, x: -0.82 };
     function buildQuencherShapeTumbler() {
       const g = new THREE.Group();
       g.name = 'chibion_prop_tumbler_2_3';
+      const vessel = new THREE.Group();
+      vessel.name = 'tumbler_vessel';
+      g.add(vessel);
       const bodyMat = accMat('#F7EEDC', 0.68, 0.045);
       const handleMat = accMat('#F7EEDC', 0.62, 0.035);
       const steelMat = accMat('#D8D8D8', 0.24, 0.78);
@@ -6369,59 +6400,59 @@
       body.name = 'tumbler_body';
       body.castShadow = true;
       body.receiveShadow = true;
-      g.add(body);
+      vessel.add(body);
 
       const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.084, 0.018, 48), bodyMat);
       foot.name = 'tumbler_narrow_base';
       foot.position.y = 0.012;
       foot.castShadow = true;
-      g.add(foot);
+      vessel.add(foot);
       const footRing = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.004, 8, 48), lidInsetMat);
       footRing.rotation.x = Math.PI / 2;
       footRing.position.y = 0.024;
-      g.add(footRing);
+      vessel.add(footRing);
 
       // Brushed stainless collar immediately below the screw-on lid.
       const steelCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.163, 0.026, 56), steelMat);
       steelCollar.name = 'tumbler_stainless_collar';
       steelCollar.position.y = 0.611;
-      g.add(steelCollar);
+      vessel.add(steelCollar);
       const collarLip = new THREE.Mesh(new THREE.TorusGeometry(0.163, 0.0045, 8, 56), steelMat);
       collarLip.rotation.x = Math.PI / 2;
       collarLip.position.y = 0.624;
-      g.add(collarLip);
+      vessel.add(collarLip);
       const gasket = new THREE.Mesh(new THREE.CylinderGeometry(0.160, 0.160, 0.010, 48), gasketMat);
       gasket.position.y = 0.631;
-      g.add(gasket);
+      vessel.add(gasket);
 
       // Low-profile FlowState-inspired lid: raised rim, inset rotating plate and separate straw port.
       const lidBase = new THREE.Mesh(new THREE.CylinderGeometry(0.164, 0.164, 0.040, 56), lidMat);
       lidBase.name = 'tumbler_lid';
       lidBase.position.y = 0.654;
-      g.add(lidBase);
+      vessel.add(lidBase);
       const lidTop = new THREE.Mesh(new THREE.CylinderGeometry(0.158, 0.160, 0.012, 56), lidMat);
       lidTop.position.y = 0.680;
-      g.add(lidTop);
+      vessel.add(lidTop);
       const lidRim = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.004, 8, 56), lidInsetMat);
       lidRim.rotation.x = Math.PI / 2;
       lidRim.position.y = 0.685;
-      g.add(lidRim);
+      vessel.add(lidRim);
       const slider = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.039, 0.010, 32), lidInsetMat);
       slider.name = 'tumbler_lid_slider';
       slider.position.set(-0.070, 0.689, 0.012);
-      g.add(slider);
+      vessel.add(slider);
       const sliderGrip = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.006, 0.014), lidMat);
       sliderGrip.position.set(-0.070, 0.696, 0.012);
-      g.add(sliderGrip);
+      vessel.add(sliderGrip);
 
       const strawPort = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.012, 28), gasketMat);
       strawPort.name = 'tumbler_straw_port';
       strawPort.position.set(0.055, 0.690, 0.012);
-      g.add(strawPort);
+      vessel.add(strawPort);
       const strawPortLip = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.003, 8, 28), lidInsetMat);
       strawPortLip.rotation.x = Math.PI / 2;
       strawPortLip.position.set(0.055, 0.698, 0.012);
-      g.add(strawPortLip);
+      vessel.add(strawPortLip);
       const strawMat = new THREE.MeshPhysicalMaterial({
         color: 0xf8f8f3, roughness: 0.16, metalness: 0,
         transmission: 0.32, transparent: true, opacity: 0.86, depthWrite: false
@@ -6429,28 +6460,31 @@
       const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.255, 16), strawMat);
       straw.name = 'tumbler_straw';
       straw.position.set(0.055, 0.814, 0.012);
-      g.add(straw);
+      vessel.add(straw);
       const strawTop = new THREE.Mesh(new THREE.TorusGeometry(0.010, 0.002, 8, 20), lidInsetMat);
       strawTop.rotation.x = Math.PI / 2;
       strawTop.position.set(0.055, 0.942, 0.012);
-      g.add(strawTop);
+      vessel.add(strawTop);
 
-      // Conventional cup-mounted U handle. Its two ends sink into the cup wall;
-      // the wrist may intersect the rails instead of the handle being twisted around the hand.
+      // Compact cup-mounted U handle. The palm is larger than the opening and may overlap its rails.
       const handleCurve = new THREE.CatmullRomCurve3([
-        V3(0.14, 0.56, 0.0), V3(0.28, 0.56, 0.0), V3(0.43, 0.54, 0.0),
-        V3(0.49, 0.49, 0.0), V3(0.49, 0.24, 0.0), V3(0.43, 0.19, 0.0),
-        V3(0.28, 0.18, 0.0), V3(0.14, 0.18, 0.0)
-      ], false, 'centripetal', 0.5);
-      const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 72, 0.036, 16, false), handleMat);
-      handle.name = 'tumbler_handle';
-      handle.userData.cupAttached = true;
-      handle.userData.handCanIntersect = true;
+        V3(0.142,0.515,0), V3(0.205,0.515,0), V3(0.292,0.498,0),
+        V3(0.326,0.462,0), V3(0.326,0.302,0), V3(0.292,0.266,0),
+        V3(0.205,0.252,0), V3(0.142,0.252,0)
+      ],false,'centripetal',0.5);
+      const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve,64,0.026,14,false),handleMat);
+      handle.name='tumbler_handle';
+      handle.userData.cupAttached=true;
+      handle.userData.handCanIntersect=true;
+      handle.userData.gripWidth=0.184;
+      handle.userData.gripHeight=0.263;
       g.add(handle);
 
       // Keep the established 2/3 wear scale and wrist anchor; no emblem, logo or lettering is modeled.
+      // Keep the vessel upright while the right arm moves; the handle faces the wrist's projected approach.
+      g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0.04, 1, 0.03), V3(0.45, 0, 0.89)));
       g.scale.setScalar(2 / 3);
-      const gripAnchor = V3(0.315, 0.37, 0).multiplyScalar(2 / 3).applyQuaternion(g.quaternion);
+      const gripAnchor = V3(0.235, 0.384, 0).multiplyScalar(2 / 3).applyQuaternion(g.quaternion);
       g.position.set(-gripAnchor.x, -gripAnchor.y, -gripAnchor.z);
       g.userData.baseQ = g.quaternion.clone();
       return g;

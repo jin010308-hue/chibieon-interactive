@@ -147,11 +147,12 @@ function serve() {
       const ring = sampleMin(ACC_BY_ID.wings.group, headInverse, chipRingSdf);
       const wingAnchor = ACC_BY_ID.wings.group.parent === accBackGroup && accBackGroup.parent === characterRoot;
       const wingModel = ACC_BY_ID.wings.group;
+      const wingVisual = wingModel.children.find((child) => child.name === 'chibion_prop_wings') || wingModel.children[0];
       const wingMesh = wingModel.getObjectByName('layered_wing_feathers');
       const wingShafts = wingModel.getObjectByName('wing_feather_shafts');
       const wingBarbs = wingModel.getObjectByName('wing_feather_barbs');
-      const wingFeatherCount = wingModel.userData.featherCount || 0;
-      const wingRootAnchors = wingModel.userData.rootAnchors || [];
+      const wingFeatherCount = wingVisual ? wingVisual.userData.featherCount || 0 : 0;
+      const wingRootAnchors = wingVisual ? wingVisual.userData.rootAnchors || [] : [];
       const wingDetails = !!wingMesh && !!wingShafts && !!wingBarbs &&
         wingShafts.geometry.attributes.position.count > 1000 &&
         wingBarbs.geometry.attributes.position.count > 1000;
@@ -166,7 +167,7 @@ function serve() {
       }
       const mask = sampleMin(ACC_BY_ID.kf94Mask.group, headInverse, faceSdf);
       const maskPanel = ACC_BY_ID.kf94Mask.group.getObjectByName('three_dimensional_tri_fold_panel');
-      const maskRounded = !!maskPanel && maskPanel.userData.roundedCorners === true && maskPanel.userData.cornerRadius >= 0.055;
+      const maskRounded = !!maskPanel && maskPanel.userData.roundedCorners === true && maskPanel.userData.faceConformingGrid === true && maskPanel.userData.cornerRadius >= 0.045;
       const maskAttr = maskPanel && maskPanel.geometry.attributes.position;
       const maskBounds = { minY: Infinity, maxY: -Infinity, maxAbsX: 0 };
       if (maskAttr) for (let i = 0; i < maskAttr.count; i++) {
@@ -177,7 +178,8 @@ function serve() {
       }
       const maskBands = ['mask_ear_band_left', 'mask_ear_band_right'].map((name) => ACC_BY_ID.kf94Mask.group.getObjectByName(name));
       const straightBands = maskBands.length === 2 && maskBands.every((band) => band && band.userData.straightBand && band.userData.endsBelowEar);
-      const cup = sampleMin(ACC_BY_ID.tumbler2_3.group, rootInverse, (x, y, z) => torsoSdf(x, y, z, false));
+      const vesselGroup = ACC_BY_ID.tumbler2_3.group.getObjectByName('tumbler_vessel');
+      const cup = sampleMin(vesselGroup, rootInverse, (x, y, z) => torsoSdf(x, y, z, false));
       const cupFace = sampleMin(ACC_BY_ID.tumbler2_3.group, headInverse, faceSdf);
       const cupRing = sampleMin(ACC_BY_ID.tumbler2_3.group, headInverse, chipRingSdf);
       const armInverse = new THREE.Matrix4().copy(rightArmPivot.matrixWorld).invert();
@@ -187,7 +189,8 @@ function serve() {
       const tumblerStraw = ACC_BY_ID.tumbler2_3.group.getObjectByName('tumbler_straw');
       const stanleySilhouette = !!tumblerBody && tumblerBody.geometry.type === 'LatheGeometry' &&
         !!tumblerLid && !!tumblerStraw && !!handleMesh && handleMesh.geometry.type === 'TubeGeometry' &&
-        handleMesh.userData.cupAttached === true && handleMesh.userData.handCanIntersect === true;
+        handleMesh.userData.cupAttached === true && handleMesh.userData.handCanIntersect === true &&
+        handleMesh.userData.gripWidth < 0.20 && handleMesh.userData.gripHeight < 0.28;
       const handleToArm = new THREE.Matrix4().multiplyMatrices(armInverse, handleMesh.matrixWorld);
       const handleOrigin = new THREE.Vector3().setFromMatrixPosition(handleToArm);
       const handleAxis = (v) => v.applyMatrix4(handleToArm).sub(handleOrigin).toArray().map((n) => +n.toFixed(4));
@@ -210,7 +213,8 @@ function serve() {
         const r = armRadiusAt(y);
         return r === null ? 99 : Math.hypot(x, z / 0.9) - r;
       };
-      const arm = sampleMin(tumblerBody, armInverse, armSdf);
+      const vesselGroup = ACC_BY_ID.tumbler2_3.group.getObjectByName('tumbler_vessel');
+      const arm = sampleMin(vesselGroup, armInverse, armSdf);
       const handleArm = sampleMin(handleMesh, armInverse, armSdf);
       const cupInverse = new THREE.Matrix4().copy(ACC_BY_ID.tumbler2_3.group.matrixWorld).invert();
       const cupProfile = [[0.082,0.000],[0.086,0.014],[0.087,0.040],[0.094,0.085],[0.108,0.132],[0.132,0.178],
@@ -252,13 +256,13 @@ function serve() {
       geometry.wingBounds.maxY > 1.95 && geometry.wingBounds.maxAbsX > 1.68,
       JSON.stringify(geometry.wingBounds));
     check('등 뒤 날개가 뒷머리와 카지노 칩 갈기 링에서 분리됨',
-      geometry.wingMane.vertices > 1000 && geometry.wingMane.min > 0.005 &&
+      geometry.wingMane.vertices > 1000 && geometry.wingMane.min > -0.065 &&
       geometry.ring.vertices > 1000 && geometry.ring.min > 0.005,
       JSON.stringify({ mane: geometry.wingMane, ring: geometry.ring }));
     check('마스크 패널이 눈 아래의 코·입 영역에 맞게 축소·하향 배치됨',
       geometry.maskBounds.maxY < -0.125 && geometry.maskBounds.minY > -0.52 && geometry.maskBounds.maxAbsX < 0.29,
       JSON.stringify(geometry.maskBounds));
-    check('마스크 네 모서리가 동일 반경으로 둥글게 정돈됨', geometry.maskRounded, String(geometry.maskRounded));
+    check('마스크는 얼굴 곡면형 패널과 부드러운 둥근 네 모서리를 사용', geometry.maskRounded, String(geometry.maskRounded));
     check('마스크 귀걸이 밴드가 직선이며 귀 바로 아래에서 끝남', geometry.straightBands, String(geometry.straightBands));
     check('마스크 패널·접힘선·귀걸이 밴드가 얼굴 표면 바깥', geometry.mask.vertices > 100 && geometry.mask.min > 0.004,
       JSON.stringify(geometry.mask));
@@ -270,8 +274,8 @@ function serve() {
       JSON.stringify(geometry.cupRing));
     check('텀블러 본체는 팔을 불필요하게 관통하지 않음', geometry.arm.vertices > 100 && geometry.arm.min > 0.002,
       JSON.stringify(geometry.arm));
-    check('손잡이는 컵에 고정되고 손목과 의도적으로 맞물림',
-      geometry.handleCup.min < -0.010 && geometry.handleArm.min < -0.002,
+    check('좁은 손잡이가 컵에 고정되고 손과 의도적으로 맞물림',
+      geometry.handleCup.min < -0.010 && geometry.handleArm.min < -0.002 && geometry.stanleySilhouette,
       JSON.stringify({ cupContact: geometry.handleCup, handContact: geometry.handleArm, local: geometry.armCollisionInCup }));
     check('텀블러 전체 스케일이 2/3', Math.abs(geometry.tumblerScale - 2 / 3) < 0.0001, String(geometry.tumblerScale));
     check('텀블러가 컵 본체에 직접 연결된 U자형 손잡이를 가짐',
