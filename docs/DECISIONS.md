@@ -213,3 +213,8 @@ and the guard that protects it. Edited only by the doc owner (see `AGENTS.md` se
 - Tumbler: keep local +Y (lid) aligned with world up; orient its local +Z facing axis along the horizontal projection of the right-arm extension heading. The hand stays on the outer handle rail and the vessel must not intersect the arm.
 - KF-94: preserve the approved face-conforming grid and use one identical corner radius for all four corners. Bottom-left and bottom-right must match the upper pair; piping follows the same rounded contour.
 - Wings: keep the existing four smaller layers and add four more, progressively smaller, at alternating front/back depths. Total mini-wing layer count is eight; preserve original six body anchors and torso/ring clearance.
+
+
+## Accessory visual follow-up: arm heading and mask mesh smoothing (2026-12-18)
+- Tumbler arm-facing direction must use the combined right-arm shoulder/elbow Z heading (`TUMBLER_POSE.x + TUMBLER_POSE.z`), not elbow-only `z`; the cup lid remains world-up. Regression compares the rendered world +Z axis against that combined heading.
+- KF-94 lower corner finish: keep the same radius on all four corners and increase the actual face-conforming panel grid to 80×56 so the lower rounded contour is rendered smoothly, not only described by metadata.
