@@ -64,18 +64,24 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
   const xss = await call('POST', { game: 'cup2', score: 300, name: '<b>"치비"</b>', device: dev(1) });
   check('API: 이름의 꺾쇠·따옴표 제거', xss.body.top[0].name === 'b치비/b', xss.body.top[0]);
   let last = null; for (let i = 0; i < 31; i++) last = await call('POST', { game: 'cup2', score: 100 + i, name: 'spam', device: dev(50) }, '9.9.9.9');
-  check('API: 같은 IP 10분 30회 넘으면 429', last.status === 429 && last.body.reason === 'rate', last);
+  check('API: 같은 IP·게임·네임스페이스에서 10분 30회 초과 시 429', last.status === 429 && last.body.reason === 'rate', last);
+  const otherGameAfterLimit = await call('POST', { game: 'pang', score: 100, name: '팡테스터', device: dev(51), ns: 'test' }, '9.9.9.9');
+  check('API: 다른 게임의 등록 제한은 Pang 등록을 막지 않음', otherGameAfterLimit.status === 200 && otherGameAfterLimit.body.ok, otherGameAfterLimit);
   await call('POST', { game: 'pop60', score: 500, name: '테스터', device: dev(60), ns: 'test' }, '8.8.8.1');
   const live = await call('GET', { game: 'pop60' }), test = await call('GET', { game: 'pop60', ns: 'test' });
   check('API: ?test=1 점수는 테스트 보드에만', live.body.top.length === 0 && test.body.top.length === 1, { live: live.body, test: test.body });
-  await call('POST', { game: 'pang', score: 5000, name: '팡테스터', device: dev(70), ns: 'test' }, '8.8.8.8');
+  const pangHigh = await call('POST', { game: 'pang', score: 20000000, name: '팡테스터', device: dev(70), ns: 'test' }, '8.8.8.8');
   await call('POST', { game: 'pang', score: 1200, name: '팡테스터', device: dev(70), ns: 'test' }, '8.8.8.8');
   await call('POST', { game: 'pang', score: 2600, name: '다른기기', device: dev(71), ns: 'test' }, '8.8.8.8');
+  const pangTooHigh = await call('POST', { game: 'pang', score: 100000001, name: '초과점수', device: dev(72), ns: 'test' }, '8.8.8.8');
+  check('API: Pang 1,000만 초과 점수도 등록 가능 · 1억 초과는 비정상 점수로 차단',
+    pangHigh.status === 200 && pangHigh.body.ok && pangTooHigh.status === 400 && pangTooHigh.body.reason === 'score',
+    { accepted: pangHigh.body, rejected: pangTooHigh.body });
   const pangTest = await call('GET', { game: 'pang', device: dev(70), ns: 'test' });
   const pangLive = await call('GET', { game: 'pang', device: dev(70), ns: 'live' });
   check('API: Pang TOP 10 등록 · 기기별 최고 점수 유지 · 같은 IP의 별도 기기는 별도 항목 · test/live 분리',
-    pangTest.status === 200 && pangTest.body.top.length === 2 && pangTest.body.best === 5000 &&
-    pangTest.body.rank === 1 && pangTest.body.top[0].me && pangTest.body.top[0].name === '팡테스터' &&
+    pangTest.status === 200 && pangTest.body.top.length === 2 && pangTest.body.best === 20000000 &&
+    pangTest.body.rank === 1 && pangTest.body.top[0].score === 20000000 && pangTest.body.top[0].me && pangTest.body.top[0].name === '팡테스터' &&
     pangLive.body.top.length === 0, { pangTest: pangTest.body, pangLive: pangLive.body });
 
   // ---- browser: real result cards ----
