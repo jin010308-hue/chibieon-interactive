@@ -201,3 +201,9 @@ and the guard that protects it. Edited only by the doc owner (see `AGENTS.md` se
 ## Tumbler grip and KF-94 mask follow-up (2026-12-18)
 - Mask: retain the face-conforming curved grid. Round the four corners by narrowing the panel boundary per row; do not use a flat ShapeGeometry panel mapped onto the face. Match piping to the same contour.
 - Tumbler: use a compact cup-mounted U-handle (grip width < 0.20 and height < 0.28 local units). Compensate the accessory quaternion for the relaxed right-arm pose so the vessel remains upright and the handle faces the projected wrist approach. The vessel must clear torso and arm; only handle rails may intersect the mitten hand.
+
+
+## Accessory refinement: mask wrap, layered wings and outward tumbler grip (2026-12-18)
+- KF-94: keep the face-conforming rounded grid style that the user approved; increase half-width from 0.265 to 0.282 and add only a subtle rear cheek wrap. Do not replace it with flat ShapeGeometry.
+- Wings: retain the primary reference silhouette and original six back anchors. Add four smaller feather-wing layers at stepped front/back depths (0.78× and 0.58×); keep all added roots on the same back surface and clamp their depth behind the torso.
+- Tumbler: the cup front points outward from Chibion (+world X). Mirror the handle to the negative local-X side and anchor the hand at the outer handle rail (local X≈-0.40), so the vessel body sits outboard from the hand. Test vessel-arm clearance separately from intended handle-hand contact.

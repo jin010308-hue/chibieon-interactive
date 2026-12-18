@@ -6126,7 +6126,7 @@
         const surface = bodyBackSurfaceZ(x, y);
         return surface === null ? Math.min(z, -0.265) : Math.min(z, surface - 0.012);
       }
-      function appendFeather(start, end, halfWidth, bend, detail = true) {
+      function appendFeather(start, end, halfWidth, bend, detail = true, depthOffset = 0) {
         const delta = end.clone().sub(start);
         const side = V3(-delta.y, delta.x, 0).normalize();
         const rows = 18, across = 6, base = featherPositions.length / 3;
@@ -6143,7 +6143,10 @@
             const edge = Math.abs(s);
             const p = center.clone().addScaledVector(side, s * w);
             p.z += (1 - edge) * (0.009 + 0.008 * Math.sin(Math.PI * t));
-            p.z = clearWingDepth(p.x, p.y, p.z);
+            const safeZ = clearWingDepth(p.x, p.y, p.z);
+            const bodySurface = bodyBackSurfaceZ(p.x, p.y);
+            const frontLimit = bodySurface === null ? -0.265 : bodySurface - 0.012;
+            p.z = Math.min(safeZ + depthOffset * Math.pow(t, 1.15), frontLimit);
             featherPositions.push(p.x, p.y, p.z);
             const shade = featherShadow.clone()
               .lerp(warmIvory, 0.30 + (1 - edge) * 0.34)
@@ -6162,17 +6165,28 @@
         for (let i = 0; i <= 14; i++) {
           const t = i / 14;
           const p = centerAt(t);
-          p.z = clearWingDepth(p.x, p.y, p.z + 0.021);
+          const safeZ = clearWingDepth(p.x, p.y, p.z + 0.021);
+          const bodySurface = bodyBackSurfaceZ(p.x, p.y);
+          const frontLimit = bodySurface === null ? -0.265 : bodySurface - 0.012;
+          p.z = Math.min(safeZ + depthOffset * Math.pow(t, 1.15), frontLimit);
           if (prev) shaftPositions.push(prev.x, prev.y, prev.z, p.x, p.y, p.z);
           prev = p;
         }
         for (let i = 2; i <= 12; i += 2) {
           const t = i / 14, center = centerAt(t), w = widthAt(t) * 0.88;
           const root = center.clone();
-          root.z = clearWingDepth(root.x, root.y, root.z + 0.017);
+          const rootSurface = bodyBackSurfaceZ(root.x, root.y);
+          root.z = Math.min(
+            clearWingDepth(root.x, root.y, root.z + 0.017) + depthOffset * Math.pow(t, 1.15),
+            rootSurface === null ? -0.265 : rootSurface - 0.012
+          );
           [-1, 1].forEach((sign) => {
             const tip = center.clone().addScaledVector(side, sign * w).addScaledVector(delta, -0.032);
-            tip.z = clearWingDepth(tip.x, tip.y, tip.z + 0.010);
+            const tipSurface = bodyBackSurfaceZ(tip.x, tip.y);
+            tip.z = Math.min(
+              clearWingDepth(tip.x, tip.y, tip.z + 0.010) + depthOffset * Math.pow(t, 1.15),
+              tipSurface === null ? -0.265 : tipSurface - 0.012
+            );
             barbPositions.push(root.x, root.y, root.z, tip.x, tip.y, tip.z);
           });
         }
@@ -6211,6 +6225,39 @@
             0.047 + row * 0.003, 0.008, col % 2 === 0);
           featherCount++;
         }
+
+        // Add smaller overlapping wing silhouettes at stepped depths, like layered secondary wings.
+        // Their bases stay on the same back attachment seam and their tips progressively shorten.
+        const miniWingLayers = [
+          { scale: 0.78, depth: 0.045 },
+          { scale: 0.78, depth: -0.075 },
+          { scale: 0.58, depth: 0.075 },
+          { scale: 0.58, depth: -0.115 }
+        ];
+        miniWingLayers.forEach((layer, layerIndex) => {
+          primary.forEach(([ex, ey, w], i) => {
+            const t = i / (primary.length - 1);
+            const sx = 0.245 + t * 0.090, sy = 0.635 + t * 0.105;
+            const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.14) - 0.020 - layerIndex * 0.002;
+            const start = V3(sideSign * sx, sy, zRoot);
+            const fullEnd = V3(sideSign * ex, ey, -0.43 - (i % 3) * 0.012);
+            const end = start.clone().lerp(fullEnd, layer.scale);
+            appendFeather(start, end, w * layer.scale * 0.82, (0.025 + (i % 3) * 0.008) * layer.scale,
+              i % 2 === 0, layer.depth);
+            featherCount++;
+          });
+          secondary.forEach(([ex, ey, w], i) => {
+            const t = i / (secondary.length - 1);
+            const sx = 0.235 + t * 0.095, sy = 0.615 + t * 0.105;
+            const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.16) - 0.022 - layerIndex * 0.002;
+            const start = V3(sideSign * sx, sy, zRoot);
+            const fullEnd = V3(sideSign * ex, ey, -0.405 - (i % 2) * 0.012);
+            const end = start.clone().lerp(fullEnd, layer.scale);
+            appendFeather(start, end, w * layer.scale * 0.84, (0.020 + (i % 3) * 0.006) * layer.scale,
+              i % 2 === 0, layer.depth);
+            featherCount++;
+          });
+        });
       });
 
       const featherGeo = new THREE.BufferGeometry();
@@ -6242,6 +6289,8 @@
       g.add(barbs);
 
       g.userData.featherCount = featherCount;
+      g.userData.miniWingLayerCount = 4;
+      g.userData.miniWingDepths = [0.045, -0.075, 0.075, -0.115];
       g.userData.rootAnchors = [
         [-0.25,0.68], [0.25,0.68], [-0.23,0.65], [0.23,0.65], [-0.21,0.62], [0.21,0.62]
       ];
@@ -6259,7 +6308,7 @@
       const wireMat = accMat('#B9BEC4', 0.32, 0.62);
 
       // Restore the curved face-conforming 3D grid; round the four corners in the mesh boundary itself.
-      const HALF_W = 0.265, TOP_Y = -0.13, BOTTOM_Y = -0.47;
+      const HALF_W = 0.282, TOP_Y = -0.13, BOTTOM_Y = -0.47;
       const HEIGHT = TOP_Y - BOTTOM_Y, CORNER_R = 0.050;
       function roundedHalfWidth(v) {
         const fromEdge = Math.min(v, 1 - v) * HEIGHT;
@@ -6270,8 +6319,12 @@
       function maskPoint(u, v, extra = 0) {
         const x = u * roundedHalfWidth(v), y = TOP_Y - v * HEIGHT;
         const surface = getFaceSurfacePoint(x, y, 0.018);
-        const dome = 0.022 + 0.018 * (1 - Math.abs(u)) * (0.74 + 0.26 * Math.sin(Math.PI * v));
-        return surface.pos.addScaledVector(surface.normal, dome + extra);
+        const edge = Math.pow(Math.abs(u), 2.2);
+        const dome = 0.022 + 0.018 * (1 - Math.abs(u)) * (0.74 + 0.26 * Math.sin(Math.PI * v)) + edge * 0.014;
+        const p = surface.pos.addScaledVector(surface.normal, dome + extra);
+        // Wrap the widened cheeks slightly rearward while the extra normal offset preserves face clearance.
+        p.z -= edge * 0.008;
+        return p;
       }
       function maskTube(points, radius, material, segments = 64, closed = false) {
         const curve = new THREE.CatmullRomCurve3(points, closed, 'centripetal', 0.5);
@@ -6304,6 +6357,8 @@
       panel.name = 'three_dimensional_tri_fold_panel';
       panel.userData.roundedCorners = true;
       panel.userData.cornerRadius = CORNER_R;
+      panel.userData.halfWidth = HALF_W;
+      panel.userData.sideWrapDepth = 0.008;
       panel.userData.faceConformingGrid = true;
       panel.castShadow = true;
       g.add(panel);
@@ -6468,9 +6523,9 @@
 
       // Compact cup-mounted U handle. The palm is larger than the opening and may overlap its rails.
       const handleCurve = new THREE.CatmullRomCurve3([
-        V3(0.142,0.515,0), V3(0.205,0.515,0), V3(0.292,0.498,0),
-        V3(0.326,0.462,0), V3(0.326,0.302,0), V3(0.292,0.266,0),
-        V3(0.205,0.252,0), V3(0.142,0.252,0)
+        V3(-0.142,0.515,0), V3(-0.205,0.515,0), V3(-0.292,0.498,0),
+        V3(-0.326,0.462,0), V3(-0.326,0.302,0), V3(-0.292,0.266,0),
+        V3(-0.205,0.252,0), V3(-0.142,0.252,0)
       ],false,'centripetal',0.5);
       const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve,64,0.026,14,false),handleMat);
       handle.name='tumbler_handle';
@@ -6478,13 +6533,14 @@
       handle.userData.handCanIntersect=true;
       handle.userData.gripWidth=0.184;
       handle.userData.gripHeight=0.263;
+      handle.userData.handContactSide='outer-negative-x';
       g.add(handle);
 
       // Keep the established 2/3 wear scale and wrist anchor; no emblem, logo or lettering is modeled.
       // Keep the vessel upright while the right arm moves; the handle faces the wrist's projected approach.
-      g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0.04, 1, 0.03), V3(0.45, 0, 0.89)));
+      g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0.04, 1, 0.03), V3(0.88, 0, 0.48)));
       g.scale.setScalar(2 / 3);
-      const gripAnchor = V3(0.235, 0.384, 0).multiplyScalar(2 / 3).applyQuaternion(g.quaternion);
+      const gripAnchor = V3(-0.40, 0.384, 0).multiplyScalar(2 / 3).applyQuaternion(g.quaternion);
       g.position.set(-gripAnchor.x, -gripAnchor.y, -gripAnchor.z);
       g.userData.baseQ = g.quaternion.clone();
       return g;

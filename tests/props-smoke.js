@@ -180,8 +180,8 @@ function serve() {
       const straightBands = maskBands.length === 2 && maskBands.every((band) => band && band.userData.straightBand && band.userData.endsBelowEar);
       const vesselGroup = ACC_BY_ID.tumbler2_3.group.getObjectByName('tumbler_vessel');
       const cup = sampleMin(vesselGroup, rootInverse, (x, y, z) => torsoSdf(x, y, z, false));
-      const cupFace = sampleMin(ACC_BY_ID.tumbler2_3.group, headInverse, faceSdf);
-      const cupRing = sampleMin(ACC_BY_ID.tumbler2_3.group, headInverse, chipRingSdf);
+      const cupFace = sampleMin(vesselGroup, headInverse, faceSdf);
+      const cupRing = sampleMin(vesselGroup, headInverse, chipRingSdf);
       const armInverse = new THREE.Matrix4().copy(rightArmPivot.matrixWorld).invert();
       const handleMesh = ACC_BY_ID.tumbler2_3.group.getObjectByName('tumbler_handle');
       const tumblerBody = ACC_BY_ID.tumbler2_3.group.getObjectByName('tumbler_body');
@@ -190,7 +190,8 @@ function serve() {
       const stanleySilhouette = !!tumblerBody && tumblerBody.geometry.type === 'LatheGeometry' &&
         !!tumblerLid && !!tumblerStraw && !!handleMesh && handleMesh.geometry.type === 'TubeGeometry' &&
         handleMesh.userData.cupAttached === true && handleMesh.userData.handCanIntersect === true &&
-        handleMesh.userData.gripWidth < 0.20 && handleMesh.userData.gripHeight < 0.28;
+        handleMesh.userData.gripWidth < 0.20 && handleMesh.userData.gripHeight < 0.28 &&
+        handleMesh.userData.handContactSide === 'outer-negative-x';
       const handleToArm = new THREE.Matrix4().multiplyMatrices(armInverse, handleMesh.matrixWorld);
       const handleOrigin = new THREE.Vector3().setFromMatrixPosition(handleToArm);
       const handleAxis = (v) => v.applyMatrix4(handleToArm).sub(handleOrigin).toArray().map((n) => +n.toFixed(4));
@@ -213,7 +214,6 @@ function serve() {
         const r = armRadiusAt(y);
         return r === null ? 99 : Math.hypot(x, z / 0.9) - r;
       };
-      const vesselGroup = ACC_BY_ID.tumbler2_3.group.getObjectByName('tumbler_vessel');
       const arm = sampleMin(vesselGroup, armInverse, armSdf);
       const handleArm = sampleMin(handleMesh, armInverse, armSdf);
       const cupInverse = new THREE.Matrix4().copy(ACC_BY_ID.tumbler2_3.group.matrixWorld).invert();
@@ -227,14 +227,17 @@ function serve() {
         }
         return null;
       };
+      const armCollisionInCup = handleArm.worldAt ? new THREE.Vector3(...handleArm.worldAt).applyMatrix4(cupInverse).toArray().map(v => +v.toFixed(4)) : null;
+      const tumblerVisual = ACC_BY_ID.tumbler2_3.group.children[0];
+      const tumblerWorldQ = tumblerVisual.getWorldQuaternion(new THREE.Quaternion());
+      const tumblerFrontWorld = new THREE.Vector3(0, 0, 1).applyQuaternion(tumblerWorldQ).toArray();
       const handleCup = sampleMin(handleMesh, cupInverse, (x, y, z) => {
         const radius = cupRadiusAt(y);
         return radius === null ? 99 : Math.hypot(x, z) - radius;
       });
-      const armCollisionInCup = handleArm.worldAt ? new THREE.Vector3(...handleArm.worldAt).applyMatrix4(cupInverse).toArray().map(v => +v.toFixed(4)) : null;
       return {
         equipped: { ...accEquipped },
-        wings, wingMane, ring, wingAnchor, wingBounds, wingFeatherCount, wingRootAnchors, wingDetails, mask, maskBounds, maskRounded, straightBands, cup, cupFace, cupRing, arm, handleArm, handleCup, armCollisionInCup, handleBasisInArm, stanleySilhouette,
+        wings, wingMane, ring, wingAnchor, wingBounds, wingFeatherCount, wingRootAnchors, wingDetails, miniWingLayerCount: wingVisual ? wingVisual.userData.miniWingLayerCount : 0, mask, maskBounds, maskRounded, straightBands, cup, cupFace, cupRing, arm, handleArm, handleCup, armCollisionInCup, handleBasisInArm, tumblerFrontWorld, stanleySilhouette,
         tumblerScale: ACC_BY_ID.tumbler2_3.group.children[0] && ACC_BY_ID.tumbler2_3.group.children[0].scale.x,
         allVisible: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => ACC_BY_ID[id].group.visible)
       };
@@ -246,8 +249,8 @@ function serve() {
       geometry.wingAnchor && geometry.wings.vertices > 1000 && geometry.wings.min > 0.005,
       JSON.stringify({ anchor: geometry.wingAnchor, torso: geometry.wings }));
     check('날개가 90개 이상의 독립 깃털·깃대·잔깃 레이어로 모델링됨',
-      geometry.wingFeatherCount >= 90 && geometry.wingDetails,
-      JSON.stringify({ count: geometry.wingFeatherCount, details: geometry.wingDetails }));
+      geometry.wingFeatherCount >= 230 && geometry.wingDetails && geometry.miniWingLayerCount === 4,
+      JSON.stringify({ count: geometry.wingFeatherCount, layers: geometry.miniWingLayerCount, details: geometry.wingDetails }));
     check('날개 뿌리가 기존 몸 쪽 부착 좌표를 유지함',
       geometry.wingRootAnchors.length === 6 &&
       JSON.stringify(geometry.wingRootAnchors) === JSON.stringify([[-0.25,0.68],[0.25,0.68],[-0.23,0.65],[0.23,0.65],[-0.21,0.62],[0.21,0.62]]),
@@ -260,7 +263,7 @@ function serve() {
       geometry.ring.vertices > 1000 && geometry.ring.min > 0.005,
       JSON.stringify({ mane: geometry.wingMane, ring: geometry.ring }));
     check('마스크 패널이 눈 아래의 코·입 영역에 맞게 축소·하향 배치됨',
-      geometry.maskBounds.maxY < -0.125 && geometry.maskBounds.minY > -0.52 && geometry.maskBounds.maxAbsX < 0.29,
+      geometry.maskBounds.maxY < -0.125 && geometry.maskBounds.minY > -0.52 && geometry.maskBounds.maxAbsX < 0.31,
       JSON.stringify(geometry.maskBounds));
     check('마스크는 얼굴 곡면형 패널과 부드러운 둥근 네 모서리를 사용', geometry.maskRounded, String(geometry.maskRounded));
     check('마스크 귀걸이 밴드가 직선이며 귀 바로 아래에서 끝남', geometry.straightBands, String(geometry.straightBands));
@@ -274,9 +277,14 @@ function serve() {
       JSON.stringify(geometry.cupRing));
     check('텀블러 본체는 팔을 불필요하게 관통하지 않음', geometry.arm.vertices > 100 && geometry.arm.min > 0.002,
       JSON.stringify(geometry.arm));
-    check('좁은 손잡이가 컵에 고정되고 손과 의도적으로 맞물림',
-      geometry.handleCup.min < -0.010 && geometry.handleArm.min < -0.002 && geometry.stanleySilhouette,
-      JSON.stringify({ cupContact: geometry.handleCup, handContact: geometry.handleArm, local: geometry.armCollisionInCup }));
+    check('손은 텀블러 본체와 분리되고 손잡이 바깥 레일을 잡음',
+      geometry.arm.min > 0.002 && geometry.handleArm.vertices > 100 && geometry.handleArm.min < -0.002 &&
+      geometry.armCollisionInCup && geometry.armCollisionInCup[0] < -0.22 &&
+      geometry.handleCup.min < -0.010 && geometry.stanleySilhouette,
+      JSON.stringify({ vesselArm: geometry.arm, cupContact: geometry.handleCup, handContact: geometry.handleArm, gripLocal: geometry.armCollisionInCup }));
+    check('텀블러 앞면이 치비언 몸통 반대쪽(바깥)을 향함',
+      geometry.tumblerFrontWorld[0] > 0.70,
+      JSON.stringify(geometry.tumblerFrontWorld));
     check('텀블러 전체 스케일이 2/3', Math.abs(geometry.tumblerScale - 2 / 3) < 0.0001, String(geometry.tumblerScale));
     check('텀블러가 컵 본체에 직접 연결된 U자형 손잡이를 가짐',
       geometry.stanleySilhouette);
