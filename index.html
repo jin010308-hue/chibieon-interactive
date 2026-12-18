@@ -6159,8 +6159,8 @@
         }
         if (!detail) return;
         let prev = null;
-        for (let i = 1; i <= 14; i++) {
-          const t = 0.035 + 0.93 * i / 14;
+        for (let i = 0; i <= 14; i++) {
+          const t = i / 14;
           const p = centerAt(t);
           p.z = clearWingDepth(p.x, p.y, p.z + 0.021);
           if (prev) shaftPositions.push(prev.x, prev.y, prev.z, p.x, p.y, p.z);
@@ -6179,39 +6179,36 @@
       }
 
       const primary = [
-        [0.25,0.68,0.84,2.02,0.080], [0.26,0.70,1.05,1.99,0.085],
-        [0.27,0.72,1.25,1.90,0.089], [0.29,0.74,1.43,1.77,0.090],
-        [0.31,0.76,1.59,1.61,0.086], [0.33,0.78,1.70,1.44,0.082],
-        [0.35,0.80,1.73,1.25,0.078], [0.38,0.82,1.68,1.06,0.074],
-        [0.41,0.84,1.56,0.89,0.070], [0.44,0.86,1.40,0.75,0.066]
+        [0.84,2.02,0.080], [1.05,1.99,0.085], [1.25,1.90,0.089], [1.43,1.77,0.090],
+        [1.59,1.61,0.086], [1.70,1.44,0.082], [1.73,1.25,0.078], [1.68,1.06,0.074],
+        [1.56,0.89,0.070], [1.40,0.75,0.066]
       ];
       const secondary = [
-        [0.25,0.68,0.91,0.47,0.104], [0.27,0.70,1.06,0.49,0.108],
-        [0.29,0.72,1.20,0.55,0.110], [0.31,0.74,1.34,0.64,0.108],
-        [0.33,0.76,1.46,0.76,0.104], [0.35,0.78,1.54,0.89,0.098],
-        [0.38,0.81,1.55,1.03,0.092], [0.41,0.84,1.49,1.16,0.086]
+        [0.91,0.47,0.104], [1.06,0.49,0.108], [1.20,0.55,0.110], [1.34,0.64,0.108],
+        [1.46,0.76,0.104], [1.54,0.89,0.098], [1.55,1.03,0.092], [1.49,1.16,0.086]
       ];
       let featherCount = 0;
       [-1, 1].forEach((sideSign) => {
-        primary.forEach(([sx, sy, ex, ey, w], i) => {
-          const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.14) - 0.012;
+        primary.forEach(([ex, ey, w], i) => {
+          const t = i / (primary.length - 1), sx = 0.245 + t * 0.090, sy = 0.635 + t * 0.105;
+          const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.14) - 0.018;
           appendFeather(V3(sideSign * sx, sy, zRoot), V3(sideSign * ex, ey, -0.43 - (i % 3) * 0.012),
             w, 0.025 + (i % 3) * 0.008, true);
           featherCount++;
         });
-        secondary.forEach(([sx, sy, ex, ey, w], i) => {
-          const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.16) - 0.014;
+        secondary.forEach(([ex, ey, w], i) => {
+          const t = i / (secondary.length - 1), sx = 0.235 + t * 0.095, sy = 0.615 + t * 0.105;
+          const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.16) - 0.020;
           appendFeather(V3(sideSign * sx, sy, zRoot), V3(sideSign * ex, ey, -0.405 - (i % 2) * 0.012),
             w, 0.020 + (i % 3) * 0.006, true);
           featherCount++;
         });
         for (let row = 0; row < 3; row++) for (let col = 0; col < 9; col++) {
-          const sx = 0.285 + col * 0.035 + row * 0.018;
-          const sy = 0.695 + row * 0.086 + col * 0.020;
-          const ex = sx + 0.25 + row * 0.025, ey = sy + 0.075 - row * 0.018;
-          const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.17) - 0.016 - row * 0.006;
+          const t = col / 8, sx = 0.238 + t * 0.102 + row * 0.010, sy = 0.625 + t * 0.098 + row * 0.030;
+          const ex = sx + 0.19 + row * 0.018, ey = sy + 0.045 - row * 0.010;
+          const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.17) - 0.022 - row * 0.006;
           appendFeather(V3(sideSign * sx, sy, zRoot), V3(sideSign * ex, ey, -0.35 - row * 0.015),
-            0.050 + row * 0.003, 0.010, col % 2 === 0);
+            0.047 + row * 0.003, 0.008, col % 2 === 0);
           featherCount++;
         }
       });
@@ -6260,70 +6257,68 @@
       const foldMat = accMat('#D5D9DD', 0.78, 0.0);
       const strapMat = accMat('#E5E8EB', 0.82, 0.0);
       const wireMat = accMat('#B9BEC4', 0.32, 0.62);
-
+      const HALF_W = 0.265, TOP_Y = -0.13, BOTTOM_Y = -0.47;
+      const HEIGHT = TOP_Y - BOTTOM_Y, CORNER_R = 0.058;
       function maskPoint(u, v, extra = 0) {
-        // Eyes sit at y=-0.083. Keep the smaller panel below their lower edge and over the nose/mouth only.
-        const x = u * 0.265, y = -0.13 - v * 0.34;
+        const x = u * HALF_W, y = TOP_Y - v * HEIGHT;
         const surface = getFaceSurfacePoint(x, y, 0.018);
         const dome = 0.024 + 0.012 * (1 - Math.abs(u)) * (0.72 + 0.28 * Math.sin(Math.PI * v));
         return surface.pos.addScaledVector(surface.normal, dome + extra);
       }
-      function maskTube(points, radius, material, segments = 48) {
-        return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), segments, radius, 8, false), material);
+      function maskTube(points, radius, material, segments = 48, closed = false) {
+        const curve = new THREE.CatmullRomCurve3(points, closed, 'centripetal', 0.5);
+        return new THREE.Mesh(new THREE.TubeGeometry(curve, segments, radius, 8, closed), material);
       }
       function straightEarBand(start, end, side) {
-        const band = new THREE.Mesh(
-          new THREE.TubeGeometry(new THREE.LineCurve3(start, end), 28, 0.0058, 8, false),
-          strapMat
-        );
+        const band = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(start, end), 28, 0.0058, 8, false), strapMat);
         band.name = side < 0 ? 'mask_ear_band_left' : 'mask_ear_band_right';
         band.userData.straightBand = true;
         band.userData.endsBelowEar = true;
         return band;
       }
-
-      const cols = 28, rows = 18, pos = [], idx = [];
-      for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
-        const p = maskPoint(-1 + 2 * i / cols, j / rows);
-        pos.push(p.x, p.y, p.z);
+      const maskShape = new THREE.Shape();
+      maskShape.moveTo(-HALF_W + CORNER_R, TOP_Y);
+      maskShape.lineTo(HALF_W - CORNER_R, TOP_Y);
+      maskShape.quadraticCurveTo(HALF_W, TOP_Y, HALF_W, TOP_Y - CORNER_R);
+      maskShape.lineTo(HALF_W, BOTTOM_Y + CORNER_R);
+      maskShape.quadraticCurveTo(HALF_W, BOTTOM_Y, HALF_W - CORNER_R, BOTTOM_Y);
+      maskShape.lineTo(-HALF_W + CORNER_R, BOTTOM_Y);
+      maskShape.quadraticCurveTo(-HALF_W, BOTTOM_Y, -HALF_W, BOTTOM_Y + CORNER_R);
+      maskShape.lineTo(-HALF_W, TOP_Y - CORNER_R);
+      maskShape.quadraticCurveTo(-HALF_W, TOP_Y, -HALF_W + CORNER_R, TOP_Y);
+      maskShape.closePath();
+      const maskGeo = new THREE.ShapeGeometry(maskShape, 16);
+      const pos = maskGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), u = x / HALF_W, v = (TOP_Y - y) / HEIGHT;
+        const surface = getFaceSurfacePoint(x, y, 0.018);
+        const dome = 0.024 + 0.012 * (1 - Math.abs(u)) * (0.72 + 0.28 * Math.sin(Math.PI * v));
+        const p = surface.pos.addScaledVector(surface.normal, dome);
+        pos.setXYZ(i, p.x, p.y, p.z);
       }
-      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-        const a = j * (cols + 1) + i, b = a + 1, c = a + cols + 1, d = c + 1;
-        idx.push(a, c, d, a, d, b);
-      }
-      const maskGeo = new THREE.BufferGeometry();
-      maskGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      maskGeo.setIndex(idx);
       maskGeo.computeVertexNormals();
       const panel = new THREE.Mesh(maskGeo, fabric);
       panel.name = 'three_dimensional_tri_fold_panel';
+      panel.userData.roundedCorners = true;
+      panel.userData.cornerRadius = CORNER_R;
       panel.castShadow = true;
       g.add(panel);
-
-      const outline = [];
-      for (let i = 0; i <= 24; i++) outline.push(maskPoint(-1 + 2 * i / 24, 0, 0.006));
-      for (let i = 1; i <= 18; i++) outline.push(maskPoint(1, i / 18, 0.006));
-      for (let i = 1; i <= 24; i++) outline.push(maskPoint(1 - 2 * i / 24, 1, 0.006));
-      for (let i = 1; i < 18; i++) outline.push(maskPoint(-1, 1 - i / 18, 0.006));
-      g.add(maskTube(outline, 0.0055, piping, 112));
-
-      // Three slim folds and the nose wire sit on the smaller lower-face panel.
-      [0.32, 0.68].forEach((v) => {
+      const contour = maskShape.getPoints(16);
+      if (contour.length > 1 && contour[0].distanceTo(contour[contour.length - 1]) < 1e-6) contour.pop();
+      const outline = contour.map(p => maskPoint(p.x / HALF_W, (TOP_Y - p.y) / HEIGHT, 0.006));
+      g.add(maskTube(outline, 0.0055, piping, 128, true));
+      [0.32, 0.68].forEach(v => {
         const line = [];
-        for (let i = 0; i <= 28; i++) line.push(maskPoint(-0.96 + 1.92 * i / 28, v, 0.009));
+        for (let i = 0; i <= 28; i++) line.push(maskPoint(-0.88 + 1.76 * i / 28, v, 0.009));
         g.add(maskTube(line, 0.0038, foldMat, 56));
       });
       const noseWire = [];
-      for (let i = 0; i <= 22; i++) noseWire.push(maskPoint(-0.83 + 1.66 * i / 22, 0.08, 0.012));
+      for (let i = 0; i <= 22; i++) noseWire.push(maskPoint(-0.82 + 1.64 * i / 22, 0.08, 0.012));
       g.add(maskTube(noseWire, 0.0042, wireMat, 44));
-
-      // Bands leave each side of the mask in a straight diagonal and disappear just under the ear.
-      [-1, 1].forEach((side) => {
+      [-1, 1].forEach(side => {
         const start = maskPoint(side * 0.985, 0.16, 0.010);
-        const end = V3(side * 0.50, 0.155, 0.315);
-        g.add(straightEarBand(start, end, side));
+        g.add(straightEarBand(start, V3(side * 0.50, 0.155, 0.315), side));
       });
-
       const labelCanvas = document.createElement('canvas');
       labelCanvas.width = 192; labelCanvas.height = 80;
       const labelCtx = labelCanvas.getContext('2d');
@@ -6339,7 +6334,7 @@
       const labelMat = new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
       const label = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.025), labelMat);
       label.position.copy(maskPoint(0.58, 0.77, 0.014));
-      const labelSurface = getFaceSurfacePoint(0.58 * 0.265, -0.13 - 0.77 * 0.34, 0.018);
+      const labelSurface = getFaceSurfacePoint(0.58 * HALF_W, TOP_Y - 0.77 * HEIGHT, 0.018);
       label.quaternion.setFromUnitVectors(V3(0, 0, 1), labelSurface.normal);
       label.renderOrder = 2;
       g.add(label);
@@ -6440,45 +6435,23 @@
       strawTop.position.set(0.055, 0.942, 0.012);
       g.add(strawTop);
 
-      // One-piece molded U grip: straight rails, rounded outer end and an aperture large enough for the wrist.
-      // Solid extrusion avoids the unstable frame twist of the old curved TubeGeometry loop.
-      const handleShape = new THREE.Shape();
-      handleShape.moveTo(0.29, -0.34);
-      handleShape.lineTo(-0.115, -0.34);
-      handleShape.bezierCurveTo(-0.225, -0.34, -0.29, -0.265, -0.29, -0.15);
-      handleShape.lineTo(-0.29, 0.15);
-      handleShape.bezierCurveTo(-0.29, 0.265, -0.225, 0.34, -0.115, 0.34);
-      handleShape.lineTo(0.29, 0.34);
-      handleShape.lineTo(0.29, -0.34);
-      handleShape.closePath();
-
-      const handleOpening = new THREE.Path();
-      handleOpening.moveTo(0.205, -0.25);
-      handleOpening.lineTo(-0.105, -0.25);
-      handleOpening.quadraticCurveTo(-0.22, -0.25, -0.22, -0.135);
-      handleOpening.lineTo(-0.22, 0.135);
-      handleOpening.quadraticCurveTo(-0.22, 0.25, -0.105, 0.25);
-      handleOpening.lineTo(0.205, 0.25);
-      handleOpening.lineTo(0.205, -0.25);
-      handleOpening.closePath();
-      handleShape.holes.push(handleOpening);
-
-      const handleGeo = new THREE.ExtrudeGeometry(handleShape, {
-        depth: 0.052, bevelEnabled: true, bevelSegments: 4, steps: 1,
-        bevelSize: 0.008, bevelThickness: 0.010, curveSegments: 18
-      });
-      const handle = new THREE.Mesh(handleGeo, handleMat);
+      // Conventional cup-mounted U handle. Its two ends sink into the cup wall;
+      // the wrist may intersect the rails instead of the handle being twisted around the hand.
+      const handleCurve = new THREE.CatmullRomCurve3([
+        V3(0.14, 0.56, 0.0), V3(0.28, 0.56, 0.0), V3(0.43, 0.54, 0.0),
+        V3(0.49, 0.49, 0.0), V3(0.49, 0.24, 0.0), V3(0.43, 0.19, 0.0),
+        V3(0.28, 0.18, 0.0), V3(0.14, 0.18, 0.0)
+      ], false, 'centripetal', 0.5);
+      const handle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 72, 0.036, 16, false), handleMat);
       handle.name = 'tumbler_handle';
-      handle.position.set(-0.22, 0.205, -0.026);
-      g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0.10, 1, 0.12), V3(-0.45, 0, 0.9)));
-      const wristAxisInProp = V3(0, 1, 0).applyQuaternion(g.quaternion.clone().invert()).normalize();
-      handle.quaternion.setFromUnitVectors(V3(0, 0, 1), wristAxisInProp);
+      handle.userData.cupAttached = true;
+      handle.userData.handCanIntersect = true;
       g.add(handle);
 
       // Keep the established 2/3 wear scale and wrist anchor; no emblem, logo or lettering is modeled.
       g.scale.setScalar(2 / 3);
-      const gripAnchor = handle.position.clone().multiplyScalar(2 / 3).applyQuaternion(g.quaternion);
-      g.position.set(-gripAnchor.x, -0.04 - gripAnchor.y, -gripAnchor.z);
+      const gripAnchor = V3(0.315, 0.37, 0).multiplyScalar(2 / 3).applyQuaternion(g.quaternion);
+      g.position.set(-gripAnchor.x, -gripAnchor.y, -gripAnchor.z);
       g.userData.baseQ = g.quaternion.clone();
       return g;
     }
