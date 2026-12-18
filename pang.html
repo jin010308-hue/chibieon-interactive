@@ -215,7 +215,7 @@
         return me;
       }
       const RANK_MSG={'no-store':'월드 랭킹 서버를 준비하고 있어요. 곧 열릴 거예요!',name:'이름은 1~10자로, 바른 말로 적어 주세요.',
-        rate:'잠시 후 다시 등록해 주세요.',score:'이 점수는 등록할 수 없어요.',offline:'랭킹을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'};
+        rate:'잠시 후 다시 등록해 주세요.',score:'이 점수는 등록할 수 없어요.',device:'기기 식별 정보를 확인하지 못했어요. 페이지를 새로고침해 주세요.','store-error':'랭킹 저장 중 서버 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',offline:'랭킹을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'};
       function rankFmt(game,value){return Math.max(0,Number(value)||0).toLocaleString()+'점'}
       function rankEsc(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
       async function rankCall(body){
