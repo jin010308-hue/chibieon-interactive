@@ -218,3 +218,9 @@ and the guard that protects it. Edited only by the doc owner (see `AGENTS.md` se
 ## Accessory visual follow-up: arm heading and mask mesh smoothing (2026-12-18)
 - Tumbler arm-facing direction must use the combined right-arm shoulder/elbow Z heading (`TUMBLER_POSE.x + TUMBLER_POSE.z`), not elbow-only `z`; the cup lid remains world-up. Regression compares the rendered world +Z axis against that combined heading.
 - KF-94 lower corner finish: keep the same radius on all four corners and increase the actual face-conforming panel grid to 80×56 so the lower rounded contour is rendered smoothly, not only described by metadata.
+
+
+## KF-94 accessory reconstruction (2026-12-18)
+- Reconstruct the face accessory as a four-panel, face-conforming KF-94 tri-fold shell: left/right and upper/lower fabric panels, a raised nose-to-chin center weld, paired angled upper/lower fold seams, wrapped cheek-side gusset seams, flexible shaped nose wire and rolled perimeter binding.
+- Keep the existing lower-face fit, identical rounded-corner radius, 80×56 backing mesh, KF94 product marking, and original straight ear-band endpoints. Do not change the hanger/ear-loop placement while refining the shell.
+- The user's current priority is the KF-94 mask only; wings are on hold and must not be modified as part of this task.
