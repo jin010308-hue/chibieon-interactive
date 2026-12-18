@@ -84,9 +84,24 @@ function serve() {
       const ring = sampleMin(ACC_BY_ID.wings.group, headInverse, chipRingSdf);
       const mask = sampleMin(ACC_BY_ID.kf94Mask.group, headInverse, faceSdf);
       const cup = sampleMin(ACC_BY_ID.tumbler2_3.group, rootInverse, (x, y, z) => torsoSdf(x, y, z, false));
+      const armInverse = new THREE.Matrix4().copy(rightArmPivot.matrixWorld).invert();
+      const armRadiusAt = (y) => {
+        const profile = [[-0.44, 0.001], [-0.426, 0.062], [-0.390, 0.112], [-0.325, 0.136],
+          [-0.235, 0.138], [-0.135, 0.124], [-0.040, 0.106], [0.032, 0.088], [0.068, 0.052], [0.080, 0.001]];
+        if (y < profile[0][0] || y > profile[profile.length - 1][0]) return null;
+        for (let i = 0; i < profile.length - 1; i++) {
+          const a = profile[i], b = profile[i + 1];
+          if (y >= a[0] && y <= b[0]) return a[1] + (b[1] - a[1]) * (y - a[0]) / (b[0] - a[0]);
+        }
+        return 0;
+      };
+      const arm = sampleMin(ACC_BY_ID.tumbler2_3.group, armInverse, (x, y, z) => {
+        const r = armRadiusAt(y);
+        return r === null ? 99 : Math.hypot(x, z / 0.9) - r;
+      });
       return {
         equipped: { ...accEquipped },
-        wings, ring, mask, cup,
+        wings, ring, mask, cup, arm,
         tumblerScale: ACC_BY_ID.tumbler2_3.group.scale.x,
         allVisible: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => ACC_BY_ID[id].group.visible)
       };
@@ -102,6 +117,8 @@ function serve() {
       JSON.stringify(geometry.mask));
     check('텀블러가 몸통 SDF 바깥에 배치', geometry.cup.vertices > 100 && geometry.cup.min > 0.002,
       JSON.stringify(geometry.cup));
+    check('텀블러가 오른팔 표면을 관통하지 않음', geometry.arm.vertices > 100 && geometry.arm.min > 0.002,
+      JSON.stringify(geometry.arm));
     check('텀블러 전체 스케일이 2/3', Math.abs(geometry.tumblerScale - 2 / 3) < 0.0001, String(geometry.tumblerScale));
     check('브랜드 로고·브랜드 텍스트를 텀블러 모델에 추가하지 않음',
       /function buildLogoFreeTumbler[\s\S]{0,4500}g\.scale\.setScalar\(2 \/ 3\)/.test(src));
