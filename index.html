@@ -6327,9 +6327,8 @@
       handle.rotation.y = Math.PI / 2;
       handle.position.set(-0.22, 0.205, 0);
       handle.scale.set(1, 1.18, 0.95);
+      // The loop embeds shallowly into the cup wall; separate cross-bars were removed because they crossed the forearm axis.
       g.add(handle);
-      g.add(accRod(V3(-0.125, 0.31, 0), V3(-0.205, 0.31, 0), 0.012, handleMat, 10));
-      g.add(accRod(V3(-0.125, 0.10, 0), V3(-0.205, 0.10, 0), 0.012, handleMat, 10));
 
       g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0.10, 1, 0.12), V3(-0.45, 0, 0.9)));
       g.scale.setScalar(2 / 3);
