@@ -225,88 +225,92 @@ function serve() {
         return out;
       })();
       const maskBandSpecs = [
-        { name: 'mask_ear_band_left', side: -1, corner: 'upper', localX: -0.155, localY: 0.08, contact: 'forelock-side-upper-rim' },
-        { name: 'mask_ear_band_right', side: 1, corner: 'upper', localX: -0.155, localY: 0.08, contact: 'forelock-side-upper-rim' },
-        { name: 'mask_ear_band_lower_left', side: -1, corner: 'lower', localX: 0.12, localY: -0.12, contact: 'lower-outer' },
-        { name: 'mask_ear_band_lower_right', side: 1, corner: 'lower', localX: 0.12, localY: -0.12, contact: 'lower-outer' }
+        { name: 'mask_ear_band_left', side: -1, corner: 'upper' },
+        { name: 'mask_ear_band_right', side: 1, corner: 'upper' },
+        { name: 'mask_ear_band_lower_left', side: -1, corner: 'lower' },
+        { name: 'mask_ear_band_lower_right', side: 1, corner: 'lower' }
       ];
       const maskBands = maskBandSpecs.map(spec => ACC_BY_ID.kf94Mask.group.getObjectByName(spec.name));
       const earLoopBands = maskBands.length === 4 && maskBands.every((band, index) => band &&
         band.userData.singleContinuousSweep === true &&
-        band.userData.routeType === 'smooth-outward-clearance' &&
+        band.userData.routeType === 'face-surface-to-chip-seam' &&
         band.userData.routeSegmentCount === 1 &&
-        !band.getObjectByName('mask_ear_band_root_connector') &&
-        band.userData.maskCorner === maskBandSpecs[index].corner &&
-        band.userData.earCorner === maskBandSpecs[index].contact &&
-        band.userData.earContact === maskBandSpecs[index].contact &&
-        band.userData.pathPointCount === 2);
+        band.userData.endsAtFaceChipSeam === true &&
+        band.userData.taperedToZero === true &&
+        band.userData.faceChipSeamSide === maskBandSpecs[index].side &&
+        band.userData.maskCorner === maskBandSpecs[index].corner);
       const earLoopContact = (() => {
         if (!earLoopBands) return {
-          bandCount: maskBands.length, maxEndError: Infinity, actualEarSurfaceError: Infinity,
+          bandCount: maskBands.length, maxEndError: Infinity, maxMaskAnchorError: Infinity,
           maxBowFromChord: Infinity, minFaceClearance: -Infinity,
-          maxMaskAnchorError: Infinity, symmetric: false
+          maxSeamTargetError: Infinity, maxTerminalRadius: Infinity, symmetric: false,
+          convergeBySide: false
         };
         const ends = maskBands.map((band, index) => {
           const spec = maskBandSpecs[index];
           const pos = band.geometry.attributes.position, radial = band.geometry.parameters.radialSegments;
           const ringCount = Math.floor(pos.count / (radial + 1));
-          const ringCenters = [];
-          let minFaceClearance = Infinity;
+          let minFaceClearance = Infinity, maxTerminalRadius = 0;
           for (let vertex = 0; vertex < pos.count; vertex++) {
             const p = new THREE.Vector3().fromBufferAttribute(pos, vertex)
               .applyMatrix4(band.matrixWorld).applyMatrix4(headInverse);
             minFaceClearance = Math.min(minFaceClearance, faceSdf(p.x, p.y, p.z));
           }
-          for (let ring = 0; ring < ringCount; ring++) {
-            const first = ring * (radial + 1);
+          const ringCenter = (ring) => {
             const center = new THREE.Vector3();
-            for (let i = 0; i <= radial; i++) {
-              center.add(new THREE.Vector3().fromBufferAttribute(pos, first + i));
+            const first = ring * (radial + 1);
+            for (let j = 0; j <= radial; j++) {
+              center.add(new THREE.Vector3().fromBufferAttribute(pos, first + j));
             }
-            center.multiplyScalar(1 / (radial + 1))
+            return center.multiplyScalar(1 / (radial + 1))
               .applyMatrix4(band.matrixWorld).applyMatrix4(headInverse);
-            ringCenters.push(center);
+          };
+          const first = ringCenter(0), last = ringCenter(ringCount - 1);
+          const expected = new THREE.Vector3(...band.userData.faceChipSeamPoint);
+          for (let j = 0; j <= radial; j++) {
+            const p = new THREE.Vector3().fromBufferAttribute(pos, (ringCount - 1) * (radial + 1) + j)
+              .applyMatrix4(band.matrixWorld).applyMatrix4(headInverse);
+            maxTerminalRadius = Math.max(maxTerminalRadius, p.distanceTo(last));
           }
-          const start = ringCenters[0], end = ringCenters[ringCenters.length - 1];
-          const direction = end.clone().sub(start);
+          const startExpected = new THREE.Vector3(...band.userData.maskAnchorPoint);
+          const direction = last.clone().sub(first);
           const directionLengthSq = Math.max(direction.lengthSq(), 1e-12);
           let maxBowFromChord = 0;
-          ringCenters.forEach(point => {
-            const t = THREE.MathUtils.clamp(point.clone().sub(start).dot(direction) / directionLengthSq, 0, 1);
-            const projection = start.clone().addScaledVector(direction, t);
-            maxBowFromChord = Math.max(maxBowFromChord, point.distanceTo(projection));
-          });
-          const expected = new THREE.Vector3(...band.userData.earContactPoint);
-          const wrapper = spec.side < 0 ? earGroups[0] : earGroups[1];
-          const earNode = spec.side < 0 ? wrapper.children[0] : wrapper;
-          const earMesh = earNode.children.find(child => child.isMesh);
-          const localZ = Math.sqrt(0.178 * 0.178 - spec.localX * spec.localX - spec.localY * spec.localY);
-          const actualEarSurface = new THREE.Vector3(spec.localX, spec.localY, localZ)
-            .applyMatrix4(earMesh.matrixWorld).applyMatrix4(headInverse);
-          const expectedMaskAnchor = new THREE.Vector3(...band.userData.maskAnchorPoint);
+          for (let ring = 0; ring < ringCount; ring++) {
+            const p = ringCenter(ring);
+            const t = THREE.MathUtils.clamp(p.clone().sub(first).dot(direction) / directionLengthSq, 0, 1);
+            maxBowFromChord = Math.max(maxBowFromChord,
+              p.distanceTo(first.clone().addScaledVector(direction, t)));
+          }
+          const actualSeam = getFaceSurfacePoint(spec.side * 0.505, -0.015, 0.018).pos;
           return {
-            start, end, expected, actualEarSurface, maxBowFromChord, minFaceClearance,
-            maskAnchorError: start.distanceTo(expectedMaskAnchor)
+            first, last, expected, actualSeam, startExpected,
+            minFaceClearance, maxTerminalRadius, maxBowFromChord
           };
         });
-        const maxEndError = Math.max(...ends.map(e => e.end.distanceTo(e.expected)));
-        const actualEarSurfaceError = Math.max(...ends.map(e => e.expected.distanceTo(e.actualEarSurface)));
+        const maxEndError = Math.max(...ends.map(e => e.last.distanceTo(e.expected)));
+        const maxMaskAnchorError = Math.max(...ends.map(e => e.first.distanceTo(e.startExpected)));
+        const maxSeamTargetError = Math.max(...ends.map(e => e.expected.distanceTo(e.actualSeam)));
+        const maxTerminalRadius = Math.max(...ends.map(e => e.maxTerminalRadius));
         const maxBowFromChord = Math.max(...ends.map(e => e.maxBowFromChord));
         const minFaceClearance = Math.min(...ends.map(e => e.minFaceClearance));
-        const maxMaskAnchorError = Math.max(...ends.map(e => e.maskAnchorError));
         const pairSymmetric = (left, right) =>
-          Math.abs(left.end.x + right.end.x) < 1e-5 &&
-          Math.abs(left.end.y - right.end.y) < 1e-5 &&
-          Math.abs(left.end.z - right.end.z) < 1e-5;
+          Math.abs(left.last.x + right.last.x) < 1e-5 &&
+          Math.abs(left.last.y - right.last.y) < 1e-5 &&
+          Math.abs(left.last.z - right.last.z) < 1e-5;
         const symmetric = pairSymmetric(ends[0], ends[1]) && pairSymmetric(ends[2], ends[3]);
+        const convergeBySide = ends[0].last.distanceTo(ends[2].last) < 1e-5 &&
+          ends[1].last.distanceTo(ends[3].last) < 1e-5;
         return {
           bandCount: maskBands.length,
           maxEndError: +maxEndError.toFixed(6),
-          actualEarSurfaceError: +actualEarSurfaceError.toFixed(6),
+          maxMaskAnchorError: +maxMaskAnchorError.toFixed(6),
+          maxSeamTargetError: +maxSeamTargetError.toFixed(6),
+          maxTerminalRadius: +maxTerminalRadius.toFixed(6),
           maxBowFromChord: +maxBowFromChord.toFixed(6),
           minFaceClearance: +minFaceClearance.toFixed(6),
-          maxMaskAnchorError: +maxMaskAnchorError.toFixed(6),
-          symmetric
+          symmetric,
+          convergeBySide
         };
       })();
       const maskCornerProfiles = (() => {
@@ -423,14 +427,15 @@ function serve() {
     check('마스크 네 모서리의 실제 패널 메시가 충분히 촘촘하게 라운딩됨',
       geometry.maskGridResolution && geometry.maskGridResolution.cols === 112 && geometry.maskGridResolution.rows === 80,
       JSON.stringify(geometry.maskGridResolution));
-    check('마스크 위·아래 네 모서리 걸이가 귀의 지정 지점에 닿고, 전체 끈 표면이 얼굴을 관통하지 않음',
+    check('마스크 위·아래 걸이가 좌우 얼굴 중앙의 칩-얼굴 경계에서 사라지고 얼굴을 관통하지 않음',
       geometry.earLoopBands && geometry.earLoopContact.bandCount === 4 &&
-      geometry.earLoopContact.maxEndError < 0.0015 &&
-      geometry.earLoopContact.actualEarSurfaceError < 0.0001 &&
+      geometry.earLoopContact.maxEndError < 0.001 &&
       geometry.earLoopContact.maxMaskAnchorError < 0.0015 &&
-      geometry.earLoopContact.maxBowFromChord < 0.12 &&
-      geometry.earLoopContact.minFaceClearance > 0.005 &&
-      geometry.earLoopContact.symmetric,
+      geometry.earLoopContact.maxSeamTargetError < 0.0001 &&
+      geometry.earLoopContact.maxTerminalRadius < 0.0001 &&
+      geometry.earLoopContact.maxBowFromChord < 0.18 &&
+      geometry.earLoopContact.minFaceClearance > 0.004 &&
+      geometry.earLoopContact.symmetric && geometry.earLoopContact.convergeBySide,
       JSON.stringify({ bands: geometry.earLoopBands, contact: geometry.earLoopContact }));
     check('마스크 상·하단 네 모서리의 실제 메시 라운딩이 좌우·상하 대칭',
       geometry.maskCornerProfiles.upperLowerMaxDelta < 0.00001 &&
@@ -515,6 +520,34 @@ function serve() {
     await page.evaluate(() => {
       ['wings', 'kf94Mask', 'tumbler2_3'].forEach((id) => equipAccessory(id));
     });
+    const handToolResults = [];
+    for (const id of ['fan', 'magnifier', 'net', 'sword']) {
+      await page.evaluate((itemId) => equipAccessory(itemId), id);
+      await page.waitForTimeout(650);
+      handToolResults.push(await page.evaluate(() => {
+        scene.updateMatrixWorld(true);
+        const def = ACC_BY_ID[accEquipped.hand];
+        const anchorLocal = def.group.userData.gripAnchorLocal;
+        if (!anchorLocal || !def.group.userData.gripAnchorAtHand) {
+          return { id: accEquipped.hand, hasGripAnchor: false };
+        }
+        const gripWorld = def.group.localToWorld(new THREE.Vector3(...anchorLocal));
+        const handWorld = accArmGroup.getWorldPosition(new THREE.Vector3());
+        return {
+          id: accEquipped.hand,
+          hasGripAnchor: true,
+          armZ: rightArmPivot.rotation.z,
+          armX: rightArmPivot.rotation.x,
+          gripOffset: gripWorld.distanceTo(handWorld)
+        };
+      }));
+    }
+    const targetHandPose = handToolResults.every((v) => v.hasGripAnchor &&
+      Math.abs(v.armZ - 0.55) < 0.015 && Math.abs(v.armX + 1.1) < 0.015 &&
+      v.gripOffset < 0.001);
+    check('광선검·돋보기·잠자리채가 손선풍기와 동일한 손 위치에서 손잡이를 쥠',
+      targetHandPose, JSON.stringify(handToolResults));
+    await page.evaluate(() => equipAccessory('tumbler2_3'));
     const disposed = await page.evaluate(() => ({
       none: !accEquipped.back && !accEquipped.face && !accEquipped.hand,
       rebuilt: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => !ACC_BY_ID[id].built)
