@@ -6342,7 +6342,7 @@
         band.userData.endsBelowEar = true;
         return band;
       }
-      const cols = 40, rows = 28, positions = [], indices = [];
+      const cols = 80, rows = 56, positions = [], indices = [];
       for (let j = 0; j <= rows; j++) {
         const v = j / rows;
         for (let i = 0; i <= cols; i++) {
@@ -6367,6 +6367,7 @@
       panel.userData.sideWrapDepth = 0.008;
       panel.userData.bottomCornersMatchTop = cornerRadii.bottomLeft === cornerRadii.topLeft && cornerRadii.bottomRight === cornerRadii.topRight;
       panel.userData.faceConformingGrid = true;
+      panel.userData.gridResolution = { cols, rows };
       panel.castShadow = true;
       g.add(panel);
 
@@ -6545,7 +6546,8 @@
 
       // Keep the established 2/3 wear scale and wrist anchor; no emblem, logo or lettering is modeled.
       // Keep the vessel upright while the right arm moves; the handle faces the wrist's projected approach.
-      const armExtensionHeading = TUMBLER_POSE.z;
+      // The arm's outward horizontal heading is the combined shoulder/elbow Z rotation.
+      const armExtensionHeading = TUMBLER_POSE.x + TUMBLER_POSE.z;
       const armExtensionForward = V3(Math.sin(armExtensionHeading), 0, Math.cos(armExtensionHeading)).normalize();
       // Local +Y (lid) stays vertical; local +Z faces along the arm's outward extension.
       g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0, 1, 0), armExtensionForward));
