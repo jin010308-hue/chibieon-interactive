@@ -193,6 +193,24 @@ function serve() {
         maskBounds.maxY = Math.max(maskBounds.maxY, y);
         maskBounds.maxAbsX = Math.max(maskBounds.maxAbsX, Math.abs(x));
       }
+      // Measure the actual panel against the ellipsoid surface, including the lower
+      // corners. A one-sided "minimum clearance" check alone misses floating corners.
+      const maskSurfaceGap = (() => {
+        const out = { min: Infinity, max: -Infinity, samples: 0 };
+        if (!maskPanel || !maskAttr) return out;
+        const inverse = new THREE.Matrix4().copy(headModelGroup.matrixWorld).invert();
+        const p = new THREE.Vector3();
+        for (let i = 0; i < maskAttr.count; i++) {
+          p.fromBufferAttribute(maskAttr, i).applyMatrix4(maskPanel.matrixWorld).applyMatrix4(inverse);
+          const d = faceSdf(p.x, p.y, p.z);
+          out.min = Math.min(out.min, d);
+          out.max = Math.max(out.max, d);
+          out.samples++;
+        }
+        out.min = Number.isFinite(out.min) ? +out.min.toFixed(4) : null;
+        out.max = Number.isFinite(out.max) ? +out.max.toFixed(4) : null;
+        return out;
+      })();
       const maskBands = ['mask_ear_band_left', 'mask_ear_band_right'].map((name) => ACC_BY_ID.kf94Mask.group.getObjectByName(name));
       const straightBands = maskBands.length === 2 && maskBands.every((band) => band && band.userData.straightBand && band.userData.endsBelowEar);
       const vesselGroup = ACC_BY_ID.tumbler2_3.group.getObjectByName('tumbler_vessel');
@@ -258,7 +276,7 @@ function serve() {
       return {
         equipped: { ...accEquipped },
         wings, wingMane, ring, wingAnchor, wingBounds, wingFeatherCount, wingRootAnchors, wingDetails, miniWingLayerCount: wingVisual ? wingVisual.userData.miniWingLayerCount : 0,
-        mask, maskBounds, maskRounded, maskGridResolution, maskPanelTopology, straightBands, cup, cupFace, cupRing, arm, handleArm, handleCup, armCollisionInCup, handleBasisInArm, tumblerFrontWorld, tumblerLidAxisWorld, armHeadingDot, stanleySilhouette,
+        mask, maskBounds, maskRounded, maskGridResolution, maskPanelTopology, maskSurfaceGap, straightBands, cup, cupFace, cupRing, arm, handleArm, handleCup, armCollisionInCup, handleBasisInArm, tumblerFrontWorld, tumblerLidAxisWorld, armHeadingDot, stanleySilhouette,
         tumblerScale: ACC_BY_ID.tumbler2_3.group.children[0] && ACC_BY_ID.tumbler2_3.group.children[0].scale.x,
         allVisible: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => ACC_BY_ID[id].group.visible)
       };
@@ -295,6 +313,9 @@ function serve() {
     check('마스크 귀걸이 밴드가 직선이며 귀 바로 아래에서 끝남', geometry.straightBands, String(geometry.straightBands));
     check('마스크 패널·접힘선·귀걸이 밴드가 얼굴 표면 바깥', geometry.mask.vertices > 100 && geometry.mask.min > 0.004,
       JSON.stringify(geometry.mask));
+    check('마스크 본체 네 모서리가 얼굴 곡면에서 뜨지 않고 일정 간격으로 밀착',
+      geometry.maskSurfaceGap.samples === 81 * 57 && geometry.maskSurfaceGap.min > 0.004 &&
+      geometry.maskSurfaceGap.max < 0.105, JSON.stringify(geometry.maskSurfaceGap));
     check('텀블러가 몸통 SDF 바깥에 배치', geometry.cup.vertices > 100 && geometry.cup.min > 0.002,
       JSON.stringify(geometry.cup));
     check('텀블러가 얼굴 표면을 관통하지 않음', geometry.cupFace.vertices > 100 && geometry.cupFace.min > 0.002,
