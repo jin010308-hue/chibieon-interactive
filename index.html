@@ -6303,6 +6303,7 @@
       });
 
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.105, 0.44, 32, 1, false), bodyMat);
+      body.name = 'tumbler_body';
       body.position.y = 0.205;
       body.castShadow = true;
       g.add(body);
@@ -6324,6 +6325,7 @@
 
       // Inward-facing compact handle: its inner edge meets the cup wall without cutting into the body.
       const handle = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 10, 32), handleMat);
+      handle.name = 'tumbler_handle';
       // The wrist runs along the arm's Y axis: put the handle ring in the XZ plane, not across the forearm.
       handle.rotation.x = Math.PI / 2;
       handle.position.set(-0.22, 0.205, 0);
