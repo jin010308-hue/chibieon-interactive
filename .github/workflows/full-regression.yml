@@ -36,6 +36,9 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Required camera AR regression
+        run: npm run test:ar
+
       - name: Focused Liquid Chrome browser test
         run: node tests/liquid-chrome-smoke.js
 
