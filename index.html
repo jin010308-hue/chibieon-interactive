@@ -6133,31 +6133,30 @@
       }
     }
     // ---------- 🪽 Shoulder-mounted layered back wings (characterRoot space, never head-mounted) ----------
+    // ---------- 🪽 Full, high-reaching layered wings (same shoulder roots; larger outer feathers) ----------
     function buildWings() {
       const g = new THREE.Group();
       g.name = 'chibion_prop_wings';
       const positions = [], colors = [], indices = [];
-      // The old head-local fan sat behind the mane. These short roots now sit outside the upper-back SDF,
-      // while the fan opens outward and down below the chip ring.
+      // Keep the old body-contact anchors and rear offsets; only the feather count, span and height grow.
       const layers = [
-        { count: 9, rootX: 0.25, rootY: 0.68, z: -0.112, length: 0.60, width: 0.052 },
-        { count: 8, rootX: 0.23, rootY: 0.65, z: -0.126, length: 0.53, width: 0.061 },
-        { count: 7, rootX: 0.21, rootY: 0.62, z: -0.140, length: 0.46, width: 0.070 }
+        { count: 11, rootX: 0.25, rootY: 0.68, z: -0.112, length: 1.55, width: 0.065 },
+        { count: 10, rootX: 0.25, rootY: 0.68, z: -0.145, length: 1.42, width: 0.076 },
+        { count: 9,  rootX: 0.25, rootY: 0.68, z: -0.178, length: 1.28, width: 0.086 }
       ];
       [-1, 1].forEach((side) => {
         layers.forEach((layer, layerIndex) => {
           for (let i = 0; i < layer.count; i++) {
             const t = i / (layer.count - 1);
-            const angle = 0.22 - t * 0.44;
-            const z = layer.z - layerIndex * 0.006;
-            const start = V3(side * layer.rootX, layer.rootY - t * 0.20, z);
-            const length = layer.length * (0.92 + 0.08 * Math.sin(Math.PI * t));
+            const angle = 0.58 - t * 0.46;
+            const start = V3(side * layer.rootX, layer.rootY - t * 0.18, layer.z);
+            const length = layer.length * (0.96 + 0.04 * Math.sin(Math.PI * t));
             const end = V3(
               side * (layer.rootX + Math.cos(angle) * length),
               start.y + Math.sin(angle) * length,
-              z
+              layer.z
             );
-            appendWingFeather(positions, colors, indices, start, end, layer.width, 0.018 + layerIndex * 0.005);
+            appendWingFeather(positions, colors, indices, start, end, layer.width, 0.026 + layerIndex * 0.006);
           }
         });
       });
@@ -6175,7 +6174,7 @@
       feathers.receiveShadow = true;
       g.add(feathers);
 
-      // One centered lucky star sits close to the rear torso surface, not on the head.
+      // One centered lucky star remains at the original back attachment point.
       const starShape = new THREE.Shape();
       for (let i = 0; i < 10; i++) {
         const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.034 : 0.080;
@@ -6209,7 +6208,7 @@
 
       function maskPoint(u, v, extra = 0) {
         // Eyes sit at y=-0.083. Keep the smaller panel below their lower edge and over the nose/mouth only.
-        const x = u * 0.265, y = -0.13 - v * 0.19;
+        const x = u * 0.265, y = -0.13 - v * 0.23;
         const surface = getFaceSurfacePoint(x, y, 0.018);
         const dome = 0.024 + 0.012 * (1 - Math.abs(u)) * (0.72 + 0.28 * Math.sin(Math.PI * v));
         return surface.pos.addScaledVector(surface.normal, dome + extra);
@@ -6285,86 +6284,127 @@
       const labelMat = new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
       const label = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.025), labelMat);
       label.position.copy(maskPoint(0.58, 0.77, 0.014));
-      const labelSurface = getFaceSurfacePoint(0.58 * 0.265, -0.13 - 0.77 * 0.19, 0.018);
+      const labelSurface = getFaceSurfacePoint(0.58 * 0.265, -0.13 - 0.77 * 0.23, 0.018);
       label.quaternion.setFromUnitVectors(V3(0, 0, 1), labelSurface.normal);
       label.renderOrder = 2;
       g.add(label);
       return g;
     }
 
-    // ---------- 🥤 Logo-free warm-cream tumbler, uniformly reduced to 2/3 size ----------
+    // ---------- 🥤 Tapered insulated tumbler with a wide U-grip, steel collar and straw lid ----------
     const TUMBLER_POSE = { z: 0.55, x: -1.0 };
-    function buildLogoFreeTumbler() {
+    function buildQuencherShapeTumbler() {
       const g = new THREE.Group();
       g.name = 'chibion_prop_tumbler_2_3';
-      const bodyMat = accMat('#F7EEDC', 0.76, 0.015);
-      const rimMat = accMat('#D8D8D8', 0.26, 0.78);
-      const handleMat = accMat('#F7EEDC', 0.72, 0.02);
+      const bodyMat = accMat('#F7EEDC', 0.68, 0.045);
+      const handleMat = accMat('#F7EEDC', 0.62, 0.035);
+      const steelMat = accMat('#D8D8D8', 0.24, 0.78);
+      const lidMat = accMat('#E9E6DF', 0.42, 0.025);
+      const lidInsetMat = accMat('#D9D6CF', 0.55, 0.015);
+      const gasketMat = accMat('#8D8C88', 0.72, 0.015);
       const clearMat = new THREE.MeshPhysicalMaterial({
         color: 0xffffff, roughness: 0.12, metalness: 0, transmission: 0.72,
         transparent: true, opacity: 0.62, depthWrite: false
       });
-      const strawMat = new THREE.MeshPhysicalMaterial({
-        color: 0xffffff, roughness: 0.10, metalness: 0, transmission: 0.82,
-        transparent: true, opacity: 0.48, depthWrite: false
-      });
 
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.105, 0.44, 32, 1, false), bodyMat);
+      // Broad upper chamber flows into the cup-holder-friendly narrow base.
+      const bodyProfile = [
+        [0.082, 0.000], [0.086, 0.014], [0.087, 0.040],
+        [0.094, 0.085], [0.108, 0.132], [0.132, 0.178],
+        [0.153, 0.232], [0.160, 0.292], [0.160, 0.570],
+        [0.164, 0.594], [0.164, 0.606], [0.150, 0.616]
+      ];
+      const bodyGeo = new THREE.LatheGeometry(bodyProfile.map(([r, y]) => new THREE.Vector2(r, y)), 56);
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
       body.name = 'tumbler_body';
-      body.position.y = 0.205;
       body.castShadow = true;
+      body.receiveShadow = true;
       g.add(body);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.106, 0.106, 0.018, 32), bodyMat);
-      base.position.y = -0.017;
-      g.add(base);
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.144, 0.144, 0.024, 32), rimMat);
-      rim.position.y = 0.425;
-      g.add(rim);
-      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.137, 0.14, 0.022, 32), clearMat);
-      lid.position.y = 0.448;
-      g.add(lid);
-      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.19, 14), strawMat);
-      straw.position.set(0.035, 0.545, 0.012);
-      g.add(straw);
-      const strawTip = new THREE.Mesh(new THREE.TorusGeometry(0.010, 0.0025, 6, 16), rimMat);
-      strawTip.position.set(0.035, 0.64, 0.012);
-      g.add(strawTip);
 
-      // A D-shaped molded grip replaces the floating circular torus: flat cup-side rail, straight top/bottom runs,
-      // rounded outer end, and a clear opening wide enough for the tapered wrist.
-      function roundedGripPath(path, width, height, radius) {
-        const x = -width / 2, y = -height / 2, r = radius;
-        path.moveTo(x + r, y);
-        path.lineTo(x + width - r, y);
-        path.quadraticCurveTo(x + width, y, x + width, y + r);
-        path.lineTo(x + width, y + height - r);
-        path.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
-        path.lineTo(x + r, y + height);
-        path.quadraticCurveTo(x, y + height, x, y + height - r);
-        path.lineTo(x, y + r);
-        path.quadraticCurveTo(x, y, x + r, y);
-        path.closePath();
-      }
-      const handleShape = new THREE.Shape();
-      roundedGripPath(handleShape, 0.58, 0.66, 0.12);
-      const handleOpening = new THREE.Path();
-      roundedGripPath(handleOpening, 0.48, 0.56, 0.10);
-      handleShape.holes.push(handleOpening);
-      const handleGeo = new THREE.ExtrudeGeometry(handleShape, {
-        depth: 0.028, bevelEnabled: true, bevelSegments: 3, steps: 1,
-        bevelSize: 0.007, bevelThickness: 0.007, curveSegments: 12
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.084, 0.018, 48), bodyMat);
+      foot.name = 'tumbler_narrow_base';
+      foot.position.y = 0.012;
+      foot.castShadow = true;
+      g.add(foot);
+      const footRing = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.004, 8, 48), lidInsetMat);
+      footRing.rotation.x = Math.PI / 2;
+      footRing.position.y = 0.024;
+      g.add(footRing);
+
+      // Brushed stainless collar immediately below the screw-on lid.
+      const steelCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.163, 0.026, 56), steelMat);
+      steelCollar.name = 'tumbler_stainless_collar';
+      steelCollar.position.y = 0.611;
+      g.add(steelCollar);
+      const collarLip = new THREE.Mesh(new THREE.TorusGeometry(0.163, 0.0045, 8, 56), steelMat);
+      collarLip.rotation.x = Math.PI / 2;
+      collarLip.position.y = 0.624;
+      g.add(collarLip);
+      const gasket = new THREE.Mesh(new THREE.CylinderGeometry(0.160, 0.160, 0.010, 48), gasketMat);
+      gasket.position.y = 0.631;
+      g.add(gasket);
+
+      // Low-profile FlowState-inspired lid: raised rim, inset rotating plate and separate straw port.
+      const lidBase = new THREE.Mesh(new THREE.CylinderGeometry(0.164, 0.164, 0.040, 56), lidMat);
+      lidBase.name = 'tumbler_lid';
+      lidBase.position.y = 0.654;
+      g.add(lidBase);
+      const lidTop = new THREE.Mesh(new THREE.CylinderGeometry(0.158, 0.160, 0.012, 56), lidMat);
+      lidTop.position.y = 0.680;
+      g.add(lidTop);
+      const lidRim = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.004, 8, 56), lidInsetMat);
+      lidRim.rotation.x = Math.PI / 2;
+      lidRim.position.y = 0.685;
+      g.add(lidRim);
+      const slider = new THREE.Mesh(new THREE.CylinderGeometry(0.039, 0.039, 0.010, 32), lidInsetMat);
+      slider.name = 'tumbler_lid_slider';
+      slider.position.set(-0.070, 0.689, 0.012);
+      g.add(slider);
+      const sliderGrip = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.006, 0.014), lidMat);
+      sliderGrip.position.set(-0.070, 0.696, 0.012);
+      g.add(sliderGrip);
+
+      const strawPort = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.012, 28), gasketMat);
+      strawPort.name = 'tumbler_straw_port';
+      strawPort.position.set(0.055, 0.690, 0.012);
+      g.add(strawPort);
+      const strawPortLip = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.003, 8, 28), lidInsetMat);
+      strawPortLip.rotation.x = Math.PI / 2;
+      strawPortLip.position.set(0.055, 0.698, 0.012);
+      g.add(strawPortLip);
+      const strawMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf8f8f3, roughness: 0.16, metalness: 0,
+        transmission: 0.32, transparent: true, opacity: 0.86, depthWrite: false
       });
-      const handle = new THREE.Mesh(handleGeo, handleMat);
+      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.255, 16), strawMat);
+      straw.name = 'tumbler_straw';
+      straw.position.set(0.055, 0.814, 0.012);
+      g.add(straw);
+      const strawTop = new THREE.Mesh(new THREE.TorusGeometry(0.010, 0.002, 8, 20), lidInsetMat);
+      strawTop.rotation.x = Math.PI / 2;
+      strawTop.position.set(0.055, 0.942, 0.012);
+      g.add(strawTop);
+
+      // The large molded U-shaped handle has straight grips and softly rounded outside corners.
+      // Its two ends sink into the cup wall so it reads as one attached handle, not a floating loop.
+      const gripPath = new THREE.CurvePath();
+      gripPath.add(new THREE.LineCurve3(V3(0.28, 0.31, 0), V3(-0.19, 0.31, 0)));
+      gripPath.add(new THREE.QuadraticBezierCurve3(V3(-0.19, 0.31, 0), V3(-0.275, 0.31, 0), V3(-0.275, 0.225, 0)));
+      gripPath.add(new THREE.LineCurve3(V3(-0.275, 0.225, 0), V3(-0.275, -0.225, 0)));
+      gripPath.add(new THREE.QuadraticBezierCurve3(V3(-0.275, -0.225, 0), V3(-0.275, -0.31, 0), V3(-0.19, -0.31, 0)));
+      gripPath.add(new THREE.LineCurve3(V3(-0.19, -0.31, 0), V3(0.28, -0.31, 0)));
+      const handle = new THREE.Mesh(new THREE.TubeGeometry(gripPath, 72, 0.034, 12, false), handleMat);
       handle.name = 'tumbler_handle';
       handle.position.set(-0.22, 0.205, -0.014);
-      // Keep the grip plane normal to the forearm so the wrist sits inside the D-shaped opening.
+
+      // Grip plane remains perpendicular to the forearm so the wrist passes through the open center.
       g.quaternion.copy(handQuat(TUMBLER_POSE, V3(0.10, 1, 0.12), V3(-0.45, 0, 0.9)));
       const wristAxisInProp = V3(0, 1, 0).applyQuaternion(g.quaternion.clone().invert()).normalize();
       handle.quaternion.setFromUnitVectors(V3(0, 0, 1), wristAxisInProp);
       g.add(handle);
 
+      // Keep the established 2/3 wear scale and wrist anchor; no emblem, logo or lettering is modeled.
       g.scale.setScalar(2 / 3);
-      // Center the handle opening just beyond the tapered wrist tip; the cup body stays outboard of the forearm.
       const gripAnchor = handle.position.clone().multiplyScalar(2 / 3).applyQuaternion(g.quaternion);
       g.position.set(-gripAnchor.x, -0.04 - gripAnchor.y, -gripAnchor.z);
       g.userData.baseQ = g.quaternion.clone();
@@ -6463,8 +6503,8 @@
       { id: 'glasses', name: '안경', icon: '👓', slot: 'eyes', build: () => buildGlasses(false), speech: '어때요, 똑똑해 보이죠? 🤓' },
       { id: 'sunglasses', name: '선글라스', icon: '🕶️', slot: 'eyes', build: () => buildGlasses(true), speech: '오늘은 좀 멋있게 가볼게요 😎' },
       { id: 'scarf', name: '목도리', icon: '🧣', slot: 'neck', build: buildScarf, speech: '목도리 두르니까 포근해요~ 🍂' },
-      { id: 'wings', name: '대형 날개', icon: '🪽', slot: 'back', build: buildWings, lazy: true, disposeOnUnequip: true, speech: '행운의 날개를 활짝 펼쳤어요! 🪽' },
-      { id: 'kf94Mask', name: 'KF-94 마스크', icon: '😷', slot: 'face', build: buildKF94Mask, lazy: true, disposeOnUnequip: true, speech: '마스크 착용 완료! 건강하게 함께해요 😷' },
+      { id: 'wings', name: '날개', icon: '🪽', slot: 'back', build: buildWings, lazy: true, disposeOnUnequip: true, speech: '행운의 날개를 활짝 펼쳤어요! 🪽' },
+      { id: 'kf94Mask', name: 'KF-94', icon: '😷', slot: 'face', build: buildKF94Mask, lazy: true, disposeOnUnequip: true, speech: '마스크 착용 완료! 건강하게 함께해요 😷' },
       { id: 'camera', name: '카메라', icon: '📷', slot: 'hand', grip: 'two', build: buildCamera, speech: '자, 찍을게요~ 하나 둘 셋! 📸',
         arms: { l: { z: -0.12, x: -1.05 }, r: { z: 0.12, x: -1.05 } } },
       { id: 'magnifier', name: '돋보기', icon: '🔍', slot: 'hand', grip: 'one', holdHand: 'r', build: buildMagnifier, mount: 'arm', speech: '어디 보자~ 뭐가 숨어 있을까? 🔍',
@@ -6481,7 +6521,7 @@
         arms: { l: null, r: SWORD_POSE } },
       { id: 'fan', name: '손선풍기', icon: '🌀', slot: 'hand', grip: 'one', holdHand: 'r', build: buildHandFan, mount: 'arm', speech: '시원하다~ 바람 솔솔! 🌀',
         arms: { l: null, r: FAN_POSE } },
-      { id: 'tumbler2_3', name: '2/3 텀블러', icon: '🥤', slot: 'hand', grip: 'one', holdHand: 'r', build: buildLogoFreeTumbler, mount: 'arm', lazy: true, disposeOnUnequip: true, speech: '작고 가벼운 텀블러로 수분 충전! 🥤',
+      { id: 'tumbler2_3', name: '텀블러', icon: '🥤', slot: 'hand', grip: 'one', holdHand: 'r', build: buildQuencherShapeTumbler, mount: 'arm', lazy: true, disposeOnUnequip: true, speech: '작고 가벼운 텀블러로 수분 충전! 🥤',
         arms: { l: null, r: TUMBLER_POSE } },
       { id: 'bike', name: '자전거', icon: '🚲', slot: 'ride', build: buildBike, rideLift: BIKE_LIFT, speech: '따릉따릉~ 같이 달려요! 🚲',
         arms: { l: { z: -0.08, x: -0.68 }, r: { z: 0.08, x: -0.68 } } },
@@ -6687,7 +6727,7 @@
       updateItemActionButton();
       const unlocked = accessoriesUnlocked();
       accStatusEl.textContent = unlocked
-        ? '대형 날개·KF-94 마스크·2/3 텀블러는 각각 눌러 켜고 끌 수 있어요. 세 가지를 동시에 착용할 수 있어요!'
+        ? '날개·KF-94·텀블러는 각각 독립적으로 착용할 수 있어요.'
         : `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성 시 소품이 해금돼요! (현재 Lv.${state.level})`;
       accGridEl.innerHTML = '';
       const ACC_SECTIONS = { zodiac: { title: `🐯 십이지 수호단 모자 · Lv.${ZODIAC_HAT_LEVEL}` } };
@@ -6711,7 +6751,7 @@
         btn.setAttribute('aria-label', `${def.name} · ${isOn ? '착용 중, 다시 누르면 해제' : '미착용, 누르면 착용'}`);
         btn.innerHTML = `
           <span class="text-2xl leading-none">${open ? def.icon : '🔒'}</span>
-          <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>${CHIBION_PROP_IDS.includes(def.id) ? '<span class="text-[9px] font-bold ' + (isOn ? 'text-amber-700' : 'text-slate-500') + '">' + (isOn ? '✓ 착용 중 · 다시 누르면 해제' : '눌러서 착용') + '</span>' : ''}${
+          <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>${
           def.grip ? `<span class="text-[9px] font-bold ${def.grip === 'one' ? 'text-sky-700' : 'text-rose-700'}">${def.grip === 'one' ? '✋ 한 손' : '🙌 두 손'}</span>` : ''}${
           def.level && !open && accessoriesUnlocked() ? `<span class="text-[9px] font-bold text-amber-700">Lv.${def.level}</span>` : ''}`;
         btn.addEventListener('click', () => {

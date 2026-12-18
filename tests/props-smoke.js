@@ -146,6 +146,15 @@ function serve() {
       const wingMane = sampleMin(ACC_BY_ID.wings.group, headInverse, backManeSdf);
       const ring = sampleMin(ACC_BY_ID.wings.group, headInverse, chipRingSdf);
       const wingAnchor = ACC_BY_ID.wings.group.parent === accBackGroup && accBackGroup.parent === characterRoot;
+      const wingBounds = { maxY: -Infinity, maxAbsX: 0 };
+      const featherMesh = ACC_BY_ID.wings.group.getObjectByName('layered_wing_feathers');
+      const featherPos = featherMesh && featherMesh.geometry.attributes.position;
+      if (featherPos) for (let i = 0; i < featherPos.count; i++) {
+        const p = new THREE.Vector3().fromBufferAttribute(featherPos, i)
+          .applyMatrix4(featherMesh.matrixWorld).applyMatrix4(rootInverse);
+        wingBounds.maxY = Math.max(wingBounds.maxY, p.y);
+        wingBounds.maxAbsX = Math.max(wingBounds.maxAbsX, Math.abs(p.x));
+      }
       const mask = sampleMin(ACC_BY_ID.kf94Mask.group, headInverse, faceSdf);
       const maskPanel = ACC_BY_ID.kf94Mask.group.getObjectByName('three_dimensional_tri_fold_panel');
       const maskAttr = maskPanel && maskPanel.geometry.attributes.position;
@@ -163,6 +172,11 @@ function serve() {
       const cupRing = sampleMin(ACC_BY_ID.tumbler2_3.group, headInverse, chipRingSdf);
       const armInverse = new THREE.Matrix4().copy(rightArmPivot.matrixWorld).invert();
       const handleMesh = ACC_BY_ID.tumbler2_3.group.getObjectByName('tumbler_handle');
+      const tumblerBody = ACC_BY_ID.tumbler2_3.group.getObjectByName('tumbler_body');
+      const tumblerLid = ACC_BY_ID.tumbler2_3.group.getObjectByName('tumbler_lid');
+      const tumblerStraw = ACC_BY_ID.tumbler2_3.group.getObjectByName('tumbler_straw');
+      const stanleySilhouette = !!tumblerBody && tumblerBody.geometry.type === 'LatheGeometry' &&
+        !!tumblerLid && !!tumblerStraw && !!handleMesh && handleMesh.geometry.type === 'TubeGeometry';
       const handleToArm = new THREE.Matrix4().multiplyMatrices(armInverse, handleMesh.matrixWorld);
       const handleOrigin = new THREE.Vector3().setFromMatrixPosition(handleToArm);
       const handleAxis = (v) => v.applyMatrix4(handleToArm).sub(handleOrigin).toArray().map((n) => +n.toFixed(4));
@@ -189,7 +203,7 @@ function serve() {
       const armCollisionInCup = arm.worldAt ? new THREE.Vector3(...arm.worldAt).applyMatrix4(cupInverse).toArray().map((v) => +v.toFixed(4)) : null;
       return {
         equipped: { ...accEquipped },
-        wings, wingMane, ring, wingAnchor, mask, maskBounds, straightBands, cup, cupFace, cupRing, arm, armCollisionInCup, handleBasisInArm,
+        wings, wingMane, ring, wingAnchor, wingBounds, mask, maskBounds, straightBands, cup, cupFace, cupRing, arm, armCollisionInCup, handleBasisInArm, stanleySilhouette,
         tumblerScale: ACC_BY_ID.tumbler2_3.group.children[0] && ACC_BY_ID.tumbler2_3.group.children[0].scale.x,
         allVisible: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => ACC_BY_ID[id].group.visible)
       };
@@ -200,12 +214,15 @@ function serve() {
     check('대형 날개가 머리가 아닌 등(몸통 루트)에 장착되고 몸통을 관통하지 않음',
       geometry.wingAnchor && geometry.wings.vertices > 1000 && geometry.wings.min > 0.005,
       JSON.stringify({ anchor: geometry.wingAnchor, torso: geometry.wings }));
+    check('날개가 몸체 접점은 유지하면서 위·바깥으로 풍성하게 확장됨',
+      geometry.wingBounds.maxY > 1.40 && geometry.wingBounds.maxAbsX > 1.65,
+      JSON.stringify(geometry.wingBounds));
     check('등 뒤 날개가 뒷머리와 카지노 칩 갈기 링에서 분리됨',
       geometry.wingMane.vertices > 1000 && geometry.wingMane.min > 0.005 &&
       geometry.ring.vertices > 1000 && geometry.ring.min > 0.005,
       JSON.stringify({ mane: geometry.wingMane, ring: geometry.ring }));
     check('마스크 패널이 눈 아래의 코·입 영역에 맞게 축소·하향 배치됨',
-      geometry.maskBounds.maxY < -0.125 && geometry.maskBounds.minY > -0.36 && geometry.maskBounds.maxAbsX < 0.29,
+      geometry.maskBounds.maxY < -0.125 && geometry.maskBounds.minY > -0.37 && geometry.maskBounds.maxAbsX < 0.29,
       JSON.stringify(geometry.maskBounds));
     check('마스크 귀걸이 밴드가 직선이며 귀 바로 아래에서 끝남', geometry.straightBands, String(geometry.straightBands));
     check('마스크 패널·접힘선·귀걸이 밴드가 얼굴 표면 바깥', geometry.mask.vertices > 100 && geometry.mask.min > 0.004,
@@ -219,10 +236,17 @@ function serve() {
     check('텀블러가 오른팔 표면을 관통하지 않음', geometry.arm.vertices > 100 && geometry.arm.min > 0.002,
       JSON.stringify({ ...geometry.arm, tumblerLocal: geometry.armCollisionInCup, handleBasisInArm: geometry.handleBasisInArm }));
     check('텀블러 전체 스케일이 2/3', Math.abs(geometry.tumblerScale - 2 / 3) < 0.0001, String(geometry.tumblerScale));
-    check('텀블러 손잡이가 둥근 모서리의 성형 D형 그립으로 제작됨',
-      /const handleShape = new THREE\.Shape\(\)[\s\S]{0,900}handleShape\.holes\.push\(handleOpening\)[\s\S]{0,700}new THREE\.ExtrudeGeometry\(handleShape/.test(src));
-    check('브랜드 로고·브랜드 텍스트를 텀블러 모델에 추가하지 않음',
-      /function buildLogoFreeTumbler[\s\S]{0,5200}g\.scale\.setScalar\(2 \/ 3\)/.test(src));
+    check('텀블러가 넓은 상단·좁은 바닥의 테이퍼 몸체와 손잡이·뚜껑·빨대를 가짐',
+      geometry.stanleySilhouette);
+    check('텀블러 전체 스케일이 2/3', Math.abs(geometry.tumblerScale - 2 / 3) < 0.0001, String(geometry.tumblerScale));
+    check('텀블러 모델에 로고·문자 텍스처를 넣지 않음',
+      (() => {
+        const start = src.indexOf('function buildQuencherShapeTumbler()');
+        const end = src.indexOf('// ---------- 🏍️ Scooter-style motorcycle', start);
+        const block = src.slice(start, end);
+        return start >= 0 && end > start && !block.includes('fillText') && !block.includes('CanvasTexture') &&
+          !/STANLEY|1913/i.test(block);
+      })());
 
     // Legacy slot maps without the additive array must still restore.
     await page.evaluate(() => {
