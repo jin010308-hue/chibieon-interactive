@@ -168,7 +168,7 @@ function serve() {
       const mask = sampleMin(ACC_BY_ID.kf94Mask.group, headInverse, faceSdf);
       const maskModel = ACC_BY_ID.kf94Mask.group;
       const maskPanel = maskModel.getObjectByName('three_dimensional_tri_fold_panel');
-      const maskRounded = !!maskPanel && maskPanel.userData.roundedCorners === true && maskPanel.userData.faceConformingGrid === true && maskPanel.userData.cornerRadius >= 0.045 && maskPanel.userData.bottomCornersMatchTop === true && Object.values(maskPanel.userData.cornerRadii || {}).every(r => Math.abs(r - maskPanel.userData.cornerRadius) < 1e-6);
+      const maskRounded = !!maskPanel && maskPanel.userData.roundedCorners === true && maskPanel.userData.faceConformingGrid === true && maskPanel.userData.cornerRadius >= 0.060 && maskPanel.userData.bottomCornersMatchTop === true && Object.values(maskPanel.userData.cornerRadii || {}).every(r => Math.abs(r - maskPanel.userData.cornerRadius) < 1e-6);
       const maskPanelNames = ['mask_panel_upper_left', 'mask_panel_upper_right', 'mask_panel_lower_left', 'mask_panel_lower_right'];
       const maskPanelPieces = maskPanelNames.map(name => maskModel.getObjectByName(name));
       const maskCenterSeam = maskModel.getObjectByName('mask_center_vertical_seam');
@@ -209,6 +209,12 @@ function serve() {
         }
         out.min = Number.isFinite(out.min) ? +out.min.toFixed(4) : null;
         out.max = Number.isFinite(out.max) ? +out.max.toFixed(4) : null;
+        // Center-to-cheek cross section from the actual 80×56 backing mesh.
+        const row = 28, centerIndex = row * 81 + 40, sideIndex = row * 81 + 78;
+        const dx = maskAttr.getX(sideIndex) - maskAttr.getX(centerIndex);
+        const dz = maskAttr.getZ(centerIndex) - maskAttr.getZ(sideIndex);
+        out.centerVsSideDepth = +dz.toFixed(4);
+        out.frontFoldAngleDeg = +(Math.atan2(dz, Math.abs(dx)) * 180 / Math.PI).toFixed(2);
         return out;
       })();
       const maskBands = ['mask_ear_band_left', 'mask_ear_band_right'].map((name) => ACC_BY_ID.kf94Mask.group.getObjectByName(name));
@@ -316,6 +322,10 @@ function serve() {
     check('마스크 본체 네 모서리가 얼굴 곡면에서 뜨지 않고 일정 간격으로 밀착',
       geometry.maskSurfaceGap.samples === 81 * 57 && geometry.maskSurfaceGap.min > 0.004 &&
       geometry.maskSurfaceGap.max < 0.105, JSON.stringify(geometry.maskSurfaceGap));
+    check('마스크 정면 중앙이 앞으로 나오고 양쪽 패널이 뒤로 꺾이는 V형 단면',
+      geometry.maskSurfaceGap.centerVsSideDepth > 0.115 &&
+      geometry.maskSurfaceGap.frontFoldAngleDeg > 23,
+      JSON.stringify(geometry.maskSurfaceGap));
     check('텀블러가 몸통 SDF 바깥에 배치', geometry.cup.vertices > 100 && geometry.cup.min > 0.002,
       JSON.stringify(geometry.cup));
     check('텀블러가 얼굴 표면을 관통하지 않음', geometry.cupFace.vertices > 100 && geometry.cupFace.min > 0.002,
