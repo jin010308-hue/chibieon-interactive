@@ -6318,7 +6318,7 @@
       // Keep the approved scale and lower-face placement. All four corner radii use
       // the same physical radius and are rounded in the actual mesh boundary.
       const HALF_W = 0.282, TOP_Y = -0.13, BOTTOM_Y = -0.47;
-      const HEIGHT = TOP_Y - BOTTOM_Y, CORNER_R = 0.064;
+      const HEIGHT = TOP_Y - BOTTOM_Y, CORNER_R = 0.075;
       const cornerRadii = { topLeft: CORNER_R, topRight: CORNER_R, bottomLeft: CORNER_R, bottomRight: CORNER_R };
 
       function roundedHalfWidth(v) {
@@ -6423,17 +6423,46 @@
         return mesh;
       }
 
-      function straightEarBand(start, end, side) {
-        const band = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(start, end), 28, 0.0058, 8, false), strapMat);
+      // The elastic must visibly meet the lower-outer edge of the ear, not stop
+      // in mid-air. This point is derived from the actual ear sphere, its non-uniform
+      // scale and the ear's -0.34 rad rotation; the left endpoint mirrors the right.
+      function earLowerCorner(side) {
+        const earRadius = 0.178;
+        const localX = 0.12, localY = -0.12;
+        const localZ = Math.sqrt(Math.max(0, earRadius * earRadius - localX * localX - localY * localY));
+        const p = V3(localX * 1.04, localY, localZ * 0.62)
+          .applyAxisAngle(V3(0, 0, 1), -0.34)
+          .add(V3(0.41, 0.36, 0.22));
+        p.x *= side;
+        return p;
+      }
+
+      function curvedEarBand(start, side) {
+        const end = earLowerCorner(side);
+        // Sweep outward beyond the cheek silhouette, then tuck into the ear's
+        // lower outer corner. The curve remains clear of the face and ends on ear.
+        const points = [
+          start,
+          V3(side * 0.35, -0.17, 0.405),
+          V3(side * 0.445, -0.055, 0.360),
+          V3(side * 0.535, 0.040, 0.280),
+          V3(side * 0.545, 0.120, 0.235),
+          end
+        ];
+        const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal', 0.42);
+        const band = new THREE.Mesh(new THREE.TubeGeometry(curve, 72, 0.0058, 8, false), strapMat);
         band.name = side < 0 ? 'mask_ear_band_left' : 'mask_ear_band_right';
-        band.userData.straightBand = true;
-        band.userData.endsBelowEar = true;
+        band.userData.curvedEarLoop = true;
+        band.userData.endsAtEarLowerCorner = true;
+        band.userData.earContact = 'lower-outer';
+        band.userData.earContactPoint = end.toArray();
+        band.userData.pathPointCount = points.length;
         return band;
       }
 
       // Continuous backing mesh: 80 × 56 samples make the four rounded corners
       // genuinely smooth instead of relying on corner metadata or a flat 2D decal.
-      const cols = 80, rows = 56, positions = [], indices = [];
+      const cols = 112, rows = 80, positions = [], indices = [];
       for (let j = 0; j <= rows; j++) {
         const v = j / rows;
         for (let i = 0; i <= cols; i++) {
@@ -6492,13 +6521,13 @@
       };
       const xl = -HALF_W + CORNER_R, xr = HALF_W - CORNER_R;
       line(V3(xl, TOP_Y, 0), V3(xr, TOP_Y, 0), 24, true);
-      arc(xr, TOP_Y - CORNER_R, Math.PI / 2, 0);
+      arc(xr, TOP_Y - CORNER_R, Math.PI / 2, 0, 48);
       line(V3(HALF_W, TOP_Y - CORNER_R, 0), V3(HALF_W, BOTTOM_Y + CORNER_R, 0), 28);
-      arc(xr, BOTTOM_Y + CORNER_R, 0, -Math.PI / 2);
+      arc(xr, BOTTOM_Y + CORNER_R, 0, -Math.PI / 2, 48);
       line(V3(xr, BOTTOM_Y, 0), V3(xl, BOTTOM_Y, 0), 24);
-      arc(xl, BOTTOM_Y + CORNER_R, -Math.PI / 2, -Math.PI);
+      arc(xl, BOTTOM_Y + CORNER_R, -Math.PI / 2, -Math.PI, 48);
       line(V3(-HALF_W, BOTTOM_Y + CORNER_R, 0), V3(-HALF_W, TOP_Y - CORNER_R, 0), 28);
-      arc(xl, TOP_Y - CORNER_R, Math.PI, Math.PI / 2);
+      arc(xl, TOP_Y - CORNER_R, Math.PI, Math.PI / 2, 48);
       const outline = contour.map(p => {
         const v = (TOP_Y - p.y) / HEIGHT;
         return maskPoint(p.x / roundedHalfWidth(v), v, 0.005);
@@ -6545,10 +6574,11 @@
       g.add(maskTube(topStitch, 0.00155, stitchMat, 72, false, 'mask_top_edge_stitch'));
       g.add(maskTube(bottomStitch, 0.00155, stitchMat, 72, false, 'mask_bottom_edge_stitch'));
 
-      // Preserve the approved straight ear-band hangers and their exact endpoints.
+      // Preserve the same mask-side attachment point, but route each elastic
+      // around the cheek and finish precisely at the lower outer corner of its ear.
       [-1, 1].forEach(side => {
         const start = maskPoint(side * 0.985, 0.16, 0.008);
-        g.add(straightEarBand(start, V3(side * 0.50, 0.155, 0.315), side));
+        g.add(curvedEarBand(start, side));
       });
 
       // Discreet outer-side product marking, as seen on some MFDS-listed models.
@@ -6579,6 +6609,9 @@
       g.userData.foldSeamCount = 4;
       g.userData.sideGussetCount = 2;
       g.userData.earBandCount = 2;
+      g.userData.earBandContact = 'lower-outer-corner';
+      g.userData.cornerRadius = CORNER_R;
+      g.userData.bottomCornersMatchTop = true;
       return g;
     }
 
