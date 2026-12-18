@@ -225,15 +225,15 @@ function serve() {
         return out;
       })();
       const maskBandSpecs = [
-        { name: 'mask_ear_band_left', side: -1, corner: 'upper', localX: -0.12, localY: 0.12, contact: 'upper-inner' },
-        { name: 'mask_ear_band_right', side: 1, corner: 'upper', localX: -0.12, localY: 0.12, contact: 'upper-inner' },
+        { name: 'mask_ear_band_left', side: -1, corner: 'upper', localX: -0.155, localY: 0.08, contact: 'forelock-side-upper-rim' },
+        { name: 'mask_ear_band_right', side: 1, corner: 'upper', localX: -0.155, localY: 0.08, contact: 'forelock-side-upper-rim' },
         { name: 'mask_ear_band_lower_left', side: -1, corner: 'lower', localX: 0.12, localY: -0.12, contact: 'lower-outer' },
         { name: 'mask_ear_band_lower_right', side: 1, corner: 'lower', localX: 0.12, localY: -0.12, contact: 'lower-outer' }
       ];
       const maskBands = maskBandSpecs.map(spec => ACC_BY_ID.kf94Mask.group.getObjectByName(spec.name));
       const earLoopBands = maskBands.length === 4 && maskBands.every((band, index) => band &&
-        band.userData.straightEarLoop === true && band.userData.hasRootEgress === true &&
-        band.userData.routeSegmentCount === 2 && band.getObjectByName('mask_ear_band_root_connector') &&
+        band.userData.straightEarLoop === true && band.userData.singleStraightSegment === true &&
+        band.userData.routeSegmentCount === 1 && !band.getObjectByName('mask_ear_band_root_connector') &&
         band.userData.maskCorner === maskBandSpecs[index].corner &&
         band.userData.earCorner === maskBandSpecs[index].contact &&
         band.userData.earContact === maskBandSpecs[index].contact &&
@@ -259,62 +259,38 @@ function serve() {
               .applyMatrix4(band.matrixWorld).applyMatrix4(headInverse);
             ringCenters.push(center);
           }
-          const start = ringCenters[0], c = ringCenters[ringCenters.length - 1];
-          const direction = c.clone().sub(start);
+          const start = ringCenters[0], end = ringCenters[ringCenters.length - 1];
+          const direction = end.clone().sub(start);
           const directionLengthSq = Math.max(direction.lengthSq(), 1e-12);
-          let straightnessError = 0;
+          let straightnessError = 0, minFaceClearance = Infinity;
           ringCenters.forEach(point => {
             const t = THREE.MathUtils.clamp(point.clone().sub(start).dot(direction) / directionLengthSq, 0, 1);
             const projection = start.clone().addScaledVector(direction, t);
             straightnessError = Math.max(straightnessError, point.distanceTo(projection));
+            minFaceClearance = Math.min(minFaceClearance, faceSdf(point.x, point.y, point.z));
           });
           const expected = new THREE.Vector3(...band.userData.earContactPoint);
-          const connector = band.getObjectByName('mask_ear_band_root_connector');
-          const connectorPos = connector.geometry.attributes.position;
-          const connectorRadial = connector.geometry.parameters.radialSegments;
-          let minFaceClearance = Infinity;
-          const measureClearance = (mesh, attr, radialSegments) => {
-            const count = Math.floor(attr.count / (radialSegments + 1));
-            for (let ring = 0; ring < count; ring++) {
-              const center = new THREE.Vector3();
-              for (let k = 0; k <= radialSegments; k++) {
-                center.add(new THREE.Vector3().fromBufferAttribute(attr, ring * (radialSegments + 1) + k));
-              }
-              center.multiplyScalar(1 / (radialSegments + 1))
-                .applyMatrix4(mesh.matrixWorld).applyMatrix4(headInverse);
-              minFaceClearance = Math.min(minFaceClearance, faceSdf(center.x, center.y, center.z));
-            }
-          };
-          measureClearance(band, pos, radial);
-          measureClearance(connector, connectorPos, connectorRadial);
           const wrapper = spec.side < 0 ? earGroups[0] : earGroups[1];
           const earNode = spec.side < 0 ? wrapper.children[0] : wrapper;
           const earMesh = earNode.children.find(child => child.isMesh);
-          const earRadius = 0.178, localX = spec.localX, localY = spec.localY;
-          const localZ = Math.sqrt(earRadius * earRadius - localX * localX - localY * localY);
-          const actualEarSurface = new THREE.Vector3(localX, localY, localZ)
+          const localZ = Math.sqrt(0.178 * 0.178 - spec.localX * spec.localX - spec.localY * spec.localY);
+          const actualEarSurface = new THREE.Vector3(spec.localX, spec.localY, localZ)
             .applyMatrix4(earMesh.matrixWorld).applyMatrix4(headInverse);
           const expectedMaskAnchor = new THREE.Vector3(...band.userData.maskAnchorPoint);
-          const connectorRing = new THREE.Vector3();
-          for (let k = 0; k <= connectorRadial; k++) {
-            connectorRing.add(new THREE.Vector3().fromBufferAttribute(connectorPos, k)
-              .applyMatrix4(connector.matrixWorld).applyMatrix4(headInverse));
-          }
-          connectorRing.multiplyScalar(1 / (connectorRadial + 1));
           return {
-            center: c, expected, actualEarSurface, straightnessError, minFaceClearance,
-            maskAnchorError: connectorRing.distanceTo(expectedMaskAnchor)
+            start, end, expected, actualEarSurface, straightnessError, minFaceClearance,
+            maskAnchorError: start.distanceTo(expectedMaskAnchor)
           };
         });
-        const maxEndError = Math.max(...ends.map(e => e.center.distanceTo(e.expected)));
+        const maxEndError = Math.max(...ends.map(e => e.end.distanceTo(e.expected)));
         const actualEarSurfaceError = Math.max(...ends.map(e => e.expected.distanceTo(e.actualEarSurface)));
         const maxStraightnessError = Math.max(...ends.map(e => e.straightnessError));
         const minFaceClearance = Math.min(...ends.map(e => e.minFaceClearance));
         const maxMaskAnchorError = Math.max(...ends.map(e => e.maskAnchorError));
         const pairSymmetric = (left, right) =>
-          Math.abs(left.center.x + right.center.x) < 1e-5 &&
-          Math.abs(left.center.y - right.center.y) < 1e-5 &&
-          Math.abs(left.center.z - right.center.z) < 1e-5;
+          Math.abs(left.end.x + right.end.x) < 1e-5 &&
+          Math.abs(left.end.y - right.end.y) < 1e-5 &&
+          Math.abs(left.end.z - right.end.z) < 1e-5;
         const symmetric = pairSymmetric(ends[0], ends[1]) && pairSymmetric(ends[2], ends[3]);
         return {
           bandCount: maskBands.length,
