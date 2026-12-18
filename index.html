@@ -6328,9 +6328,40 @@
         return HALF_W - CORNER_R + CORNER_R * Math.sqrt(Math.max(0, 1 - q * q));
       }
 
+      // Solve the front ellipsoid at the requested x/y. The generic helper starts
+      // its search at z=0.18, which can sit outside the lower cheek/chin silhouette;
+      // using the face center as a guaranteed interior point keeps every corner fitted.
+      function maskFaceSurfacePoint(x, y, offset = 0) {
+        let inside = FACE_CZ, outside = 0.62;
+        if (faceSdf(x, y, inside) > 0) {
+          // Safety fallback for future sizing changes: contract x/y toward the face
+          // center until the search begins inside the ellipsoid.
+          let sx = x, sy = y, tries = 0;
+          while (faceSdf(sx, sy, inside) > 0 && tries++ < 12) {
+            sx *= 0.96;
+            sy = FACE_CZ + (sy - FACE_CZ) * 0.96;
+          }
+          x = sx;
+          y = sy;
+        }
+        for (let iter = 0; iter < 24; iter++) {
+          const mid = (inside + outside) * 0.5;
+          if (faceSdf(x, y, mid) < 0) inside = mid;
+          else outside = mid;
+        }
+        const z = (inside + outside) * 0.5;
+        const e = 0.004;
+        const gx = faceSdf(x + e, y, z) - faceSdf(x - e, y, z);
+        const gy = faceSdf(x, y + e, z) - faceSdf(x, y - e, z);
+        const gz = faceSdf(x, y, z + e) - faceSdf(x, y, z - e);
+        const len = Math.hypot(gx, gy, gz) || 1;
+        const normal = V3(gx / len, gy / len, gz / len);
+        return { pos: V3(x, y, z).addScaledVector(normal, offset), normal };
+      }
+
       function maskPoint(u, v, extra = 0) {
         const x = u * roundedHalfWidth(v), y = TOP_Y - v * HEIGHT;
-        const surface = getFaceSurfacePoint(x, y, 0.018);
+        const surface = maskFaceSurfacePoint(x, y, 0.018);
         const edge = Math.pow(Math.abs(u), 2.2);
         const center = 1 - Math.abs(u);
         // A broad center dome gives the mask its breathing chamber; the keel is
@@ -6531,7 +6562,7 @@
       const label = new THREE.Mesh(new THREE.PlaneGeometry(0.062, 0.023), labelMat);
       label.name = 'mask_kf94_product_mark';
       label.position.copy(maskPoint(0.58, 0.76, 0.013));
-      const labelSurface = getFaceSurfacePoint(0.58 * roundedHalfWidth(0.76), TOP_Y - 0.76 * HEIGHT, 0.018);
+      const labelSurface = maskFaceSurfacePoint(0.58 * roundedHalfWidth(0.76), TOP_Y - 0.76 * HEIGHT, 0.018);
       label.quaternion.setFromUnitVectors(V3(0, 0, 1), labelSurface.normal);
       label.renderOrder = 2;
       g.add(label);
