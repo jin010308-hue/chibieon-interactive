@@ -2994,7 +2994,10 @@
         // The rear bevel rolls the side rows back into the rear annular crochet face.
         } else if (profileIndex >= 15 && profileIndex <= 20) {
           const t = (profileIndex - 14) / 6;
-          v = THREE.MathUtils.lerp(1, source.getY((i - profileIndex) + 21), t);
+          // Blend from the far edge of the outer cylindrical wall back to THIS
+          // vertex's own radial UV. Using profile 21 for every vertex collapsed
+          // the complete rear annular face (profile 20 -> 21) into a single row.
+          v = THREE.MathUtils.lerp(1, originalV, t);
         // Inner wall receives the same stitch map with a seam at the front profile closure.
         } else if (profileIndex === 27) {
           v = 0;
@@ -9512,7 +9515,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       // Keep the supplied reference's gold/crimson default; every other Color Studio
       // choice uses that theme's actual chip palette.
       if (theme.id === 'original') {
-        return { baseHex: '#D49A22', stripeHex: '#870A35', darkHex: '#581D08', lightHex: '#F7C94C' };
+        return { baseHex: '#BD7B08', stripeHex: '#790024', darkHex: '#461505', lightHex: '#FFD15A' };
       }
       return theme;
     }
@@ -9572,14 +9575,22 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         // bevel transitions into a complete 16-sector side wrap across the real ring depth.
         // The inner hole wall fades back to plain amber resin to keep the opening clean.
         const outerRimProfileV = [
+          // Front inner bevel -> front annular face.
           0.16, 0.184, 0.208, 0.232, 0.256, 0.28,
           0.30, 0.70,
+          // Front outer bevel -> outer cylindrical wall.
           0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
+          // Full outer wall (profile 13 -> 14) uses the entire chip inlay band.
           0.70,
+          // Rear outer bevel finishes at the outer edge of the rear annular face.
           0.70, 0.70, 0.70, 0.70, 0.70, 0.70,
-          0.70,
-          0.633, 0.566, 0.50, 0.433, 0.366,
-          0.30, 0.16
+          // CRITICAL: the rear annular face is profile 20 -> 21, so it must span
+          // 0.70 -> 0.30 just like the front face (6 -> 7). The former 0.70 ->
+          // 0.633 mapping compressed the whole rear pattern into a narrow sliver.
+          0.30,
+          // Rear inner bevel -> inner cylindrical wall.
+          0.276, 0.252, 0.228, 0.204, 0.18,
+          0.16, 0.16
         ];
         const v = outerRimProfileV[profileIndex] ?? 0.16;
         uv[i * 2] = source.getX(i);
