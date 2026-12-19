@@ -867,6 +867,9 @@
     .rbj-dialog button.rbj-dialog-primary { background:linear-gradient(160deg,#f7d77d,#d69b32); color:#482b08; }
     .rbj-rules-list { margin:0; padding-left:18px; text-align:left; color:#59472f; font-size:11px; font-weight:750; line-height:1.65; }
     .rbj-result-mark { margin-bottom:5px; font-size:35px; }
+    .rbj-face-card { animation:rbj-card-in .22s cubic-bezier(.2,.9,.3,1.2); }
+    @keyframes rbj-card-in { from { opacity:0; transform:translateY(-13px) rotate(-4deg) scale(.9); } to { opacity:1; transform:translateY(0) rotate(0) scale(1); } }
+    .rbj-reward-note { margin:0 !important; font-size:8px !important; color:#88765e !important; }
     @media (min-width:600px) {
       .rbj-shell { padding:14px 18px; gap:10px; }
       .rbj-header { min-height:54px; }
@@ -1010,8 +1013,9 @@
         <div class="rbj-reward">
           <div>획득 칩<b id="rbj-result-chips">+0</b></div>
           <div>친밀도<b id="rbj-result-aff">+0</b></div>
-          <div>경험치 보상<b id="rbj-result-exp">+0 EXP</b></div>
+          <div>EXP 보너스*<b id="rbj-result-exp">+0 EXP</b></div>
         </div>
+        <p class="rbj-reward-note">* 칩·EXP 보상은 상위 앱 콜백으로 전달됩니다. 친밀도는 기존 저장 시스템에 반영됩니다.</p>
         <button type="button" class="rbj-dialog-primary" data-rbj-action="replay">한 판 더</button>
         <button type="button" data-rbj-action="exit">나가기</button>
       </div>
