@@ -1219,11 +1219,15 @@ function serve() {
       const lanyard = await page.evaluate(() => ({
         radius: lanyardMesh.geometry.parameters && lanyardMesh.geometry.parameters.radius,
         dataRadius: lanyardMesh.userData.lanyardRadius,
+        pathPreserved: lanyardMesh.geometry.parameters.path === lanyardCurve,
+        tubularSegments: lanyardMesh.geometry.parameters.tubularSegments,
+        radialSegments: lanyardMesh.geometry.parameters.radialSegments,
         cardWidth: cardMesh.geometry.parameters.width,
         clipWidth: clipMesh.geometry.parameters.width
       }));
-      check('사원증 줄은 가늘게(반지름 0.016), 카드·클립의 크기와 경로는 유지',
+      check('사원증 줄은 약 33% 얇게(반지름 0.016), 기존 커브·튜브 분할·카드·클립은 그대로',
         Math.abs(lanyard.radius - 0.016) < 1e-6 && lanyard.dataRadius === 0.016
+          && lanyard.pathPreserved && lanyard.tubularSegments === 120 && lanyard.radialSegments === 10
           && lanyard.cardWidth === 0.20 && lanyard.clipWidth === 0.052, JSON.stringify(lanyard));
     }
 
