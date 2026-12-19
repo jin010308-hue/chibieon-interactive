@@ -405,7 +405,8 @@ function serve() {
             && next.ring.userData.galaxyStripeColors[0] === '#1BA3E8'
             && next.ring.userData.galaxyStripeColors[1] === '#F5D22E'
             && maneRing.geometry.userData.galaxyProfileUV === true
-            && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.30) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(13) - 0.30) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.70) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 0.70) < 1e-5,
           forelockReplaced: next.forelock !== old.forelock
             && next.forelock.userData.galaxyBaseColor === '#0C78B8'
