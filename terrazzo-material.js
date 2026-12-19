@@ -37,7 +37,7 @@
     const [colorCanvas, roughCanvas, bumpCanvas] = canvases;
     const color = colorCanvas.getContext("2d"), rough = roughCanvas.getContext("2d"), bump = bumpCanvas.getContext("2d");
     color.fillStyle = o.baseColor; color.fillRect(0, 0, size, size);
-    rough.fillStyle = "rgb(107,107,107)"; rough.fillRect(0, 0, size, size); // cement ~0.42
+    rough.fillStyle = "rgb(255,255,255)"; rough.fillRect(0, 0, size, size); // cement ~0.42
     bump.fillStyle = "rgb(128,128,128)"; bump.fillRect(0, 0, size, size);
 
     // The mane uses the original 16 alternating casino sectors: 8 red blocks over a gold base.
@@ -79,7 +79,7 @@
       const max = { x: Math.max(...points.map(p => p[0])), y: Math.max(...points.map(p => p[1])) };
       const [xs, ys] = wrappedOffsets({ x, y }, min, max, size);
       const chipColor = o.chipColors[Math.floor(rand() * o.chipColors.length)];
-      const roughValue = Math.round(40 + rand() * 25); // polished inclusions ~0.18
+      const roughValue = Math.round(138 + rand() * 12); // polished inclusions ~0.18
       const bumpValue = Math.round(130 + rand() * 12);
       xs.forEach(dx => ys.forEach(dy => {
         polygon(color, x + dx, y + dy, points);

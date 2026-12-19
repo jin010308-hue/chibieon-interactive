@@ -184,7 +184,7 @@ function serve() {
       await page.locator('#texture-grid [data-tex="terrazzo"]').click();
       const stone = await page.evaluate(() => ({ active: TEXTURE.mode === 'terrazzo' && TERRAZZO_TEXTURE.active,
         body: torsoMesh.material.isMeshPhysicalMaterial && torsoMesh.material.map && torsoMesh.material.bumpMap && torsoMesh.material.roughnessMap,
-        face: faceMesh.material.userData.terrazzo === true, ring: maneRing.material.userData.terrazzo === true && maneRing.material.vertexColors,
+        face: faceMesh.material.userData.terrazzo === true, ring: maneRing.material.userData.terrazzo === true && !!maneRing.material.map,
         pedestal: topDisc.material.userData.terrazzo === true && midRing.material === topDisc.material && baseFoot.material === topDisc.material,
         maps: [torsoMesh.material.map,torsoMesh.material.bumpMap,torsoMesh.material.roughnessMap].every(t => t.wrapS === THREE.RepeatWrapping && t.wrapT === THREE.RepeatWrapping),
         finish: torsoMesh.material.roughness === .32 && torsoMesh.material.metalness === .02 && torsoMesh.material.clearcoat === .45 && torsoMesh.material.bumpScale === .008 }));
