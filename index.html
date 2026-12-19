@@ -9450,35 +9450,35 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (GALAXY_TEXTURE.active) return;
       const cosmic = {
         baseColor: '#15143A',
-        nebulaColors: ['#4B2B8C', '#38B6FF', '#B565D9', '#214FA1', '#8A70D8'],
+        nebulaColors: ['#233B91', '#38B6FF', '#38B6FF', '#4B2B8C', '#2359B6', '#66D2FF', '#B565D9'],
         starColors: ['#FFFFFF', '#FFE8A3', '#B8E7FF', '#F8C8FF'],
-        starCount: 620, nebulaCount: 34, repeatX: 1.15, repeatY: 1.15,
-        emissiveIntensity: 0.40, flowSpeedX: 0.012, flowSpeedY: 0.006, size: 768
+        starCount: 680, nebulaCount: 40, repeatX: 1.15, repeatY: 1.15,
+        emissiveIntensity: 0.45, flowSpeedX: 0.012, flowSpeedY: 0.006, size: 768
       };
       const amber = {
         baseColor: '#6E2B0E',
-        nebulaColors: ['#F5B041', '#E67E22', '#FFCC75', '#C85A20', '#F28C28'],
+        nebulaColors: ['#F5B041', '#E67E22', '#FFCC75', '#C85A20', '#F28C28', '#FFD36B', '#FF9D3F'],
         starColors: ['#FFF4C5', '#FFE08A', '#FFD18A', '#FFFFFF'],
-        starCount: 510, nebulaCount: 28, repeatX: 1.12, repeatY: 1.12,
-        emissiveIntensity: 0.36, flowSpeedX: 0.015, flowSpeedY: -0.007, size: 768
+        starCount: 660, nebulaCount: 36, repeatX: 1.12, repeatY: 1.12,
+        emissiveIntensity: 0.43, flowSpeedX: 0.015, flowSpeedY: -0.007, size: 768
       };
       const mats = {};
       const make = (preset, seed, overrides) => galaxyMaterial(Object.assign({}, preset, { seed }, overrides || {}));
       try {
         // Body, face, ears, and tail stem use separate seeds/speeds so the nebula has depth across parts.
         mats.body = make(cosmic, 27101);
-        mats.face = make(cosmic, 27102, { repeatX: 1.0, repeatY: 1.0, flowSpeedX: 0.009, flowSpeedY: 0.004, emissiveIntensity: 0.38 });
+        mats.face = make(cosmic, 27102, { repeatX: 1.0, repeatY: 1.0, flowSpeedX: 0.009, flowSpeedY: 0.004, emissiveIntensity: 0.44 });
         mats.ears = make(cosmic, 27103, { repeatX: 1.5, repeatY: 1.5, flowSpeedX: 0.013, flowSpeedY: 0.005, starCount: 390 });
-        mats.limbs = make(cosmic, 27104, { repeatX: 1.0, repeatY: 1.65, flowSpeedX: 0.010, flowSpeedY: 0.006 });
+        mats.limbs = make(cosmic, 27104, { repeatX: 1.0, repeatY: 1.65, flowSpeedX: 0.010, flowSpeedY: 0.006, emissiveIntensity: 0.43 });
         mats.forelock = make(amber, 27201, { repeatX: 1.2, repeatY: 1.0, flowSpeedX: 0.016, flowSpeedY: 0.008 });
-        mats.backMane = make(amber, 27202, { repeatX: 1.0, repeatY: 1.0, flowSpeedX: 0.011, flowSpeedY: -0.006, starCount: 560 });
+        mats.backMane = make(amber, 27202, { repeatX: 1.0, repeatY: 1.0, flowSpeedX: 0.011, flowSpeedY: -0.006, starCount: 760 });
         mats.tailTip = make(amber, 27203, { repeatX: 1.0, repeatY: 1.25, flowSpeedX: 0.014, flowSpeedY: 0.007 });
         mats.ring = make({
           baseColor: '#D9A438',
           nebulaColors: ['#F5D061', '#D9A438', '#8E1B42', '#B92E59', '#FFE08A'],
           starColors: ['#FFF6D0', '#FFE8A3', '#FFB9D2', '#FFFFFF'],
-          starCount: 760, nebulaCount: 40, repeatX: 1, repeatY: 1,
-          emissiveIntensity: 0.34, flowSpeedX: 0.006, flowSpeedY: 0.002, size: 768,
+          starCount: 1600, nebulaCount: 50, repeatX: 1, repeatY: 1,
+          emissiveIntensity: 0.52, flowSpeedX: 0.006, flowSpeedY: 0.002, size: 768,
           stripeColors: ['#D9A438', '#8E1B42'], stripeCount: 16, stripeCoverage: 0.60
         }, 27301);
         mats.cheek = make({
