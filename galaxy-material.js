@@ -69,6 +69,36 @@
     });
   }
 
+  function drawNebulaSwirl(ctx, x, y, rx, ry, rotation, color, alpha, size, phase) {
+    const reach = Math.max(rx, ry) + 4;
+    drawWrapped(ctx, x, y, reach, size, function (dx, dy) {
+      ctx.save();
+      ctx.translate(dx, dy);
+      ctx.rotate(rotation);
+      ctx.scale(rx, ry);
+      for (let arm = 0; arm < 2; arm++) {
+        ctx.beginPath();
+        for (let step = 0; step <= 96; step++) {
+          const u = step / 96;
+          const angle = u * Math.PI * 2.18 + arm * Math.PI + phase;
+          const radius = 0.12 + u * 0.76;
+          const px = Math.cos(angle) * radius;
+          const py = Math.sin(angle) * radius * 0.58;
+          if (step === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = rgba(color, alpha * 0.34);
+        ctx.lineWidth = 0.027 + arm * 0.009;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.shadowColor = rgba(color, alpha * 1.2);
+        ctx.shadowBlur = 0.085;
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+  }
+
   function drawSparkle(ctx, x, y, r, color) {
     ctx.save();
     ctx.fillStyle = color;
@@ -154,31 +184,36 @@
     // Layered elliptical clouds form drifting Milky Way bands rather than flat colored dots.
     colorCtx.globalCompositeOperation = "screen";
     emissiveCtx.globalCompositeOperation = "lighter";
-    for (let i = 0; i < options.nebulaCount; i++) {
+    const nebulaLayers = Math.max(1, Math.round(options.nebulaCount * 1.42));
+    for (let i = 0; i < nebulaLayers; i++) {
       const x = rand() * size;
       const y = rand() * size;
-      const rx = 46 + rand() * 132;
-      const ry = 18 + rand() * 58;
+      const rx = 54 + rand() * 142;
+      const ry = 22 + rand() * 66;
       const color = options.nebulaColors[Math.floor(rand() * options.nebulaColors.length)];
-      const alpha = 0.11 + rand() * 0.19;
+      const alpha = 0.22 + rand() * 0.18;
       const rot = rand() * Math.PI;
+      const phase = rand() * Math.PI * 2;
       drawNebula(colorCtx, x, y, rx, ry, rot, color, alpha, size);
-      drawNebula(emissiveCtx, x, y, rx * 0.38, ry * 0.38, rot, color, alpha * 0.66, size);
-      drawNebula(roughCtx, x, y, rx * 0.72, ry * 0.72, rot, "#8C8C8C", 0.12, size);
+      drawNebulaSwirl(colorCtx, x, y, rx * 0.94, ry * 0.94, rot, color, alpha * 0.78, size, phase);
+      drawNebula(emissiveCtx, x, y, rx * 0.40, ry * 0.40, rot, color, alpha * 0.72, size);
+      drawNebulaSwirl(emissiveCtx, x, y, rx * 0.62, ry * 0.62, rot, color, alpha * 0.52, size, phase);
+      drawNebula(roughCtx, x, y, rx * 0.72, ry * 0.72, rot, "#8C8C8C", 0.13, size);
     }
     colorCtx.globalCompositeOperation = "source-over";
     emissiveCtx.globalCompositeOperation = "source-over";
 
     // Wrapped stars: every mark touching one edge is repeated on the opposite edge.
     const stars = options.starColors;
-    for (let i = 0; i < options.starCount; i++) {
+    const glitterLayers = Math.max(1, Math.round(options.starCount * 1.85));
+    for (let i = 0; i < glitterLayers; i++) {
       const x = rand() * size;
       const y = rand() * size;
       const color = stars[Math.floor(rand() * stars.length)];
       const tier = rand();
-      if (tier < 0.84) {
-        const r = 0.45 + rand() * 1.0;
-        const alpha = 0.32 + rand() * 0.62;
+      if (tier < 0.77) {
+        const r = 0.65 + rand() * 1.25;
+        const alpha = 0.46 + rand() * 0.50;
         drawWrapped(colorCtx, x, y, r + 2, size, function (dx, dy) {
           colorCtx.fillStyle = rgba(color, alpha);
           colorCtx.beginPath(); colorCtx.arc(dx, dy, r, 0, Math.PI * 2); colorCtx.fill();
@@ -187,8 +222,8 @@
           roughCtx.fillStyle = "rgb(20,20,20)";
           roughCtx.beginPath(); roughCtx.arc(dx, dy, r, 0, Math.PI * 2); roughCtx.fill();
         });
-      } else if (tier < 0.975) {
-        const r = 1.15 + rand() * 1.45;
+      } else if (tier < 0.945) {
+        const r = 1.55 + rand() * 1.65;
         drawWrapped(colorCtx, x, y, r * 2.5, size, function (dx, dy) {
           colorCtx.save();
           colorCtx.shadowColor = color; colorCtx.shadowBlur = r * 2.8;
@@ -201,7 +236,7 @@
           emissiveCtx.beginPath(); emissiveCtx.arc(dx, dy, r * 1.35, 0, Math.PI * 2); emissiveCtx.fill();
         });
       } else {
-        const r = 1.8 + rand() * 2.6;
+        const r = 2.4 + rand() * 2.8;
         drawWrapped(colorCtx, x, y, r * 2.6, size, function (dx, dy) {
           colorCtx.save();
           colorCtx.shadowColor = color; colorCtx.shadowBlur = r * 3.8;
