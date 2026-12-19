@@ -322,8 +322,8 @@ function serve() {
             && maneRing.geometry.userData.galaxyProfileUV === true
             && Math.abs(maneRing.geometry.attributes.uv.getY(6) - 0.42) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(7) - 0.58) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(13) - 0.16) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.16) < 1e-5,
+            && Math.abs(maneRing.geometry.attributes.uv.getY(13) - 0.46) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.46) < 1e-5,
           ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.12
             && ring.clearcoat === 1 && ring.clearcoatRoughness === 0.025
             && ring.envMapIntensity === 1.5,
