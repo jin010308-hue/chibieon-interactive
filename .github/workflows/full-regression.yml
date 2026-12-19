@@ -8,6 +8,7 @@ on:
       - "index.html"
       - "crochet-material.js"
       - "terrazzo-material.js"
+      - "galaxy-material.js"
       - "pang.html"
       - "api/rank.js"
       - "tests/**"
@@ -41,6 +42,9 @@ jobs:
       - name: Focused crochet texture picker and PBR regression
         run: npm run test:crochet
 
+      - name: Focused galaxy resin material, gold face and UV-flow regression
+        run: npm run test:galaxy
+
       - name: Required camera AR regression
         run: npm run test:ar
 
@@ -48,6 +52,20 @@ jobs:
         run: |
           mkdir -p test-results/crochet
           node tests/visual/render.js angles test-results/crochet/skin --texture crochet --views front,side,back --target full
+
+      - name: Milky Way resin — front, side and back render
+        run: |
+          mkdir -p test-results/galaxy
+          node tests/visual/render.js angles test-results/galaxy/skin --texture galaxy --views front,side,back --target full
+
+      - name: Upload galaxy resin angle renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: galaxy-resin-angle-renders
+          path: test-results/galaxy/*.jpg
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload crochet skin angle renders
         if: always()
