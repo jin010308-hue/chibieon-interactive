@@ -194,6 +194,7 @@ function serve() {
           ring: maneRing.material.userData.crochetPart === 'chip-mane' && maneRing.material.map && maneRing.material.bumpMap,
           bead: (() => { let n = 0; faceFeatures.traverse((o) => { if (o.isMesh && o.material === CROCHET_SKIN.materials.bead) n++; }); return n >= 2; })(),
           blush: rightCheek.material.userData.crochetPart === 'blush-felt' && rightCheek.material.roughness === 0.95,
+          embroidery: browL.children[0].material === CROCHET_SKIN.materials.embroidery && mouthLeft.children[0].material === CROCHET_SKIN.materials.embroidery,
           button: document.getElementById('btn-skin').getAttribute('aria-pressed') === 'true',
           cache: window.ChibionCrochet.stats()
         };
@@ -204,6 +205,7 @@ function serve() {
         // Simulate an older v1 record that predates skin. Restore must select classic rather than throw.
         const legacy = JSON.parse(localStorage.getItem('chibion-progress-v1') || '{}');
         delete legacy.skin;
+        progressStorageReady = false; // Keep pagehide from writing the modern field back over this legacy fixture.
         localStorage.setItem('chibion-progress-v1', JSON.stringify(legacy));
         return { initial, crochet, stored, classic };
       });
@@ -214,6 +216,7 @@ function serve() {
       check('양모 PBR 수치와 범프 높이 적용', details.crochet.bump && details.crochet.wool, JSON.stringify(details.crochet));
       check('칩 갈기 패턴·코바늘 높이 맵 유지', !!details.crochet.ring, JSON.stringify(details.crochet.ring));
       check('유광 비즈 눈·핑크 펠트 볼터치 적용', details.crochet.bead && details.crochet.blush, JSON.stringify({ bead: details.crochet.bead, blush: details.crochet.blush }));
+      check('눈썹·ω 입은 검정 자수 실로 전환', details.crochet.embroidery, String(details.crochet.embroidery));
       check('스킨 토글 UI와 v1 저장 필드 반영', details.crochet.button && details.stored, JSON.stringify({ button: details.crochet.button, stored: details.stored }));
       check('클래식 전환 시 원본 재질 복구 + 캐시 해제', details.classic, JSON.stringify(details.classic));
       await page.reload(); await ready();
