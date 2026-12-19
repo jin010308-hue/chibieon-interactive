@@ -194,17 +194,21 @@ function serve() {
             const keys = value && typeof value === 'object' ? Object.keys(value).slice(0, 8).join(',') : '';
             const program = this.getParameter(this.CURRENT_PROGRAM);
             let uniformName = 'unknown';
+            const activeUniforms = [];
             if (program) {
               const count = this.getProgramParameter(program, this.ACTIVE_UNIFORMS);
               for (let i = 0; i < count; i++) {
                 const info = this.getActiveUniform(program, i);
-                if (info && this.getUniformLocation(program, info.name) === arguments[0]) {
+                if (!info) continue;
+                if (info.type === this.FLOAT_VEC3 || info.type === this.FLOAT_VEC3 + 0) {
+                  activeUniforms.push(info.name + '(size=' + info.size + ',type=' + info.type + ')');
+                }
+                if (this.getUniformLocation(program, info.name) === arguments[0]) {
                   uniformName = info.name + ' (size=' + info.size + ', type=' + info.type + ')';
-                  break;
                 }
               }
             }
-            throw new Error('[uniform3fv trace] uniform=' + uniformName + ' type=' + type + ' iterable=' +
+            throw new Error('[uniform3fv trace] uniform=' + uniformName + ' vec3Candidates=' + activeUniforms.join(';') + ' type=' + type + ' iterable=' +
               (!!value && typeof value[Symbol.iterator] === 'function') + ' keys=' + keys +
               ' original=' + error.message + '\n' + new Error().stack);
           }
