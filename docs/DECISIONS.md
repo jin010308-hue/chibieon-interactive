@@ -248,3 +248,9 @@ and the guard that protects it. Edited only by the doc owner (see `AGENTS.md` se
 - The amigurumi/crochet finish is one option inside the existing Texture picker, not a separate character skin, outfit layer or top-level toggle.
 - Store it through the existing v1 texture field as crochet; do not create or save a separate skin property. Older v1 records without skin continue using their existing texture value, with missing texture falling back to clay.
 - Migrate records from the short-lived interim implementation with skin='crochet' to texture='crochet' on restore. Crochet is mutually exclusive with fur, brick, glass, jelly, holo and chrome, and must restore the original character materials before another texture mode is applied.
+
+
+## Reference-driven crochet refinement (2026-12-19)
+- Match the uploaded amigurumi lion turnaround: pale ivory face/body, apricot-orange back mane/forelock/tail tuft, and alternating crimson/marigold crochet blocks across the full radial width of the mane ring.
+- The crochet ring has its own full-band colour, height and roughness maps; do not reuse the smooth casino-chip stripe map for this mode. The rear mane uses radial UVs and concentric crochet rounds; restore its original UV attribute when leaving the texture.
+- Keep the crochet finish mutually exclusive in the existing Texture picker. The forelock uses a larger stitch preset than the face/body so it reads as a separate sewn tuft. Preserve existing model geometry and non-crochet appearances.

@@ -193,7 +193,10 @@ function serve() {
         wrapping: torsoMesh.material.bumpMap.wrapS === THREE.RepeatWrapping && torsoMesh.material.bumpMap.wrapT === THREE.RepeatWrapping,
         bump: torsoMesh.material.bumpScale >= 0.035 && torsoMesh.material.bumpScale <= 0.05,
         wool: torsoMesh.material.roughness === 0.92 && torsoMesh.material.metalness === 0 && !!torsoMesh.material.sheen && torsoMesh.material.sheen.isColor && torsoMesh.material.userData.crochetSheen === 0.85 && torsoMesh.material.userData.crochetSheenRoughness === 0.72,
-        ring: maneRing.material.userData.crochetPart === 'chip-mane' && maneRing.material.map && maneRing.material.bumpMap,
+        ring: maneRing.material.userData.crochetPart === 'chip-mane' && maneRing.material.map === CROCHET_TEXTURE.ringMap && maneRing.material.bumpMap === CROCHET_TEXTURE.ringBumpMap && maneRing.material.roughnessMap === CROCHET_TEXTURE.ringRoughnessMap,
+        ringFullBandMap: CROCHET_TEXTURE.ringMap && CROCHET_TEXTURE.ringMap.image.width === 3072 && CROCHET_TEXTURE.ringMap.image.height === 384,
+        backManeRadial: backManeMesh.material === CROCHET_TEXTURE.materials.backMane && backManeMesh.material.map === CROCHET_TEXTURE.backManeMaps.map && CROCHET_TEXTURE.uvOriginals.has(backManeGeo),
+        forelockWool: bangsMesh.material === CROCHET_TEXTURE.materials.forelock && bangsMesh.material.bumpScale >= 0.06,
         bead: (() => { let n = 0; faceFeatures.traverse((o) => { if (o.isMesh && o.material === CROCHET_TEXTURE.materials.bead) n++; }); return n >= 2; })(),
         blush: rightCheek.material.userData.crochetPart === 'blush-felt' && rightCheek.material.roughness === 0.95,
         embroidery: browL.children[0].material === CROCHET_TEXTURE.materials.embroidery && mouthLeft.children[0].material === CROCHET_TEXTURE.materials.embroidery,
@@ -207,12 +210,14 @@ function serve() {
         missingFieldsDefault: restoredTextureMode({}) === 'clay'
       }));
       await page.evaluate(() => { setTexture('clay', { silent: true }); toggleTexturePanel(false); });
-      const classic = await page.evaluate(() => TEXTURE.mode === 'clay' && !CROCHET_TEXTURE.active && torsoMesh.material === matTorso);
+      const classic = await page.evaluate(() => TEXTURE.mode === 'clay' && !CROCHET_TEXTURE.active && torsoMesh.material === matTorso && backManeMesh.material === matClayVertex && !CROCHET_TEXTURE.uvOriginals.has(backManeGeo));
       check('기본 질감 시작값은 clay', initial === 'clay', String(initial));
       check('질감 메뉴에서 코바늘 선택 시 얼굴·몸통 UV 및 Color/Bump/Roughness 적용',
         crochet.active && crochet.bodyPhysical && crochet.facePhysical && crochet.uv && crochet.maps && crochet.wrapping, JSON.stringify(crochet));
       check('양모 PBR 수치와 범프 높이 적용', crochet.bump && crochet.wool, JSON.stringify(crochet));
-      check('칩 갈기 패턴·코바늘 높이 맵 유지', !!crochet.ring, String(!!crochet.ring));
+      check('칩 갈기 링 전체 폭의 분할 색상·코바늘 범프·거칠기 맵', !!crochet.ring && crochet.ringFullBandMap, JSON.stringify({ ring: !!crochet.ring, fullBand: !!crochet.ringFullBandMap }));
+      check('뒷갈기 정면이 아닌 후면은 동심원 코바늘 라운드로 매핑', !!crochet.backManeRadial, String(!!crochet.backManeRadial));
+      check('앞머리는 더 큼직한 전용 양모 짜임 적용', !!crochet.forelockWool, String(!!crochet.forelockWool));
       check('유광 비즈 눈·핑크 펠트 볼터치 적용', crochet.bead && crochet.blush, JSON.stringify({ bead: crochet.bead, blush: crochet.blush }));
       check('눈썹·ω 입은 검정 자수 실로 전환', crochet.embroidery, String(crochet.embroidery));
       check('코바늘 타일만 활성화되고 별도 스킨 버튼은 없음', crochet.tileActive && crochet.skinButtonAbsent, String(crochet.tileActive));

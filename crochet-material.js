@@ -173,6 +173,8 @@
     const neutral = !!options.neutralColorMap;
     const mapBase = neutral ? "#FFFFFF" : color;
     const mapOverride = options.mapOverride || null;
+    const bumpMapOverride = options.bumpMapOverride || null;
+    const roughnessMapOverride = options.roughnessMapOverride || null;
     const materialColor = options.materialColor || (neutral ? color : "#FFFFFF");
     const sheenColor = options.sheenColor || "#FFF0D0";
     const sheen = Number.isFinite(options.sheen) ? options.sheen : 0.85;
@@ -183,6 +185,8 @@
     const key = [
       color, repeatX, repeatY, bumpScale, neutral ? 1 : 0,
       mapOverride && mapOverride.uuid ? mapOverride.uuid : "procedural",
+      bumpMapOverride && bumpMapOverride.uuid ? bumpMapOverride.uuid : "procedural-bump",
+      roughnessMapOverride && roughnessMapOverride.uuid ? roughnessMapOverride.uuid : "procedural-rough",
       String(materialColor && materialColor.isColor ? materialColor.getHexString() : materialColor),
       sheenColor && sheenColor.isColor ? sheenColor.getHexString() : sheenColor,
       sheen, sheenRoughness, roughness, options.vertexColors ? 1 : 0, part
@@ -198,9 +202,9 @@
     const material = new THREE.MeshPhysicalMaterial({
       color: colorObject(THREE, materialColor),
       map: mapOverride || textures.map,
-      bumpMap: textures.bumpMap,
+      bumpMap: bumpMapOverride || textures.bumpMap,
       bumpScale: bumpScale,
-      roughnessMap: textures.roughnessMap,
+      roughnessMap: roughnessMapOverride || textures.roughnessMap,
       roughness: roughness,
       metalness: 0,
       vertexColors: !!options.vertexColors

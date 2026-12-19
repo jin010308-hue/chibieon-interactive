@@ -2846,6 +2846,158 @@
       return tex;
     }
 
+    function crochetShade(hex, amount, towardWhite) {
+      const rgb = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+      const target = towardWhite ? 255 : 28;
+      const v = rgb.map((c) => Math.round(c + (target - c) * amount));
+      return 'rgb(' + v.join(',') + ')';
+    }
+
+    function makeCrochetMapTexture(canvas, colorMap) {
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      tex.generateMipmaps = true;
+      if (colorMap) tex.encoding = THREE.sRGBEncoding;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function drawCrochetKnot(ctx, cx, cy, cellW, cellH, palette, mapKind) {
+      const rx = cellW * 0.34, ry = cellH * 0.34;
+      const drawV = (stroke, width, alpha, lift) => {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = width;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - rx, cy - ry * 0.62 - lift);
+        ctx.bezierCurveTo(cx - rx * 0.90, cy - ry * 0.02 - lift, cx - rx * 0.38, cy + ry * 0.82, cx, cy + ry * 0.94);
+        ctx.bezierCurveTo(cx + rx * 0.38, cy + ry * 0.82, cx + rx * 0.90, cy - ry * 0.02 - lift, cx + rx, cy - ry * 0.62 - lift);
+        ctx.stroke();
+        ctx.restore();
+      };
+      if (mapKind === 'bump') {
+        drawV('#202020', cellW * 0.29, 0.94, 0);
+        drawV('#BDBDBD', cellW * 0.18, 1, -cellH * 0.025);
+        drawV('#F5F5F5', cellW * 0.055, 0.92, -cellH * 0.06);
+      } else if (mapKind === 'roughness') {
+        drawV('#D3D3D3', cellW * 0.27, 1, 0);
+        drawV('#FFFFFF', cellW * 0.15, 1, -cellH * 0.02);
+      } else {
+        drawV(palette.dark, cellW * 0.30, 0.86, 0);
+        drawV(palette.mid, cellW * 0.19, 1, -cellH * 0.025);
+        drawV(palette.light, cellW * 0.065, 0.86, -cellH * 0.065);
+        // A tiny chain loop between rows makes the stitch read as crochet, not a printed V.
+        ctx.save();
+        ctx.strokeStyle = palette.light;
+        ctx.globalAlpha = 0.58;
+        ctx.lineWidth = Math.max(1.8, cellW * 0.055);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - rx * 0.54, cy - ry * 0.72);
+        ctx.quadraticCurveTo(cx, cy - ry * 1.08, cx + rx * 0.54, cy - ry * 0.72);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function createCrochetRingMaps(baseHex, stripeHex) {
+      // The reference ring is made from complete red/yellow crochet blocks.
+      // Unlike the casino-chip map, each colour sector spans the full inner-to-outer ring width.
+      const W = 3072, H = 384, sectors = 16, columns = 3, rows = 6;
+      const colorCanvas = document.createElement('canvas');
+      const bumpCanvas = document.createElement('canvas');
+      const roughCanvas = document.createElement('canvas');
+      [colorCanvas, bumpCanvas, roughCanvas].forEach((c) => { c.width = W; c.height = H; });
+      const cc = colorCanvas.getContext('2d');
+      const bc = bumpCanvas.getContext('2d');
+      const rc = roughCanvas.getContext('2d');
+      cc.fillStyle = baseHex; cc.fillRect(0, 0, W, H);
+      bc.fillStyle = '#555555'; bc.fillRect(0, 0, W, H);
+      rc.fillStyle = '#ECECEC'; rc.fillRect(0, 0, W, H);
+      const sectorW = W / sectors, cellW = sectorW / columns, cellH = H / rows;
+      for (let s = 0; s < sectors; s++) {
+        const x0 = s * sectorW, hex = s % 2 === 0 ? baseHex : stripeHex;
+        const palette = { dark: crochetShade(hex, 0.34, false), mid: hex, light: crochetShade(hex, 0.24, true) };
+        const grad = cc.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, crochetShade(hex, 0.18, false));
+        grad.addColorStop(0.20, hex);
+        grad.addColorStop(0.72, crochetShade(hex, 0.07, true));
+        grad.addColorStop(1, crochetShade(hex, 0.22, false));
+        cc.fillStyle = grad; cc.fillRect(x0, 0, sectorW + 1, H);
+        for (let row = 0; row < rows; row++) {
+          const offset = row % 2 ? cellW * 0.5 : 0;
+          const cy = (row + 0.5) * cellH;
+          for (let col = 0; col < columns; col++) {
+            const cx = x0 + (col + 0.5) * cellW + offset;
+            if (cx < x0 + cellW * 0.16 || cx > x0 + sectorW - cellW * 0.16) continue;
+            drawCrochetKnot(cc, cx, cy, cellW, cellH, palette, 'color');
+            drawCrochetKnot(bc, cx, cy, cellW, cellH, palette, 'bump');
+            drawCrochetKnot(rc, cx, cy, cellW, cellH, palette, 'roughness');
+          }
+        }
+        // Raised sewn seam at both edges of each coloured block.
+        [x0, x0 + sectorW].forEach((x) => {
+          cc.strokeStyle = 'rgba(74,42,32,0.38)'; cc.lineWidth = 8;
+          cc.beginPath(); cc.moveTo(x, 0); cc.lineTo(x, H); cc.stroke();
+          cc.strokeStyle = 'rgba(255,245,218,0.34)'; cc.lineWidth = 2.5;
+          cc.beginPath(); cc.moveTo(x + 4, 0); cc.lineTo(x + 4, H); cc.stroke();
+          bc.strokeStyle = '#303030'; bc.lineWidth = 9;
+          bc.beginPath(); bc.moveTo(x, 0); bc.lineTo(x, H); bc.stroke();
+          bc.strokeStyle = '#D0D0D0'; bc.lineWidth = 3;
+          bc.beginPath(); bc.moveTo(x + 4, 0); bc.lineTo(x + 4, H); bc.stroke();
+          rc.strokeStyle = '#CFCFCF'; rc.lineWidth = 8;
+          rc.beginPath(); rc.moveTo(x, 0); rc.lineTo(x, H); rc.stroke();
+        });
+      }
+      const maps = {
+        map: makeCrochetMapTexture(colorCanvas, true),
+        bumpMap: makeCrochetMapTexture(bumpCanvas, false),
+        roughnessMap: makeCrochetMapTexture(roughCanvas, false)
+      };
+      return maps;
+    }
+
+    function createCrochetRadialManeMaps(hex) {
+      // UV X wraps around the rear mane; UV Y moves from the centre to its edge,
+      // so these rows become concentric crochet rounds from the rear view.
+      const W = 2048, H = 512, columns = 32, rows = 8;
+      const colorCanvas = document.createElement('canvas');
+      const bumpCanvas = document.createElement('canvas');
+      const roughCanvas = document.createElement('canvas');
+      [colorCanvas, bumpCanvas, roughCanvas].forEach((c) => { c.width = W; c.height = H; });
+      const cc = colorCanvas.getContext('2d');
+      const bc = bumpCanvas.getContext('2d');
+      const rc = roughCanvas.getContext('2d');
+      cc.fillStyle = hex; cc.fillRect(0, 0, W, H);
+      bc.fillStyle = '#555555'; bc.fillRect(0, 0, W, H);
+      rc.fillStyle = '#ECECEC'; rc.fillRect(0, 0, W, H);
+      const cellW = W / columns, cellH = H / rows;
+      const palette = { dark: crochetShade(hex, 0.34, false), mid: hex, light: crochetShade(hex, 0.24, true) };
+      for (let row = 0; row < rows; row++) {
+        const cy = (row + 0.5) * cellH;
+        for (let col = 0; col < columns; col++) {
+          const cx = (col + 0.5) * cellW;
+          drawCrochetKnot(cc, cx, cy, cellW, cellH, palette, 'color');
+          drawCrochetKnot(bc, cx, cy, cellW, cellH, palette, 'bump');
+          drawCrochetKnot(rc, cx, cy, cellW, cellH, palette, 'roughness');
+        }
+        cc.strokeStyle = 'rgba(73,43,28,0.25)'; cc.lineWidth = 7;
+        cc.beginPath(); cc.moveTo(0, row * cellH); cc.lineTo(W, row * cellH); cc.stroke();
+        bc.strokeStyle = '#333333'; bc.lineWidth = 7;
+        bc.beginPath(); bc.moveTo(0, row * cellH); bc.lineTo(W, row * cellH); bc.stroke();
+      }
+      return {
+        map: makeCrochetMapTexture(colorCanvas, true),
+        bumpMap: makeCrochetMapTexture(bumpCanvas, false),
+        roughnessMap: makeCrochetMapTexture(roughCanvas, false)
+      };
+    }
+
     // Pedestal Nameplate Texture ("GKL 마스코트 치비언")
     function createPedestalPlateTexture() {
       const canvas = document.createElement('canvas');
@@ -8800,44 +8952,59 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
     // Crochet amigurumi texture materials; activated exclusively by setTexture('crochet').
     // ==========================================================================
-    const CROCHET_TEXTURE = { active: false, materials: null, meshOriginals: new Map(), eyeScales: new Map(), ringMap: null };
+    const CROCHET_TEXTURE = { active: false, materials: null, meshOriginals: new Map(), eyeScales: new Map(), uvOriginals: new Map(), ringMap: null, ringBumpMap: null, ringRoughnessMap: null, backManeMaps: null };
 
     function crochetMaterialSet() {
       const api = window.ChibionCrochet;
       if (!api || typeof api.createCrochetMaterial !== 'function') throw new Error('Crochet material module did not load');
-      const cream = '#F5E6B8', orange = '#E68A3E';
+      const cream = '#F5EBD4', orange = '#D98547';
       const theme = COLOR_THEMES.find((t) => t.id === state.activeThemeId) || COLOR_THEMES[0];
-      const ringBase = theme.id === 'original' ? '#F2C94C' : theme.baseHex;
-      const ringStripe = theme.id === 'original' ? '#D9434E' : theme.stripeHex;
-      CROCHET_TEXTURE.ringMap = createManeTexture(ringBase, ringStripe);
+      const ringBase = theme.id === 'original' ? '#E2B844' : theme.baseHex;
+      const ringStripe = theme.id === 'original' ? '#C73F47' : theme.stripeHex;
+      const ringMaps = createCrochetRingMaps(ringBase, ringStripe);
+      const backManeMaps = createCrochetRadialManeMaps(orange);
+      CROCHET_TEXTURE.ringMap = ringMaps.map;
+      CROCHET_TEXTURE.ringBumpMap = ringMaps.bumpMap;
+      CROCHET_TEXTURE.ringRoughnessMap = ringMaps.roughnessMap;
+      CROCHET_TEXTURE.backManeMaps = backManeMaps;
 
-      const common = { bumpScale: 0.04, roughness: 0.92, sheen: 0.85, sheenRoughness: 0.72 };
+      const common = { bumpScale: 0.055, roughness: 0.96, sheen: 0.32, sheenRoughness: 0.86 };
       const material = (opts) => api.createCrochetMaterial(THREE, Object.assign({}, common, opts));
       return {
-        torso: material({ part: 'torso', color: cream, repeatX: 4.2, repeatY: 5.2, sheenColor: '#FFF0CC' }),
-        face: material({ part: 'face', color: cream, repeatX: 3.7, repeatY: 3.7, sheenColor: '#FFF0CC' }),
-        limbs: material({ part: 'limbs', color: cream, repeatX: 2.7, repeatY: 4.5, sheenColor: '#FFF0CC' }),
-        ears: material({ part: 'ears', color: cream, materialColor: srgbColor(cream), neutralColorMap: true, vertexColors: true, repeatX: 2.2, repeatY: 2.3, sheenColor: '#FFF0CC' }),
-        mane: material({ part: 'mane', color: orange, repeatX: 4.6, repeatY: 4.4, sheenColor: '#FFD19A' }),
-        tail: material({ part: 'tail-tip', color: orange, repeatX: 2.8, repeatY: 3.4, sheenColor: '#FFD19A' }),
-        ring: material({ part: 'chip-mane', color: ringBase, mapOverride: CROCHET_TEXTURE.ringMap, repeatX: 14, repeatY: 4, sheenColor: '#FFF0B8' }),
-        cheek: material({ part: 'blush-felt', color: '#F29CB0', repeatX: 2.0, repeatY: 2.0, bumpScale: 0.022, roughness: 0.95, sheen: 0.6, sheenRoughness: 0.8, sheenColor: '#FFD4DD' }),
-        embroidery: new THREE.MeshStandardMaterial({ color: srgbColor('#222222'), roughness: 0.96, metalness: 0.0, envMapIntensity: 0.08 }),
-        bead: new THREE.MeshStandardMaterial({ color: srgbColor('#111111'), roughness: 0.08, metalness: 0.15, envMapIntensity: 0.38 })
+        torso: material({ part: 'torso', color: cream, repeatX: 3.6, repeatY: 4.0, sheenColor: '#FFF3D5' }),
+        face: material({ part: 'face', color: cream, repeatX: 3.15, repeatY: 3.15, sheenColor: '#FFF3D5' }),
+        limbs: material({ part: 'limbs', color: cream, repeatX: 2.65, repeatY: 3.9, sheenColor: '#FFF3D5' }),
+        ears: material({ part: 'ears', color: cream, materialColor: srgbColor(cream), neutralColorMap: true, vertexColors: true, repeatX: 2.2, repeatY: 2.3, sheenColor: '#FFF3D5' }),
+        mane: material({ part: 'mane', color: orange, repeatX: 3.7, repeatY: 3.7, bumpScale: 0.06, sheenColor: '#F4C18D' }),
+        forelock: material({ part: 'forelock', color: orange, repeatX: 2.9, repeatY: 2.7, bumpScale: 0.062, sheenColor: '#F4C18D' }),
+        backMane: material({ part: 'back-mane', color: orange, mapOverride: backManeMaps.map, bumpMapOverride: backManeMaps.bumpMap, roughnessMapOverride: backManeMaps.roughnessMap, repeatX: 1, repeatY: 1, sheenColor: '#F4C18D' }),
+        tail: material({ part: 'tail-tip', color: orange, repeatX: 2.5, repeatY: 2.9, bumpScale: 0.06, sheenColor: '#F4C18D' }),
+        ring: material({ part: 'chip-mane', color: ringBase, mapOverride: ringMaps.map, bumpMapOverride: ringMaps.bumpMap, roughnessMapOverride: ringMaps.roughnessMap, repeatX: 1, repeatY: 1, bumpScale: 0.058, sheenColor: '#FFF0BA' }),
+        cheek: material({ part: 'blush-felt', color: '#F09DB0', repeatX: 1.8, repeatY: 1.8, bumpScale: 0.028, roughness: 0.98, sheen: 0.22, sheenRoughness: 0.9, sheenColor: '#FFD6E0' }),
+        embroidery: new THREE.MeshStandardMaterial({ color: srgbColor('#211A17'), roughness: 0.98, metalness: 0.0, envMapIntensity: 0.06 }),
+        bead: new THREE.MeshStandardMaterial({ color: srgbColor('#111111'), roughness: 0.09, metalness: 0.08, envMapIntensity: 0.28 })
       };
     }
 
     function updateCrochetManePattern(theme) {
       if (!CROCHET_TEXTURE.active || !CROCHET_TEXTURE.materials || !CROCHET_TEXTURE.materials.ring) return;
       const t = theme || COLOR_THEMES.find((x) => x.id === state.activeThemeId) || COLOR_THEMES[0];
-      const base = t.id === 'original' ? '#F2C94C' : t.baseHex;
-      const stripe = t.id === 'original' ? '#D9434E' : t.stripeHex;
-      const next = createManeTexture(base, stripe);
-      const previous = CROCHET_TEXTURE.ringMap;
-      CROCHET_TEXTURE.ringMap = next;
-      CROCHET_TEXTURE.materials.ring.map = next;
+      const base = t.id === 'original' ? '#E2B844' : t.baseHex;
+      const stripe = t.id === 'original' ? '#C73F47' : t.stripeHex;
+      const next = createCrochetRingMaps(base, stripe);
+      const previous = {
+        map: CROCHET_TEXTURE.ringMap,
+        bumpMap: CROCHET_TEXTURE.ringBumpMap,
+        roughnessMap: CROCHET_TEXTURE.ringRoughnessMap
+      };
+      CROCHET_TEXTURE.ringMap = next.map;
+      CROCHET_TEXTURE.ringBumpMap = next.bumpMap;
+      CROCHET_TEXTURE.ringRoughnessMap = next.roughnessMap;
+      CROCHET_TEXTURE.materials.ring.map = next.map;
+      CROCHET_TEXTURE.materials.ring.bumpMap = next.bumpMap;
+      CROCHET_TEXTURE.materials.ring.roughnessMap = next.roughnessMap;
       CROCHET_TEXTURE.materials.ring.needsUpdate = true;
-      if (previous && previous !== next) previous.dispose();
+      Object.values(previous).forEach((texture) => { if (texture) texture.dispose(); });
     }
 
     function replaceCharacterMaterialsForCrochet(materials) {
@@ -8866,6 +9033,23 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         }
       });
 
+      // The back of the reference doll is crocheted in concentric rounds, so its UVs are radial.
+      if (backManeGeo.attributes.uv) CROCHET_TEXTURE.uvOriginals.set(backManeGeo, backManeGeo.attributes.uv);
+      const backPos = backManeGeo.attributes.position;
+      const backUV = new Float32Array(backPos.count * 2);
+      for (let i = 0; i < backPos.count; i++) {
+        const dx = backPos.getX(i) / 0.60;
+        const dy = (backPos.getY(i) - 0.01) / 0.59;
+        let angle = Math.atan2(dy, dx) / (Math.PI * 2);
+        if (angle < 0) angle += 1;
+        backUV[i * 2] = angle;
+        backUV[i * 2 + 1] = Math.min(1, Math.hypot(dx, dy));
+      }
+      backManeGeo.setAttribute('uv', new THREE.BufferAttribute(backUV, 2));
+      CROCHET_TEXTURE.meshOriginals.set(backManeMesh, matClayVertex);
+      backManeMesh.material = materials.backMane;
+      if (bangsMesh) bangsMesh.material = materials.forelock;
+
       // Facial details are embroidered, while spherical eyes become glossy black safety-bead eyes.
       faceFeatures.traverse((mesh) => {
         if (!mesh.isMesh) return;
@@ -8891,9 +9075,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       ];
       entries.forEach(([base, crochet]) => { FUR_SKIN.delete(base); FUR_SKIN.add(crochet); });
       FUR_SKIN.add(materials.cheek);
+      FUR_SKIN.add(materials.forelock);
+      FUR_SKIN.add(materials.backMane);
       [
         [materials.torso, 'silver'], [materials.face, 'silver'], [materials.limbs, 'silver'],
-        [materials.ears, 'silver'], [materials.mane, 'gold'], [materials.tail, 'red'],
+        [materials.ears, 'silver'], [materials.mane, 'gold'], [materials.forelock, 'gold'], [materials.backMane, 'gold'], [materials.tail, 'red'],
         [materials.ring, 'mane'], [materials.cheek, 'cheek'],
         [materials.embroidery, 'enamel'], [materials.bead, 'enamel']
       ].forEach(([mat, role]) => LIQUID_CHROME_ROLES.set(mat, role));
@@ -8925,7 +9111,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (mat && mat.userData && mat.userData.crochet) window.ChibionCrochet.releaseCrochetMaterial(mat);
         else if (mat && typeof mat.dispose === 'function') mat.dispose();
       });
-      if (CROCHET_TEXTURE.ringMap) { CROCHET_TEXTURE.ringMap.dispose(); CROCHET_TEXTURE.ringMap = null; }
+      [CROCHET_TEXTURE.ringMap, CROCHET_TEXTURE.ringBumpMap, CROCHET_TEXTURE.ringRoughnessMap].forEach((texture) => { if (texture) texture.dispose(); });
+      CROCHET_TEXTURE.ringMap = null;
+      CROCHET_TEXTURE.ringBumpMap = null;
+      CROCHET_TEXTURE.ringRoughnessMap = null;
+      if (CROCHET_TEXTURE.backManeMaps) Object.values(CROCHET_TEXTURE.backManeMaps).forEach((texture) => { if (texture) texture.dispose(); });
+      CROCHET_TEXTURE.backManeMaps = null;
     }
 
     function restoreCrochetTexture() {
@@ -8935,6 +9126,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       CROCHET_TEXTURE.eyeScales.forEach((scale, mesh) => { if (mesh && mesh.scale) mesh.scale.copy(scale); });
       CROCHET_TEXTURE.meshOriginals.clear();
       CROCHET_TEXTURE.eyeScales.clear();
+      CROCHET_TEXTURE.uvOriginals.forEach((uv, geometry) => { if (geometry && uv) geometry.setAttribute('uv', uv); });
+      CROCHET_TEXTURE.uvOriginals.clear();
       unregisterCrochetMaterials(materials);
       CROCHET_TEXTURE.active = false;
       CROCHET_TEXTURE.materials = null;
@@ -8945,6 +9138,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (CROCHET_TEXTURE.materials) releaseCrochetSet(CROCHET_TEXTURE.materials);
       CROCHET_TEXTURE.materials = null;
       CROCHET_TEXTURE.ringMap = null;
+      CROCHET_TEXTURE.ringBumpMap = null;
+      CROCHET_TEXTURE.ringRoughnessMap = null;
+      CROCHET_TEXTURE.backManeMaps = null;
       if (window.ChibionCrochet) window.ChibionCrochet.disposeCrochetTextures();
     });
 
