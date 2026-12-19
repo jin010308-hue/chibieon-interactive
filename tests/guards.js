@@ -180,6 +180,26 @@ function serve() {
     check('페이지 JS 오류 없음', errors.length === 0, errors.join(' | '));
     // ---- 👋 인사: 점프 없이 인삿말 + 손 흔들기 / 두 손 가득이면 인삿말만 ----
     console.log('\n[실행 가드] 코바늘 니트 질감: 선택 · PBR 맵 · 비즈 눈 · texture 저장 호환');
+    await page.evaluate(() => {
+      [window.WebGLRenderingContext, window.WebGL2RenderingContext].filter(Boolean).forEach((Ctor) => {
+        const proto = Ctor.prototype;
+        if (proto.__chibionUniform3fvTrace) return;
+        const original = proto.uniform3fv;
+        if (!original) return;
+        proto.uniform3fv = function () {
+          try { return original.apply(this, arguments); }
+          catch (error) {
+            const value = arguments[1];
+            const type = value && value.constructor ? value.constructor.name : String(value);
+            const keys = value && typeof value === 'object' ? Object.keys(value).slice(0, 8).join(',') : '';
+            throw new Error('[uniform3fv trace] type=' + type + ' iterable=' +
+              (!!value && typeof value[Symbol.iterator] === 'function') + ' keys=' + keys +
+              ' original=' + error.message + '\n' + new Error().stack);
+          }
+        };
+        proto.__chibionUniform3fvTrace = true;
+      });
+    });
     {
       const initial = await page.evaluate(() => TEXTURE.mode);
       await page.evaluate(() => { state.level = 40; state.unlockedFur = true; toggleTexturePanel(true); });
