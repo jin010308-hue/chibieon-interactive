@@ -6964,7 +6964,8 @@
       if (!def || !def.disposeOnUnequip || !def.built) return;
       const resources = new Set();
       def.group.traverse((o) => {
-        if (!o.isMesh) return;
+        // Wings also own LineSegments for shafts/barbs; release their buffers with Mesh resources.
+        if (!o.isMesh && !o.isLine && !o.isLineSegments && !o.isPoints) return;
         if (o.geometry) resources.add(o.geometry);
         const materials = Array.isArray(o.material) ? o.material : [o.material];
         materials.forEach((mat) => {

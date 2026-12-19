@@ -34,6 +34,8 @@ function serve() {
   check('세 모델은 최초 장착 시 생성되고 교체·해제 시 GPU 리소스 해제',
     ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => new RegExp("id: '" + id + "'[^\n]*lazy: true[^\n]*disposeOnUnequip: true").test(src)) &&
     /function disposeAccessoryModel[\s\S]{0,1100}resource\.dispose\(\)[\s\S]{0,150}def\.group\.clear\(\)/.test(src));
+  check('날개 깃대·잔깃 LineSegments도 착용 해제 시 GPU 리소스 dispose',
+    /function disposeAccessoryModel[\\s\\S]{0,350}!o\\.isLineSegments/.test(src));
   check('AR·촉감 모드·털 가림 계산에 신규 장착 그룹 포함',
     /accFaceGroup\.visible = !hidden/.test(src) && /accBackGroup\.visible = !hidden/.test(src) &&
     /\[\.\.\.COS_CONTAINERS, accHeadGroup, accFaceGroup, accBackGroup/.test(src) &&
