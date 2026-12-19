@@ -1,0 +1,672 @@
+(function (root) {
+  'use strict';
+
+  const Engine = root.ChibieonRussianBlackjackEngine;
+  const Heartbeat = root.ChibieonHeartbeatAudio;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const $ = (id) => document.getElementById(id);
+
+  let active = false;
+  let bridge = null;
+  let game = null;
+  let dealer = null;
+  let dealerScene = null;
+  let dealerCamera = null;
+  let dealerRenderer = null;
+  let resizeObserver = null;
+  let heartbeat = null;
+  let listeners = [];
+  let pointer = null;
+  let squeeze = null;
+  let elapsed = 0;
+  let lastRender = 0;
+  let dealerMotion = { mood: 'idle', moodTime: 0, focus: 'player', focusTime: 0, dealPulse: 0 };
+
+  function on(target, type, handler, options) {
+    target.addEventListener(type, handler, options);
+    listeners.push(() => target.removeEventListener(type, handler, options));
+  }
+
+  function fmtTime(value) {
+    const n = Math.max(0, Math.ceil(value));
+    return String(n).padStart(2, '0');
+  }
+
+  function makeCardFace(card) {
+    const red = card.color === 'red' ? ' is-red' : '';
+    return '<span class="rbj-card-corner' + red + '">' + card.rank + '<b>' + card.suit + '</b></span>' +
+      '<span class="rbj-card-center' + red + '">' + card.suit + '</span>' +
+      '<span class="rbj-card-corner rbj-card-corner-bottom' + red + '">' + card.rank + '<b>' + card.suit + '</b></span>';
+  }
+
+  function cardHtml(card, hidden, side, index, isSelectable) {
+    if (hidden) {
+      const p = squeeze && squeeze.side === side ? squeeze.progress : 0;
+      const progressStyle = '--peel:' + p.toFixed(3);
+      return '<div class="rbj-card rbj-hole ' + (side === 'player' ? 'rbj-hole-player' : 'rbj-hole-dealer') +
+        '" data-rbj-hole="' + side + '" style="' + progressStyle + '" role="button" tabindex="' +
+        (side === 'player' ? '0' : '-1') + '" aria-label="' + (side === 'player' ? '내 비공개 카드 쪼기' : '딜러 비공개 카드') + '">' +
+        '<div class="rbj-card-front">' + makeCardFace(card) + '</div>' +
+        '<div class="rbj-card-cover"><span class="rbj-card-logo">CHIBION</span><b>♛</b><small>LUCKY TABLE</small></div>' +
+        (side === 'player' ? '<span class="rbj-peel-hint">쪼기</span>' : '') + '</div>';
+    }
+    const selected = game && game.phase === 'swap-select' && side === 'player' && game.selectedSwap === index;
+    const clickAttr = isSelectable ? ' data-rbj-player-card="' + index + '" role="button" tabindex="0"' : '';
+    return '<div class="rbj-card rbj-face-card' + (card.color === 'red' ? ' is-red' : '') +
+      (selected ? ' is-selected' : '') + (isSelectable ? ' can-swap' : '') + '"' + clickAttr +
+      ' aria-label="' + card.rank + card.suit + '">' + makeCardFace(card) + '</div>';
+  }
+
+  function renderCards() {
+    if (!game) return;
+    const dealerHidden = !game.dealerHoleRevealed && game.dealer.length >= 2;
+    $('rbj-dealer-cards').innerHTML = game.dealer.map((card, i) => {
+      const hidden = i === 1 && dealerHidden;
+      return cardHtml(card, hidden, 'dealer', i, false);
+    }).join('');
+    $('rbj-player-cards').innerHTML = game.player.map((card, i) => {
+      const hidden = i === 1 && !game.playerHoleRevealed;
+      const selectable = game.phase === 'swap-select' && !hidden;
+      return cardHtml(card, hidden, 'player', i, selectable);
+    }).join('');
+    const playerScore = game.playerHoleRevealed ? Engine.scoreHand(game.player).total : '—';
+    const dealerScore = game.dealerHoleRevealed ? Engine.scoreHand(game.dealer).total : Engine.scoreHand([game.dealer[0]]).total;
+    $('rbj-player-total').textContent = typeof playerScore === 'number' ? playerScore + '점' : '비공개';
+    $('rbj-dealer-total').textContent = (game.dealerHoleRevealed ? dealerScore + '점' : dealerScore + '점 + ?');
+    $('rbj-bet-value').textContent = game.bet.toLocaleString('ko-KR');
+    $('rbj-pot-value').textContent = game.bet.toLocaleString('ko-KR');
+  }
+
+  function setMessage(text, tone) {
+    const el = $('rbj-message');
+    el.textContent = text;
+    el.dataset.tone = tone || '';
+  }
+
+  function mood(name, duration) {
+    dealerMotion.mood = name || 'idle';
+    dealerMotion.moodTime = duration || 1.4;
+    if (dealer && dealer.setFace) {
+      const faces = {
+        idle: ['normal', 'w', 'normal'],
+        deal: ['normal', 'w', 'normal'],
+        watch: ['normal', 'w', 'normal'],
+        tease: ['happy', 'smile', 'angry'],
+        fluster: ['surprised', 'open', 'sad'],
+        cheer: ['happy', 'smile', 'normal'],
+        disappointed: ['closed', 'frown', 'sad'],
+        thinking: ['normal', 'w', 'sad']
+      };
+      const f = faces[dealerMotion.mood] || faces.idle;
+      dealer.setFace(f[0], f[1], f[2]);
+    }
+    const reaction = $('rbj-dealer-reaction');
+    const texts = {
+      idle: '당신의 눈빛을 읽고 있어요.',
+      deal: '카드를 나눠 드릴게요.',
+      watch: '흠… 좋은 패인가요?',
+      tease: '과감하네요. 감당할 수 있겠어요?',
+      fluster: '잠깐, 그 카드를 바꾸겠다고요?!',
+      cheer: '오늘은 제가 이겼네요! ✨',
+      disappointed: '아쉽지만… 다음 판은 다를 거예요.',
+      thinking: '17이 될 때까지 한 장 더…'
+    };
+    reaction.textContent = texts[dealerMotion.mood] || texts.idle;
+    reaction.dataset.mood = dealerMotion.mood;
+  }
+
+  function focus(name) {
+    dealerMotion.focus = name || 'player';
+    dealerMotion.focusTime = 0.85;
+  }
+
+  function renderActions() {
+    if (!game) return;
+    const actions = $('rbj-actions');
+    let html = '';
+    if (game.phase === 'squeeze') {
+      html = '<button type="button" class="rbj-action rbj-primary" data-rbj-action="quick-reveal">⚡ 빠르게 공개</button>' +
+        '<p class="rbj-action-note">내 비공개 카드를 드래그하거나 길게 눌러 모서리부터 열어보세요.</p>';
+    } else if (game.phase === 'player') {
+      html = '<button type="button" class="rbj-action rbj-primary" data-rbj-action="hit">HIT <small>한 장 더 받기</small></button>' +
+        '<button type="button" class="rbj-action rbj-secondary" data-rbj-action="stand">STAND <small>여기서 멈추기</small></button>';
+    } else if (game.phase === 'final-choice') {
+      html = '<div class="rbj-final-title">마지막 심리전 · 선택은 한 번뿐</div>' +
+        '<button type="button" class="rbj-action rbj-primary" data-rbj-action="double">✦ DOUBLE UP <small>판돈 2배 · 카드 한 장</small></button>' +
+        '<button type="button" class="rbj-action rbj-danger" data-rbj-action="swap">⇄ 강제 교환 <small>내 카드 한 장과 딜러 비공개 카드 교환</small></button>';
+    } else if (game.phase === 'swap-select') {
+      html = '<div class="rbj-final-title">교환할 내 카드를 선택하세요.</div>' +
+        '<button type="button" class="rbj-action rbj-secondary" data-rbj-action="cancel-swap">취소</button>';
+    } else if (game.phase === 'dealer') {
+      html = '<div class="rbj-thinking"><span class="rbj-thinking-dot"></span> 딜러가 패를 계산하고 있어요…</div>';
+    } else {
+      html = '<div class="rbj-thinking">쇼다운 준비 중</div>';
+    }
+    actions.innerHTML = html;
+    $('rbj-timer').classList.toggle('is-urgent', game.phase === 'player' && game.timeLeft <= 7);
+    $('rbj-phase-label').textContent = ({
+      squeeze: 'YOUR CARD · SQUEEZE',
+      player: 'YOUR TURN',
+      'final-choice': 'FINAL MOVE',
+      'swap-select': 'CHOOSE A CARD',
+      dealer: 'DEALER TURN',
+      result: 'SHOWDOWN'
+    })[game.phase] || 'RUSSIAN BLACKJACK';
+  }
+
+  function renderStatus() {
+    if (!game) return;
+    if (game.phase === 'squeeze') setMessage('먼저 내 비공개 카드를 쪼아 확인하세요.', 'gold');
+    else if (game.phase === 'player') setMessage('Hit으로 한 장 더 받거나 Stand로 멈추세요.', '');
+    else if (game.phase === 'final-choice') setMessage('더블 업 또는 강제 교환. 마지막 선택입니다.', 'red');
+    else if (game.phase === 'swap-select') setMessage('교환할 카드 한 장을 눌러주세요.', 'red');
+    else if (game.phase === 'dealer') setMessage('딜러가 17점 이상이 될 때까지 카드를 받습니다.', '');
+    else if (game.phase === 'result') setMessage('쇼다운이 끝났습니다.', 'gold');
+    $('rbj-clock').textContent = fmtTime(game.phase === 'final-choice' ? game.choiceLeft : game.timeLeft);
+  }
+
+  function render() {
+    if (!game) return;
+    renderCards();
+    renderActions();
+    renderStatus();
+  }
+
+  function createDealerRenderer(THREE) {
+    const host = $('rbj-dealer-view');
+    if (!host) return;
+    const width = Math.max(1, host.clientWidth);
+    const height = Math.max(1, host.clientHeight);
+    dealerScene = new THREE.Scene();
+    dealerScene.environment = bridge.environment || null;
+    dealerCamera = new THREE.PerspectiveCamera(29, width / height, 0.1, 30);
+    dealerCamera.position.set(0, 1.53, 4.45);
+    dealerCamera.lookAt(0, 1.12, 0);
+    dealerRenderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'low-power'
+    });
+    dealerRenderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 1.5));
+    dealerRenderer.setSize(width, height, false);
+    dealerRenderer.outputEncoding = THREE.sRGBEncoding;
+    dealerRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+    dealerRenderer.toneMappingExposure = 0.95;
+    dealerRenderer.setClearColor(0x000000, 0);
+    host.replaceChildren(dealerRenderer.domElement);
+
+    dealerScene.add(new THREE.HemisphereLight(0xfff1d2, 0x1b2c25, 1.4));
+    const key = new THREE.DirectionalLight(0xffedc3, 2.0);
+    key.position.set(-2.5, 4, 3.5);
+    dealerScene.add(key);
+    const fill = new THREE.DirectionalLight(0x9fcaff, 0.65);
+    fill.position.set(3, 2, -2);
+    dealerScene.add(fill);
+    const rim = new THREE.PointLight(0xffc85a, 0.85, 8);
+    rim.position.set(0, 2.6, -1.5);
+    dealerScene.add(rim);
+
+    dealer = bridge.cloneDealer ? bridge.cloneDealer() : null;
+    if (dealer && dealer.root) {
+      dealer.root.position.set(0, -0.06, 0);
+      dealer.root.scale.setScalar(0.91);
+      dealerScene.add(dealer.root);
+    }
+
+    const resize = () => {
+      if (!dealerRenderer || !host.isConnected) return;
+      const w = Math.max(1, host.clientWidth);
+      const h = Math.max(1, host.clientHeight);
+      dealerCamera.aspect = w / h;
+      dealerCamera.updateProjectionMatrix();
+      dealerRenderer.setSize(w, h, false);
+    };
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(resize);
+      resizeObserver.observe(host);
+    } else {
+      on(root, 'resize', resize);
+    }
+    resize();
+  }
+
+  function startRound() {
+    const round = Engine.createRound();
+    game = {
+      deck: round.deck,
+      player: round.player,
+      dealer: round.dealer,
+      bet: round.bet,
+      phase: 'squeeze',
+      timeLeft: 30,
+      choiceLeft: 8,
+      dealerTimer: 0,
+      playerHoleRevealed: false,
+      dealerHoleRevealed: false,
+      selectedSwap: -1,
+      doubleUsed: false,
+      swapUsed: false,
+      playerBust: false,
+      dealerBust: false,
+      result: null,
+      roundPoints: 0
+    };
+    squeeze = null;
+    $('rbj-result').classList.remove('open');
+    $('rbj-dealer-total').textContent = Engine.scoreHand([game.dealer[0]]).total + '점 + ?';
+    mood('deal', 1.25);
+    focus('player');
+    heartbeat.setIntensity(0.26);
+    heartbeat.start();
+    render();
+  }
+
+  function revealPlayerHole() {
+    if (!active || !game || game.phase !== 'squeeze') return;
+    squeeze = null;
+    game.playerHoleRevealed = true;
+    game.phase = 'player';
+    game.timeLeft = 30;
+    mood('watch', 1.3);
+    focus('player');
+    heartbeat.setIntensity(0.42);
+    render();
+    if (Engine.scoreHand(game.player).total >= 21) stand();
+  }
+
+  function hit() {
+    if (!active || !game || game.phase !== 'player') return;
+    game.player.push(Engine.drawCard(game.deck));
+    const score = Engine.scoreHand(game.player);
+    mood(score.total >= 20 ? 'fluster' : 'watch', 1.0);
+    focus('player');
+    dealerMotion.dealPulse = 0.45;
+    heartbeat.setIntensity(clamp((score.total - 10) / 15, 0.35, 0.78));
+    render();
+    if (score.bust) {
+      game.playerBust = true;
+      beginShowdown(true);
+    } else if (score.total === 21 || game.player.length >= 7) {
+      stand();
+    }
+  }
+
+  function stand() {
+    if (!active || !game || game.phase !== 'player') return;
+    game.phase = 'final-choice';
+    game.choiceLeft = 8;
+    mood('thinking', 1.1);
+    focus('chips');
+    heartbeat.setIntensity(0.67);
+    render();
+  }
+
+  function doubleUp() {
+    if (!active || !game || game.phase !== 'final-choice' || game.doubleUsed) return;
+    game.bet = Engine.doubleBet(game.bet);
+    game.doubleUsed = true;
+    game.player.push(Engine.drawCard(game.deck));
+    const score = Engine.scoreHand(game.player);
+    mood('tease', 1.8);
+    focus('chips');
+    dealerMotion.dealPulse = 0.7;
+    heartbeat.setIntensity(0.96);
+    render();
+    if (score.bust) {
+      game.playerBust = true;
+      beginShowdown(true);
+    } else {
+      beginShowdown(false);
+    }
+  }
+
+  function startSwap() {
+    if (!active || !game || game.phase !== 'final-choice' || game.swapUsed) return;
+    game.phase = 'swap-select';
+    game.selectedSwap = -1;
+    mood('fluster', 1.6);
+    focus('player');
+    heartbeat.setIntensity(1);
+    setMessage('딜러의 비공개 카드와 맞바꿀 내 카드를 선택하세요.', 'red');
+    render();
+  }
+
+  function selectSwap(index) {
+    if (!game || game.phase !== 'swap-select') return;
+    try {
+      Engine.exchangeWithDealerHole(game.player, game.dealer, index);
+      game.swapUsed = true;
+      game.selectedSwap = index;
+      mood('fluster', 1.5);
+      setMessage('카드가 교환됐어요. 딜러의 뒷면에 무엇이 있을까요?', 'red');
+      renderCards();
+      beginShowdown(false);
+    } catch (error) {
+      setMessage(error.message, 'red');
+    }
+  }
+
+  function beginShowdown(playerAlreadyBust) {
+    if (!game) return;
+    squeeze = null;
+    game.phase = 'dealer';
+    game.dealerHoleRevealed = false;
+    game.dealerTimer = playerAlreadyBust ? 0.45 : 0.65;
+    game.playerBust = game.playerBust || playerAlreadyBust;
+    mood('thinking', 1.1);
+    heartbeat.setIntensity(1);
+    render();
+  }
+
+  function dealerTurn(dt) {
+    if (game.playerBust) {
+      game.dealerHoleRevealed = true;
+      finishRound();
+      return;
+    }
+    game.dealerTimer -= dt;
+    if (game.dealerTimer > 0) return;
+    if (Engine.dealerShouldHit(game.dealer) && game.dealer.length < 10) {
+      game.dealer.push(Engine.drawCard(game.deck));
+      const total = Engine.scoreHand(game.dealer);
+      game.dealerTimer = 0.62;
+      mood('deal', 0.6);
+      focus('player');
+      dealerMotion.dealPulse = 0.45;
+      heartbeat.setIntensity(total.total >= 17 ? 0.72 : 0.9);
+      renderCards();
+      return;
+    }
+    game.dealerHoleRevealed = true;
+    game.dealerBust = Engine.scoreHand(game.dealer).bust;
+    finishRound();
+  }
+
+  function finishRound() {
+    if (!game || game.phase === 'result') return;
+    game.dealerHoleRevealed = true;
+    game.phase = 'result';
+    const settled = Engine.settle(game.player, game.dealer);
+    game.result = settled.result;
+    game.playerBust = settled.player.bust;
+    game.dealerBust = settled.dealer.bust;
+    game.roundPoints = game.result === 'win' ? game.bet * 2 : game.result === 'draw' ? game.bet : 0;
+    game.totalScore = (game.totalScore || 0) + game.roundPoints;
+    game.rewardCoins = Math.floor(game.roundPoints / 25);
+    game.rewardExp = game.result === 'win' ? 12 + (game.doubleUsed ? 8 : 0) : game.result === 'draw' ? 5 : 2;
+    game.affection = game.roundPoints > 0 ? Math.floor(game.roundPoints / 100) + (game.result === 'win' ? 2 : 0) : 0;
+    if (game.result === 'win') mood('cheer', 3.0);
+    else if (game.result === 'lose') mood('disappointed', 3.0);
+    else mood('thinking', 2.0);
+
+    heartbeat.setIntensity(0.24);
+    heartbeat.stop();
+    renderCards();
+    renderActions();
+    renderStatus();
+
+    const resultTitle = game.result === 'win' ? '치비언을 이겼어요!' : game.result === 'lose' ? '딜러 치비언의 승리!' : '무승부 · PUSH';
+    $('rbj-result-title').textContent = resultTitle;
+    $('rbj-result-text').textContent =
+      '나 ' + settled.player.total + '점 · 딜러 ' + settled.dealer.total + '점' +
+      (settled.player.bust ? ' · 플레이어 버스트' : '') +
+      (settled.dealer.bust ? ' · 딜러 버스트' : '') +
+      (game.doubleUsed ? ' · 더블 업 적용' : '') +
+      (game.swapUsed ? ' · 강제 교환 적용' : '');
+    $('rbj-result-chips').textContent = '+' + game.roundPoints.toLocaleString('ko-KR') + ' 칩';
+    $('rbj-result-aff').textContent = '+' + game.affection + ' 친밀도';
+    $('rbj-result-exp').textContent = '+' + game.rewardExp + ' EXP';
+    $('rbj-result').classList.add('open');
+
+    if (bridge && typeof bridge.onComplete === 'function') {
+      bridge.onComplete({
+        game: 'russian-blackjack',
+        result: game.result,
+        score: game.roundPoints,
+        rewardCoins: game.rewardCoins,
+        rewardExp: game.rewardExp,
+        affectionGain: game.affection,
+        coinGain: game.rewardCoins,
+        bet: game.bet,
+        doubleUp: game.doubleUsed,
+        forcedSwap: game.swapUsed,
+        playerTotal: settled.player.total,
+        dealerTotal: settled.dealer.total
+      });
+    }
+    focus(game.result === 'win' ? 'player' : 'chips');
+  }
+
+  function cancelSwap() {
+    if (!game || game.phase !== 'swap-select') return;
+    game.phase = 'final-choice';
+    game.selectedSwap = -1;
+    mood('thinking', 1.0);
+    render();
+  }
+
+  function handleAction(action) {
+    if (!game) return;
+    if (action === 'quick-reveal') revealPlayerHole();
+    else if (action === 'hit') hit();
+    else if (action === 'stand') stand();
+    else if (action === 'double') doubleUp();
+    else if (action === 'swap') startSwap();
+    else if (action === 'cancel-swap') cancelSwap();
+    else if (action === 'replay') startRound();
+    else if (action === 'exit') shutdown();
+    else if (action === 'rules') $('rbj-rules-modal').classList.add('open');
+    else if (action === 'rules-close') $('rbj-rules-modal').classList.remove('open');
+    else if (action === 'heart') {
+      const next = !heartbeat.isEnabled();
+      heartbeat.setEnabled(next);
+      $('rbj-heart-toggle').classList.toggle('is-off', !next);
+      $('rbj-heart-toggle').textContent = next ? '♥ 심장 박동 ON' : '♡ 심장 박동 OFF';
+      if (next && game && game.phase !== 'result') heartbeat.start();
+    }
+  }
+
+  function bindUI() {
+    const panel = $('rbj-game');
+    on(panel, 'click', function (event) {
+      const action = event.target.closest('[data-rbj-action]');
+      if (action) {
+        handleAction(action.dataset.rbjAction);
+        return;
+      }
+      const card = event.target.closest('[data-rbj-player-card]');
+      if (card) {
+        selectSwap(Number(card.dataset.rbjPlayerCard));
+        return;
+      }
+      const hole = event.target.closest('[data-rbj-hole="player"]');
+      if (hole && game && game.phase === 'squeeze') {
+        squeeze = { side: 'player', progress: 0 };
+        squeeze.progress = 0.24;
+        renderCards();
+        if (squeeze.progress >= 0.22) revealPlayerHole();
+      }
+    });
+
+    on(panel, 'pointerdown', function (event) {
+      const hole = event.target.closest('[data-rbj-hole="player"]');
+      if (!hole || !game || game.phase !== 'squeeze') return;
+      event.preventDefault();
+      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, started: elapsed };
+      squeeze = { side: 'player', progress: 0 };
+      try { hole.setPointerCapture(event.pointerId); } catch (error) { /* pointer capture is optional */ }
+    });
+    on(panel, 'pointermove', function (event) {
+      if (!pointer || event.pointerId !== pointer.id || !squeeze) return;
+      const dx = Math.max(0, event.clientX - pointer.x);
+      const dy = Math.max(0, event.clientY - pointer.y);
+      squeeze.progress = clamp(dx / 125 + dy / 160 + (elapsed - pointer.started) * 0.30, 0, 1);
+      const card = panel.querySelector('[data-rbj-hole="player"]');
+      if (card) card.style.setProperty('--peel', squeeze.progress.toFixed(3));
+      $('rbj-squeeze-meter').style.width = (squeeze.progress * 100).toFixed(0) + '%';
+      if (squeeze.progress >= 0.78) {
+        pointer = null;
+        revealPlayerHole();
+      }
+    });
+    const endPointer = function (event) {
+      if (!pointer || (event && event.pointerId !== pointer.id)) return;
+      const progress = squeeze ? squeeze.progress : 0;
+      pointer = null;
+      if (progress >= 0.38) revealPlayerHole();
+      else {
+        squeeze = null;
+        $('rbj-squeeze-meter').style.width = '0%';
+        renderCards();
+      }
+    };
+    on(panel, 'pointerup', endPointer);
+    on(panel, 'pointercancel', endPointer);
+    on(panel, 'keydown', function (event) {
+      if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[data-rbj-hole="player"]')) {
+        event.preventDefault();
+        revealPlayerHole();
+      }
+    });
+    on(panel, 'click', function (event) {
+      if (event.target.id === 'rbj-rules-modal' || event.target.id === 'rbj-rules-close') {
+        $('rbj-rules-modal').classList.remove('open');
+      }
+    });
+  }
+
+  function resize() {
+    if (!dealerRenderer || !dealerCamera) return;
+    const host = $('rbj-dealer-view');
+    if (!host) return;
+    const width = Math.max(1, host.clientWidth);
+    const height = Math.max(1, host.clientHeight);
+    dealerCamera.aspect = width / height;
+    dealerCamera.updateProjectionMatrix();
+    dealerRenderer.setSize(width, height, false);
+  }
+
+  function updateDealer(dt) {
+    if (!dealer || !dealer.root) return;
+    const rootGroup = dealer.root;
+    const t = elapsed;
+    const breath = Math.sin(t * 2.0) * 0.018;
+    rootGroup.position.y = -0.06 + breath;
+    rootGroup.rotation.y = Math.sin(t * 0.64) * 0.035;
+    rootGroup.rotation.z = Math.sin(t * 1.3) * 0.012;
+    if (dealer.head) {
+      dealer.head.rotation.x = Math.sin(t * 1.8) * 0.022 + (dealerMotion.focus === 'chips' ? 0.035 : -0.008);
+      dealer.head.rotation.y = Math.sin(t * 0.75) * 0.045 + (dealerMotion.focus === 'player' ? -0.02 : 0.025);
+    }
+    if (dealerMotion.moodTime > 0) dealerMotion.moodTime = Math.max(0, dealerMotion.moodTime - dt);
+    if (dealerMotion.focusTime > 0) dealerMotion.focusTime = Math.max(0, dealerMotion.focusTime - dt);
+    if (dealerMotion.dealPulse > 0) {
+      dealerMotion.dealPulse = Math.max(0, dealerMotion.dealPulse - dt);
+      rootGroup.rotation.x = Math.sin(dealerMotion.dealPulse * 18) * 0.045;
+    } else rootGroup.rotation.x = 0;
+    if (dealerRenderer && dealerScene && dealerCamera) dealerRenderer.render(dealerScene, dealerCamera);
+  }
+
+  function update(dt, time) {
+    if (!active || !game) return;
+    const delta = clamp(Number(dt) || 0, 0, 0.06);
+    elapsed += delta;
+    updateDealer(delta);
+
+    if (squeeze && pointer && game.phase === 'squeeze') {
+      squeeze.progress = clamp(squeeze.progress + delta * 0.29, 0, 1);
+      const card = $('rbj-game').querySelector('[data-rbj-hole="player"]');
+      if (card) card.style.setProperty('--peel', squeeze.progress.toFixed(3));
+      $('rbj-squeeze-meter').style.width = (squeeze.progress * 100).toFixed(0) + '%';
+      if (squeeze.progress >= 0.78) {
+        pointer = null;
+        revealPlayerHole();
+      }
+    }
+
+    if (game.phase === 'player') {
+      game.timeLeft = Math.max(0, game.timeLeft - delta);
+      if (game.timeLeft <= 0) stand();
+    } else if (game.phase === 'final-choice') {
+      game.choiceLeft = Math.max(0, game.choiceLeft - delta);
+      if (game.choiceLeft <= 0) beginShowdown(false);
+    } else if (game.phase === 'dealer') {
+      dealerTurn(delta);
+    }
+
+    if (heartbeat && heartbeat.isRunning() && game.phase !== 'result') {
+      const remaining = game.phase === 'player' ? game.timeLeft / 30 : game.phase === 'final-choice' ? game.choiceLeft / 8 : 0.25;
+      const base = game.phase === 'final-choice' || game.phase === 'dealer' ? 0.82 : 0.38;
+      heartbeat.setIntensity(clamp(base + (1 - remaining) * 0.18, 0.2, 1));
+    }
+
+    $('rbj-clock').textContent = fmtTime(game.phase === 'final-choice' ? game.choiceLeft : game.timeLeft);
+    $('rbj-timer-label').textContent = game.phase === 'final-choice' ? 'FINAL' : 'TIME';
+  }
+
+  function mount(config) {
+    if (active) shutdown();
+    if (!config || !config.THREE || !config.cloneDealer) throw new Error('Russian Blackjack requires the live Chibieon appearance bridge.');
+    bridge = config;
+    active = true;
+    elapsed = 0;
+    dealerMotion = { mood: 'idle', moodTime: 0, focus: 'player', focusTime: 0, dealPulse: 0 };
+    $('rbj-game').classList.add('open');
+    document.body.classList.add('lp-on');
+    heartbeat = Heartbeat.create();
+    bindUI();
+    try {
+      createDealerRenderer(config.THREE);
+      startRound();
+    } catch (error) {
+      shutdown();
+      throw error;
+    }
+    $('rbj-heart-toggle').classList.toggle('is-off', false);
+  }
+
+  function shutdown() {
+    if (!active && !dealerRenderer) return;
+    active = false;
+    pointer = null;
+    squeeze = null;
+    if (heartbeat) heartbeat.dispose();
+    heartbeat = null;
+    listeners.splice(0).forEach((remove) => { try { remove(); } catch (error) { /* ignore cleanup errors */ } });
+    if (resizeObserver) resizeObserver.disconnect();
+    resizeObserver = null;
+    if (dealerRenderer) {
+      try { dealerRenderer.dispose(); } catch (error) { /* renderer teardown is best effort */ }
+      const canvas = dealerRenderer.domElement;
+      if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
+    }
+    if (dealerScene) dealerScene.clear();
+    dealerRenderer = null;
+    dealerScene = null;
+    dealerCamera = null;
+    dealer = null;
+    game = null;
+    bridge = null;
+    $('rbj-game').classList.remove('open');
+    $('rbj-result').classList.remove('open');
+    $('rbj-rules-modal').classList.remove('open');
+    document.body.classList.remove('lp-on');
+  }
+
+  root.ChibieonRussianBlackjack = Object.freeze({
+    mount,
+    update,
+    exit: shutdown,
+    isActive: function () { return active; },
+    debug: function () { return game ? {
+      phase: game.phase,
+      player: game.player.map((c) => c.rank + c.suit),
+      dealer: game.dealer.map((c) => c.rank + c.suit),
+      playerScore: Engine.scoreHand(game.player),
+      dealerScore: Engine.scoreHand(game.dealer),
+      bet: game.bet,
+      playerHoleRevealed: game.playerHoleRevealed,
+      dealerHoleRevealed: game.dealerHoleRevealed
+    } : null; }
+  });
+})(window);
