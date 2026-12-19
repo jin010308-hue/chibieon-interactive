@@ -284,10 +284,10 @@ function serve() {
     console.log('\n[실행 가드] 은하수 레진: 절차적 PBR · 금색 이목구비 · UV 애니메이션 · 모드 격리');
     {
       const original = await page.evaluate(() => {
-        const saved = { level: state.level, unlockedFur: state.unlockedFur, mode: TEXTURE.mode };
+        const saved = { level: state.level, unlockedFur: state.unlockedFur, mode: TEXTURE.mode, theme: state.activeThemeId };
         window.__galaxyOriginals = {
           torso: torsoMesh.material, face: faceMesh.material, bangs: bangsMesh.material,
-          backMane: backManeMesh.material, tail: tailTip.material, ring: maneRing.material,
+          backMane: backManeMesh.material, tail: tailTip.material, ring: maneRing.material, ringGeometry: maneRing.geometry,
           cheek: leftCheek.material, brow: browL.children[0].material, mouth: mouthLeft.children[0].material
         };
         window.__galaxyPedestal = [topDisc, midRing, baseFoot, plateMesh].map((m) => ({
@@ -314,9 +314,18 @@ function serve() {
           amberParts: bangsMesh.material.userData.galaxyBaseColor === '#6E2B0E'
             && backManeMesh.material.userData.galaxyBaseColor === '#6E2B0E'
             && tailTip.material.userData.galaxyBaseColor === '#6E2B0E',
-          ringStripe: ring.userData.galaxyStripeCount === 16
+          ringStripe: ring.userData.galaxyRingPattern === true
+            && ring.userData.galaxyStripeCount === 16
             && ring.userData.galaxyStripeColors[0] === '#D9A438'
             && ring.userData.galaxyStripeColors[1] === '#8E1B42',
+          ringProfileUv: maneRing.geometry !== maneRingGeo
+            && maneRing.geometry.userData.galaxyProfileUV === true
+            && Math.abs(maneRing.geometry.attributes.uv.getY(6) - 0.42) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(7) - 0.58) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(13) - 0.16) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.16) < 1e-5,
+          ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.16
+            && ring.clearcoat === 1 && ring.clearcoatRoughness === 0.035,
           pbr: faceMesh.material.isMeshPhysicalMaterial && faceMesh.material.clearcoat === 1
             && faceMesh.material.roughness === 0.14 && !!faceMesh.material.emissiveMap
             && !!faceMesh.material.roughnessMap,
@@ -339,8 +348,12 @@ function serve() {
       });
       check('은하수 선택 시 얼굴·몸통·귀·앞머리·뒷갈기·꼬리 끝의 전용 레진 재질 적용',
         applied.active && applied.face && applied.body && applied.ears && applied.amberParts, JSON.stringify(applied));
-      check('카지노 칩 링 16분할 골드·크림슨 성운과 PBR Color/Emissive/Roughness 맵',
-        applied.ringStripe && applied.pbr, JSON.stringify({ ringStripe: applied.ringStripe, pbr: applied.pbr }));
+      check('카지노 칩 링 16분할 골드·크림슨 레진 인레이와 PBR 글로스',
+        applied.ringStripe && applied.ringGloss, JSON.stringify({ ringStripe: applied.ringStripe, ringGloss: applied.ringGloss }));
+      check('칩 링 앞·뒤 면에만 컬러 패턴, 측면 UV는 단색 레진 채널로 분리',
+        applied.ringProfileUv, JSON.stringify({ ringProfileUv: applied.ringProfileUv }));
+      check('본체 Color·Emissive·Roughness 맵은 기존 PBR 구성 유지',
+        applied.pbr, String(applied.pbr));
       check('눈썹·코·ω 입은 골드, 눈동자는 블랙 + 골드 림, 입 안쪽은 다크 유지',
         applied.goldFace && applied.goldEyes && applied.mouthCavityKeptDark, JSON.stringify({ goldFace: applied.goldFace, goldEyes: applied.goldEyes, mouthCavityKeptDark: applied.mouthCavityKeptDark }));
       check('얼굴 이목구비는 headModelGroup 하위에서 유지되고 볼터치는 은은한 핑크 발광',
@@ -367,6 +380,42 @@ function serve() {
       check('Color·Emissive UV가 함께 부드럽게 흐르고 오렌지 파츠는 다른 속도로 유영',
         flow.bodyMoved && flow.emissiveSynced && flow.orangeMoved && flow.differentSpeed, JSON.stringify(flow));
 
+      const studio = await page.evaluate(() => {
+        const old = {
+          ring: GALAXY_TEXTURE.materials.ring,
+          forelock: GALAXY_TEXTURE.materials.forelock,
+          backMane: GALAXY_TEXTURE.materials.backMane,
+          tailTip: GALAXY_TEXTURE.materials.tailTip
+        };
+        applyColorTheme('sky', true);
+        const next = {
+          ring: GALAXY_TEXTURE.materials.ring,
+          forelock: GALAXY_TEXTURE.materials.forelock,
+          backMane: GALAXY_TEXTURE.materials.backMane,
+          tailTip: GALAXY_TEXTURE.materials.tailTip
+        };
+        const result = {
+          modeStillGalaxy: TEXTURE.mode === 'galaxy' && GALAXY_TEXTURE.active,
+          ringReplaced: next.ring !== old.ring
+            && next.ring.userData.galaxyStripeColors[0] === '#1BA3E8'
+            && next.ring.userData.galaxyStripeColors[1] === '#F5D22E',
+          forelockReplaced: next.forelock !== old.forelock
+            && next.forelock.userData.galaxyBaseColor === '#1BA3E8'
+            && bangsMesh.material === next.forelock,
+          backManeReplaced: next.backMane !== old.backMane
+            && next.backMane.userData.galaxyBaseColor === '#0C78B8'
+            && backManeMesh.material === next.backMane,
+          tailReplaced: next.tailTip !== old.tailTip
+            && next.tailTip.userData.galaxyBaseColor === '#1BA3E8'
+            && tailTip.material === next.tailTip
+        };
+        applyColorTheme('original', true);
+        return result;
+      });
+      check('은하수 모드에서 Color Studio가 링·앞머리·뒷갈기·꼬리 끝 네 파츠를 실시간 갱신',
+        studio.modeStillGalaxy && studio.ringReplaced && studio.forelockReplaced
+          && studio.backManeReplaced && studio.tailReplaced, JSON.stringify(studio));
+
       await page.evaluate(() => setTexture('clay', { silent: true }));
       const restored = await page.evaluate(() => ({
         inactive: TEXTURE.mode === 'clay' && !GALAXY_TEXTURE.active,
@@ -376,6 +425,7 @@ function serve() {
           && backManeMesh.material === window.__galaxyOriginals.backMane
           && tailTip.material === window.__galaxyOriginals.tail
           && maneRing.material === window.__galaxyOriginals.ring
+          && maneRing.geometry === window.__galaxyOriginals.ringGeometry
           && leftCheek.material === window.__galaxyOriginals.cheek,
         featuresRestored: browL.children[0].material === window.__galaxyOriginals.brow
           && mouthLeft.children[0].material === window.__galaxyOriginals.mouth
@@ -406,6 +456,7 @@ function serve() {
         JSON.stringify(isolation));
       await page.evaluate((saved) => {
         if (TEXTURE.mode !== saved.mode) setTexture(saved.mode, { silent: true });
+        if (state.activeThemeId !== saved.theme) applyColorTheme(saved.theme, true);
         state.level = saved.level;
         state.unlockedFur = saved.unlockedFur;
         renderTextureGrid();
