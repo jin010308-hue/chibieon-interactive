@@ -320,15 +320,16 @@ function serve() {
             && ring.userData.galaxyStripeColors[1] === '#790024',
           ringProfileUv: maneRing.geometry !== maneRingGeo
             && maneRing.geometry.userData.galaxyProfileUV === true
-            // Front annular face, full outer side, and rear annular face each span their intended UV band.
-            && Math.abs(maneRing.geometry.attributes.uv.getY(6) - 0.30) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(7) - 0.70) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(13) - 0.30) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.70) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 0.70) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(21) - 0.30) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(27) - 0.16) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(28) - 0.16) < 1e-5
+            && maneRing.geometry.userData.ringProfileCount === 29
+            && maneRing.geometry.attributes.uv.count === maneRing.geometry.attributes.position.count
+            && maneRing.geometry.attributes.uv.count % 29 === 0
+            // All 29 profile samples: both faces, front/rear bevels and outer wall
+            // must carry the same continuous, mirrored inlay path without a flat rear gap.
+            && [0.16, 0.184, 0.208, 0.232, 0.256, 0.28, 0.30,
+                0.70, 0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
+                0.70, 0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
+                0.70, 0.633, 0.566, 0.50, 0.433, 0.366, 0.30, 0.16]
+              .every((v, i) => Math.abs(maneRing.geometry.attributes.uv.getY(i) - v) < 1e-5)
             && Math.abs(maneRing.geometry.attributes.uv.getY(0) - maneRing.geometry.attributes.uv.getY(28)) < 1e-5,
           ringPigmentContrast: (() => {
             const canvas = ring.map && ring.map.image;
@@ -421,8 +422,9 @@ function serve() {
             && maneRing.geometry.userData.galaxyProfileUV === true
             && Math.abs(maneRing.geometry.attributes.uv.getY(13) - 0.30) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.70) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 0.70) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(21) - 0.30) < 1e-5,
+            && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 0.30) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(21) - 0.70) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(27) - 0.30) < 1e-5,
           forelockReplaced: next.forelock !== old.forelock
             && next.forelock.userData.galaxyBaseColor === '#0C78B8'
             && bangsMesh.material === next.forelock,
