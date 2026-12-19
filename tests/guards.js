@@ -400,13 +400,13 @@ function serve() {
             && next.ring.userData.galaxyStripeColors[0] === '#1BA3E8'
             && next.ring.userData.galaxyStripeColors[1] === '#F5D22E',
           forelockReplaced: next.forelock !== old.forelock
-            && next.forelock.userData.galaxyBaseColor === '#1BA3E8'
+            && next.forelock.userData.galaxyBaseColor === '#0C78B8'
             && bangsMesh.material === next.forelock,
           backManeReplaced: next.backMane !== old.backMane
             && next.backMane.userData.galaxyBaseColor === '#0C78B8'
             && backManeMesh.material === next.backMane,
           tailReplaced: next.tailTip !== old.tailTip
-            && next.tailTip.userData.galaxyBaseColor === '#1BA3E8'
+            && next.tailTip.userData.galaxyBaseColor === '#0C78B8'
             && tailTip.material === next.tailTip
         };
         applyColorTheme('original', true);
