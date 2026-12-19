@@ -422,6 +422,7 @@
     options.baseColor = normalHex(options.baseColor, "#15143A");
     options.nebulaColors = (options.nebulaColors || []).map(function (c) { return normalHex(c, "#4B2B8C"); });
     options.starColors = (options.starColors || []).map(function (c) { return normalHex(c, "#FFFFFF"); });
+    options.stripeColors = (options.stripeColors || []).map(function (c) { return normalHex(c, options.baseColor); });
     options.repeatX = Math.max(0.01, Number(options.repeatX) || 1);
     options.repeatY = Math.max(0.01, Number(options.repeatY) || 1);
     options.flowSpeedX = Number(options.flowSpeedX) || 0.012;
