@@ -9571,27 +9571,36 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const uv = new Float32Array(source.count * 2);
       for (let i = 0; i < source.count; i++) {
         const profileIndex = i % profileCount;
-        // Front and rear annular faces use the full inlay band (.30-.70). The outer
-        // bevel transitions into a complete 16-sector side wrap across the real ring depth.
-        // The inner hole wall fades back to plain amber resin to keep the opening clean.
+        // The profile is one closed path around the ring cross-section. Keep the
+        // casino-chip inlay band (.30-.70) moving continuously over BOTH faces,
+        // both outer bevels, and the full outer wall. The previous map held the
+        // entire rear outer bevel at .70, collapsing its 16 inlay points to the
+        // texture's transparent edge; the rear face then appeared to start abruptly.
+        // Front and rear use the same mirrored profile progression. Only the inner
+        // hole wall fades to plain resin, so no visible outer section loses its pattern.
         const outerRimProfileV = [
-          // Front inner bevel -> front annular face.
-          0.16, 0.184, 0.208, 0.232, 0.256, 0.28,
-          0.30, 0.70,
-          // Front outer bevel -> outer cylindrical wall.
-          0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
-          // Full outer wall (profile 13 -> 14) uses the entire chip inlay band.
+          // 0..6: front inner bevel, fading from the plain inner wall into the inlay.
+          0.16, 0.184, 0.208, 0.232, 0.256, 0.28, 0.30,
+          // 7: front annular face endpoint; 6 -> 7 spans the full inlay band.
           0.70,
-          // Rear outer bevel finishes at the outer edge of the rear annular face.
-          0.70, 0.70, 0.70, 0.70, 0.70, 0.70,
-          // CRITICAL: the rear annular face is profile 20 -> 21, so it must span
-          // 0.70 -> 0.30 just like the front face (6 -> 7). The former 0.70 ->
-          // 0.633 mapping compressed the whole rear pattern into a narrow sliver.
-          0.30,
-          // Rear inner bevel -> inner cylindrical wall.
-          0.276, 0.252, 0.228, 0.204, 0.18,
-          0.16, 0.16
+          // 8..13: front outer bevel, carrying the pattern continuously to the side.
+          0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
+          // 14: outer wall's rear-side endpoint; 13 -> 14 spans the full band.
+          0.70,
+          // 15..20: REAR outer bevel. Mirror the front bevel instead of pinning
+          // every vertex to .70 (which erased the rear-facing points).
+          0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
+          // 21: rear annular face's inner endpoint; 20 -> 21 spans the full band.
+          0.70,
+          // 22..27: rear inner bevel, tapering the inlay into the plain inner wall.
+          0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
+          // 28: close the profile on the same inner-wall UV as vertex 0.
+          0.16
         ];
+        if (outerRimProfileV.length !== profileCount) {
+          geometry.dispose();
+          throw new Error('Galaxy ring UV profile must cover all 29 cross-section vertices');
+        }
         const v = outerRimProfileV[profileIndex] ?? 0.16;
         uv[i * 2] = source.getX(i);
         uv[i * 2 + 1] = v;
