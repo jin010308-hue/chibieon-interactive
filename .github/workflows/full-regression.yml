@@ -168,6 +168,44 @@ jobs:
           path: test-results/terrazzo/*.jpg
           if-no-files-found: warn
           retention-days: 7
+
+  crochet-visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out work branch
+        uses: actions/checkout@v4
+        with:
+          ref: claude/seoul-cap-fit
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Focused crochet ring front, side and rear regression
+        run: npm run test:crochet
+
+      - name: Crochet ring — front, side and rear render
+        run: |
+          mkdir -p test-results/crochet
+          node tests/visual/render.js angles test-results/crochet/ring --texture crochet --views front,side,back --target full --dist 6.6
+
+      - name: Upload crochet ring angle renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crochet-ring-front-side-rear
+          path: test-results/crochet/*.jpg
+          if-no-files-found: warn
+          retention-days: 7
   galaxy-visual:
     runs-on: ubuntu-latest
     timeout-minutes: 15
