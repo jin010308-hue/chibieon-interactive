@@ -205,4 +205,27 @@ jobs:
           path: test-results/galaxy/*.jpg
           if-no-files-found: warn
           retention-days: 7
+  badge-lanyard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out work branch
+        uses: actions/checkout@v4
+        with:
+          ref: claude/seoul-cap-fit
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Focused employee badge lanyard thickness and fit regression
+        run: node tests/run-block.js "사원증 목걸이 줄 두께와 카드·클립 비율"
 
