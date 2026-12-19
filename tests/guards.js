@@ -404,13 +404,13 @@ function serve() {
       check('코바늘·테라조·은하수 앞머리 재질이 서로 전염되지 않고 모드 전환마다 독립 복원',
         isolation.crochetForelock && isolation.terrazzoForelock && isolation.galaxyForelock && isolation.clean,
         JSON.stringify(isolation));
-      await page.evaluate(() => {
-        if (TEXTURE.mode !== original.mode) setTexture(original.mode, { silent: true });
-        state.level = original.level;
-        state.unlockedFur = original.unlockedFur;
+      await page.evaluate((saved) => {
+        if (TEXTURE.mode !== saved.mode) setTexture(saved.mode, { silent: true });
+        state.level = saved.level;
+        state.unlockedFur = saved.unlockedFur;
         renderTextureGrid();
         toggleTexturePanel(false);
-      });
+      }, original);
     }
 
     console.log('\n[실행 가드] 코바늘 니트 질감: 선택 · PBR 맵 · 비즈 눈 · texture 저장 호환');
