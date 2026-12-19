@@ -4717,7 +4717,7 @@
           toggleColorStudio(true);
         } else if (state.level >= FUR_UNLOCK_LEVEL && !state.unlockedFur) {
           unlockFur();
-          showToast('🧱', `친밀도 Lv.${FUR_UNLOCK_LEVEL} 달성! 질감 4종(기본·털·레고·유리)이 해금되었어요!`, 4200);
+          showToast('🧱', `친밀도 Lv.${FUR_UNLOCK_LEVEL} 달성! 질감 5종(기본·털·레고·유리·코바늘 니트)이 해금되었어요!`, 4200);
           showSpeech('Lv.6 달성! 🧱 질감 버튼으로 털·레고·유리 치비언이 될 수 있어요~', 3600);
           renderColorStudioGrid();
         } else if (state.level >= ACCESSORY_UNLOCK_LEVEL && !state.unlockedAccessories) {
@@ -8991,7 +8991,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function toggleTexturePanel(force) {
       if (!furUnlocked()) {
         SoundFX.locked();
-        showToast('🔒', `친밀도 Lv.${FUR_UNLOCK_LEVEL}이 되면 질감(기본·털·레고·유리)을 고를 수 있어요!`);
+        showToast('🔒', `친밀도 Lv.${FUR_UNLOCK_LEVEL}이 되면 질감(기본·털·레고·유리·코바늘 니트)을 고를 수 있어요!`);
         return;
       }
       const opening = typeof force === 'boolean' ? force : !TEXTURE.panelOpen;

@@ -226,7 +226,7 @@ function serve() {
       check('코바늘 질감 전환 중 콘솔 예외 없음', errors.length === 0, errors.slice(0, 4).join(' | '));
     }
 
-    console.log('\n[실행 가드] 인사 = 인삿말 + 손 흔들기(점프 없음) · 한 손 소품은 다른 손 · 두 손 소품은 인삿말만');    console.log('\n[실행 가드] 인사 = 인삿말 + 손 흔들기(점프 없음) · 한 손 소품은 다른 손 · 두 손 소품은 인삿말만');
+    console.log('\n[실행 가드] 인사 = 인삿말 + 손 흔들기(점프 없음) · 한 손 소품은 다른 손 · 두 손 소품은 인삿말만');
     const GREETING = '안녕하세요! 세븐럭 카지노 마스코트 치비언입니다! 👋';
     {
       // Press 인사 (optionally holding a prop) and record the arm peaks, height, emote and speech.

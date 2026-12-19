@@ -53,9 +53,9 @@ and the guard that protects it. Edited only by the doc owner (see `AGENTS.md` se
 - Guards: hall meshes > 150, invisible walls, AR hides halls, uppercase names, saved background.
 
 ## Textures
-- Texture tab (Lv.6): 기본 (`clay`, id kept for saves) · 털 `fur` · 레고 `brick` · 유리 `glass`; Lv.13: 젤리 `jelly` · 홀로그램 `holo`
+- Texture tab (Lv.6): 기본 (`clay`, id kept for saves) · 털 `fur` · 레고 `brick` · 유리 `glass` · 코바늘 니트 `crochet`; Lv.13: 젤리 `jelly` · 홀로그램 `holo`
   (user 12-15). `TEX_MODES[id].level`, `STYLE_TEX_LEVEL` = 13, `texModeUnlocked()` from the current level (no saved field; test mode opens all).
-  Locked tiles show 🔒 + "Lv.13" dimmed, tap → toast. Level-up to 13 → toast + opens the texture panel. Lv.6 toast says 4 textures.
+  Locked tiles show 🔒 + "Lv.13" dimmed, tap → toast. Level-up to 13 → toast + opens the texture panel. Lv.6 toast lists five textures including crochet.
   A saved jelly/holo below Lv.13 restores as 기본. Guards: Lv.12 locked, unlock at 13, Lv.7 saved holo → clay.
 - Ink-wash, Ghibli and mother-of-pearl textures were deleted by the user — do not bring back.
 - `setTexture` order: remove lego/glass/style first, then turn fur on (fur clones the current skin material). Glass and style textures
