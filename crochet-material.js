@@ -219,7 +219,8 @@
     });
     const rimColor = colorObject(THREE, sheenColor);
     material.onBeforeCompile = function (shader) {
-      shader.uniforms.uCrochetSheenColor = { value: rimColor };
+      // r128 routes vec3 uniforms through uniform3fv, which requires an iterable array rather than THREE.Color.
+      shader.uniforms.uCrochetSheenColor = { value: new Float32Array([rimColor.r, rimColor.g, rimColor.b]) };
       shader.uniforms.uCrochetSheenStrength = { value: sheen };
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <common>",

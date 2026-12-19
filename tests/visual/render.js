@@ -17,7 +17,11 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..', '..');
 const [cmd, out, ...rest] = process.argv.slice(2);
 const opt = {};
-for (let i = 0; i < rest.length; i += 2) opt[rest[i].replace(/^--/, '')] = rest[i + 1];
+for (let i = 0; i < rest.length;) {
+  const key = rest[i].replace(/^--/, ''), next = rest[i + 1];
+  if (next === undefined || next.startsWith('--')) { opt[key] = true; i++; }
+  else { opt[key] = next; i += 2; }
+}
 if (!cmd) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(0, 12).join('\n')); process.exit(0); }
 
 const VIEWS = { front: [0, 0.15], q34: [0.7, 0.35], q34L: [-0.6, 0.3], side: [Math.PI / 2, 0.15], sideR: [1.45, 0.1], sideL: [-Math.PI / 2, 0.05],
