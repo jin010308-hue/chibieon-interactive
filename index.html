@@ -2965,6 +2965,48 @@
       return maps;
     }
 
+
+    function createCrochetRingGeometry() {
+      const geometry = maneRingGeo.clone();
+      const source = geometry.attributes.uv;
+      const sourcePos = geometry.attributes.position;
+      const profileCount = geometry.userData.ringProfileCount;
+      if (!source || !sourcePos || profileCount !== 29 || source.count % profileCount !== 0) {
+        geometry.dispose();
+        throw new Error('Crochet ring profile UV layout is not the expected casino-chip profile');
+      }
+      const uv = new Float32Array(source.count * 2);
+      const pDepth = CHIP_RING.depth;
+      for (let i = 0; i < source.count; i++) {
+        const profileIndex = i % profileCount;
+        const originalV = source.getY(i);
+        let v = originalV;
+        // Outer bevel: carry the front-face yarn rows smoothly around the rounded edge.
+        if (profileIndex >= 7 && profileIndex <= 13) {
+          const t = (profileIndex - 7) / 6;
+          v = THREE.MathUtils.lerp(originalV, 0, t);
+        // Outer cylindrical wall: use all six crochet rows across the ring's actual thickness.
+        } else if (profileIndex >= 14 && profileIndex <= 20) {
+          const z = sourcePos.getZ(i);
+          const frontZ = pDepth * 0.5 - CHIP_RING.bevel;
+          const backZ = -pDepth * 0.5;
+          v = THREE.MathUtils.clamp((frontZ - z) / (frontZ - backZ), 0, 1);
+        // Inner wall also receives the yarn texture, with its own UV seam at the profile closure.
+        } else if (profileIndex === 27) {
+          v = 0;
+        } else if (profileIndex === 28) {
+          v = 1;
+        }
+        uv[i * 2] = source.getX(i);
+        uv[i * 2 + 1] = v;
+      }
+      geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geometry.attributes.uv.needsUpdate = true;
+      geometry.computeBoundingSphere();
+      geometry.userData.crochetProfileUV = true;
+      return geometry;
+    }
+
     function createCrochetRadialManeMaps(hex) {
       // UV X wraps around the rear mane; UV Y moves from the centre to its edge,
       // so these rows become concentric crochet rounds from the rear view.
@@ -3878,7 +3920,9 @@
       [0.150, 0.785, 0.205], [0.085, 0.690, 0.262], [0.026, 0.600, 0.302]
     ].map(([x, y, z]) => new THREE.Vector3(x, y, z).sub(BADGE_ORIGIN));
     const lanyardCurve = new THREE.CatmullRomCurve3(lanyardPts, false, 'centripetal');
-    const lanyardMesh = new THREE.Mesh(new THREE.TubeGeometry(lanyardCurve, 120, 0.024, 10, false), lanyardMat);
+    const BADGE_LANYARD_RADIUS = 0.016;
+    const lanyardMesh = new THREE.Mesh(new THREE.TubeGeometry(lanyardCurve, 120, BADGE_LANYARD_RADIUS, 10, false), lanyardMat);
+    lanyardMesh.userData.lanyardRadius = BADGE_LANYARD_RADIUS;
     lanyardMesh.scale.set(1, 1, 1);
     badgeGroup.add(lanyardMesh);
 
@@ -9027,7 +9071,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
     // Crochet amigurumi texture materials; activated exclusively by setTexture('crochet').
     // ==========================================================================
-    const CROCHET_TEXTURE = { active: false, materials: null, meshOriginals: new Map(), eyeScales: new Map(), uvOriginals: new Map(), ringMap: null, ringBumpMap: null, ringRoughnessMap: null, backManeMaps: null };
+    const CROCHET_TEXTURE = { active: false, materials: null, meshOriginals: new Map(), eyeScales: new Map(), uvOriginals: new Map(), ringMap: null, ringBumpMap: null, ringRoughnessMap: null, ringOriginalGeometry: null, ringGeometry: null, backManeMaps: null };
 
     function crochetMaterialSet() {
       const api = window.ChibionCrochet;
@@ -9189,6 +9233,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         }
       });
 
+      // Give the complete outer and inner ring walls the same V-stitch yarn map as the front face.
+      // The shared source geometry remains immutable for every other texture mode.
+      CROCHET_TEXTURE.ringOriginalGeometry = maneRing.geometry;
+      CROCHET_TEXTURE.ringGeometry = createCrochetRingGeometry();
+      maneRing.geometry = CROCHET_TEXTURE.ringGeometry;
+
       // The back of the reference doll is crocheted in concentric rounds, so its UVs are radial.
       if (backManeGeo.attributes.uv) CROCHET_TEXTURE.uvOriginals.set(backManeGeo, backManeGeo.attributes.uv);
       const backPos = backManeGeo.attributes.position;
@@ -9290,6 +9340,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (!CROCHET_TEXTURE.active) return;
       const materials = CROCHET_TEXTURE.materials;
       CROCHET_TEXTURE.meshOriginals.forEach((original, mesh) => { if (mesh && mesh.material) mesh.material = original; });
+      if (CROCHET_TEXTURE.ringOriginalGeometry) maneRing.geometry = CROCHET_TEXTURE.ringOriginalGeometry;
+      if (CROCHET_TEXTURE.ringGeometry) CROCHET_TEXTURE.ringGeometry.dispose();
+      CROCHET_TEXTURE.ringOriginalGeometry = null;
+      CROCHET_TEXTURE.ringGeometry = null;
       CROCHET_TEXTURE.eyeScales.forEach((scale, mesh) => { if (mesh && mesh.scale) mesh.scale.copy(scale); });
       CROCHET_TEXTURE.meshOriginals.clear();
       CROCHET_TEXTURE.eyeScales.clear();
@@ -9454,7 +9508,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       // Keep the supplied reference's gold/crimson default; every other Color Studio
       // choice uses that theme's actual chip palette.
       if (theme.id === 'original') {
-        return { baseHex: '#D9A438', stripeHex: '#8E1B42', darkHex: '#6E2B0E', lightHex: '#F5D061' };
+        return { baseHex: '#E8B83F', stripeHex: '#A30F43', darkHex: '#581D08', lightHex: '#FFE080' };
       }
       return theme;
     }
@@ -9463,7 +9517,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const palette = galaxyStudioPalette(theme);
       const paletteIndex = Math.max(0, COLOR_THEMES.findIndex((entry) => entry.id === theme.id));
       const seed = 28100 + paletteIndex * 20;
-      const warmNebula = [palette.lightHex, palette.baseHex, palette.stripeHex, palette.darkHex, '#FFF0C4'];
+      const warmNebula = [palette.lightHex, palette.baseHex, '#FFB52E', '#F07819', '#C64B12', palette.stripeHex, '#FFF3C6'];
       const starColors = ['#FFFFFF', '#FFF0C4', palette.lightHex, palette.stripeHex];
       const make = (options, offset) => galaxyMaterial(Object.assign({
         starColors, starCount: 520, nebulaCount: 26, repeatX: 1.1, repeatY: 1.1,
@@ -9489,10 +9543,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           nebulaColors: [palette.lightHex, palette.baseHex, palette.stripeHex],
           starColors: ['#FFFFFF', '#FFF6D8', '#FFE8A3', palette.lightHex],
           starCount: 920, nebulaCount: 0, repeatX: 1, repeatY: 1,
-          emissiveIntensity: 0.19, flowSpeedX: 0.002, flowSpeedY: 0,
+          emissiveIntensity: 0.28, flowSpeedX: 0.002, flowSpeedY: 0,
           ringPattern: true, stripeColors: [palette.baseHex, palette.stripeHex], stripeCount: 16,
-          roughness: 0.12, metalness: 0.05, clearcoat: 1.0,
-          clearcoatRoughness: 0.025, envMapIntensity: 1.5, size: 768
+          roughness: 0.085, metalness: 0.065, clearcoat: 1.0,
+          clearcoatRoughness: 0.018, envMapIntensity: 1.8, size: 768
         }, 4)
       };
     }
@@ -9508,17 +9562,17 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const uv = new Float32Array(source.count * 2);
       for (let i = 0; i < source.count; i++) {
         const profileIndex = i % profileCount;
-        // Inner hole wall stays plain amber resin. The front/back annular faces use the
-        // full inlay band; the outer bevel fades into the alternating sectors so the
-        // casino-chip blocks wrap around the outside rim without creating horizontal seams.
+        // Front and rear annular faces use the full inlay band (.30-.70). The outer
+        // bevel transitions into a complete 16-sector side wrap across the real ring depth.
+        // The inner hole wall fades back to plain amber resin to keep the opening clean.
         const outerRimProfileV = [
-          0.16, 0.16, 0.16, 0.16, 0.16, 0.16,
-          0.42, 0.58,
-          0.56, 0.54, 0.52, 0.50, 0.48, 0.46,
-          0.46, 0.48, 0.50, 0.52, 0.54, 0.56, 0.58,
-          0.42,
-          0.16, 0.16, 0.16, 0.16, 0.16,
-          0.16
+          0.16, 0.184, 0.208, 0.232, 0.256, 0.28,
+          0.30, 0.70,
+          0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
+          0.30, 0.366, 0.433, 0.50, 0.566, 0.633, 0.70,
+          0.70,
+          0.633, 0.566, 0.50, 0.433, 0.366,
+          0.30, 0.16
         ];
         const v = outerRimProfileV[profileIndex] ?? 0.16;
         uv[i * 2] = source.getX(i);
