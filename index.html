@@ -4475,6 +4475,7 @@
     const buildNormalEye = (surf) => {
       const g = new THREE.Group();
       g.position.copy(surf.pos);
+      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), surf.normal);
       const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.034, 20, 16), matEyeBlack);
       pupil.scale.set(1.0, 1.08, 0.5);
       g.add(pupil);
@@ -4513,6 +4514,7 @@
     const buildWideEye = (surf) => {
       const g = new THREE.Group();
       g.position.copy(surf.pos);
+      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), surf.normal);
       const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.044, 20, 16), matEyeBlack);
       pupil.scale.set(1.0, 1.12, 0.5);
       g.add(pupil);
