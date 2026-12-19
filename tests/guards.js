@@ -184,7 +184,7 @@ function serve() {
       const stone = await page.evaluate(() => ({ active: TEXTURE.mode === 'terrazzo' && TERRAZZO_TEXTURE.active,
         body: torsoMesh.material.isMeshPhysicalMaterial && torsoMesh.material.map && torsoMesh.material.bumpMap && torsoMesh.material.roughnessMap,
         face: faceMesh.material.userData.terrazzo === true, ring: maneRing.material.userData.terrazzo === true && !!maneRing.material.map,
-        pedestal: topDisc.material.userData.terrazzo === true && midRing.material === topDisc.material && baseFoot.material === topDisc.material,
+        pedestal: topDisc.material.userData.terrazzo === true && midRing.material === topDisc.material && baseFoot.material === topDisc.material && plateMesh.material === topDisc.material,
         maps: [torsoMesh.material.map,torsoMesh.material.bumpMap,torsoMesh.material.roughnessMap].every(t => t.wrapS === THREE.RepeatWrapping && t.wrapT === THREE.RepeatWrapping),
         finish: torsoMesh.material.roughness === .32 && torsoMesh.material.metalness === .02 && torsoMesh.material.clearcoat === .45 && torsoMesh.material.bumpScale === .008,
         ringPalette: (() => { const d=maneRing.material.map.image.getContext('2d').getImageData(0,80,512,1).data; let gold=0,red=0; for(let x=0;x<512;x++){const r=d[x*4],gg=d[x*4+1],b=d[x*4+2];if(r>180&&gg>115&&gg<205&&b<130)gold++;if(r>120&&r<220&&gg<105&&b<105)red++;} return gold>12&&red>12; })(),
@@ -198,7 +198,7 @@ function serve() {
       check('앞머리·뒷갈기·꼬리 끝은 테라코타 오렌지 테라조', stone.orangeMane, String(stone.orangeMane));
       check('유광 흑요석 비즈 눈·핑크 스톤 볼터치·검정 자수 디테일', stone.bead && stone.blush && stone.embroidery, JSON.stringify({bead:stone.bead,blush:stone.blush,embroidery:stone.embroidery}));
       await page.locator('#texture-grid [data-tex="clay"]').click();
-      const restored = await page.evaluate(() => ({ inactive: !TERRAZZO_TEXTURE.active && TEXTURE.mode === 'clay', torso: torsoMesh.material === matTorso, face: faceMesh.material === matFace, ring: maneRing.material === matManeRing, pedestal: topDisc.material === silverMat && midRing.material === silverMat && baseFoot.material === silverDarkMat }));
+      const restored = await page.evaluate(() => ({ inactive: !TERRAZZO_TEXTURE.active && TEXTURE.mode === 'clay', torso: torsoMesh.material === matTorso, face: faceMesh.material === matFace, ring: maneRing.material === matManeRing, pedestal: topDisc.material === silverMat && midRing.material === silverMat && baseFoot.material === silverDarkMat && plateMesh.material === plateMat }));
       check('기본 질감으로 돌아오면 캐릭터와 받침대 원본 재질 완전 복원', restored.inactive && restored.torso && restored.face && restored.ring && restored.pedestal, JSON.stringify(restored));
     }
 
