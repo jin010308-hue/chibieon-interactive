@@ -4933,11 +4933,10 @@
       matManeRing.needsUpdate = true;
       if (oldMap) oldMap.dispose();
 
-      // 2. Update sculpted geometry only when its base materials are currently in use.
-      if (!TERRAZZO_TEXTURE.active) {
-        recolorSDFGeometry(backManeGeo, theme.darkHex, theme.lightHex);
-        recolorSDFGeometry(bangsGeo, theme.darkHex, theme.lightHex);
-      }
+      // 2. Keep the underlying sculpted vertex colours in sync as well, so leaving a texture
+      // restores the latest studio selection rather than an older colour theme.
+      recolorSDFGeometry(backManeGeo, theme.darkHex, theme.lightHex);
+      recolorSDFGeometry(bangsGeo, theme.darkHex, theme.lightHex);
 
       // 3. Update the original tail material; each active texture owns its own palette.
       matTailTip.color.copy(srgbColor(theme.baseHex));
