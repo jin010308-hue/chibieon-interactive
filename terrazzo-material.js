@@ -60,8 +60,8 @@
     // Fine mineral aggregate is deliberately more frequent than the visible chips. It creates
     // the peppered stone body between larger inclusions, and grain copies cross every tile edge.
     for (let i = 0; i < o.grainCount; i++) {
-      const x = rand() * size, y = rand() * size, r = 0.45 + rand() * 1.05;
-      const a = o.grainOpacity * (0.35 + rand() * 0.75);
+      const x = rand() * size, y = rand() * size, r = 0.55 + rand() * 1.4;
+      const a = o.grainOpacity * (0.48 + rand() * 0.78);
       const tone = rand();
       color.fillStyle = tone < 0.38
         ? "rgba(255,250,239," + a + ")"
@@ -93,7 +93,7 @@
     }
     for (let i = 0; i < o.chipCount; i++) {
       const x = rand() * size, y = rand() * size, tier = rand();
-      const radius = (tier < 0.72 ? 1.05 + rand() * 1.65 : tier < 0.96 ? 2.8 + rand() * 2.35 : 5.2 + rand() * 3.25) * o.chipSizeScale;
+      const radius = (tier < 0.66 ? 2.0 + rand() * 1.8 : tier < 0.95 ? 3.9 + rand() * 2.5 : 6.8 + rand() * 3.8) * o.chipSizeScale;
       const sides = 4 + Math.floor(rand() * 4), rotation = rand() * Math.PI * 2, points = [];
       for (let j = 0; j < sides; j++) {
         const a = rotation + j * Math.PI * 2 / sides + (rand() - 0.5) * 0.42;
@@ -105,7 +105,7 @@
       const [xs, ys] = wrappedOffsets({ x, y }, min, max, size);
       const chipColor = pickChipColor();
       const roughValue = Math.round(138 + rand() * 12); // polished inclusions ~0.18
-      const bumpValue = Math.round(130 + rand() * 12);
+      const bumpValue = Math.round(130 + rand() * 15);
       xs.forEach(dx => ys.forEach(dy => {
         polygon(color, x + dx, y + dy, points);
         color.fillStyle = chipColor; color.fill();
