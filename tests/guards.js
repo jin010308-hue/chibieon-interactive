@@ -177,7 +177,7 @@ function serve() {
       await page.evaluate(() => { setCostume(null); Object.keys(accEquipped).forEach((s) => { if (accEquipped[s]) equipAccessory(accEquipped[s]); });
         applyColorTheme('original', true); setTexture('clay', { silent: true }); setBackground('casino', { silent: true }); });
     }
-    console.log('\\n[실행 가드] 테라조 스톤: 심리스 칩 맵 · 캐릭터 파츠 · 받침대 · 복원');
+    console.log('\n[실행 가드] 테라조 스톤: 심리스 칩 맵 · 캐릭터 파츠 · 받침대 · 복원');
     {
       await page.evaluate(() => { state.level = 40; toggleTexturePanel(true); });
       await page.locator('#texture-grid [data-tex="terrazzo"]').click();
