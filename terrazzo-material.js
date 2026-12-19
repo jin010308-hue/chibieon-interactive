@@ -69,7 +69,7 @@
     // Irregular 4–7 sided marble/quartz fragments in three size classes.
     for (let i = 0; i < o.chipCount; i++) {
       const x = rand() * size, y = rand() * size, tier = rand();
-      const radius = tier < 0.58 ? 1.8 + rand() * 2.8 : tier < 0.92 ? 3.8 + rand() * 4.8 : 7 + rand() * 7;
+      const radius = tier < 0.42 ? 2.5 + rand() * 3.5 : tier < 0.82 ? 5.5 + rand() * 5.5 : 10 + rand() * 8;
       const sides = 4 + Math.floor(rand() * 4), rotation = rand() * Math.PI * 2, points = [];
       for (let j = 0; j < sides; j++) {
         const a = rotation + j * Math.PI * 2 / sides + (rand() - 0.5) * 0.42;

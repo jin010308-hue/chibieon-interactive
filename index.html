@@ -9156,11 +9156,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const api = window.ChibionTerrazzo; if (!api) throw new Error('Terrazzo module did not load');
       const common={chipColors:['#C45C3E','#DFB14B','#9A968E','#FAF6EE','#7A6B5D'],chipCount:40,roughness:.32,metalness:.02,clearcoat:.45,clearcoatRoughness:.22,bumpScale:.008};
       const make=(baseColor,seed,repeatX,repeatY,extra)=>api.createTerrazzoMaterial(THREE,Object.assign({},common,{baseColor,seed,repeatX,repeatY},extra||{}));
-      const body=make('#EFE3C8',1201,1.15,1.15,{chipCount:32}),face=make('#EFE3C8',1206,1.15,1.15,{chipCount:46}),
-        orange=make('#D67942',1202,1.15,1.15,{chipCount:48,chipColors:['#F6E8CF','#A95A3D','#6D4938','#B8B3A9','#FAF6EE']}),
-        blush=make('#DF9EA4',1203,1,1,{chipColors:['#F7C7C8','#B96F79','#F4D9CF'],chipCount:12,roughness:.45,clearcoat:.25}),
-        ring=make('#DFB14B',1204,1,1,{stripeColor:'#B8403A',chipColors:['#FAF6EE','#E8D6B5','#9A968E','#F3D28A'],chipCount:100}),
-        pedestal=make('#EAE5DB',1205,1.15,1,{chipColors:['#C45C3E','#DFB14B','#9A968E','#FAF6EE'],chipCount:100}),
+      const body=make('#EFE3C8',1201,1.15,1.15,{chipCount:160}),face=make('#EFE3C8',1206,1.15,1.15,{chipCount:220}),
+        orange=make('#D67942',1202,1.15,1.15,{chipCount:220,chipColors:['#F6E8CF','#A95A3D','#6D4938','#B8B3A9','#FAF6EE']}),
+        blush=make('#DF9EA4',1203,1,1,{chipColors:['#F7C7C8','#B96F79','#F4D9CF'],chipCount:24,roughness:.45,clearcoat:.25}),
+        ring=make('#DFB14B',1204,1,1,{stripeColor:'#B8403A',chipColors:['#FAF6EE','#E8D6B5','#9A968E','#F3D28A'],chipCount:420}),
+        pedestal=make('#EAE5DB',1205,1.15,1,{chipColors:['#C45C3E','#DFB14B','#9A968E','#FAF6EE'],chipCount:160}),
         inlay=new THREE.MeshPhysicalMaterial({color:srgbColor('#1E1E1E'),roughness:.15,metalness:.02,clearcoat:.6}),
         bead=new THREE.MeshPhysicalMaterial({color:srgbColor('#111111'),roughness:.08,metalness:.15,clearcoat:.65,clearcoatRoughness:.1});
       const mats={body,face,orange,blush,ring,pedestal,inlay,bead};
@@ -9173,7 +9173,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function restoreTerrazzoTexture(){if(!TERRAZZO_TEXTURE.active)return;TERRAZZO_TEXTURE.meshOriginals.forEach((m,o)=>{if(o)o.material=m;});TERRAZZO_TEXTURE.pedestalOriginals.forEach((m,o)=>{if(o)o.material=m;});TERRAZZO_TEXTURE.eyeScales.forEach((v,o)=>{if(o)o.scale.copy(v);});TERRAZZO_TEXTURE.meshOriginals.clear();TERRAZZO_TEXTURE.pedestalOriginals.clear();TERRAZZO_TEXTURE.eyeScales.clear();Object.values(TERRAZZO_TEXTURE.materials||{}).forEach(m=>{if(m.userData&&m.userData.terrazzo)window.ChibionTerrazzo.releaseTerrazzoMaterial(m);else m.dispose();});TERRAZZO_TEXTURE.materials=null;TERRAZZO_TEXTURE.active=false;}
 
-    window.addEventListener('unload', () => {
+    window.addEventListener('pagehide', () => {
       if (TERRAZZO_TEXTURE.active) restoreTerrazzoTexture();
       if (window.ChibionTerrazzo) window.ChibionTerrazzo.disposeTerrazzoTextures();
       if (CROCHET_TEXTURE.materials) releaseCrochetSet(CROCHET_TEXTURE.materials);
