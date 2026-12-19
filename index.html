@@ -9527,16 +9527,18 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       return {
         forelock: make({
           baseColor: palette.darkHex, nebulaColors: warmNebula,
-          repeatX: 1.2, repeatY: 1.0, flowSpeedX: 0.016, flowSpeedY: 0.008
+          repeatX: 1.2, repeatY: 1.0, flowSpeedX: 0.016, flowSpeedY: 0.008,
+          starCount: 700, nebulaCount: 34, emissiveIntensity: 0.46
         }, 1),
         backMane: make({
-          baseColor: palette.darkHex, nebulaColors: [palette.baseHex, palette.lightHex, palette.stripeHex, '#F6A64A'],
+          baseColor: palette.darkHex, nebulaColors: [palette.baseHex, palette.lightHex, '#FFB52E', '#F07819', palette.stripeHex, '#F6A64A'],
           repeatX: 1.0, repeatY: 1.0, flowSpeedX: 0.011, flowSpeedY: -0.006,
-          starCount: 760, nebulaCount: 34, emissiveIntensity: 0.39
+          starCount: 860, nebulaCount: 38, emissiveIntensity: 0.46
         }, 2),
         tailTip: make({
           baseColor: palette.darkHex, nebulaColors: warmNebula,
-          repeatX: 1.0, repeatY: 1.25, flowSpeedX: 0.014, flowSpeedY: 0.007
+          repeatX: 1.0, repeatY: 1.25, flowSpeedX: 0.014, flowSpeedY: 0.007,
+          starCount: 640, nebulaCount: 30, emissiveIntensity: 0.44
         }, 3),
         ring: make({
           baseColor: palette.baseHex,
