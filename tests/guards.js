@@ -489,8 +489,8 @@ function serve() {
         ring: maneRing.material.userData.crochetPart === 'chip-mane' && maneRing.material.map === CROCHET_TEXTURE.ringMap && maneRing.material.bumpMap === CROCHET_TEXTURE.ringBumpMap && maneRing.material.roughnessMap === CROCHET_TEXTURE.ringRoughnessMap,
         ringFullBandMap: CROCHET_TEXTURE.ringMap && CROCHET_TEXTURE.ringMap.image.width === 3072 && CROCHET_TEXTURE.ringMap.image.height === 384,
         ringSideStitches: maneRing.geometry !== maneRingGeo && maneRing.geometry.userData.crochetProfileUV === true
-          && Math.abs(maneRing.geometry.attributes.uv.getY(14)) < 1e-5
-          && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 1) < 1e-5
+          && Math.abs(maneRing.geometry.attributes.uv.getY(13)) < 1e-5
+          && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 1) < 1e-5
           && Math.abs(maneRing.geometry.attributes.uv.getY(27)) < 1e-5
           && Math.abs(maneRing.geometry.attributes.uv.getY(28) - 1) < 1e-5,
         backManeRadial: backManeMesh.material === CROCHET_TEXTURE.materials.backMane && backManeMesh.material.map === CROCHET_TEXTURE.backManeMaps.map && CROCHET_TEXTURE.uvOriginals.has(backManeGeo),
@@ -565,8 +565,8 @@ function serve() {
           ringStillCrochet: maneRing.material === CROCHET_TEXTURE.materials.ring
             && maneRing.material.map === CROCHET_TEXTURE.ringMap
             && maneRing.geometry.userData.crochetProfileUV === true
-            && Math.abs(maneRing.geometry.attributes.uv.getY(14)) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 1) < 1e-5,
+            && Math.abs(maneRing.geometry.attributes.uv.getY(13)) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 1) < 1e-5,
           tailStillCrochet: tailTip.material === CROCHET_TEXTURE.materials.tail
             && tailTip.material.userData.crochetBaseColor === t.baseHex.toUpperCase()
         };
