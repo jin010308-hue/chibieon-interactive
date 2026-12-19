@@ -180,7 +180,6 @@ function serve() {
     console.log('\\n[실행 가드] 테라조 스톤: 심리스 칩 맵 · 캐릭터 파츠 · 받침대 · 복원');
     {
       await page.evaluate(() => { state.level = 40; toggleTexturePanel(true); });
-      const original = await page.evaluate(() => ({ torso: torsoMesh.material, face: faceMesh.material, ring: maneRing.material, pedestal: topDisc.material, eye: [...faceFeatures.children].find(o => o.isMesh && o.material === matEyeBlack)?.material }));
       await page.locator('#texture-grid [data-tex="terrazzo"]').click();
       const stone = await page.evaluate(() => ({ active: TEXTURE.mode === 'terrazzo' && TERRAZZO_TEXTURE.active,
         body: torsoMesh.material.isMeshPhysicalMaterial && torsoMesh.material.map && torsoMesh.material.bumpMap && torsoMesh.material.roughnessMap,
