@@ -311,22 +311,24 @@ function serve() {
           face: faceMesh.material.userData.galaxyBaseColor === '#15143A',
           body: torsoMesh.material.userData.galaxyBaseColor === '#15143A',
           ears: (() => { let n=0; characterRoot.traverse((m)=>{if(m.isMesh && m.material===GALAXY_TEXTURE.materials.ears)n++;}); return n>0; })(),
-          amberParts: bangsMesh.material.userData.galaxyBaseColor === '#6E2B0E'
-            && backManeMesh.material.userData.galaxyBaseColor === '#6E2B0E'
-            && tailTip.material.userData.galaxyBaseColor === '#6E2B0E',
+          amberParts: bangsMesh.material.userData.galaxyBaseColor === '#581D08'
+            && backManeMesh.material.userData.galaxyBaseColor === '#581D08'
+            && tailTip.material.userData.galaxyBaseColor === '#581D08',
           ringStripe: ring.userData.galaxyRingPattern === true
             && ring.userData.galaxyStripeCount === 16
-            && ring.userData.galaxyStripeColors[0] === '#D9A438'
-            && ring.userData.galaxyStripeColors[1] === '#8E1B42',
+            && ring.userData.galaxyStripeColors[0] === '#E8B83F'
+            && ring.userData.galaxyStripeColors[1] === '#A30F43',
           ringProfileUv: maneRing.geometry !== maneRingGeo
             && maneRing.geometry.userData.galaxyProfileUV === true
-            && Math.abs(maneRing.geometry.attributes.uv.getY(6) - 0.42) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(7) - 0.58) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(13) - 0.46) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.46) < 1e-5,
-          ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.12
-            && ring.clearcoat === 1 && ring.clearcoatRoughness === 0.025
-            && ring.envMapIntensity === 1.5,
+            && Math.abs(maneRing.geometry.attributes.uv.getY(6) - 0.30) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(7) - 0.70) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(13) - 0.30) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.30) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 0.70) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(21) - 0.70) < 1e-5,
+          ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.085
+            && ring.clearcoat === 1 && ring.clearcoatRoughness === 0.018
+            && ring.envMapIntensity === 1.8 && ring.userData.galaxyEmissiveIntensity === 0.28,
           pbr: faceMesh.material.isMeshPhysicalMaterial && faceMesh.material.clearcoat === 1
             && faceMesh.material.roughness === 0.14 && !!faceMesh.material.emissiveMap
             && !!faceMesh.material.roughnessMap,
@@ -351,7 +353,7 @@ function serve() {
         applied.active && applied.face && applied.body && applied.ears && applied.amberParts, JSON.stringify(applied));
       check('카지노 칩 링 16분할 골드·크림슨 레진 인레이와 PBR 글로스',
         applied.ringStripe && applied.ringGloss, JSON.stringify({ ringStripe: applied.ringStripe, ringGloss: applied.ringGloss }));
-      check('칩 링 앞·뒤 면에만 컬러 패턴, 측면 UV는 단색 레진 채널로 분리',
+      check('칩 링 앞·뒤 면과 바깥 베벨·측면 전체에 16분할 레진 패턴 연결',
         applied.ringProfileUv, JSON.stringify({ ringProfileUv: applied.ringProfileUv }));
       check('본체 Color·Emissive·Roughness 맵은 기존 PBR 구성 유지',
         applied.pbr, String(applied.pbr));
@@ -468,7 +470,7 @@ function serve() {
     console.log('\n[실행 가드] 코바늘 니트 질감: 선택 · PBR 맵 · 비즈 눈 · texture 저장 호환');
     {
       const initial = await page.evaluate(() => TEXTURE.mode);
-      await page.evaluate(() => { window.__chibionBackUvBeforeCrochet = backManeGeo.attributes.uv; window.__chibionBangsMaterialBeforeCrochet = bangsMesh.material; window.__chibionBangsUvBeforeCrochet = bangsGeo.attributes.uv; window.__crochetRingMapBeforeStudio = null; state.level = 40; state.unlockedFur = true; document.getElementById('btn-fur').click(); });
+      await page.evaluate(() => { window.__chibionBackUvBeforeCrochet = backManeGeo.attributes.uv; window.__chibionBangsMaterialBeforeCrochet = bangsMesh.material; window.__chibionBangsUvBeforeCrochet = bangsGeo.attributes.uv; window.__chibionRingGeometryBeforeCrochet = maneRing.geometry; window.__crochetRingMapBeforeStudio = null; state.level = 40; state.unlockedFur = true; document.getElementById('btn-fur').click(); });
       await page.locator('#texture-grid [data-tex="crochet"]').click();
       const crochet = await page.evaluate(() => ({
         active: TEXTURE.mode === 'crochet' && CROCHET_TEXTURE.active,
@@ -481,6 +483,11 @@ function serve() {
         wool: torsoMesh.material.roughness === 0.96 && torsoMesh.material.metalness === 0 && !!torsoMesh.material.sheen && torsoMesh.material.sheen.isColor && torsoMesh.material.userData.crochetSheen === 0.32 && torsoMesh.material.userData.crochetSheenRoughness === 0.86,
         ring: maneRing.material.userData.crochetPart === 'chip-mane' && maneRing.material.map === CROCHET_TEXTURE.ringMap && maneRing.material.bumpMap === CROCHET_TEXTURE.ringBumpMap && maneRing.material.roughnessMap === CROCHET_TEXTURE.ringRoughnessMap,
         ringFullBandMap: CROCHET_TEXTURE.ringMap && CROCHET_TEXTURE.ringMap.image.width === 3072 && CROCHET_TEXTURE.ringMap.image.height === 384,
+        ringSideStitches: maneRing.geometry !== maneRingGeo && maneRing.geometry.userData.crochetProfileUV === true
+          && Math.abs(maneRing.geometry.attributes.uv.getY(14)) < 1e-5
+          && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 1) < 1e-5
+          && Math.abs(maneRing.geometry.attributes.uv.getY(27)) < 1e-5
+          && Math.abs(maneRing.geometry.attributes.uv.getY(28) - 1) < 1e-5,
         backManeRadial: backManeMesh.material === CROCHET_TEXTURE.materials.backMane && backManeMesh.material.map === CROCHET_TEXTURE.backManeMaps.map && CROCHET_TEXTURE.uvOriginals.has(backManeGeo),
         forelockWool: bangsMesh.material === CROCHET_TEXTURE.materials.forelock && bangsMesh.material.bumpScale >= 0.06
           && CROCHET_TEXTURE.meshOriginals.get(bangsMesh) === window.__chibionBangsMaterialBeforeCrochet
@@ -508,6 +515,8 @@ function serve() {
         && backManeGeo.attributes.uv === window.__chibionBackUvBeforeCrochet
         && bangsMesh.material === window.__chibionBangsMaterialBeforeCrochet
         && bangsGeo.attributes.uv === window.__chibionBangsUvBeforeCrochet
+        && maneRing.geometry === window.__chibionRingGeometryBeforeCrochet
+        && !CROCHET_TEXTURE.ringGeometry && !CROCHET_TEXTURE.ringOriginalGeometry
         && !CROCHET_TEXTURE.uvOriginals.has(backManeGeo) && !CROCHET_TEXTURE.uvOriginals.has(bangsGeo));
       const modeIsolation = await page.evaluate(() => {
         setTexture('crochet', { silent: true });
@@ -561,6 +570,8 @@ function serve() {
         JSON.stringify(crochetStudio));
       await page.evaluate(() => { applyColorTheme('original', true); setTexture('clay', { silent: true }); });
       check('칩 갈기 링 전체 폭의 분할 색상·코바늘 범프·거칠기 맵', !!crochet.ring && crochet.ringFullBandMap, JSON.stringify({ ring: !!crochet.ring, fullBand: !!crochet.ringFullBandMap }));
+      check('코바늘 V 스티치가 링 바깥 측면과 안쪽 단면까지 이어지고 기본 복귀 시 원본 지오메트리 복원',
+        crochet.ringSideStitches && classic, JSON.stringify({ ringSideStitches: crochet.ringSideStitches, restored: classic }));
       check('뒷갈기 정면이 아닌 후면은 동심원 코바늘 라운드로 매핑', !!crochet.backManeRadial, String(!!crochet.backManeRadial));
       check('앞머리는 더 큼직한 전용 양모 짜임 적용', !!crochet.forelockWool, String(!!crochet.forelockWool));
       check('유광 비즈 눈·핑크 펠트 볼터치 적용', crochet.bead && crochet.blush, JSON.stringify({ bead: crochet.bead, blush: crochet.blush }));
@@ -1180,6 +1191,19 @@ function serve() {
 
     // ---- 사원증은 항상 맨 위 (사용자 결정 2026-12-12) ----
     // ---- 배를 눌러도 사원증(카드·클립·목줄 앞쪽)이 몸 속으로 들어가지 않는다 (사용자 보고 2026-12-13) ----
+    console.log('\n[실행 가드] 사원증 목걸이 줄 두께와 카드·클립 비율');
+    {
+      const lanyard = await page.evaluate(() => ({
+        radius: lanyardMesh.geometry.parameters && lanyardMesh.geometry.parameters.radius,
+        dataRadius: lanyardMesh.userData.lanyardRadius,
+        cardWidth: cardMesh.geometry.parameters.width,
+        clipWidth: clipMesh.geometry.parameters.width
+      }));
+      check('사원증 줄은 가늘게(반지름 0.016), 카드·클립의 크기와 경로는 유지',
+        Math.abs(lanyard.radius - 0.016) < 1e-6 && lanyard.dataRadius === 0.016
+          && lanyard.cardWidth === 0.20 && lanyard.clipWidth === 0.052, JSON.stringify(lanyard));
+    }
+
     console.log('\n[실행 가드] 배를 누르는 동안 사원증이 몸을 뚫지 않음');
     {
       const r = await page.evaluate(async () => {
