@@ -29,6 +29,8 @@ check('케이크 높이·받침 기준 위치 유지 (0, 0.52, 0.44)',
   /propCake\.position\.set\(0, 0\.52, 0\.44\)/.test(src));
 check('진행 저장 키 chibion-progress-v1 유지 (기존 사용자 데이터 호환)',
   /PROGRESS_STORAGE_KEY = 'chibion-progress-v1'/.test(src) && /format: 'chibion-progress'/.test(src));
+check('코바늘 스킨 모듈·클래식 폴백·추가 skin 필드 저장',
+  /src=\"crochet-material.js\"/.test(src) && /skin: state\.skin === 'crochet' \? 'crochet' : 'classic'/.test(src) && /saved\.skin === 'crochet' \? 'crochet' : 'classic'/.test(src));
 check('AR은 모든 브라우저에서 카메라 모드로 통일 (USE_WEBXR = false)', /const USE_WEBXR = false;/.test(src) && /if \(USE_WEBXR\)/.test(src));
 check('인앱 브라우저(카카오톡 등) 저장 시 안내 + 외부 브라우저 열기', /kakaotalk:\/\/web\/openExternal/.test(src) && /if \(IN_APP_BROWSER\) \{/.test(src));
 check('소품 손 구분: 한 손(돋보기·잠자리채·뿅망치·광선검·손선풍기) / 두 손(카메라·네잎클로버·선물상자)',
@@ -78,7 +80,7 @@ function serve() {
       const p = decodeURIComponent(req.url.split('?')[0]);
       const file = path.join(ROOT, p === '/' ? 'index.html' : p);
       if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { 'Content-Type': file.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' });
+      res.writeHead(200, { 'Content-Type': file.endsWith('.html') ? 'text/html; charset=utf-8' : file.endsWith('.js') ? 'application/javascript; charset=utf-8' : 'application/octet-stream' });
       fs.createReadStream(file).pipe(res);
     }).listen(0, '127.0.0.1', () => resolve(srv));
   });
@@ -175,6 +177,53 @@ function serve() {
     await page.evaluate(() => { state.level = 1; state.affection = 0; saveProgress(); });
     check('페이지 JS 오류 없음', errors.length === 0, errors.join(' | '));
     // ---- 👋 인사: 점프 없이 인삿말 + 손 흔들기 / 두 손 가득이면 인삿말만 ----
+    console.log('\n[실행 가드] 코바늘 니트 스킨: 전환 · PBR 맵 · 비즈 눈 · 구버전 저장 폴백');
+    {
+      const details = await page.evaluate(() => {
+        const initial = state.skin;
+        setSkin('crochet', { silent: true });
+        const crochet = {
+          active: state.skin === 'crochet' && CROCHET_SKIN.active,
+          bodyPhysical: torsoMesh.material.isMeshPhysicalMaterial && torsoMesh.material.userData.crochetPart === 'torso',
+          facePhysical: faceMesh.material.isMeshPhysicalMaterial && faceMesh.material.userData.crochetPart === 'face',
+          uv: !!faceGeo.attributes.uv && faceGeo.attributes.uv.count === faceGeo.attributes.position.count,
+          maps: !!torsoMesh.material.map && !!torsoMesh.material.bumpMap && !!torsoMesh.material.roughnessMap,
+          wrapping: torsoMesh.material.bumpMap.wrapS === THREE.RepeatWrapping && torsoMesh.material.bumpMap.wrapT === THREE.RepeatWrapping,
+          bump: torsoMesh.material.bumpScale >= 0.035 && torsoMesh.material.bumpScale <= 0.05,
+          wool: torsoMesh.material.roughness === 0.92 && torsoMesh.material.metalness === 0 && torsoMesh.material.sheen === 0.85,
+          ring: maneRing.material.userData.crochetPart === 'chip-mane' && maneRing.material.map && maneRing.material.bumpMap,
+          bead: eyesNormal.children[0].children[0].material.userData.crochet === undefined
+            ? eyesNormal.children[0].children[0].material === CROCHET_SKIN.materials.bead
+            : false,
+          blush: rightCheek.material.userData.crochetPart === 'blush-felt' && rightCheek.material.roughness === 0.95,
+          button: document.getElementById('btn-skin').getAttribute('aria-pressed') === 'true',
+          cache: window.ChibionCrochet.stats()
+        };
+        const saved = JSON.parse(localStorage.getItem('chibion-progress-v1') || '{}');
+        const stored = saved.skin === 'crochet';
+        setSkin('classic', { silent: true });
+        const classic = state.skin === 'classic' && !CROCHET_SKIN.active && torsoMesh.material === matTorso;
+        // Simulate an older v1 record that predates skin. Restore must select classic rather than throw.
+        const legacy = JSON.parse(localStorage.getItem('chibion-progress-v1') || '{}');
+        delete legacy.skin;
+        localStorage.setItem('chibion-progress-v1', JSON.stringify(legacy));
+        return { initial, crochet, stored, classic };
+      });
+      check('기본 스킨 시작값은 classic', details.initial === 'classic', JSON.stringify(details.initial));
+      check('얼굴·몸통 SDF에 UV 및 Canvas Color/Bump/Roughness 맵 적용',
+        details.crochet.active && details.crochet.bodyPhysical && details.crochet.facePhysical &&
+        details.crochet.uv && details.crochet.maps && details.crochet.wrapping, JSON.stringify(details.crochet));
+      check('양모 PBR 수치와 범프 높이 적용', details.crochet.bump && details.crochet.wool, JSON.stringify(details.crochet));
+      check('칩 갈기 패턴·코바늘 높이 맵 유지', !!details.crochet.ring, JSON.stringify(details.crochet.ring));
+      check('유광 비즈 눈·핑크 펠트 볼터치 적용', details.crochet.bead && details.crochet.blush, JSON.stringify({ bead: details.crochet.bead, blush: details.crochet.blush }));
+      check('스킨 토글 UI와 v1 저장 필드 반영', details.crochet.button && details.stored, JSON.stringify({ button: details.crochet.button, stored: details.stored }));
+      check('클래식 전환 시 원본 재질 복구 + 캐시 해제', details.classic, JSON.stringify(details.classic));
+      await page.reload(); await ready();
+      const legacySkin = await page.evaluate(() => state.skin);
+      check('skin 필드가 없는 기존 v1 저장은 classic으로 복원', legacySkin === 'classic', String(legacySkin));
+      check('코바늘 전환 중 콘솔 예외 없음', errors.length === 0, errors.slice(0, 4).join(' | '));
+    }
+
     console.log('\n[실행 가드] 인사 = 인삿말 + 손 흔들기(점프 없음) · 한 손 소품은 다른 손 · 두 손 소품은 인삿말만');
     const GREETING = '안녕하세요! 세븐럭 카지노 마스코트 치비언입니다! 👋';
     {

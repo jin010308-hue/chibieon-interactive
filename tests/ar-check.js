@@ -43,7 +43,7 @@ function serve() {
       const p = decodeURIComponent(req.url.split('?')[0]);
       const file = path.join(ROOT, p === '/' ? 'index.html' : p);
       if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { 'Content-Type': file.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' });
+      res.writeHead(200, { 'Content-Type': file.endsWith('.html') ? 'text/html; charset=utf-8' : file.endsWith('.js') ? 'application/javascript; charset=utf-8' : 'application/octet-stream' });
       fs.createReadStream(file).pipe(res);
     }).listen(0, '127.0.0.1', () => resolve(srv));
   });

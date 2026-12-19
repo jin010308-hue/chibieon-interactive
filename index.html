@@ -1130,6 +1130,12 @@
       <span class="hidden sm:inline">질감</span>
     </button>
 
+    <button id="btn-skin" type="button" aria-pressed="false"
+            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
+            title="코바늘 니트 스킨으로 전환">
+      <span>🧶</span><span id="skin-button-label" class="hidden sm:inline">니트 스킨</span>
+    </button>
+
     <button id="btn-bg"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
@@ -1501,6 +1507,7 @@
     </div>
   </footer>
 
+  <script src="crochet-material.js"></script>
   <script>
     // ==========================================================================
     // 1. CONFIGURATION, 8-COLOR THEMES & WEB AUDIO SYNTHESIZER
@@ -3342,6 +3349,15 @@
       return geo;
     }
 
+    // SDF Surface Nets do not emit UVs; add object-space planar UVs only to the crochet-capable meshes.
+    function addCrochetPlanarUV(geo) {
+      const pos = geo && geo.attributes && geo.attributes.position;
+      if (!pos) return;
+      const uv = new Float32Array(pos.count * 2);
+      for (let i = 0; i < pos.count; i++) { uv[i * 2] = pos.getX(i); uv[i * 2 + 1] = pos.getY(i); }
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    }
+
     // Re-tint an SDF mesh's vertex colors cleanly when switching between the 8 color themes
     function recolorSDFGeometry(geo, darkHex, lightHex) {
       const shades = geo.userData.shadeFactors;
@@ -3544,6 +3560,7 @@
     );
 
     // 몸통 전용 재질(복제): 유리 질감일 때만 목을 접어 넣는 셰이더를 몸통에만 건다 (얼굴 matFace와 같은 방식)
+    addCrochetPlanarUV(torsoGeo);
     const matTorso = matClayVertex.clone();
     const torsoMesh = new THREE.Mesh(torsoGeo, matTorso);
     characterRoot.add(torsoMesh);
@@ -3890,6 +3907,7 @@
       COLOR_THEMES[0].lightHex,
       (x, y, z, nx, ny, nz) => 0.32 + ny * 0.38 + (1.0 - Math.min(1, Math.abs(z + 0.32))) * 0.25
     );
+    addCrochetPlanarUV(backManeGeo);
     const backManeMesh = new THREE.Mesh(backManeGeo, matClayVertex);
     headModelGroup.add(backManeMesh);
     tagInteractive(backManeMesh, 'head');
@@ -3911,6 +3929,7 @@
       (x, y, z, nx, ny, nz) => 0.40 + ny * 0.22 + nz * 0.30
     );
     // Own material instance so the face alone can be tinted (pale shock, red anger)
+    addCrochetPlanarUV(faceGeo);
     const matFace = matClayVertex.clone();
     const faceMesh = new THREE.Mesh(faceGeo, matFace);
     headModelGroup.add(faceMesh);
@@ -4094,6 +4113,7 @@
       COLOR_THEMES[0].lightHex,
       (x, y, z, nx, ny, nz) => Math.min(1, Math.max(0.2, 0.3 + ny * 0.34 + nz * 0.12))
     );
+    addCrochetPlanarUV(bangsGeo);
     const bangsMesh = new THREE.Mesh(bangsGeo, matClayVertex);
     headModelGroup.add(bangsMesh);
     tagInteractive(bangsMesh, 'head');
@@ -4144,6 +4164,12 @@
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      const cheekUV = new Float32Array(positions.length / 3 * 2);
+      for (let i = 0; i < positions.length / 3; i++) {
+        cheekUV[i * 2] = positions[i * 3] / (radiusX * 2) + 0.5;
+        cheekUV[i * 2 + 1] = positions[i * 3 + 1] / (radiusY * 2) + 0.5;
+      }
+      geo.setAttribute('uv', new THREE.BufferAttribute(cheekUV, 2));
       geo.setIndex(indices);
       const mesh = new THREE.Mesh(geo, matCheek);
       mesh.position.set(ox, oy, oz);
@@ -4414,6 +4440,7 @@
       capturePending: false,
       clayMode: false,
       activeThemeId: 'original',
+      skin: 'classic',
       studioOpen: false,
 
       // Soft clay belly squish spring physics
@@ -4743,6 +4770,7 @@
 
       // 3. Update Tail Tuft Material Color
       matTailTip.color.copy(srgbColor(theme.baseHex));
+      if (CROCHET_SKIN.active) updateCrochetManePattern(theme);
 
       // Liquid chrome swaps in its own clones, so repaint them from the new theme too.
       if (LIQUID_CHROME.active) applyLiquidChromePalette();
@@ -8748,6 +8776,214 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (!silent) { SoundFX.pop(); showSpeech(TEX_MODES[mode].speech, 2200); }
       saveProgress();
     }
+
+    // ==========================================================================
+    // CROCHET / AMIGURUMI SKIN — separate from the existing clay/fur/brick/glass texture mode.
+    // ==========================================================================
+    const CROCHET_SKIN = { active: false, materials: null, meshOriginals: new Map(), eyeScales: new Map(), ringMap: null };
+
+    function crochetMaterialSet() {
+      const api = window.ChibionCrochet;
+      if (!api || typeof api.createCrochetMaterial !== 'function') throw new Error('Crochet material module did not load');
+      const cream = '#F5E6B8', orange = '#E68A3E';
+      const theme = COLOR_THEMES.find((t) => t.id === state.activeThemeId) || COLOR_THEMES[0];
+      const ringBase = theme.id === 'original' ? '#F2C94C' : theme.baseHex;
+      const ringStripe = theme.id === 'original' ? '#D9434E' : theme.stripeHex;
+      CROCHET_SKIN.ringMap = createManeTexture(ringBase, ringStripe);
+
+      const common = { bumpScale: 0.04, roughness: 0.92, sheen: 0.85, sheenRoughness: 0.72 };
+      const material = (opts) => api.createCrochetMaterial(THREE, Object.assign({}, common, opts));
+      return {
+        torso: material({ part: 'torso', color: cream, repeatX: 4.2, repeatY: 5.2, sheenColor: '#FFF0CC' }),
+        face: material({ part: 'face', color: cream, repeatX: 3.7, repeatY: 3.7, sheenColor: '#FFF0CC' }),
+        limbs: material({ part: 'limbs', color: cream, repeatX: 2.7, repeatY: 4.5, sheenColor: '#FFF0CC' }),
+        ears: material({ part: 'ears', color: cream, materialColor: srgbColor(cream), neutralColorMap: true, vertexColors: true, repeatX: 2.2, repeatY: 2.3, sheenColor: '#FFF0CC' }),
+        mane: material({ part: 'mane', color: orange, repeatX: 4.6, repeatY: 4.4, sheenColor: '#FFD19A' }),
+        tail: material({ part: 'tail-tip', color: orange, repeatX: 2.8, repeatY: 3.4, sheenColor: '#FFD19A' }),
+        ring: material({ part: 'chip-mane', color: ringBase, mapOverride: CROCHET_SKIN.ringMap, repeatX: 14, repeatY: 4, sheenColor: '#FFF0B8' }),
+        cheek: material({ part: 'blush-felt', color: '#F29CB0', repeatX: 2.0, repeatY: 2.0, bumpScale: 0.022, roughness: 0.95, sheen: 0.6, sheenRoughness: 0.8, sheenColor: '#FFD4DD' }),
+        embroidery: new THREE.MeshStandardMaterial({ color: srgbColor('#222222'), roughness: 0.96, metalness: 0.0, envMapIntensity: 0.08 }),
+        bead: new THREE.MeshStandardMaterial({ color: srgbColor('#111111'), roughness: 0.08, metalness: 0.15, envMapIntensity: 0.38 })
+      };
+    }
+
+    function syncSkinButton() {
+      const button = document.getElementById('btn-skin');
+      const label = document.getElementById('skin-button-label');
+      if (!button || !label) return;
+      const crochet = state.skin === 'crochet';
+      button.setAttribute('aria-pressed', String(crochet));
+      button.classList.toggle('ring-2', crochet);
+      button.classList.toggle('ring-amber-500', crochet);
+      label.textContent = crochet ? '클래식' : '니트 스킨';
+      button.title = crochet ? '클래식 스킨으로 전환' : '코바늘 니트 스킨으로 전환';
+    }
+
+    function updateCrochetManePattern(theme) {
+      if (!CROCHET_SKIN.active || !CROCHET_SKIN.materials || !CROCHET_SKIN.materials.ring) return;
+      const t = theme || COLOR_THEMES.find((x) => x.id === state.activeThemeId) || COLOR_THEMES[0];
+      const base = t.id === 'original' ? '#F2C94C' : t.baseHex;
+      const stripe = t.id === 'original' ? '#D9434E' : t.stripeHex;
+      const next = createManeTexture(base, stripe);
+      const previous = CROCHET_SKIN.ringMap;
+      CROCHET_SKIN.ringMap = next;
+      CROCHET_SKIN.materials.ring.map = next;
+      CROCHET_SKIN.materials.ring.needsUpdate = true;
+      if (previous && previous !== next) previous.dispose();
+    }
+
+    function replaceCharacterMaterialsForCrochet(materials) {
+      const replacements = new Map([
+        [matClayVertex, materials.mane],
+        [matTorso, materials.torso],
+        [matFace, materials.face],
+        [matYellow, materials.limbs],
+        [matTailTip, materials.tail],
+        [matManeRing, materials.ring],
+        [matEarOuter, materials.ears],
+        [matCheek, materials.cheek]
+      ]);
+      characterRoot.traverse((mesh) => {
+        if (!mesh.isMesh || isAccessoryOrProp(mesh)) return;
+        const source = mesh.material;
+        if (Array.isArray(source)) {
+          const next = source.map((m) => replacements.get(m) || m);
+          if (next.some((m, i) => m !== source[i])) {
+            CROCHET_SKIN.meshOriginals.set(mesh, source);
+            mesh.material = next;
+          }
+        } else if (replacements.has(source)) {
+          CROCHET_SKIN.meshOriginals.set(mesh, source);
+          mesh.material = replacements.get(source);
+        }
+      });
+
+      // Facial details are embroidered, while spherical eyes become glossy black safety-bead eyes.
+      faceFeatures.traverse((mesh) => {
+        if (!mesh.isMesh) return;
+        const original = mesh.material;
+        if (original !== matDarkBrown && original !== matEyeBlack) return;
+        CROCHET_SKIN.meshOriginals.set(mesh, original);
+        if (original === matEyeBlack && mesh.geometry && mesh.geometry.type === 'SphereGeometry') {
+          CROCHET_SKIN.eyeScales.set(mesh, mesh.scale.clone());
+          mesh.scale.z = Math.max(mesh.scale.z, 0.78);
+          mesh.material = materials.bead;
+        } else {
+          mesh.material = materials.embroidery;
+        }
+      });
+    }
+
+    function registerCrochetMaterials(materials) {
+      const entries = [
+        [matClayVertex, materials.mane], [matTorso, materials.torso],
+        [matFace, materials.face], [matYellow, materials.limbs],
+        [matTailTip, materials.tail], [matManeRing, materials.ring],
+        [matEarOuter, materials.ears]
+      ];
+      entries.forEach(([base, crochet]) => { FUR_SKIN.delete(base); FUR_SKIN.add(crochet); });
+      FUR_SKIN.add(materials.cheek);
+      [
+        [materials.torso, 'silver'], [materials.face, 'silver'], [materials.limbs, 'silver'],
+        [materials.ears, 'silver'], [materials.mane, 'gold'], [materials.tail, 'red'],
+        [materials.ring, 'mane'], [materials.cheek, 'cheek'],
+        [materials.embroidery, 'enamel'], [materials.bead, 'enamel']
+      ].forEach(([mat, role]) => LIQUID_CHROME_ROLES.set(mat, role));
+    }
+
+    function unregisterCrochetMaterials(materials) {
+      if (!materials) return;
+      const entries = [
+        [matClayVertex, materials.mane], [matTorso, materials.torso],
+        [matFace, materials.face], [matYellow, materials.limbs],
+        [matTailTip, materials.tail], [matManeRing, materials.ring],
+        [matEarOuter, materials.ears]
+      ];
+      entries.forEach(([base, crochet]) => { FUR_SKIN.delete(crochet); FUR_SKIN.add(base); });
+      FUR_SKIN.delete(materials.cheek);
+      Object.values(materials).forEach((mat) => {
+        LIQUID_CHROME_ROLES.delete(mat);
+        if (!mat || !mat.userData || !mat.userData.crochet) return;
+        const prefix = mat.uuid + '|';
+        for (const [key, clone] of LIQUID_CHROME.clones.entries()) {
+          if (key.indexOf(prefix) === 0) { clone.dispose(); LIQUID_CHROME.clones.delete(key); }
+        }
+      });
+    }
+
+    function releaseCrochetSet(materials) {
+      if (!materials) return;
+      Object.values(materials).forEach((mat) => {
+        if (mat && mat.userData && mat.userData.crochet) window.ChibionCrochet.releaseCrochetMaterial(mat);
+        else if (mat && typeof mat.dispose === 'function') mat.dispose();
+      });
+      if (CROCHET_SKIN.ringMap) { CROCHET_SKIN.ringMap.dispose(); CROCHET_SKIN.ringMap = null; }
+    }
+
+    function setSkin(mode, options) {
+      options = options || {};
+      const silent = !!options.silent;
+      mode = mode === 'crochet' ? 'crochet' : 'classic';
+      if (BUBBLE && BUBBLE.on) {
+        if (!silent) { SoundFX.locked(); showToast('🫧', '뽁뽁이 모드에서는 스킨을 바꿀 수 없어요.'); }
+        return false;
+      }
+      if (mode === (state.skin || 'classic') && CROCHET_SKIN.active === (mode === 'crochet')) {
+        syncSkinButton();
+        return true;
+      }
+
+      // Appearance systems temporarily wrap/replace skin materials. Unwind them before changing
+      // the base skin, then restore the selected texture mode after the new material set is active.
+      const previousTexture = TEXTURE.mode || 'clay';
+      if (previousTexture !== 'clay') setTexture('clay', { silent: true });
+      if (FUR.on) setFur(false);
+
+      if (mode === 'crochet') {
+        const materials = crochetMaterialSet();
+        CROCHET_SKIN.meshOriginals.clear();
+        CROCHET_SKIN.eyeScales.clear();
+        registerCrochetMaterials(materials);
+        replaceCharacterMaterialsForCrochet(materials);
+        CROCHET_SKIN.materials = materials;
+        CROCHET_SKIN.active = true;
+        state.skin = 'crochet';
+      } else if (CROCHET_SKIN.active) {
+        const materials = CROCHET_SKIN.materials;
+        CROCHET_SKIN.meshOriginals.forEach((original, mesh) => { if (mesh && mesh.material) mesh.material = original; });
+        CROCHET_SKIN.eyeScales.forEach((scale, mesh) => { if (mesh && mesh.scale) mesh.scale.copy(scale); });
+        CROCHET_SKIN.meshOriginals.clear();
+        CROCHET_SKIN.eyeScales.clear();
+        unregisterCrochetMaterials(materials);
+        CROCHET_SKIN.active = false;
+        CROCHET_SKIN.materials = null;
+        state.skin = 'classic';
+        releaseCrochetSet(materials);
+      } else {
+        state.skin = 'classic';
+      }
+
+      if (previousTexture !== 'clay') setTexture(previousTexture, { silent: true });
+      syncSkinButton();
+      if (!silent) {
+        SoundFX.pop();
+        showSpeech(mode === 'crochet' ? '포근한 코바늘 니트로 변신!' : '클래식 치비언으로 돌아왔어!', 2100);
+      }
+      saveProgress();
+      return true;
+    }
+
+    document.getElementById('btn-skin').addEventListener('click', () => {
+      setSkin(state.skin === 'crochet' ? 'classic' : 'crochet');
+    });
+    syncSkinButton();
+    window.addEventListener('unload', () => {
+      if (CROCHET_SKIN.materials) releaseCrochetSet(CROCHET_SKIN.materials);
+      CROCHET_SKIN.materials = null;
+      CROCHET_SKIN.ringMap = null;
+      if (window.ChibionCrochet) window.ChibionCrochet.disposeCrochetTextures();
+    });
+
     // '기본' 아이콘 = 사원증 속 치비언 얼굴 (테스트 페이지). 선택창·상단 버튼 썸네일 모두 같은 그림.
     // 이미지 파일(데이터 URL)로 만들지 않고 캔버스에 바로 그린다(사진 저장 규칙의 PNG 금지와 섞이지 않게).
     function badgeIconEl(px) {
@@ -11915,6 +12151,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           unlockedAccessories: state.unlockedAccessories,
           unlockedFur: state.unlockedFur,
           activeThemeId: state.activeThemeId,
+          skin: state.skin === 'crochet' ? 'crochet' : 'classic',
           // 뽁뽁이 모드 중엔 잠깐 벗겨 둔 상태가 아니라 나오면 다시 입을 원래 상태를 저장한다
           accessories: { ...accessorySnapshot },
           equippedProps: CHIBION_PROP_IDS.filter((id) => {
@@ -12046,6 +12283,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           const savedTheme = COLOR_THEMES.some((theme) => theme.id === saved.activeThemeId)
             ? saved.activeThemeId : 'original';
           applyColorTheme(savedTheme, true);
+        }],
+        ['skin', () => {
+          // Older v1 records have no skin field: preserve the classic appearance by default.
+          setSkin(saved.skin === 'crochet' ? 'crochet' : 'classic', { silent: true });
         }],
         ['panels', () => {
           if (state.unlockedAccessories) renderAccessoryGrid();
