@@ -221,6 +221,7 @@
     material.userData = Object.assign({}, material.userData, {
       crochet: true,
       crochetPart: part,
+      crochetBaseColor: color,
       crochetSheen: sheen,
       crochetSheenRoughness: sheenRoughness,
       crochetSheenColor: [rimColor.r, rimColor.g, rimColor.b],
