@@ -357,7 +357,7 @@ function serve() {
         return {
           active: TEXTURE.mode === 'crochet' && CROCHET_TEXTURE.active,
           forelockSwapped: bangsMesh.material !== window.__crochetForelockBeforeStudio,
-          forelockColor: bangsMesh.material.userData.crochetBaseColor === t.baseHex,
+          forelockColor: bangsMesh.material.userData.crochetBaseColor === t.baseHex.toUpperCase(),
           forelockStitch: bangsMesh.material.userData.crochetPart === 'forelock'
             && bangsMesh.material.bumpScale >= 0.06 && bangsMesh.material.roughness === 0.96,
           backMapChanged: CROCHET_TEXTURE.backManeMaps.map !== window.__crochetBackMapBeforeStudio
@@ -365,7 +365,7 @@ function serve() {
           ringStillCrochet: maneRing.material === CROCHET_TEXTURE.materials.ring
             && maneRing.material.map === CROCHET_TEXTURE.ringMap,
           tailStillCrochet: tailTip.material === CROCHET_TEXTURE.materials.tail
-            && tailTip.material.userData.crochetBaseColor === t.baseHex
+            && tailTip.material.userData.crochetBaseColor === t.baseHex.toUpperCase()
         };
       });
       check('코바늘 니트 모드의 컬러 스튜디오가 앞머리·뒷갈기·꼬리 색상을 니트 질감 그대로 갱신함',
