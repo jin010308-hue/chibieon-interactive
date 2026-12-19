@@ -211,6 +211,8 @@
     const rimColorLiteral = 'vec3(' + rimColor.r.toFixed(6) + ', ' + rimColor.g.toFixed(6) + ', ' + rimColor.b.toFixed(6) + ')';
     const sheenStrengthLiteral = Number(sheen).toFixed(4);
     material.sheen = sheen;
+    // Three r128 uploads its native PhysicalMaterial sheen vec3 via uniform3fv; use an iterable typed array.
+    material.sheenColor = new Float32Array([rimColor.r, rimColor.g, rimColor.b]);
     material.sheenRoughness = sheenRoughness;
     material.envMapIntensity = 0.14;
     material.userData = Object.assign({}, material.userData, {

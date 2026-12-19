@@ -228,7 +228,7 @@ function serve() {
         maps: !!torsoMesh.material.map && !!torsoMesh.material.bumpMap && !!torsoMesh.material.roughnessMap,
         wrapping: torsoMesh.material.bumpMap.wrapS === THREE.RepeatWrapping && torsoMesh.material.bumpMap.wrapT === THREE.RepeatWrapping,
         bump: torsoMesh.material.bumpScale >= 0.035 && torsoMesh.material.bumpScale <= 0.05,
-        wool: torsoMesh.material.roughness === 0.92 && torsoMesh.material.metalness === 0 && torsoMesh.material.sheen === 0.85,
+        wool: torsoMesh.material.roughness === 0.92 && torsoMesh.material.metalness === 0 && torsoMesh.material.sheen === 0.85 && ArrayBuffer.isView(torsoMesh.material.sheenColor) && torsoMesh.material.sheenColor.length === 3,
         ring: maneRing.material.userData.crochetPart === 'chip-mane' && maneRing.material.map && maneRing.material.bumpMap,
         bead: (() => { let n = 0; faceFeatures.traverse((o) => { if (o.isMesh && o.material === CROCHET_TEXTURE.materials.bead) n++; }); return n >= 2; })(),
         blush: rightCheek.material.userData.crochetPart === 'blush-felt' && rightCheek.material.roughness === 0.95,
