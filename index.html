@@ -1309,6 +1309,7 @@
       <button type="button" data-tex="brick" class="tex-opt action-btn rounded-2xl bg-white/70 py-2 flex flex-col items-center gap-0.5"><span class="text-2xl">🧱</span><span class="text-[11px] font-bold text-amber-950">레고</span></button>
       <button type="button" data-tex="glass" class="tex-opt action-btn rounded-2xl bg-white/70 py-2 flex flex-col items-center gap-0.5"><span class="text-2xl">🔮</span><span class="text-[11px] font-bold text-amber-950">유리</span></button>
       <button type="button" data-tex="crochet" class="tex-opt action-btn rounded-2xl bg-white/70 py-2 flex flex-col items-center gap-0.5"><span class="text-2xl">🧶</span><span class="text-[11px] font-bold text-amber-950">코바늘 니트</span></button>
+      <button type="button" data-tex="terrazzo" class="tex-opt action-btn rounded-2xl bg-white/70 py-2 flex flex-col items-center gap-0.5"><span class="text-2xl">🪨</span><span class="text-[11px] font-bold text-amber-950">테라조 스톤</span></button>
     </div>
   </aside>
 
@@ -8070,7 +8071,7 @@ float furHash(vec3 p) {
       brick: { icon: '🧱', name: '레고', speech: '딸깍딸깍~ 브릭으로 조립 완료! 🧱' },
       glass: { icon: '🔮', name: '유리', speech: '반짝반짝~ 투명한 유리 치비언! 🔮' },
       crochet: { icon: '🧶', name: '코바늘 니트', speech: '한 코 한 코 포근하게 짠 코바늘 치비언! 🧶' },
-      terrazzo: { icon: '🪨', name: '테라조 스톤', speech: '알록달록 석재 칩을 박아 연마한 테라조 치비언! 🪨', level: 13 },
+      terrazzo: { icon: '🪨', name: '테라조 스톤', speech: '알록달록 석재 칩을 박아 연마한 테라조 치비언! 🪨' },
       // 화풍 질감 = 친밀도 Lv.13 해금 (사용자 결정 2026-12-15). 기본·털·레고·유리는 Lv.6 그대로.
       jelly: { icon: '🍮', name: '젤리', speech: '탱글탱글~ 과즙 가득 젤리 치비언! 🍮', style: 1, level: 13 },
       holo: { icon: '💠', name: '홀로그램', speech: '삐빅~ 홀로그램 치비언 접속 완료! 💠', style: 3, level: 13 },
@@ -8088,7 +8089,7 @@ float furHash(vec3 p) {
       return texModeUnlocked(requested) ? requested : (saved && saved.furOn ? 'fur' : 'clay');
     }
     const STYLE_TEX = ['jelly', 'holo']; // Shader-based art styles only.
-    const EXTRA_TEX = [...STYLE_TEX, 'chrome', 'terrazzo']; // Additional Lv.13 material presets.
+    const EXTRA_TEX = [...STYLE_TEX, 'chrome']; // Additional Lv.13 material presets.
     const TEXTURE = { mode: 'clay', bricks: [], key: '', keyAt: 0, pendingKey: '', panelOpen: false, features: null, faceKey: '', pendingFace: '' };
     const BRICK = 0.062;
     const brickMat = new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.0, envMapIntensity: 0.55 });
@@ -9227,7 +9228,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function toggleTexturePanel(force) {
       if (!furUnlocked()) {
         SoundFX.locked();
-        showToast('🔒', `친밀도 Lv.${FUR_UNLOCK_LEVEL}이 되면 질감(기본·털·레고·유리·코바늘 니트)을 고를 수 있어요!`);
+        showToast('🔒', `친밀도 Lv.${FUR_UNLOCK_LEVEL}이 되면 질감(기본·털·레고·유리·코바늘 니트·테라조 스톤)을 고를 수 있어요!`);
         return;
       }
       const opening = typeof force === 'boolean' ? force : !TEXTURE.panelOpen;

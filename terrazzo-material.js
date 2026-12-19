@@ -1,6 +1,7 @@
 (function (root) {
   "use strict";
   const textureCache = new Map();
+  const materialCache = new Map();
 
   function seededRandom(seed) {
     let s = (Math.floor(Number(seed) || 101) % 2147483647);
@@ -45,7 +46,7 @@
     if (o.stripeColor) {
       color.fillStyle = o.baseColor; color.fillRect(0, 0, size, size);
       color.fillStyle = o.stripeColor;
-      const bandH = size * 0.62, segW = size / 16;
+      const bandH = size, segW = size / 16;
       for (let k = 0; k < 8; k++) {
         const x = k * size / 8 - segW / 2;
         color.fillRect(x, 0, segW, bandH);
@@ -113,6 +114,9 @@
       chipCount: 240, repeatX: 2.5, repeatY: 2.5, seed: 101, stripeColor: null,
       roughness: 0.32, metalness: 0.02, clearcoat: 0.45, clearcoatRoughness: 0.22, bumpScale: 0.008
     }, options || {});
+    const materialKey = JSON.stringify([o.baseColor, o.chipColors, o.chipCount, o.repeatX, o.repeatY, o.seed, o.stripeColor, o.roughness, o.metalness, o.clearcoat, o.clearcoatRoughness, o.bumpScale]);
+    const cached = materialCache.get(materialKey);
+    if (cached) { cached.refs++; return cached.material; }
     const maps = makeMaps(THREE, o);
     const material = new THREE.MeshPhysicalMaterial({
       map: maps.map, roughnessMap: maps.roughnessMap, bumpMap: maps.bumpMap,
@@ -121,20 +125,26 @@
       vertexColors: false
     });
     material.envMapIntensity = 0.42;
-    material.userData = { terrazzo: true, terrazzoMaps: maps, terrazzoKey: maps.key, baseColor: o.baseColor };
+    material.userData = { terrazzo: true, terrazzoMaps: maps, terrazzoKey: maps.key, baseColor: o.baseColor, terrazzoStripeCount: o.stripeColor ? 16 : 0 };
+    materialCache.set(materialKey, { material, refs: 1, mapKey: maps.key });
     return material;
   }
 
   function releaseTerrazzoMaterial(material) {
     if (!material || !material.userData || !material.userData.terrazzo) return;
+    let cacheKey = null, entry = null;
+    for (const pair of materialCache.entries()) if (pair[1].material === material) { cacheKey = pair[0]; entry = pair[1]; break; }
+    if (!entry || --entry.refs > 0) return;
+    materialCache.delete(cacheKey);
     const maps = material.userData.terrazzoMaps;
     material.dispose();
     if (maps && --maps.refs <= 0) {
       maps.map.dispose(); maps.roughnessMap.dispose(); maps.bumpMap.dispose();
-      textureCache.delete(maps.key);
+      textureCache.delete(entry.mapKey);
     }
   }
   function disposeTerrazzoTextures() {
+    materialCache.forEach(entry => entry.material.dispose()); materialCache.clear();
     textureCache.forEach(maps => {
       maps.map.dispose(); maps.roughnessMap.dispose(); maps.bumpMap.dispose();
     });
@@ -142,6 +152,6 @@
   }
   root.ChibionTerrazzo = Object.freeze({
     createTerrazzoMaterial, releaseTerrazzoMaterial, disposeTerrazzoTextures,
-    stats: () => ({ cachedTextureSets: textureCache.size })
+    stats: () => ({ cachedMaterials: materialCache.size, cachedTextureSets: textureCache.size })
   });
 })(window);
