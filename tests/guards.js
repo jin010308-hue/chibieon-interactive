@@ -324,8 +324,9 @@ function serve() {
             && Math.abs(maneRing.geometry.attributes.uv.getY(7) - 0.58) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(13) - 0.16) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.16) < 1e-5,
-          ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.16
-            && ring.clearcoat === 1 && ring.clearcoatRoughness === 0.035,
+          ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.12
+            && ring.clearcoat === 1 && ring.clearcoatRoughness === 0.025
+            && ring.envMapIntensity === 1.5,
           pbr: faceMesh.material.isMeshPhysicalMaterial && faceMesh.material.clearcoat === 1
             && faceMesh.material.roughness === 0.14 && !!faceMesh.material.emissiveMap
             && !!faceMesh.material.roughnessMap,
