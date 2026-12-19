@@ -199,7 +199,7 @@ function serve() {
         finish: torsoMesh.material.roughness === .32 && torsoMesh.material.metalness === .02 && torsoMesh.material.clearcoat === .42 && torsoMesh.material.bumpScale === .008,
         ringPalette: (() => { const d=maneRing.material.map.image.getContext('2d').getImageData(0,80,512,1).data; let gold=0,red=0; for(let x=0;x<512;x++){const r=d[x*4],gg=d[x*4+1],b=d[x*4+2];if(r>180&&gg>115&&gg<205&&b<130)gold++;if(r>120&&r<220&&gg<105&&b<105)red++;} return gold>12&&red>12; })(),
         orangeMane: backManeMesh.material === TERRAZZO_TEXTURE.materials.orange && bangsMesh.material === TERRAZZO_TEXTURE.materials.forelock && tailTip.material === TERRAZZO_TEXTURE.materials.tailTip
-          && TERRAZZO_TEXTURE.materials.orange.userData.terrazzoOptions.chipCount === 275
+          && TERRAZZO_TEXTURE.materials.orange.userData.terrazzoOptions.chipCount === 300
           && TERRAZZO_TEXTURE.materials.orange.userData.terrazzoOptions.chipOpacity < TERRAZZO_TEXTURE.materials.forelock.userData.terrazzoOptions.chipOpacity,
         bead: (() => {let n=0;faceFeatures.traverse(o=>{if(o.isMesh&&o.material===TERRAZZO_TEXTURE.materials.bead)n++;});return n>=2&&TERRAZZO_TEXTURE.materials.bead.roughness===.08&&TERRAZZO_TEXTURE.materials.bead.metalness===.15;})(),
         blush: rightCheek.material === TERRAZZO_TEXTURE.materials.blush && rightCheek.material.roughness === .45,
