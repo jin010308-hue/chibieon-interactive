@@ -3,7 +3,7 @@
 //
 //   node tests/visual/render.js angles   <outPrefix> [--costume id|-] [--texture clay|brick|fur|glass|jelly|holo]
 //                                         [--views front,q34,q34L,side,sideR,back,top,low,hi] [--dist 2.6] [--target body|head|face|full|torso] (body = 모자 높이, full = 전신, torso = 몸통)
-//                                         [--face happy:open] (눈:입 — setFace, 예: happy:open → 웃는 입 smile) [--skin classic|crochet] [--wings]
+//                                         [--face happy:open] (눈:입 — setFace, 예: happy:open → 웃는 입 smile) [--wings]
 //   node tests/visual/render.js match    <out.jpg> [--texture t]   사용자 확대 사진(앞머리)과 같은 범위를 정면 직교로
 //   node tests/visual/render.js heads    <outPrefix>               머리에 쓰는 코스튬·소품 전부 × 정면/3/4/옆
 //   node tests/visual/render.js portrait <out.jpg>                 사원증 초상화(drawBadgePortrait) 3가지 크기
@@ -41,13 +41,12 @@ const srv = http.createServer((req, res) => {
   await page.route(/tailwindcss|cdn\.tailwind|fonts\.googleapis/, (r) => r.fulfill({ body: '', contentType: 'text/plain' }));
   await page.goto(`http://127.0.0.1:${srv.address().port}/?test=1`);
   await page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 30000 });
-  await page.evaluate(({ c, t, f, s, w }) => {
+  await page.evaluate(({ c, t, f, w }) => {
     setBackground('studio', { silent: true }); stopEmote();
     setCostume(c && c !== '-' ? c : null); if (t) setTexture(t, { silent: true });
-    if (s) setSkin(s, { silent: true });
     if (w) { state.unlockedAccessories = true; equipAccessory('wings'); }
     if (f) { const [eyes, mouth] = f.split(':'); setFace({ eyes, mouth }, 9999); }
-  }, { c: opt.costume, t: opt.texture, f: opt.face, s: opt.skin, w: !!opt.wings });
+  }, { c: opt.costume, t: opt.texture, f: opt.face, w: !!opt.wings });
   await page.waitForTimeout(1200);
 
   if (cmd === 'angles') {

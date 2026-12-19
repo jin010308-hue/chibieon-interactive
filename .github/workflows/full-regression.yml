@@ -43,7 +43,7 @@ jobs:
       - name: Crochet amigurumi skin — front, side and back render
         run: |
           mkdir -p test-results/crochet
-          node tests/visual/render.js angles test-results/crochet/skin --skin crochet --views front,side,back --target full
+          node tests/visual/render.js angles test-results/crochet/skin --texture crochet --views front,side,back --target full
 
       - name: Upload crochet skin angle renders
         if: always()
