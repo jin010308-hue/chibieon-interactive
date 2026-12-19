@@ -32,7 +32,7 @@ check('진행 저장 키 chibion-progress-v1 유지 (기존 사용자 데이터 
 check('코바늘 니트가 기존 texture 모드에 통합되고 별도 skin 저장 필드가 없음',
   /src="crochet-material.js"/.test(src) && /src="terrazzo-material.js"/.test(src) && /terrazzo: \{ icon: '🪨', name: '테라조 스톤'/.test(src) && /crochet: \{ icon: '🧶', name: '코바늘 니트'/.test(src) &&
   /texture: state\.bubbleOutfit \? state\.bubbleOutfit\.tex : TEXTURE\.mode/.test(src) &&
-  /function applyTerrazzoTexture\(/.test(src) && /function restoreTerrazzoTexture\(/.test(src) && /clearcoat: 0\.45/.test(src) && /pedestalOriginals/.test(src) &&
+  /function applyTerrazzoTexture\(/.test(src) && /function restoreTerrazzoTexture\(/.test(src) && /clearcoat:\s*0?\.45/.test(src) && /pedestalOriginals/.test(src) &&
   !/skin: state\.skin/.test(src));
 check('AR은 모든 브라우저에서 카메라 모드로 통일 (USE_WEBXR = false)', /const USE_WEBXR = false;/.test(src) && /if \(USE_WEBXR\)/.test(src));
 check('인앱 브라우저(카카오톡 등) 저장 시 안내 + 외부 브라우저 열기', /kakaotalk:\/\/web\/openExternal/.test(src) && /if \(IN_APP_BROWSER\) \{/.test(src));
@@ -177,6 +177,24 @@ function serve() {
       await page.evaluate(() => { setCostume(null); Object.keys(accEquipped).forEach((s) => { if (accEquipped[s]) equipAccessory(accEquipped[s]); });
         applyColorTheme('original', true); setTexture('clay', { silent: true }); setBackground('casino', { silent: true }); });
     }
+    console.log('\\n[실행 가드] 테라조 스톤: 심리스 칩 맵 · 캐릭터 파츠 · 받침대 · 복원');
+    {
+      await page.evaluate(() => { state.level = 40; toggleTexturePanel(true); });
+      const original = await page.evaluate(() => ({ torso: torsoMesh.material, face: faceMesh.material, ring: maneRing.material, pedestal: topDisc.material, eye: [...faceFeatures.children].find(o => o.isMesh && o.material === matEyeBlack)?.material }));
+      await page.locator('#texture-grid [data-tex="terrazzo"]').click();
+      const stone = await page.evaluate(() => ({ active: TEXTURE.mode === 'terrazzo' && TERRAZZO_TEXTURE.active,
+        body: torsoMesh.material.isMeshPhysicalMaterial && torsoMesh.material.map && torsoMesh.material.bumpMap && torsoMesh.material.roughnessMap,
+        face: faceMesh.material.userData.terrazzo === true, ring: maneRing.material.userData.terrazzo === true && maneRing.material.vertexColors,
+        pedestal: topDisc.material.userData.terrazzo === true && midRing.material === topDisc.material && baseFoot.material === topDisc.material,
+        maps: [torsoMesh.material.map,torsoMesh.material.bumpMap,torsoMesh.material.roughnessMap].every(t => t.wrapS === THREE.RepeatWrapping && t.wrapT === THREE.RepeatWrapping),
+        finish: torsoMesh.material.roughness === .32 && torsoMesh.material.metalness === .02 && torsoMesh.material.clearcoat === .45 && torsoMesh.material.bumpScale === .008 }));
+      check('테라조 선택 시 캐릭터·링·3단 받침대가 물리 재질로 전환', stone.active && stone.body && stone.face && stone.ring && stone.pedestal, JSON.stringify(stone));
+      check('테라조 Color·Roughness·Bump 맵 RepeatWrapping + 반광 PBR 값', stone.maps && stone.finish, JSON.stringify({maps:stone.maps,finish:stone.finish}));
+      await page.locator('#texture-grid [data-tex="clay"]').click();
+      const restored = await page.evaluate(() => ({ inactive: !TERRAZZO_TEXTURE.active && TEXTURE.mode === 'clay', torso: torsoMesh.material === matTorso, face: faceMesh.material === matFace, ring: maneRing.material === matManeRing, pedestal: topDisc.material === silverMat && midRing.material === silverMat && baseFoot.material === silverDarkMat }));
+      check('기본 질감으로 돌아오면 캐릭터와 받침대 원본 재질 완전 복원', restored.inactive && restored.torso && restored.face && restored.ring && restored.pedestal, JSON.stringify(restored));
+    }
+
     await page.evaluate(() => { state.level = 1; state.affection = 0; saveProgress(); });
     check('페이지 JS 오류 없음', errors.length === 0, errors.join(' | '));
     // ---- 👋 인사: 점프 없이 인삿말 + 손 흔들기 / 두 손 가득이면 인삿말만 ----
