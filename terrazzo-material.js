@@ -93,7 +93,7 @@
     }
     for (let i = 0; i < o.chipCount; i++) {
       const x = rand() * size, y = rand() * size, tier = rand();
-      const radius = (tier < 0.58 ? 1.9 + rand() * 1.8 : tier < 0.92 ? 3.7 + rand() * 2.5 : 6.6 + rand() * 4.0) * o.chipSizeScale;
+      const radius = (tier < 0.58 ? 2.2 + rand() * 2.0 : tier < 0.92 ? 4.4 + rand() * 3.0 : 7.6 + rand() * 4.4) * o.chipSizeScale;
       const sides = 4 + Math.floor(rand() * 4), rotation = rand() * Math.PI * 2, points = [];
       for (let j = 0; j < sides; j++) {
         const a = rotation + j * Math.PI * 2 / sides + (rand() - 0.5) * 0.42;
@@ -151,7 +151,7 @@
       color: new THREE.Color(o.tint).convertSRGBToLinear()
     });
     material.envMapIntensity = 0.42;
-    material.userData = { terrazzo: true, terrazzoMaps: maps, terrazzoKey: maps.key, baseColor: o.baseColor, terrazzoStripeCount: o.stripeColor ? 16 : 0 };
+    material.userData = { terrazzo: true, terrazzoMaps: maps, terrazzoKey: maps.key, baseColor: o.baseColor, terrazzoStripeCount: o.stripeColor ? 16 : 0, terrazzoOptions: { chipColors: o.chipColors.slice(), chipCount: o.chipCount, chipScaleX: o.chipScaleX, chipScaleY: o.chipScaleY, chipSizeScale: o.chipSizeScale, chipWeights: o.chipWeights && o.chipWeights.slice(), grainCount: o.grainCount, grainOpacity: o.grainOpacity, stripeColor: o.stripeColor } };
     materialCache.set(materialKey, { material, refs: 1, mapKey: maps.key });
     return material;
   }
