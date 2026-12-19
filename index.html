@@ -4958,6 +4958,7 @@
       matTailTip.color.copy(srgbColor(theme.baseHex));
       if (TEXTURE.mode === 'crochet' && CROCHET_TEXTURE.active) updateCrochetManePattern(theme);
       if (TEXTURE.mode === 'terrazzo' && TERRAZZO_TEXTURE.active) updateTerrazzoTextureTheme(theme);
+      if (TEXTURE.mode === 'galaxy' && GALAXY_TEXTURE.active) updateGalaxyTextureTheme(theme);
 
       // Liquid chrome swaps in its own clones, so repaint them from the new theme too.
       if (LIQUID_CHROME.active) applyLiquidChromePalette();
@@ -9440,10 +9441,125 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
 
     // Procedural Milky Way resin skin. It owns only its own materials and never mutates crochet/terrazzo assets.
-    const GALAXY_TEXTURE = { active: false, materials: null, meshOriginals: new Map(), featureOriginals: new Map() };
+    const GALAXY_TEXTURE = {
+      active: false, materials: null, meshOriginals: new Map(), featureOriginals: new Map(),
+      originalRingGeometry: null, ringGeometry: null
+    };
 
     function galaxyMaterial(options) {
       return window.ChibionGalaxy.createGalaxyMaterial(THREE, options);
+    }
+
+    function galaxyStudioPalette(theme) {
+      // Keep the supplied reference's gold/crimson default; every other Color Studio
+      // choice uses that theme's actual chip palette.
+      if (theme.id === 'original') {
+        return { baseHex: '#D9A438', stripeHex: '#8E1B42', darkHex: '#6E2B0E', lightHex: '#F5D061' };
+      }
+      return theme;
+    }
+
+    function createGalaxyThemeMaterials(theme) {
+      const palette = galaxyStudioPalette(theme);
+      const paletteIndex = Math.max(0, COLOR_THEMES.findIndex((entry) => entry.id === theme.id));
+      const seed = 28100 + paletteIndex * 20;
+      const warmNebula = [palette.lightHex, palette.baseHex, palette.stripeHex, palette.darkHex, '#FFF0C4'];
+      const starColors = ['#FFFFFF', '#FFF0C4', palette.lightHex, palette.stripeHex];
+      const make = (options, offset) => galaxyMaterial(Object.assign({
+        starColors, starCount: 520, nebulaCount: 26, repeatX: 1.1, repeatY: 1.1,
+        emissiveIntensity: 0.37, size: 768
+      }, options, { seed: seed + offset }));
+
+      return {
+        forelock: make({
+          baseColor: palette.baseHex, nebulaColors: warmNebula,
+          repeatX: 1.2, repeatY: 1.0, flowSpeedX: 0.016, flowSpeedY: 0.008
+        }, 1),
+        backMane: make({
+          baseColor: palette.darkHex, nebulaColors: [palette.baseHex, palette.lightHex, palette.stripeHex, '#F6A64A'],
+          repeatX: 1.0, repeatY: 1.0, flowSpeedX: 0.011, flowSpeedY: -0.006,
+          starCount: 760, nebulaCount: 34, emissiveIntensity: 0.39
+        }, 2),
+        tailTip: make({
+          baseColor: palette.baseHex, nebulaColors: warmNebula,
+          repeatX: 1.0, repeatY: 1.25, flowSpeedX: 0.014, flowSpeedY: 0.007
+        }, 3),
+        ring: make({
+          baseColor: palette.baseHex,
+          nebulaColors: [palette.lightHex, palette.baseHex, palette.stripeHex],
+          starColors: ['#FFFFFF', '#FFF6D8', '#FFE8A3', palette.lightHex],
+          starCount: 920, nebulaCount: 0, repeatX: 1, repeatY: 1,
+          emissiveIntensity: 0.19, flowSpeedX: 0.002, flowSpeedY: 0,
+          ringPattern: true, stripeColors: [palette.baseHex, palette.stripeHex], stripeCount: 16,
+          roughness: 0.16, metalness: 0.07, clearcoat: 1.0,
+          clearcoatRoughness: 0.035, envMapIntensity: 1.25, size: 768
+        }, 4)
+      };
+    }
+
+    function createGalaxyRingGeometry() {
+      const geometry = maneRingGeo.clone();
+      const source = geometry.attributes.uv;
+      const profileCount = geometry.userData.ringProfileCount;
+      if (!source || profileCount !== 29 || source.count % profileCount !== 0) {
+        geometry.dispose();
+        throw new Error('Galaxy ring profile UV layout is not the expected casino-chip profile');
+      }
+      const uv = new Float32Array(source.count * 2);
+      for (let i = 0; i < source.count; i++) {
+        const profileIndex = i % profileCount;
+        // Side wall stays on a plain resin channel (v=.16). Only the two broad annular
+        // faces interpolate across the chip inlay band; their bevels softly fade in/out.
+        let v = 0.16;
+        if (profileIndex === 6 || profileIndex === 20) v = 0.42;
+        else if (profileIndex === 7 || profileIndex === 21) v = 0.58;
+        uv[i * 2] = source.getX(i);
+        uv[i * 2 + 1] = v;
+      }
+      geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geometry.attributes.uv.needsUpdate = true;
+      geometry.computeBoundingSphere();
+      geometry.userData.galaxyProfileUV = true;
+      return geometry;
+    }
+
+    function updateGalaxyTextureTheme(theme) {
+      if (TEXTURE.mode !== 'galaxy' || !GALAXY_TEXTURE.active || !GALAXY_TEXTURE.materials) return;
+      const previous = GALAXY_TEXTURE.materials;
+      const next = createGalaxyThemeMaterials(theme);
+      const replacements = new Map([
+        [previous.forelock, next.forelock],
+        [previous.backMane, next.backMane],
+        [previous.tailTip, next.tailTip],
+        [previous.ring, next.ring]
+      ]);
+
+      // Rebind in-place. This avoids restoring/reapplying the entire skin and preserves
+      // the original material snapshots used when galaxy mode is exited.
+      characterRoot.traverse((mesh) => {
+        if (!mesh.isMesh) return;
+        const source = mesh.material;
+        if (Array.isArray(source)) {
+          let changed = false;
+          const updated = source.map((material) => {
+            if (!replacements.has(material)) return material;
+            changed = true;
+            return replacements.get(material);
+          });
+          if (changed) mesh.material = updated;
+        } else if (replacements.has(source)) {
+          mesh.material = replacements.get(source);
+        }
+      });
+
+      backManeMesh.material = next.backMane;
+      bangsMesh.material = next.forelock;
+      tailTip.material = next.tailTip;
+      maneRing.material = next.ring;
+      GALAXY_TEXTURE.materials = Object.assign({}, previous, next);
+      [previous.forelock, previous.backMane, previous.tailTip, previous.ring].forEach((material) => {
+        window.ChibionGalaxy.releaseGalaxyMaterial(material);
+      });
     }
 
     function applyGalaxyTexture() {
@@ -9470,17 +9586,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         mats.face = make(cosmic, 27102, { repeatX: 1.0, repeatY: 1.0, flowSpeedX: 0.009, flowSpeedY: 0.004, emissiveIntensity: 0.44 });
         mats.ears = make(cosmic, 27103, { repeatX: 1.5, repeatY: 1.5, flowSpeedX: 0.013, flowSpeedY: 0.005, starCount: 390 });
         mats.limbs = make(cosmic, 27104, { repeatX: 1.0, repeatY: 1.65, flowSpeedX: 0.010, flowSpeedY: 0.006, emissiveIntensity: 0.43 });
-        mats.forelock = make(amber, 27201, { repeatX: 1.2, repeatY: 1.0, flowSpeedX: 0.016, flowSpeedY: 0.008 });
-        mats.backMane = make(amber, 27202, { repeatX: 1.0, repeatY: 1.0, flowSpeedX: 0.011, flowSpeedY: -0.006, starCount: 760 });
-        mats.tailTip = make(amber, 27203, { repeatX: 1.0, repeatY: 1.25, flowSpeedX: 0.014, flowSpeedY: 0.007 });
-        mats.ring = make({
-          baseColor: '#D9A438',
-          nebulaColors: ['#F5D061', '#D9A438', '#8E1B42', '#B92E59', '#FFE08A'],
-          starColors: ['#FFF6D0', '#FFE8A3', '#FFB9D2', '#FFFFFF'],
-          starCount: 1600, nebulaCount: 50, repeatX: 1, repeatY: 1,
-          emissiveIntensity: 0.52, flowSpeedX: 0.006, flowSpeedY: 0.002, size: 768,
-          stripeColors: ['#D9A438', '#8E1B42'], stripeCount: 16, stripeCoverage: 0.60
-        }, 27301);
+        Object.assign(mats, createGalaxyThemeMaterials(
+          COLOR_THEMES.find((theme) => theme.id === state.activeThemeId) || COLOR_THEMES[0]
+        ));
         mats.cheek = make({
           baseColor: '#F48FB1',
           nebulaColors: ['#F06292', '#FFC1D5', '#E879AE'],
@@ -9528,6 +9636,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         bind(leftCheek, mats.cheek);
         bind(rightCheek, mats.cheek);
 
+        // Keep the original geometry untouched for all other skins. Galaxy's profile UV
+        // places chip inlays on front/back annular faces and leaves the cylindrical edge plain.
+        GALAXY_TEXTURE.originalRingGeometry = maneRing.geometry;
+        GALAXY_TEXTURE.ringGeometry = createGalaxyRingGeometry();
+        maneRing.geometry = GALAXY_TEXTURE.ringGeometry;
+
         // Face features already live under headModelGroup, so the metal details follow all head poses.
         faceFeatures.traverse((mesh) => {
           if (!mesh.isMesh || mesh === openBack) return;
@@ -9542,6 +9656,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         GALAXY_TEXTURE.materials = mats;
         GALAXY_TEXTURE.active = true;
       } catch (error) {
+        if (GALAXY_TEXTURE.originalRingGeometry) maneRing.geometry = GALAXY_TEXTURE.originalRingGeometry;
+        if (GALAXY_TEXTURE.ringGeometry) GALAXY_TEXTURE.ringGeometry.dispose();
+        GALAXY_TEXTURE.originalRingGeometry = null;
+        GALAXY_TEXTURE.ringGeometry = null;
         Object.values(mats).forEach((material) => window.ChibionGalaxy.releaseGalaxyMaterial(material));
         GALAXY_TEXTURE.meshOriginals.clear();
         GALAXY_TEXTURE.featureOriginals.clear();
@@ -9558,6 +9676,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (mesh) mesh.material = material;
       });
       galaxyEyeRings.forEach((ring) => { ring.visible = false; });
+      if (GALAXY_TEXTURE.originalRingGeometry) maneRing.geometry = GALAXY_TEXTURE.originalRingGeometry;
+      if (GALAXY_TEXTURE.ringGeometry) GALAXY_TEXTURE.ringGeometry.dispose();
+      GALAXY_TEXTURE.originalRingGeometry = null;
+      GALAXY_TEXTURE.ringGeometry = null;
       const materials = GALAXY_TEXTURE.materials;
       GALAXY_TEXTURE.meshOriginals.clear();
       GALAXY_TEXTURE.featureOriginals.clear();
