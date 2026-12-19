@@ -180,42 +180,6 @@ function serve() {
     check('페이지 JS 오류 없음', errors.length === 0, errors.join(' | '));
     // ---- 👋 인사: 점프 없이 인삿말 + 손 흔들기 / 두 손 가득이면 인삿말만 ----
     console.log('\n[실행 가드] 코바늘 니트 질감: 선택 · PBR 맵 · 비즈 눈 · texture 저장 호환');
-    await page.evaluate(() => {
-      [window.WebGLRenderingContext, window.WebGL2RenderingContext].filter(Boolean).forEach((Ctor) => {
-        const proto = Ctor.prototype;
-        if (proto.__chibionUniform3fvTrace) return;
-        const original = proto.uniform3fv;
-        if (!original) return;
-        proto.uniform3fv = function () {
-          try { return original.apply(this, arguments); }
-          catch (error) {
-            const value = arguments[1];
-            const type = value && value.constructor ? value.constructor.name : String(value);
-            const keys = value && typeof value === 'object' ? Object.keys(value).slice(0, 8).join(',') : '';
-            const program = this.getParameter(this.CURRENT_PROGRAM);
-            let uniformName = 'unknown';
-            const activeUniforms = [];
-            if (program) {
-              const count = this.getProgramParameter(program, this.ACTIVE_UNIFORMS);
-              for (let i = 0; i < count; i++) {
-                const info = this.getActiveUniform(program, i);
-                if (!info) continue;
-                if (info.type === this.FLOAT_VEC3 || info.type === this.FLOAT_VEC3 + 0) {
-                  activeUniforms.push(info.name + '(size=' + info.size + ',type=' + info.type + ')');
-                }
-                if (this.getUniformLocation(program, info.name) === arguments[0]) {
-                  uniformName = info.name + ' (size=' + info.size + ', type=' + info.type + ')';
-                }
-              }
-            }
-            throw new Error('[uniform3fv trace] uniform=' + uniformName + ' vec3Candidates=' + activeUniforms.join(';') + ' type=' + type + ' iterable=' +
-              (!!value && typeof value[Symbol.iterator] === 'function') + ' keys=' + keys +
-              ' original=' + error.message + '\n' + new Error().stack);
-          }
-        };
-        proto.__chibionUniform3fvTrace = true;
-      });
-    });
     {
       const initial = await page.evaluate(() => TEXTURE.mode);
       await page.evaluate(() => { state.level = 40; state.unlockedFur = true; toggleTexturePanel(true); });
@@ -228,7 +192,7 @@ function serve() {
         maps: !!torsoMesh.material.map && !!torsoMesh.material.bumpMap && !!torsoMesh.material.roughnessMap,
         wrapping: torsoMesh.material.bumpMap.wrapS === THREE.RepeatWrapping && torsoMesh.material.bumpMap.wrapT === THREE.RepeatWrapping,
         bump: torsoMesh.material.bumpScale >= 0.035 && torsoMesh.material.bumpScale <= 0.05,
-        wool: torsoMesh.material.roughness === 0.92 && torsoMesh.material.metalness === 0 && torsoMesh.material.sheen === 0.85 && ArrayBuffer.isView(torsoMesh.material.sheenColor) && torsoMesh.material.sheenColor.length === 3,
+        wool: torsoMesh.material.roughness === 0.92 && torsoMesh.material.metalness === 0 && !!torsoMesh.material.sheen && torsoMesh.material.sheen.isColor && torsoMesh.material.userData.crochetSheen === 0.85 && torsoMesh.material.userData.crochetSheenRoughness === 0.72,
         ring: maneRing.material.userData.crochetPart === 'chip-mane' && maneRing.material.map && maneRing.material.bumpMap,
         bead: (() => { let n = 0; faceFeatures.traverse((o) => { if (o.isMesh && o.material === CROCHET_TEXTURE.materials.bead) n++; }); return n >= 2; })(),
         blush: rightCheek.material.userData.crochetPart === 'blush-felt' && rightCheek.material.roughness === 0.95,

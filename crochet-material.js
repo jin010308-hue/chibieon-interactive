@@ -205,15 +205,14 @@
       metalness: 0,
       vertexColors: !!options.vertexColors
     });
-    // r128 has no native PhysicalMaterial sheen uniforms. Keep the requested controls as metadata,
-    // and bake the per-part wool rim tint/strength into the shader to avoid non-portable vec3 uniforms.
+    // Three r128 stores the physical sheen tint in material.sheen as a Color.
+    // Represent the requested sheen strength by scaling that tint, and keep the main
+    // yarn roughness independent from the sheen BRDF roughness.
     const rimColor = colorObject(THREE, sheenColor);
-    const rimColorLiteral = 'vec3(' + rimColor.r.toFixed(6) + ', ' + rimColor.g.toFixed(6) + ', ' + rimColor.b.toFixed(6) + ')';
-    const sheenStrengthLiteral = Number(sheen).toFixed(4);
-    material.sheen = sheen;
-    // Three r128 uploads its native PhysicalMaterial sheen vec3 via uniform3fv; use an iterable typed array.
-    material.sheenColor = new Float32Array([rimColor.r, rimColor.g, rimColor.b]);
-    material.sheenRoughness = sheenRoughness;
+    const sheenRoughnessLiteral = Number(sheenRoughness).toFixed(4);
+    const physicalSheenColor = rimColor.clone().multiplyScalar(sheen);
+    material.sheen = physicalSheenColor;
+    material.sheenRoughness = sheenRoughness; // explicit inspectable preset value; r128 uses shader chunk override below
     material.envMapIntensity = 0.14;
     material.userData = Object.assign({}, material.userData, {
       crochet: true,
@@ -224,14 +223,18 @@
       crochetTextureKey: textures.key
     });
     material.onBeforeCompile = function (shader) {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <normal_fragment_maps>",
-        "#include <normal_fragment_maps>\n" +
-        "vec3 crochetSheenColor = " + rimColorLiteral + ";\n" +
-        "float crochetNdotV = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\n" +
-        "float crochetRim = pow(1.0 - crochetNdotV, 2.15);\n" +
-        "diffuseColor.rgb += crochetSheenColor * crochetRim * " + sheenStrengthLiteral + " * 0.115;"
-      );
+      const physicalPars = THREE.ShaderChunk && THREE.ShaderChunk.lights_physical_pars_fragment;
+      const nativeSheenCall = "BRDF_Specular_Sheen(\n\t\t\tmaterial.specularRoughness,";
+      if (physicalPars && physicalPars.indexOf(nativeSheenCall) !== -1) {
+        const adjustedSheenPars = physicalPars.replace(
+          nativeSheenCall,
+          "BRDF_Specular_Sheen(\n\t\t\t" + sheenRoughnessLiteral + ","
+        );
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <lights_physical_pars_fragment>",
+          adjustedSheenPars
+        );
+      }
     };
     material.customProgramCacheKey = function () { return "chibion-crochet-v1-" + key; };
     material.needsUpdate = true;
