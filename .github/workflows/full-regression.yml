@@ -7,6 +7,7 @@ on:
     paths:
       - "index.html"
       - "crochet-material.js"
+      - "terrazzo-material.js"
       - "pang.html"
       - "api/rank.js"
       - "tests/**"
@@ -42,6 +43,23 @@ jobs:
 
       - name: Required camera AR regression
         run: npm run test:ar
+
+      - name: Focused terrazzo texture switching and PBR regression
+        run: node tests/run-block.js "테라조 스톤"
+
+      - name: Terrazzo stone — front, side and back render
+        run: |
+          mkdir -p test-results/terrazzo
+          node tests/visual/render.js angles test-results/terrazzo/stone --texture terrazzo --views front,side,back --target full
+
+      - name: Upload terrazzo stone angle renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: terrazzo-stone-angle-renders
+          path: test-results/terrazzo/*.jpg
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Crochet amigurumi texture — front, side and back render
         run: |
