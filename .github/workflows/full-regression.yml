@@ -6,6 +6,7 @@ on:
       - claude/seoul-cap-fit
     paths:
       - "index.html"
+      - "crochet-material.js"
       - "pang.html"
       - "api/rank.js"
       - "tests/**"
@@ -38,6 +39,20 @@ jobs:
 
       - name: Required camera AR regression
         run: npm run test:ar
+
+      - name: Crochet amigurumi skin — front, side and back render
+        run: |
+          mkdir -p test-results/crochet
+          node tests/visual/render.js angles test-results/crochet/skin --skin crochet --views front,side,back --target full
+
+      - name: Upload crochet skin angle renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crochet-skin-angle-renders
+          path: test-results/crochet/*.jpg
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Focused Liquid Chrome browser test
         run: node tests/liquid-chrome-smoke.js

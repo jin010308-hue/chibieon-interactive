@@ -6,6 +6,7 @@ on:
       - claude/seoul-cap-fit
     paths:
       - "index.html"
+      - "crochet-material.js"
       - "tests/ar-check.js"
       - "package.json"
       - "package-lock.json"

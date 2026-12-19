@@ -32,6 +32,7 @@ const srv = http.createServer((req, res) => {
   const browser = await chromium.launch(); const errs = [];
   const page = await (await browser.newContext({ viewport: { width: 600, height: 600 }, deviceScaleFactor: 1 })).newPage();
   page.on('pageerror', (e) => errs.push(e.message));
+  page.on('console', (msg) => { if (msg.type() === 'error') errs.push(`console: ${msg.text()}`); });
   await page.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
   await page.route(/tailwindcss|cdn\.tailwind|fonts\.googleapis/, (r) => r.fulfill({ body: '', contentType: 'text/plain' }));
   await page.goto(`http://127.0.0.1:${srv.address().port}/?test=1`);
