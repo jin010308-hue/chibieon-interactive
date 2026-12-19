@@ -180,11 +180,13 @@ function serve() {
     }
     console.log('\n[실행 가드] 테라조 스톤: 심리스 칩 맵 · 캐릭터 파츠 · 받침대 · 복원');
     {
-      await page.evaluate(() => { state.level = 40; toggleTexturePanel(true); });
+      await page.evaluate(() => { state.level = 40; window.__terrazzoRingUvOriginal = maneRingGeo.attributes.uv; toggleTexturePanel(true); });
       await page.locator('#texture-grid [data-tex="terrazzo"]').click();
       const stone = await page.evaluate(() => ({ active: TEXTURE.mode === 'terrazzo' && TERRAZZO_TEXTURE.active,
         body: torsoMesh.material.isMeshPhysicalMaterial && torsoMesh.material.map && torsoMesh.material.bumpMap && torsoMesh.material.roughnessMap,
         face: faceMesh.material.userData.terrazzo === true, ring: maneRing.material.userData.terrazzo === true && !!maneRing.material.map,
+        ringUvReparameterized: maneRingGeo.attributes.uv !== window.__terrazzoRingUvOriginal && maneRingGeo.attributes.uv.count === maneRingGeo.attributes.position.count
+          && TERRAZZO_TEXTURE.ringUvOriginal === window.__terrazzoRingUvOriginal,
         pedestal: topDisc.material.userData.terrazzo === true && midRing.material.userData.terrazzo === true && midRing.material !== topDisc.material && baseFoot.material === midRing.material && plateMesh.material === midRing.material
           && midRing.material.bumpMap.wrapS === THREE.RepeatWrapping && midRing.material.clearcoat === .45,
         maps: [torsoMesh.material.map,torsoMesh.material.bumpMap,torsoMesh.material.roughnessMap].every(t => t.wrapS === THREE.RepeatWrapping && t.wrapT === THREE.RepeatWrapping),
@@ -194,13 +196,13 @@ function serve() {
         bead: (() => {let n=0;faceFeatures.traverse(o=>{if(o.isMesh&&o.material===TERRAZZO_TEXTURE.materials.bead)n++;});return n>=2&&TERRAZZO_TEXTURE.materials.bead.roughness===.08&&TERRAZZO_TEXTURE.materials.bead.metalness===.15;})(),
         blush: rightCheek.material === TERRAZZO_TEXTURE.materials.blush && rightCheek.material.roughness === .45,
         embroidery: browL.children[0].material === TERRAZZO_TEXTURE.materials.inlay && mouthLeft.children[0].material === TERRAZZO_TEXTURE.materials.inlay }));
-      check('테라조 선택 시 캐릭터·링·3단 받침대가 물리 재질로 전환', stone.active && stone.body && stone.face && stone.ring && stone.pedestal, JSON.stringify(stone));
+      check('테라조 선택 시 캐릭터·링·3단 받침대가 물리 재질로 전환', stone.active && stone.body && stone.face && stone.ring && stone.pedestal && stone.ringUvReparameterized, JSON.stringify(stone));
       check('테라조 Color·Roughness·Bump 맵 RepeatWrapping + 반광 PBR 값', stone.maps && stone.finish, JSON.stringify({maps:stone.maps,finish:stone.finish}));
       check('갈기 링은 머스터드·레드 16분할을 유지하며 석재 칩이 들어감', stone.ringPalette, String(stone.ringPalette));
       check('앞머리·뒷갈기·꼬리 끝은 테라코타 오렌지 테라조', stone.orangeMane, String(stone.orangeMane));
       check('유광 흑요석 비즈 눈·핑크 스톤 볼터치·검정 자수 디테일', stone.bead && stone.blush && stone.embroidery, JSON.stringify({bead:stone.bead,blush:stone.blush,embroidery:stone.embroidery}));
       await page.locator('#texture-grid [data-tex="clay"]').click();
-      const restored = await page.evaluate(() => ({ inactive: !TERRAZZO_TEXTURE.active && TEXTURE.mode === 'clay', torso: torsoMesh.material === matTorso, face: faceMesh.material === matFace, ring: maneRing.material === matManeRing, pedestal: topDisc.material === silverMat && midRing.material === silverMat && baseFoot.material === silverDarkMat && plateMesh.material === plateMat }));
+      const restored = await page.evaluate(() => ({ inactive: !TERRAZZO_TEXTURE.active && TEXTURE.mode === 'clay', torso: torsoMesh.material === matTorso, face: faceMesh.material === matFace, ring: maneRing.material === matManeRing && maneRingGeo.attributes.uv === window.__terrazzoRingUvOriginal, pedestal: topDisc.material === silverMat && midRing.material === silverMat && baseFoot.material === silverDarkMat && plateMesh.material === plateMat }));
       check('기본 질감으로 돌아오면 캐릭터와 받침대 원본 재질 완전 복원', restored.inactive && restored.torso && restored.face && restored.ring && restored.pedestal, JSON.stringify(restored));
     }
 
