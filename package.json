@@ -2,8 +2,8 @@
   "name": "chibieon-interactive",
   "private": true,
   "scripts": {
-    "test": "node tests/ar-check.js && node tests/guards.js",
-    "test:ar": "node tests/ar-check.js",
+    "test": "node --check crochet-material.js && node tests/ar-check.js && node tests/guards.js",
+    "test:ar": "node --check crochet-material.js && node tests/ar-check.js",
     "test:guards": "node tests/guards.js",
     "test:crochet": "node --check crochet-material.js && node tests/run-block.js \"코바늘 니트 스킨\""
   },

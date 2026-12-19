@@ -19,7 +19,7 @@
     return a.map((v, i) => Math.round(v + (b[i] - v) * t));
   }
   function cssColor(v) {
-    return "rgb(" + v.map((n) => Math.max(0, Math.min(255, Math.round(n))).join(",") + ")";
+    return "rgb(" + v.map((n) => Math.max(0, Math.min(255, Math.round(n)))).join(",") + ")";
   }
   function textureKey(hex, repeatX, repeatY, neutral) {
     return [hex, repeatX, repeatY, neutral ? 1 : 0].join("|");
