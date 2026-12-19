@@ -129,6 +129,23 @@
     ctx.closePath();
   }
 
+  function drawResinGlint(ctx, x, y, radiusX, radiusY, alpha, rotation) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation || 0);
+    ctx.scale(radiusX, radiusY);
+    const gloss = ctx.createRadialGradient(0, 0, 0.02, 0, 0, 1);
+    gloss.addColorStop(0, rgba("#FFFDF5", alpha));
+    gloss.addColorStop(0.18, rgba("#FFF6D9", alpha * 0.72));
+    gloss.addColorStop(0.46, rgba("#FFFFFF", alpha * 0.22));
+    gloss.addColorStop(1, rgba("#FFFFFF", 0));
+    ctx.fillStyle = gloss;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   // A casino-chip resin ring is not a nebula surface: keep its colored inlay on the
   // front/back annular faces only. The mesh's dedicated UVs map its side wall elsewhere.
   function drawResinChipRing(ctx, options, size, rand) {
@@ -174,6 +191,15 @@
       ctx.fillRect(x, top, width, height);
       ctx.restore();
     }
+
+    // Broad, localized softbox reflections sell a transparent clear-resin coat. These
+    // are isolated elliptical glints (not repeated horizontal strokes), with separate
+    // placements on the chip faces and the plain cylindrical side channel.
+    drawResinGlint(ctx, size * 0.16, size * 0.475, size * 0.070, size * 0.042, 0.40, -0.24);
+    drawResinGlint(ctx, size * 0.48, size * 0.525, size * 0.052, size * 0.030, 0.30, 0.18);
+    drawResinGlint(ctx, size * 0.79, size * 0.455, size * 0.078, size * 0.044, 0.43, -0.18);
+    drawResinGlint(ctx, size * 0.29, size * 0.16, size * 0.105, size * 0.022, 0.44, -0.12);
+    drawResinGlint(ctx, size * 0.67, size * 0.16, size * 0.090, size * 0.020, 0.36, 0.11);
 
     // Fine suspended foil flakes live on the polished inlay, not long streak-shaped grains.
     for (let i = 0; i < Math.round(options.starCount * 0.95); i++) {
