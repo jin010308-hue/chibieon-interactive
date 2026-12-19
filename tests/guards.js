@@ -311,9 +311,9 @@ function serve() {
           face: faceMesh.material.userData.galaxyBaseColor === '#15143A',
           body: torsoMesh.material.userData.galaxyBaseColor === '#15143A',
           ears: (() => { let n=0; characterRoot.traverse((m)=>{if(m.isMesh && m.material===GALAXY_TEXTURE.materials.ears)n++;}); return n>0; })(),
-          amberParts: bangsMesh.material.userData.galaxyBaseColor === '#581D08'
-            && backManeMesh.material.userData.galaxyBaseColor === '#581D08'
-            && tailTip.material.userData.galaxyBaseColor === '#581D08',
+          amberParts: bangsMesh.material.userData.galaxyBaseColor === '#461505'
+            && backManeMesh.material.userData.galaxyBaseColor === '#461505'
+            && tailTip.material.userData.galaxyBaseColor === '#461505',
           ringStripe: ring.userData.galaxyRingPattern === true
             && ring.userData.galaxyStripeCount === 16
             && ring.userData.galaxyStripeColors[0] === '#BD7B08'
