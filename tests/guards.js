@@ -180,21 +180,39 @@ function serve() {
     }
     console.log('\n[실행 가드] 테라조 스톤: 심리스 칩 맵 · 캐릭터 파츠 · 받침대 · 복원');
     {
-      await page.evaluate(() => { state.level = 40; window.__terrazzoRingUvOriginal = maneRingGeo.attributes.uv; window.__terrazzoPedestalScales = [topDisc,midRing,baseFoot,plateMesh].map(o => o.scale.clone()); window.__terrazzoPedestalGroupScale=pedestalGroup.scale.clone(); toggleTexturePanel(true); });
+      await page.evaluate(() => {
+        state.level = 40;
+        window.__terrazzoRingUvOriginal = maneRingGeo.attributes.uv;
+        window.__terrazzoPedestalSnapshot = [topDisc,midRing,baseFoot,plateMesh].map(o => ({
+          mesh:o, material:o.material, geometry:o.geometry, parent:o.parent,
+          position:o.position.clone(), rotation:o.rotation.clone(), scale:o.scale.clone(),
+          uv:o.geometry.attributes.uv
+        }));
+        window.__terrazzoPedestalGroupSnapshot = {
+          position:pedestalGroup.position.clone(), rotation:pedestalGroup.rotation.clone(),
+          scale:pedestalGroup.scale.clone(), parent:pedestalGroup.parent
+        };
+        toggleTexturePanel(true);
+      });
       await page.locator('#texture-grid [data-tex="terrazzo"]').click();
       const stone = await page.evaluate(() => ({ active: TEXTURE.mode === 'terrazzo' && TERRAZZO_TEXTURE.active,
         body: torsoMesh.material.isMeshPhysicalMaterial && torsoMesh.material.map && torsoMesh.material.bumpMap && torsoMesh.material.roughnessMap,
         face: faceMesh.material.userData.terrazzo === true, ring: maneRing.material.userData.terrazzo === true && !!maneRing.material.map,
         ringUvReparameterized: maneRingGeo.attributes.uv !== window.__terrazzoRingUvOriginal && maneRingGeo.attributes.uv.count === maneRingGeo.attributes.position.count
           && TERRAZZO_TEXTURE.ringUvOriginal === window.__terrazzoRingUvOriginal,
-        pedestal: topDisc.material.userData.terrazzo === true && midRing.material.userData.terrazzo === true && midRing.material !== topDisc.material && baseFoot.material === midRing.material && plateMesh.material === midRing.material
-          && midRing.material.bumpMap.wrapS === THREE.RepeatWrapping && midRing.material.clearcoat === .42,
-        pedestalScale: Math.abs(topDisc.scale.x-.91)<1e-6 && Math.abs(midRing.scale.x-.88)<1e-6 && Math.abs(baseFoot.scale.x-.85)<1e-6 && Math.abs(plateMesh.scale.x-.88)<1e-6
-          && Math.abs(pedestalGroup.scale.y - window.__terrazzoPedestalGroupScale.y*.64)<1e-6,
+        pedestalUnchanged: [topDisc,midRing,baseFoot,plateMesh].every((o,i) => {
+          const p=window.__terrazzoPedestalSnapshot[i];
+          return o===p.mesh && o.material===p.material && o.geometry===p.geometry && o.parent===p.parent
+            && o.position.distanceTo(p.position)<1e-8 && o.rotation.equals(p.rotation) && o.scale.distanceTo(p.scale)<1e-8
+            && o.geometry.attributes.uv===p.uv && !o.material.userData.terrazzo;
+        }) && pedestalGroup.position.distanceTo(window.__terrazzoPedestalGroupSnapshot.position)<1e-8
+          && pedestalGroup.rotation.equals(window.__terrazzoPedestalGroupSnapshot.rotation)
+          && pedestalGroup.scale.distanceTo(window.__terrazzoPedestalGroupSnapshot.scale)<1e-8
+          && pedestalGroup.parent===window.__terrazzoPedestalGroupSnapshot.parent,
         bodyChips: torsoMesh.material.userData.terrazzoOptions.chipCount===220 && torsoMesh.material.userData.terrazzoOptions.chipSizeScale===1.72 && torsoMesh.material.userData.terrazzoOptions.chipOpacity===.92,
         bodyPalette: ['#C45C3E','#DFB14B','#9A968E','#FAF6EE'].every(c=>torsoMesh.material.userData.terrazzoOptions.chipColors.includes(c)),
         ringFlecks: maneRing.material.userData.terrazzoOptions.chipSizeScale===.70 && maneRing.material.userData.terrazzoOptions.chipScaleX===.34 && maneRing.material.userData.terrazzoOptions.chipCount===1720 && maneRing.material.userData.terrazzoOptions.chipOpacity===.85,
-        pedestalFlecks: midRing.material.userData.terrazzoOptions.chipScaleX===.10 && midRing.material.userData.terrazzoOptions.chipScaleY===4 && midRing.material.userData.terrazzoOptions.chipSizeScale===1.55 && midRing.material.userData.terrazzoOptions.grainScaleX===.08 && midRing.material.userData.terrazzoOptions.grainScaleY===3.5 && midRing.material.userData.terrazzoOptions.chipCount===210,
+        
         maps: [torsoMesh.material.map,torsoMesh.material.bumpMap,torsoMesh.material.roughnessMap].every(t => t.wrapS === THREE.RepeatWrapping && t.wrapT === THREE.RepeatWrapping),
         finish: torsoMesh.material.roughness === .32 && torsoMesh.material.metalness === .02 && torsoMesh.material.clearcoat === .42 && torsoMesh.material.bumpScale === .008,
         ringPalette: (() => { const d=maneRing.material.map.image.getContext('2d').getImageData(0,80,512,1).data; let gold=0,red=0; for(let x=0;x<512;x++){const r=d[x*4],gg=d[x*4+1],b=d[x*4+2];if(r>180&&gg>115&&gg<205&&b<130)gold++;if(r>120&&r<220&&gg<105&&b<105)red++;} return gold>12&&red>12; })(),
@@ -204,19 +222,24 @@ function serve() {
         bead: (() => {let n=0;faceFeatures.traverse(o=>{if(o.isMesh&&o.material===TERRAZZO_TEXTURE.materials.bead)n++;});return n>=2&&TERRAZZO_TEXTURE.materials.bead.roughness===.08&&TERRAZZO_TEXTURE.materials.bead.metalness===.15;})(),
         blush: rightCheek.material === TERRAZZO_TEXTURE.materials.blush && rightCheek.material.roughness === .45,
         embroidery: browL.children[0].material === TERRAZZO_TEXTURE.materials.inlay && mouthLeft.children[0].material === TERRAZZO_TEXTURE.materials.inlay }));
-      check('테라조 선택 시 캐릭터·링·3단 받침대가 물리 재질로 전환', stone.active && stone.body && stone.face && stone.ring && stone.pedestal && stone.ringUvReparameterized, JSON.stringify(stone));
+      check('테라조 선택 시 캐릭터 파츠와 카지노 링만 물리 재질로 전환', stone.active && stone.body && stone.face && stone.ring && stone.ringUvReparameterized, JSON.stringify(stone));
+      check('단상은 테라조 선택 중에도 기본 재질·메시·UV·위치·회전·크기 그대로 유지', stone.pedestalUnchanged, String(stone.pedestalUnchanged));
       check('테라조 Color·Roughness·Bump 맵 RepeatWrapping + 반광 PBR 값', stone.maps && stone.finish, JSON.stringify({maps:stone.maps,finish:stone.finish}));
       check('몸통 칩 크기·컬러가 사진 기준(테라코타·머스터드·웜그레이·오프화이트)', stone.bodyChips && stone.bodyPalette, JSON.stringify({chips:stone.bodyChips,palette:stone.bodyPalette}));
-      check('갈기 링과 받침대 측면의 칩이 눌리지 않은 다각형 크기로 매핑', stone.ringFlecks && stone.pedestalFlecks, JSON.stringify({ring:stone.ringFlecks,pedestal:stone.pedestalFlecks}));
-      check('받침대 폭은 테라조 착용 중에만 기준 링에 맞춰 조정', stone.pedestalScale, String(stone.pedestalScale));
+      check('갈기 링의 석재 칩이 정면·측면 UV에서 읽히는 크기로 매핑', stone.ringFlecks, String(stone.ringFlecks));
       check('갈기 링은 머스터드·레드 16분할을 유지하며 석재 칩이 들어감', stone.ringPalette, String(stone.ringPalette));
       check('앞머리·뒷갈기·꼬리 끝은 테라코타 오렌지 테라조', stone.orangeMane, String(stone.orangeMane));
       check('유광 흑요석 비즈 눈·핑크 스톤 볼터치·검정 자수 디테일', stone.bead && stone.blush && stone.embroidery, JSON.stringify({bead:stone.bead,blush:stone.blush,embroidery:stone.embroidery}));
       await page.locator('#texture-grid [data-tex="clay"]').click();
-      const restored = await page.evaluate(() => ({ inactive: !TERRAZZO_TEXTURE.active && TEXTURE.mode === 'clay', torso: torsoMesh.material === matTorso, face: faceMesh.material === matFace, ring: maneRing.material === matManeRing && maneRingGeo.attributes.uv === window.__terrazzoRingUvOriginal, pedestal: topDisc.material === silverMat && midRing.material === silverMat && baseFoot.material === silverDarkMat && plateMesh.material === plateMat,
-        pedestalScale: [topDisc,midRing,baseFoot,plateMesh].every((o,i) => o.scale.distanceTo(window.__terrazzoPedestalScales[i]) < 1e-8)
-          && pedestalGroup.scale.distanceTo(window.__terrazzoPedestalGroupScale)<1e-8 }));
-      check('기본 질감으로 돌아오면 캐릭터와 받침대 원본 재질 완전 복원', restored.inactive && restored.torso && restored.face && restored.ring && restored.pedestal && restored.pedestalScale, JSON.stringify(restored));
+      const restored = await page.evaluate(() => ({ inactive: !TERRAZZO_TEXTURE.active && TEXTURE.mode === 'clay', torso: torsoMesh.material === matTorso, face: faceMesh.material === matFace, ring: maneRing.material === matManeRing && maneRingGeo.attributes.uv === window.__terrazzoRingUvOriginal, pedestal: [topDisc,midRing,baseFoot,plateMesh].every((o,i) => {
+          const p=window.__terrazzoPedestalSnapshot[i];
+          return o===p.mesh && o.material===p.material && o.geometry===p.geometry && o.parent===p.parent
+            && o.position.distanceTo(p.position)<1e-8 && o.rotation.equals(p.rotation) && o.scale.distanceTo(p.scale)<1e-8
+            && o.geometry.attributes.uv===p.uv;
+        }) && pedestalGroup.position.distanceTo(window.__terrazzoPedestalGroupSnapshot.position)<1e-8
+          && pedestalGroup.rotation.equals(window.__terrazzoPedestalGroupSnapshot.rotation)
+          && pedestalGroup.scale.distanceTo(window.__terrazzoPedestalGroupSnapshot.scale)<1e-8 }));
+      check('기본 질감으로 돌아오면 캐릭터와 받침대 원본 재질 완전 복원', restored.inactive && restored.torso && restored.face && restored.ring && restored.pedestal, JSON.stringify(restored));
     }
 
     await page.evaluate(() => { state.level = 1; state.affection = 0; saveProgress(); });

@@ -9160,7 +9160,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       releaseCrochetSet(materials);
     }
 
-    const TERRAZZO_TEXTURE = { active: false, materials: null, meshOriginals: new Map(), pedestalOriginals: new Map(), pedestalScaleOriginals: new Map(), eyeScales: new Map(), ringUvOriginal: null, pedestalGroupScale: null };
+    const TERRAZZO_TEXTURE = { active: false, materials: null, meshOriginals: new Map(), eyeScales: new Map(), ringUvOriginal: null };
     function applyTerrazzoTexture() {
       const api = window.ChibionTerrazzo; if (!api) throw new Error('Terrazzo module did not load');
       const common={roughness:.32,metalness:.02,clearcoat:.42,clearcoatRoughness:.24,bumpScale:.008,grainCount:10500,grainOpacity:.052,envMapIntensity:.34};
@@ -9168,8 +9168,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const bodyWeights=[0.14,0.22,0.27,0.37];
       const orangePalette=['#FAF6EE','#D8C2A3','#C45C3E','#9A968E','#745B4B'];
       const orangeWeights=[0.28,0.22,0.18,0.22,0.10];
-      const pedestalPalette=['#C45C3E','#DFB14B','#9A968E','#FAF6EE','#C9BCA9'];
-      const pedestalWeights=[0.12,0.17,0.31,0.32,0.08];
       const make=(baseColor,seed,repeatX,repeatY,extra)=>api.createTerrazzoMaterial(THREE,Object.assign({},common,{baseColor,seed,repeatX,repeatY},extra||{}));
       const body=make('#EFE3C8',1201,1.15,1.15,{chipCount:220,chipColors:bodyPalette,chipWeights:bodyWeights,chipSizeScale:1.72,chipOpacity:.92,grainCount:7200,grainOpacity:.044,tint:'#F0EEE6'}),
         face=make('#EFE3C8',1206,1.15,1.15,{chipCount:270,chipColors:bodyPalette,chipWeights:bodyWeights,chipSizeScale:1.58,chipOpacity:.92,grainCount:8500,grainOpacity:.046,tint:'#F0EDE4'}),
@@ -9178,8 +9176,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         tailTip=make('#C77848',1208,1,1,{chipCount:115,chipColors:orangePalette,chipWeights:orangeWeights,chipSizeScale:1.32,chipOpacity:.84,grainCount:5200,grainOpacity:.04,tint:'#EEE5D9'}),
         blush=make('#DF9EA4',1203,1,1,{chipColors:['#F7C7C8','#B96F79','#F4D9CF'],chipWeights:[.5,.16,.34],chipCount:20,chipSizeScale:.78,chipOpacity:.7,grainCount:5200,grainOpacity:.035,roughness:.45,clearcoat:.25,envMapIntensity:.22}),
         ring=make('#D0A34F',1204,1,2,{stripeColor:'#A43F37',chipColors:['#F1E7D4','#E3CFAB','#9A968E','#E9CF91','#C45C3E','#76675B'],chipWeights:[.22,.20,.19,.18,.15,.06],chipCount:1720,chipScaleX:.34,chipScaleY:1,chipSizeScale:.70,chipOpacity:.85,grainCount:13000,grainOpacity:.05,tint:'#EFE4D0',envMapIntensity:.30,clearcoat:.38}),
-        pedestalTop=make('#EAE5DB',1205,1.15,1.15,{chipColors:pedestalPalette,chipWeights:pedestalWeights,chipCount:220,chipSizeScale:1.58,chipOpacity:.9,grainCount:6500,grainOpacity:.038,tint:'#F0EDE5'}),
-        pedestalSide=make('#EAE5DB',1207,1.15,1,{chipColors:pedestalPalette,chipWeights:pedestalWeights,chipCount:210,chipScaleX:.10,chipScaleY:4,chipSizeScale:1.55,chipOpacity:.9,grainCount:6500,grainOpacity:.035,grainScaleX:.08,grainScaleY:3.5,tint:'#F0EDE5',envMapIntensity:.28}),
         inlay=new THREE.MeshPhysicalMaterial({color:srgbColor('#1E1E1E'),roughness:.15,metalness:.02,clearcoat:.6}),
         bead=new THREE.MeshPhysicalMaterial({color:srgbColor('#111111'),roughness:.08,metalness:.15,clearcoat:.65,clearcoatRoughness:.1});
       // Reparameterize only the stone ring: the old radial-only UV repeated the same chip row
@@ -9196,22 +9192,15 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       TERRAZZO_TEXTURE.ringUvOriginal = originalRingUv;
       maneRingGeo.setAttribute('uv', new THREE.BufferAttribute(ringUv, 2));
 
-      const mats={body,face,orange,forelock,tailTip,blush,ring,pedestalTop,pedestalSide,inlay,bead};
+      const mats={body,face,orange,forelock,tailTip,blush,ring,inlay,bead};
       const map=new Map([[matClayVertex,orange],[matTorso,body],[matFace,face],[matYellow,body],[matTailTip,tailTip],[matManeRing,ring],[matEarOuter,body],[matEarInner,body],[matCheek,blush]]);
       characterRoot.traverse(mesh=>{if(!mesh.isMesh||isAccessoryOrProp(mesh))return;const old=mesh.material;if(Array.isArray(old)){const next=old.map(m=>map.get(m)||m);if(next.some((m,i)=>m!==old[i])){TERRAZZO_TEXTURE.meshOriginals.set(mesh,old);mesh.material=next;}}else if(map.has(old)){TERRAZZO_TEXTURE.meshOriginals.set(mesh,old);mesh.material=map.get(old);}});
       if(bangsMesh&&bangsMesh.material!==forelock){TERRAZZO_TEXTURE.meshOriginals.set(bangsMesh,bangsMesh.material);bangsMesh.material=forelock;}
       faceFeatures.traverse(mesh=>{if(!mesh.isMesh)return;if(mesh.material===matDarkBrown){TERRAZZO_TEXTURE.meshOriginals.set(mesh,mesh.material);mesh.material=inlay;}else if(mesh.material===matEyeBlack&&mesh.geometry&&mesh.geometry.type==='SphereGeometry'){TERRAZZO_TEXTURE.meshOriginals.set(mesh,mesh.material);TERRAZZO_TEXTURE.eyeScales.set(mesh,mesh.scale.clone());mesh.scale.z=Math.max(mesh.scale.z,.82);mesh.material=bead;}});
-      // The reference plinth is a low, two-tier stone puck. Compress its vertical display only for this skin.
-      TERRAZZO_TEXTURE.pedestalGroupScale = pedestalGroup.scale.clone();
-      pedestalGroup.scale.y *= .64;
-      [[topDisc,pedestalTop,.91],[midRing,pedestalSide,.88],[baseFoot,pedestalSide,.85],[plateMesh,pedestalSide,.88]].forEach(([mesh,mat,scale])=>{
-        TERRAZZO_TEXTURE.pedestalOriginals.set(mesh,mesh.material);
-        TERRAZZO_TEXTURE.pedestalScaleOriginals.set(mesh,mesh.scale.clone());
-        mesh.scale.x*=scale; mesh.scale.z*=scale; mesh.material=mat;
-      });
+      // The two-tier pedestal is intentionally excluded from texture skins; its base finish and transforms never change.
       TERRAZZO_TEXTURE.materials=mats;TERRAZZO_TEXTURE.active=true;
     }
-    function restoreTerrazzoTexture(){if(!TERRAZZO_TEXTURE.active)return;TERRAZZO_TEXTURE.meshOriginals.forEach((m,o)=>{if(o)o.material=m;});TERRAZZO_TEXTURE.pedestalOriginals.forEach((m,o)=>{if(o)o.material=m;});TERRAZZO_TEXTURE.pedestalScaleOriginals.forEach((v,o)=>{if(o)o.scale.copy(v);});if(TERRAZZO_TEXTURE.pedestalGroupScale){pedestalGroup.scale.copy(TERRAZZO_TEXTURE.pedestalGroupScale);TERRAZZO_TEXTURE.pedestalGroupScale=null;}TERRAZZO_TEXTURE.eyeScales.forEach((v,o)=>{if(o)o.scale.copy(v);});if(TERRAZZO_TEXTURE.ringUvOriginal){maneRingGeo.setAttribute('uv',TERRAZZO_TEXTURE.ringUvOriginal);TERRAZZO_TEXTURE.ringUvOriginal=null;}TERRAZZO_TEXTURE.meshOriginals.clear();TERRAZZO_TEXTURE.pedestalOriginals.clear();TERRAZZO_TEXTURE.pedestalScaleOriginals.clear();TERRAZZO_TEXTURE.eyeScales.clear();Object.values(TERRAZZO_TEXTURE.materials||{}).forEach(m=>{if(m.userData&&m.userData.terrazzo)window.ChibionTerrazzo.releaseTerrazzoMaterial(m);else m.dispose();});TERRAZZO_TEXTURE.materials=null;TERRAZZO_TEXTURE.active=false;}
+    function restoreTerrazzoTexture(){if(!TERRAZZO_TEXTURE.active)return;TERRAZZO_TEXTURE.meshOriginals.forEach((m,o)=>{if(o)o.material=m;});TERRAZZO_TEXTURE.eyeScales.forEach((v,o)=>{if(o)o.scale.copy(v);});if(TERRAZZO_TEXTURE.ringUvOriginal){maneRingGeo.setAttribute('uv',TERRAZZO_TEXTURE.ringUvOriginal);TERRAZZO_TEXTURE.ringUvOriginal=null;}TERRAZZO_TEXTURE.meshOriginals.clear();TERRAZZO_TEXTURE.eyeScales.clear();Object.values(TERRAZZO_TEXTURE.materials||{}).forEach(m=>{if(m.userData&&m.userData.terrazzo)window.ChibionTerrazzo.releaseTerrazzoMaterial(m);else m.dispose();});TERRAZZO_TEXTURE.materials=null;TERRAZZO_TEXTURE.active=false;}
 
     window.addEventListener('pagehide', () => {
       if (TERRAZZO_TEXTURE.active) restoreTerrazzoTexture();
