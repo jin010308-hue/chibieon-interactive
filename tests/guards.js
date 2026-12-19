@@ -493,6 +493,13 @@ function serve() {
           && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 1) < 1e-5
           && Math.abs(maneRing.geometry.attributes.uv.getY(27)) < 1e-5
           && Math.abs(maneRing.geometry.attributes.uv.getY(28) - 1) < 1e-5,
+        ringDebug: {
+          geometryDifferent: maneRing.geometry !== maneRingGeo,
+          userData: maneRing.geometry.userData,
+          profileCount: maneRing.geometry.userData.ringProfileCount,
+          uvCount: maneRing.geometry.attributes.uv.count,
+          values: [13,14,20,21,27,28].map((i) => maneRing.geometry.attributes.uv.getY(i))
+        },
         backManeRadial: backManeMesh.material === CROCHET_TEXTURE.materials.backMane && backManeMesh.material.map === CROCHET_TEXTURE.backManeMaps.map && CROCHET_TEXTURE.uvOriginals.has(backManeGeo),
         forelockWool: bangsMesh.material === CROCHET_TEXTURE.materials.forelock && bangsMesh.material.bumpScale >= 0.06
           && CROCHET_TEXTURE.meshOriginals.get(bangsMesh) === window.__chibionBangsMaterialBeforeCrochet
@@ -567,6 +574,13 @@ function serve() {
             && maneRing.geometry.userData.crochetProfileUV === true
             && Math.abs(maneRing.geometry.attributes.uv.getY(13)) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 1) < 1e-5,
+          ringDebug: {
+            material: maneRing.material === CROCHET_TEXTURE.materials.ring,
+            map: maneRing.material.map === CROCHET_TEXTURE.ringMap,
+            geometryDifferent: maneRing.geometry !== maneRingGeo,
+            userData: maneRing.geometry.userData,
+            uv: [13,14,20,21,27,28].map((i) => maneRing.geometry.attributes.uv.getY(i))
+          },
           tailStillCrochet: tailTip.material === CROCHET_TEXTURE.materials.tail
             && tailTip.material.userData.crochetBaseColor === t.baseHex.toUpperCase()
         };
