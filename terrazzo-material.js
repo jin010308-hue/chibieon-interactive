@@ -62,7 +62,7 @@
       const dy = y < 2 ? [0, size] : y > size - 2 ? [0, -size] : [0];
       dx.forEach(px => dy.forEach(py => color.fillRect(x + px, y + py, r, r)));
       bump.fillStyle = rand() > 0.5 ? "rgb(131,131,131)" : "rgb(125,125,125)";
-      bump.fillRect(x, y, r, r);
+      dx.forEach(px => dy.forEach(py => bump.fillRect(x + px, y + py, r, r)));
     }
 
     // Irregular 4–7 sided marble/quartz fragments in three size classes.
