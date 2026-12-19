@@ -180,7 +180,7 @@ function serve() {
     }
     console.log('\n[실행 가드] 테라조 스톤: 심리스 칩 맵 · 캐릭터 파츠 · 받침대 · 복원');
     {
-      await page.evaluate(() => { state.level = 40; window.__terrazzoRingUvOriginal = maneRingGeo.attributes.uv; toggleTexturePanel(true); });
+      await page.evaluate(() => { state.level = 40; window.__terrazzoRingUvOriginal = maneRingGeo.attributes.uv; window.__terrazzoPedestalScales = [topDisc,midRing,baseFoot,plateMesh].map(o => o.scale.clone()); toggleTexturePanel(true); });
       await page.locator('#texture-grid [data-tex="terrazzo"]').click();
       const stone = await page.evaluate(() => ({ active: TEXTURE.mode === 'terrazzo' && TERRAZZO_TEXTURE.active,
         body: torsoMesh.material.isMeshPhysicalMaterial && torsoMesh.material.map && torsoMesh.material.bumpMap && torsoMesh.material.roughnessMap,
@@ -189,6 +189,11 @@ function serve() {
           && TERRAZZO_TEXTURE.ringUvOriginal === window.__terrazzoRingUvOriginal,
         pedestal: topDisc.material.userData.terrazzo === true && midRing.material.userData.terrazzo === true && midRing.material !== topDisc.material && baseFoot.material === midRing.material && plateMesh.material === midRing.material
           && midRing.material.bumpMap.wrapS === THREE.RepeatWrapping && midRing.material.clearcoat === .45,
+        pedestalScale: Math.abs(topDisc.scale.x-.91)<1e-6 && Math.abs(midRing.scale.x-.88)<1e-6 && Math.abs(baseFoot.scale.x-.85)<1e-6 && Math.abs(plateMesh.scale.x-.88)<1e-6,
+        bodyChips: torsoMesh.material.userData.terrazzoOptions.chipCount===360 && torsoMesh.material.userData.terrazzoOptions.chipSizeScale===1.34,
+        bodyPalette: ['#C45C3E','#DFB14B','#9A968E','#FAF6EE'].every(c=>torsoMesh.material.userData.terrazzoOptions.chipColors.includes(c)),
+        ringFlecks: maneRing.material.userData.terrazzoOptions.chipSizeScale===.86 && maneRing.material.userData.terrazzoOptions.chipScaleX===.58 && maneRing.material.userData.terrazzoOptions.chipCount===1650,
+        pedestalFlecks: midRing.material.userData.terrazzoOptions.chipScaleX===.68 && midRing.material.userData.terrazzoOptions.chipSizeScale===1.38,
         maps: [torsoMesh.material.map,torsoMesh.material.bumpMap,torsoMesh.material.roughnessMap].every(t => t.wrapS === THREE.RepeatWrapping && t.wrapT === THREE.RepeatWrapping),
         finish: torsoMesh.material.roughness === .32 && torsoMesh.material.metalness === .02 && torsoMesh.material.clearcoat === .45 && torsoMesh.material.bumpScale === .008,
         ringPalette: (() => { const d=maneRing.material.map.image.getContext('2d').getImageData(0,80,512,1).data; let gold=0,red=0; for(let x=0;x<512;x++){const r=d[x*4],gg=d[x*4+1],b=d[x*4+2];if(r>180&&gg>115&&gg<205&&b<130)gold++;if(r>120&&r<220&&gg<105&&b<105)red++;} return gold>12&&red>12; })(),
@@ -198,12 +203,16 @@ function serve() {
         embroidery: browL.children[0].material === TERRAZZO_TEXTURE.materials.inlay && mouthLeft.children[0].material === TERRAZZO_TEXTURE.materials.inlay }));
       check('테라조 선택 시 캐릭터·링·3단 받침대가 물리 재질로 전환', stone.active && stone.body && stone.face && stone.ring && stone.pedestal && stone.ringUvReparameterized, JSON.stringify(stone));
       check('테라조 Color·Roughness·Bump 맵 RepeatWrapping + 반광 PBR 값', stone.maps && stone.finish, JSON.stringify({maps:stone.maps,finish:stone.finish}));
+      check('몸통 칩 크기·컬러가 사진 기준(테라코타·머스터드·웜그레이·오프화이트)', stone.bodyChips && stone.bodyPalette, JSON.stringify({chips:stone.bodyChips,palette:stone.bodyPalette}));
+      check('갈기 링과 받침대 측면의 칩이 눌리지 않은 다각형 크기로 매핑', stone.ringFlecks && stone.pedestalFlecks, JSON.stringify({ring:stone.ringFlecks,pedestal:stone.pedestalFlecks}));
+      check('받침대 폭은 테라조 착용 중에만 기준 링에 맞춰 조정', stone.pedestalScale, String(stone.pedestalScale));
       check('갈기 링은 머스터드·레드 16분할을 유지하며 석재 칩이 들어감', stone.ringPalette, String(stone.ringPalette));
       check('앞머리·뒷갈기·꼬리 끝은 테라코타 오렌지 테라조', stone.orangeMane, String(stone.orangeMane));
       check('유광 흑요석 비즈 눈·핑크 스톤 볼터치·검정 자수 디테일', stone.bead && stone.blush && stone.embroidery, JSON.stringify({bead:stone.bead,blush:stone.blush,embroidery:stone.embroidery}));
       await page.locator('#texture-grid [data-tex="clay"]').click();
-      const restored = await page.evaluate(() => ({ inactive: !TERRAZZO_TEXTURE.active && TEXTURE.mode === 'clay', torso: torsoMesh.material === matTorso, face: faceMesh.material === matFace, ring: maneRing.material === matManeRing && maneRingGeo.attributes.uv === window.__terrazzoRingUvOriginal, pedestal: topDisc.material === silverMat && midRing.material === silverMat && baseFoot.material === silverDarkMat && plateMesh.material === plateMat }));
-      check('기본 질감으로 돌아오면 캐릭터와 받침대 원본 재질 완전 복원', restored.inactive && restored.torso && restored.face && restored.ring && restored.pedestal, JSON.stringify(restored));
+      const restored = await page.evaluate(() => ({ inactive: !TERRAZZO_TEXTURE.active && TEXTURE.mode === 'clay', torso: torsoMesh.material === matTorso, face: faceMesh.material === matFace, ring: maneRing.material === matManeRing && maneRingGeo.attributes.uv === window.__terrazzoRingUvOriginal, pedestal: topDisc.material === silverMat && midRing.material === silverMat && baseFoot.material === silverDarkMat && plateMesh.material === plateMat,
+        pedestalScale: [topDisc,midRing,baseFoot,plateMesh].every((o,i) => o.scale.distanceTo(window.__terrazzoPedestalScales[i]) < 1e-8) }));
+      check('기본 질감으로 돌아오면 캐릭터와 받침대 원본 재질 완전 복원', restored.inactive && restored.torso && restored.face && restored.ring && restored.pedestal && restored.pedestalScale, JSON.stringify(restored));
     }
 
     await page.evaluate(() => { state.level = 1; state.affection = 0; saveProgress(); });

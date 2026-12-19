@@ -1,7 +1,7 @@
 // 눈으로 확인하는 렌더 도구 (회귀 검사 아님 — 바꾼 부분을 사람/AI가 이미지로 보고 판단할 때 쓴다).
 // 헤드리스 Chromium으로 index.html(?test=1)을 열고 장면을 원하는 카메라로 렌더해 JPEG로 저장한다.
 //
-//   node tests/visual/render.js angles   <outPrefix> [--costume id|-] [--texture clay|brick|fur|glass|crochet|jelly|holo]
+//   node tests/visual/render.js angles   <outPrefix> [--costume id|-] [--texture clay|brick|fur|glass|crochet|terrazzo|jelly|holo]
 //                                         [--views front,q34,q34L,side,sideR,back,top,low,hi] [--dist 2.6] [--target body|head|face|full|torso] (body = 모자 높이, full = 전신, torso = 몸통)
 //                                         [--face happy:open] (눈:입 — setFace, 예: happy:open → 웃는 입 smile) [--wings]
 //   node tests/visual/render.js match    <out.jpg> [--texture t]   사용자 확대 사진(앞머리)과 같은 범위를 정면 직교로
