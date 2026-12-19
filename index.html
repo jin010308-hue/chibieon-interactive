@@ -1505,6 +1505,7 @@
 
   <script src="crochet-material.js"></script>
   <script src="terrazzo-material.js"></script>
+  <script src="galaxy-material.js"></script>
   <script>
     // ==========================================================================
     // 1. CONFIGURATION, 8-COLOR THEMES & WEB AUDIO SYNTHESIZER
@@ -3259,6 +3260,9 @@
       metalness: 0.0,
       envMapIntensity: 0.05
     });
+    // Gold accents are persistent, hidden outside galaxy mode, and remain inside headModelGroup.
+    const galaxyGoldFeatureMaterial = window.ChibionGalaxy.createGoldFeatureMaterial(THREE);
+    const galaxyEyeRings = [];
 
     const matMouthPink = new THREE.MeshStandardMaterial({
       color: srgbColor('#eb6776'),
@@ -4474,6 +4478,11 @@
       const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.034, 20, 16), matEyeBlack);
       pupil.scale.set(1.0, 1.08, 0.5);
       g.add(pupil);
+      const goldRim = new THREE.Mesh(new THREE.TorusGeometry(0.037, 0.0042, 8, 32), galaxyGoldFeatureMaterial);
+      goldRim.position.z = 0.014;
+      goldRim.visible = false;
+      g.add(goldRim);
+      galaxyEyeRings.push(goldRim);
       return g;
     };
     const eyeLeftNormal = buildNormalEye(eyeLPos);
@@ -4507,6 +4516,11 @@
       const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.044, 20, 16), matEyeBlack);
       pupil.scale.set(1.0, 1.12, 0.5);
       g.add(pupil);
+      const goldRim = new THREE.Mesh(new THREE.TorusGeometry(0.047, 0.0048, 8, 32), galaxyGoldFeatureMaterial);
+      goldRim.position.z = 0.018;
+      goldRim.visible = false;
+      g.add(goldRim);
+      galaxyEyeRings.push(goldRim);
       return g;
     };
     eyesSurprised.add(buildWideEye(eyeLPos), buildWideEye(eyeRPos));
@@ -8095,6 +8109,7 @@ float furHash(vec3 p) {
       glass: { icon: '🔮', name: '유리', speech: '반짝반짝~ 투명한 유리 치비언! 🔮' },
       crochet: { icon: '🧶', name: '코바늘 니트', speech: '한 코 한 코 포근하게 짠 코바늘 치비언! 🧶' },
       terrazzo: { icon: '🪨', name: '테라조 스톤', speech: '알록달록 석재 칩을 박아 연마한 테라조 치비언! 🪨' },
+      galaxy: { icon: '🌌', name: '은하수 레진', speech: '별빛을 품은 은하수 레진 치비언! 🌌', level: 13 },
       // 화풍 질감 = 친밀도 Lv.13 해금 (사용자 결정 2026-12-15). 기본·털·레고·유리는 Lv.6 그대로.
       jelly: { icon: '🍮', name: '젤리', speech: '탱글탱글~ 과즙 가득 젤리 치비언! 🍮', style: 1, level: 13 },
       holo: { icon: '💠', name: '홀로그램', speech: '삐빅~ 홀로그램 치비언 접속 완료! 💠', style: 3, level: 13 },
@@ -8110,7 +8125,7 @@ float furHash(vec3 p) {
       // Migrate known standalone skin IDs, but never let an invalid stored skin silently select another preset.
       const legacySkin = saved && saved.skin;
       if (legacySkin === 'classic') return 'clay';
-      if (legacySkin === 'crochet' || legacySkin === 'terrazzo') {
+      if (legacySkin === 'crochet' || legacySkin === 'terrazzo' || legacySkin === 'galaxy') {
         return texModeUnlocked(legacySkin) ? legacySkin : 'clay';
       }
       if (legacySkin != null && legacySkin !== '') return 'clay';
@@ -8120,7 +8135,7 @@ float furHash(vec3 p) {
       return saved && saved.furOn ? 'fur' : 'clay';
     }
     const STYLE_TEX = ['jelly', 'holo']; // Shader-based art styles only.
-    const EXTRA_TEX = [...STYLE_TEX, 'chrome']; // Additional Lv.13 material presets.
+    const EXTRA_TEX = [...STYLE_TEX, 'chrome', 'galaxy']; // Additional Lv.13 material presets.
     const TEXTURE = { mode: 'clay', bricks: [], key: '', keyAt: 0, pendingKey: '', panelOpen: false, features: null, faceKey: '', pendingFace: '' };
     const BRICK = 0.062;
     const brickMat = new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.0, envMapIntensity: 0.55 });
@@ -8945,6 +8960,16 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         saveProgress(); return;
       }
 
+      if (mode === 'galaxy') {
+        if (prev !== 'clay') setTexture('clay', { silent: true });
+        applyGalaxyTexture(); TEXTURE.mode = 'galaxy';
+        furBtnEl.classList.toggle('fur-on', true); setTextureButtonIcon('galaxy');
+        document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.classList.toggle('active', b.dataset.tex === 'galaxy'));
+        if (furUnlocked()) furShortcutTextEl.textContent = '질감: ' + TEX_MODES.galaxy.name;
+        if (!silent) { SoundFX.pop(); showSpeech(TEX_MODES.galaxy.speech, 2200); }
+        saveProgress(); return;
+      }
+
       if (mode === 'crochet') {
         if (!CROCHET_TEXTURE.active) {
           // Peel off the currently-selected texture first so fur, bricks, glass and shader styles cannot remain wrapped.
@@ -8968,6 +8993,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       }
 
       if (prev === 'terrazzo' && TERRAZZO_TEXTURE.active) restoreTerrazzoTexture();
+      if (prev === 'galaxy' && GALAXY_TEXTURE.active) restoreGalaxyTexture();
 
       // Leaving crochet restores original materials before applying another texture.
       if (prev === 'crochet' && CROCHET_TEXTURE.active) {
@@ -9410,7 +9436,137 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function restoreTerrazzoTexture(){if(!TERRAZZO_TEXTURE.active)return;TERRAZZO_TEXTURE.meshOriginals.forEach((m,o)=>{if(o)o.material=m;});TERRAZZO_TEXTURE.eyeScales.forEach((v,o)=>{if(o)o.scale.copy(v);});if(TERRAZZO_TEXTURE.ringUvOriginal){maneRingGeo.setAttribute('uv',TERRAZZO_TEXTURE.ringUvOriginal);TERRAZZO_TEXTURE.ringUvOriginal=null;}TERRAZZO_TEXTURE.meshOriginals.clear();TERRAZZO_TEXTURE.eyeScales.clear();Object.values(TERRAZZO_TEXTURE.materials||{}).forEach(m=>{if(m.userData&&m.userData.terrazzo)window.ChibionTerrazzo.releaseTerrazzoMaterial(m);else m.dispose();});TERRAZZO_TEXTURE.materials=null;TERRAZZO_TEXTURE.active=false;}
 
+
+    // Procedural Milky Way resin skin. It owns only its own materials and never mutates crochet/terrazzo assets.
+    const GALAXY_TEXTURE = { active: false, materials: null, meshOriginals: new Map(), featureOriginals: new Map() };
+
+    function galaxyMaterial(options) {
+      return window.ChibionGalaxy.createGalaxyMaterial(THREE, options);
+    }
+
+    function applyGalaxyTexture() {
+      if (GALAXY_TEXTURE.active) return;
+      const cosmic = {
+        baseColor: '#15143A',
+        nebulaColors: ['#4B2B8C', '#38B6FF', '#B565D9', '#214FA1', '#8A70D8'],
+        starColors: ['#FFFFFF', '#FFE8A3', '#B8E7FF', '#F8C8FF'],
+        starCount: 620, nebulaCount: 34, repeatX: 1.15, repeatY: 1.15,
+        emissiveIntensity: 0.40, flowSpeedX: 0.012, flowSpeedY: 0.006, size: 768
+      };
+      const amber = {
+        baseColor: '#6E2B0E',
+        nebulaColors: ['#F5B041', '#E67E22', '#FFCC75', '#C85A20', '#F28C28'],
+        starColors: ['#FFF4C5', '#FFE08A', '#FFD18A', '#FFFFFF'],
+        starCount: 510, nebulaCount: 28, repeatX: 1.12, repeatY: 1.12,
+        emissiveIntensity: 0.36, flowSpeedX: 0.015, flowSpeedY: -0.007, size: 768
+      };
+      const mats = {};
+      const make = (preset, seed, overrides) => galaxyMaterial(Object.assign({}, preset, { seed }, overrides || {}));
+      try {
+        // Body, face, ears, and tail stem use separate seeds/speeds so the nebula has depth across parts.
+        mats.body = make(cosmic, 27101);
+        mats.face = make(cosmic, 27102, { repeatX: 1.0, repeatY: 1.0, flowSpeedX: 0.009, flowSpeedY: 0.004, emissiveIntensity: 0.38 });
+        mats.ears = make(cosmic, 27103, { repeatX: 1.5, repeatY: 1.5, flowSpeedX: 0.013, flowSpeedY: 0.005, starCount: 390 });
+        mats.limbs = make(cosmic, 27104, { repeatX: 1.0, repeatY: 1.65, flowSpeedX: 0.010, flowSpeedY: 0.006 });
+        mats.forelock = make(amber, 27201, { repeatX: 1.2, repeatY: 1.0, flowSpeedX: 0.016, flowSpeedY: 0.008 });
+        mats.backMane = make(amber, 27202, { repeatX: 1.0, repeatY: 1.0, flowSpeedX: 0.011, flowSpeedY: -0.006, starCount: 560 });
+        mats.tailTip = make(amber, 27203, { repeatX: 1.0, repeatY: 1.25, flowSpeedX: 0.014, flowSpeedY: 0.007 });
+        mats.ring = make({
+          baseColor: '#D9A438',
+          nebulaColors: ['#F5D061', '#D9A438', '#8E1B42', '#B92E59', '#FFE08A'],
+          starColors: ['#FFF6D0', '#FFE8A3', '#FFB9D2', '#FFFFFF'],
+          starCount: 760, nebulaCount: 40, repeatX: 1, repeatY: 1,
+          emissiveIntensity: 0.34, flowSpeedX: 0.006, flowSpeedY: 0.002, size: 768,
+          stripeColors: ['#D9A438', '#8E1B42'], stripeCount: 16, stripeCoverage: 0.60
+        }, 27301);
+        mats.cheek = make({
+          baseColor: '#F48FB1',
+          nebulaColors: ['#F06292', '#FFC1D5', '#E879AE'],
+          starColors: ['#FFE8EF', '#FFFFFF', '#FFD3E2'],
+          starCount: 95, nebulaCount: 9, repeatX: 1, repeatY: 1,
+          emissiveIntensity: 0.22, flowSpeedX: 0.003, flowSpeedY: 0.002, size: 512
+        }, 27401);
+
+        const replacements = new Map([
+          [matClayVertex, mats.body],
+          [matTorso, mats.body],
+          [matFace, mats.face],
+          [matYellow, mats.limbs],
+          [matTailTip, mats.tailTip],
+          [matManeRing, mats.ring],
+          [matEarOuter, mats.ears],
+          [matEarInner, mats.ears],
+          [matCheek, mats.cheek]
+        ]);
+        characterRoot.traverse((mesh) => {
+          if (!mesh.isMesh || isAccessoryOrProp(mesh)) return;
+          const source = mesh.material;
+          if (Array.isArray(source)) {
+            const next = source.map((material) => replacements.get(material) || material);
+            if (next.some((material, i) => material !== source[i])) {
+              GALAXY_TEXTURE.meshOriginals.set(mesh, source);
+              mesh.material = next;
+            }
+          } else if (replacements.has(source)) {
+            GALAXY_TEXTURE.meshOriginals.set(mesh, source);
+            mesh.material = replacements.get(source);
+          }
+        });
+
+        // Explicit bindings prevent SDF meshes sharing a clay base from collapsing to one palette.
+        const bind = (mesh, material) => {
+          if (!mesh) return;
+          if (!GALAXY_TEXTURE.meshOriginals.has(mesh)) GALAXY_TEXTURE.meshOriginals.set(mesh, mesh.material);
+          mesh.material = material;
+        };
+        bind(backManeMesh, mats.backMane);
+        bind(bangsMesh, mats.forelock);
+        bind(tailTip, mats.tailTip);
+        bind(maneRing, mats.ring);
+        bind(leftCheek, mats.cheek);
+        bind(rightCheek, mats.cheek);
+
+        // Face features already live under headModelGroup, so the metal details follow all head poses.
+        faceFeatures.traverse((mesh) => {
+          if (!mesh.isMesh || mesh === openBack) return;
+          const isDarkLine = mesh.material === matDarkBrown;
+          const isEyeLine = mesh.material === matEyeBlack && mesh.geometry && mesh.geometry.type !== 'SphereGeometry';
+          if (isDarkLine || isEyeLine) {
+            GALAXY_TEXTURE.featureOriginals.set(mesh, mesh.material);
+            mesh.material = galaxyGoldFeatureMaterial;
+          }
+        });
+        galaxyEyeRings.forEach((ring) => { ring.visible = true; });
+        GALAXY_TEXTURE.materials = mats;
+        GALAXY_TEXTURE.active = true;
+      } catch (error) {
+        Object.values(mats).forEach((material) => window.ChibionGalaxy.releaseGalaxyMaterial(material));
+        GALAXY_TEXTURE.meshOriginals.clear();
+        GALAXY_TEXTURE.featureOriginals.clear();
+        throw error;
+      }
+    }
+
+    function restoreGalaxyTexture() {
+      if (!GALAXY_TEXTURE.active) return;
+      GALAXY_TEXTURE.meshOriginals.forEach((material, mesh) => {
+        if (mesh) mesh.material = material;
+      });
+      GALAXY_TEXTURE.featureOriginals.forEach((material, mesh) => {
+        if (mesh) mesh.material = material;
+      });
+      galaxyEyeRings.forEach((ring) => { ring.visible = false; });
+      const materials = GALAXY_TEXTURE.materials;
+      GALAXY_TEXTURE.meshOriginals.clear();
+      GALAXY_TEXTURE.featureOriginals.clear();
+      GALAXY_TEXTURE.materials = null;
+      GALAXY_TEXTURE.active = false;
+      Object.values(materials || {}).forEach((material) => window.ChibionGalaxy.releaseGalaxyMaterial(material));
+    }
+
     window.addEventListener('pagehide', () => {
+      if (GALAXY_TEXTURE.active) restoreGalaxyTexture();
+      if (window.ChibionGalaxy) window.ChibionGalaxy.disposeGalaxyTextures();
       if (TERRAZZO_TEXTURE.active) restoreTerrazzoTexture();
       if (window.ChibionTerrazzo) window.ChibionTerrazzo.disposeTerrazzoTextures();
       if (CROCHET_TEXTURE.materials) releaseCrochetSet(CROCHET_TEXTURE.materials);
@@ -9445,7 +9601,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         grid.appendChild(b);
       });
       renderTextureGrid();
-      furBtnEl.title = '질감 고르기 (기본 · 털 · 레고 · 유리 · 코바늘 니트 · 테라조 스톤 · 젤리 · 홀로그램 · 크롬)';
+      furBtnEl.title = '질감 고르기 (기본 · 털 · 레고 · 유리 · 코바늘 니트 · 테라조 스톤 · 젤리 · 홀로그램 · 크롬 · 은하수 레진)';
     }
     // 젤리·홀로그램 칸: Lv.13 전에는 🔒 + 'Lv.13'(누르면 안내), 해금되면 원래 아이콘·이름
     function renderTextureGrid() {
@@ -16556,6 +16712,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function animate(time, frame) {
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.elapsedTime;
+      if (TEXTURE.mode === 'galaxy') window.ChibionGalaxy.updateGalaxyAnimation(dt, t);
 
       // 0. WebXR: keep the render target and mascot visible while tracking starts.
       if (AR.mode === 'xr') {
