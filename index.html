@@ -9207,7 +9207,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (TERRAZZO_TEXTURE.active) return;
 
       const theme = themeOverride || COLOR_THEMES.find((t) => t.id === state.activeThemeId) || COLOR_THEMES[0];
-      const common = { roughness: .32, metalness: .02, clearcoat: .45, clearcoatRoughness: .22, bumpScale: .008, grainCount: 10500, grainOpacity: .052, envMapIntensity: .34 };
+      const common = { roughness: .32, metalness: .02, clearcoat: .42, clearcoatRoughness: .24, bumpScale: .008, grainCount: 10500, grainOpacity: .052, envMapIntensity: .34 };
       const bodyPalette = ['#C45C3E', '#DFB14B', '#9A968E', '#FAF6EE'];
       const bodyWeights = [.14, .22, .27, .37];
       // Studio colors drive every terrazzo mane component, while neutral mineral flecks keep the stone read.
@@ -9239,7 +9239,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       TERRAZZO_TEXTURE.ringUvOriginal = originalRingUv;
       maneRingGeo.setAttribute('uv', new THREE.BufferAttribute(ringUv, 2));
 
-      const mats = { body, face, orange, forelock, tailTip, blush, ring, inlay, bead, themeId: theme.id };
+      const mats = { body, face, orange, forelock, tailTip, blush, ring, inlay, bead };
       const map = new Map([
         [matClayVertex, orange], [matTorso, body], [matFace, face], [matYellow, body],
         [matTailTip, tailTip], [matManeRing, ring], [matEarOuter, body],
