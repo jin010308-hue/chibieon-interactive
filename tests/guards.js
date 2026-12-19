@@ -325,7 +325,9 @@ function serve() {
             && Math.abs(maneRing.geometry.attributes.uv.getY(13) - 0.30) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.30) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 0.70) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(21) - 0.70) < 1e-5,
+            && Math.abs(maneRing.geometry.attributes.uv.getY(21) - 0.70) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(27) - 0.30) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(28) - 0.16) < 1e-5,
           ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.085
             && ring.clearcoat === 1 && ring.clearcoatRoughness === 0.018
             && ring.envMapIntensity === 1.8 && ring.userData.galaxyEmissiveIntensity === 0.28,
@@ -401,7 +403,10 @@ function serve() {
           modeStillGalaxy: TEXTURE.mode === 'galaxy' && GALAXY_TEXTURE.active,
           ringReplaced: next.ring !== old.ring
             && next.ring.userData.galaxyStripeColors[0] === '#1BA3E8'
-            && next.ring.userData.galaxyStripeColors[1] === '#F5D22E',
+            && next.ring.userData.galaxyStripeColors[1] === '#F5D22E'
+            && maneRing.geometry.userData.galaxyProfileUV === true
+            && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.30) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 0.70) < 1e-5,
           forelockReplaced: next.forelock !== old.forelock
             && next.forelock.userData.galaxyBaseColor === '#0C78B8'
             && bangsMesh.material === next.forelock,
@@ -558,7 +563,10 @@ function serve() {
           backMapChanged: CROCHET_TEXTURE.backManeMaps.map !== window.__crochetBackMapBeforeStudio
             && backManeMesh.material.map === CROCHET_TEXTURE.backManeMaps.map,
           ringStillCrochet: maneRing.material === CROCHET_TEXTURE.materials.ring
-            && maneRing.material.map === CROCHET_TEXTURE.ringMap,
+            && maneRing.material.map === CROCHET_TEXTURE.ringMap
+            && maneRing.geometry.userData.crochetProfileUV === true
+            && Math.abs(maneRing.geometry.attributes.uv.getY(14)) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 1) < 1e-5,
           tailStillCrochet: tailTip.material === CROCHET_TEXTURE.materials.tail
             && tailTip.material.userData.crochetBaseColor === t.baseHex.toUpperCase()
         };
