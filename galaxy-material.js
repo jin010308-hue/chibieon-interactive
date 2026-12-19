@@ -114,6 +114,104 @@
     ctx.restore();
   }
 
+  function roundedRectPath(ctx, x, y, width, height, radius) {
+    const r = Math.max(0, Math.min(radius, width * 0.5, height * 0.5));
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + width - r, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+    ctx.lineTo(x + width, y + height - r);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+    ctx.lineTo(x + r, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  // A casino-chip resin ring is not a nebula surface: keep its colored inlay on the
+  // front/back annular faces only. The mesh's dedicated UVs map its side wall elsewhere.
+  function drawResinChipRing(ctx, options, size, rand) {
+    const colors = options.stripeColors || [options.baseColor, "#8E1B42"];
+    const count = Math.max(8, Number(options.stripeCount) || 16);
+    const segment = size / count;
+    const top = size * 0.30;
+    const bottom = size * 0.70;
+    const height = bottom - top;
+
+    const bodySheen = ctx.createLinearGradient(0, 0, 0, size);
+    bodySheen.addColorStop(0, "rgba(255,239,183,0.08)");
+    bodySheen.addColorStop(0.48, "rgba(255,255,255,0.02)");
+    bodySheen.addColorStop(1, "rgba(73,36,12,0.12)");
+    ctx.fillStyle = bodySheen;
+    ctx.fillRect(0, 0, size, size);
+
+    for (let k = 0; k < count; k++) {
+      const color = colors[k % colors.length];
+      const inset = segment * 0.055;
+      const x = k * segment + inset;
+      const width = segment - inset * 2;
+      const alpha = ctx.createLinearGradient(0, top, 0, bottom);
+      alpha.addColorStop(0, rgba(color, 0));
+      alpha.addColorStop(0.055, rgba(color, 0.60));
+      alpha.addColorStop(0.16, rgba(color, 0.96));
+      alpha.addColorStop(0.84, rgba(color, 0.96));
+      alpha.addColorStop(0.945, rgba(color, 0.60));
+      alpha.addColorStop(1, rgba(color, 0));
+      ctx.save();
+      roundedRectPath(ctx, x, top, width, height, Math.min(segment * 0.12, height * 0.16));
+      ctx.clip();
+      ctx.fillStyle = alpha;
+      ctx.fillRect(x, top, width, height);
+
+      // Soft internal amber/rose marbling. No directional strokes, so the ring cannot
+      // develop the thin horizontal bands that appeared when nebula spirals used its UVs.
+      const bloom = ctx.createRadialGradient(x + width * 0.5, top + height * 0.45, 1, x + width * 0.5, top + height * 0.45, width * 0.72);
+      bloom.addColorStop(0, "rgba(255,255,255,0.13)");
+      bloom.addColorStop(0.42, "rgba(255,224,154,0.045)");
+      bloom.addColorStop(1, "rgba(35,12,5,0.07)");
+      ctx.fillStyle = bloom;
+      ctx.fillRect(x, top, width, height);
+      ctx.restore();
+    }
+
+    // Fine suspended foil flakes live on the polished inlay, not long streak-shaped grains.
+    for (let i = 0; i < Math.round(options.starCount * 0.95); i++) {
+      const x = rand() * size;
+      const y = top + rand() * height;
+      const color = (i % 5 === 0) ? "#FFFFFF" : (i % 2 ? "#FFF0B5" : "#E8B94D");
+      const radius = 0.35 + rand() * 0.95;
+      const alpha = 0.22 + rand() * 0.58;
+      drawWrapped(ctx, x, y, radius + 2, size, function (dx, dy) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = radius * 1.25;
+        ctx.beginPath();
+        ctx.arc(dx, dy, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    // A restrained number of sharp four-point glints, like glitter sealed below clear resin.
+    for (let i = 0; i < Math.max(18, Math.round(options.starCount * 0.025)); i++) {
+      const x = rand() * size;
+      const y = top + rand() * height;
+      const color = i % 3 === 0 ? "#FFFFFF" : "#FFE6A0";
+      const radius = 1.15 + rand() * 1.45;
+      drawWrapped(ctx, x, y, radius * 2.8, size, function (dx, dy) {
+        ctx.save();
+        ctx.globalAlpha = 0.78;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = radius * 2.2;
+        drawSparkle(ctx, dx, dy, radius, color);
+        ctx.restore();
+      });
+    }
+  }
+
   function createTextureSet(THREE, options) {
     const size = options.size || 768;
     const cacheKey = JSON.stringify({
@@ -129,7 +227,13 @@
       seed: options.seed,
       stripeColors: options.stripeColors || [],
       stripeCount: options.stripeCount || 0,
-      stripeCoverage: options.stripeCoverage || 0
+      stripeCoverage: options.stripeCoverage || 0,
+      ringPattern: !!options.ringPattern,
+      roughness: options.roughness,
+      metalness: options.metalness,
+      clearcoat: options.clearcoat,
+      clearcoatRoughness: options.clearcoatRoughness,
+      envMapIntensity: options.envMapIntensity
     });
     const existing = textureCache.get(cacheKey);
     if (existing) {
@@ -155,7 +259,9 @@
     // Ring material keeps the casino's alternating 16-part silhouette underneath the nebula.
     colorCtx.fillStyle = options.baseColor;
     colorCtx.fillRect(0, 0, size, size);
-    if (options.stripeColors && options.stripeColors.length && options.stripeCount > 0) {
+    if (options.ringPattern) {
+      drawResinChipRing(colorCtx, options, size, rand);
+    } else if (options.stripeColors && options.stripeColors.length && options.stripeCount > 0) {
       const segment = size / options.stripeCount;
       const coverage = Math.max(0.25, Math.min(1, options.stripeCoverage || 1));
       for (let k = 0; k < options.stripeCount; k++) {
@@ -184,7 +290,7 @@
     // Layered elliptical clouds form drifting Milky Way bands rather than flat colored dots.
     colorCtx.globalCompositeOperation = "screen";
     emissiveCtx.globalCompositeOperation = "lighter";
-    const nebulaLayers = Math.max(1, Math.round(options.nebulaCount * 1.42));
+    const nebulaLayers = options.ringPattern ? 0 : Math.max(1, Math.round(options.nebulaCount * 1.42));
     for (let i = 0; i < nebulaLayers; i++) {
       const x = rand() * size;
       const y = rand() * size;
@@ -195,9 +301,13 @@
       const rot = rand() * Math.PI;
       const phase = rand() * Math.PI * 2;
       drawNebula(colorCtx, x, y, rx, ry, rot, color, alpha, size);
-      drawNebulaSwirl(colorCtx, x, y, rx * 0.94, ry * 0.94, rot, color, alpha * 0.78, size, phase);
+      if (!options.ringPattern) {
+        drawNebulaSwirl(colorCtx, x, y, rx * 0.94, ry * 0.94, rot, color, alpha * 0.78, size, phase);
+      }
       drawNebula(emissiveCtx, x, y, rx * 0.40, ry * 0.40, rot, color, alpha * 0.72, size);
-      drawNebulaSwirl(emissiveCtx, x, y, rx * 0.62, ry * 0.62, rot, color, alpha * 0.52, size, phase);
+      if (!options.ringPattern) {
+        drawNebulaSwirl(emissiveCtx, x, y, rx * 0.62, ry * 0.62, rot, color, alpha * 0.52, size, phase);
+      }
       drawNebula(roughCtx, x, y, rx * 0.72, ry * 0.72, rot, "#8C8C8C", 0.13, size);
     }
     colorCtx.globalCompositeOperation = "source-over";
@@ -205,10 +315,10 @@
 
     // Wrapped stars: every mark touching one edge is repeated on the opposite edge.
     const stars = options.starColors;
-    const glitterLayers = Math.max(1, Math.round(options.starCount * 1.85));
+    const glitterLayers = Math.max(1, Math.round(options.starCount * (options.ringPattern ? 0.18 : 1.85)));
     for (let i = 0; i < glitterLayers; i++) {
       const x = rand() * size;
-      const y = rand() * size;
+      const y = options.ringPattern ? size * (0.30 + rand() * 0.40) : rand() * size;
       const color = stars[Math.floor(rand() * stars.length)];
       const tier = rand();
       if (tier < 0.77) {
@@ -325,11 +435,11 @@
       emissiveMap: set.emissiveMap,
       emissiveIntensity: options.emissiveIntensity,
       roughnessMap: set.roughnessMap,
-      roughness: 0.14,
-      metalness: 0.08,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.06,
-      envMapIntensity: 0.9
+      roughness: Number.isFinite(options.roughness) ? options.roughness : 0.14,
+      metalness: Number.isFinite(options.metalness) ? options.metalness : 0.08,
+      clearcoat: Number.isFinite(options.clearcoat) ? options.clearcoat : 1.0,
+      clearcoatRoughness: Number.isFinite(options.clearcoatRoughness) ? options.clearcoatRoughness : 0.06,
+      envMapIntensity: Number.isFinite(options.envMapIntensity) ? options.envMapIntensity : 0.9
     });
     // r128 has no built-in iridescence property; add a restrained view-angle spectral tint at output.
     material.onBeforeCompile = function (shader) {
@@ -350,7 +460,8 @@
       galaxyFlowSpeedY: set.speedY,
       galaxyStripeCount: options.stripeCount || 0,
       galaxyStripeColors: (options.stripeColors || []).slice(),
-      galaxyEmissiveIntensity: options.emissiveIntensity
+      galaxyEmissiveIntensity: options.emissiveIntensity,
+      galaxyRingPattern: !!options.ringPattern
     });
     return material;
   }
