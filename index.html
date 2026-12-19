@@ -8796,7 +8796,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (furUnlocked()) furShortcutTextEl.textContent = '질감: ' + TEX_MODES[mode].name;
       if (!silent) { SoundFX.pop(); showSpeech(TEX_MODES[mode].speech, 2200); }
       saveProgress();
-    }    // CROCHET / AMIGURUMI SKIN — separate from the existing clay/fur/brick/glass texture mode.
+    }
+
+    // Crochet amigurumi texture materials; activated exclusively by setTexture('crochet').
     // ==========================================================================
     const CROCHET_TEXTURE = { active: false, materials: null, meshOriginals: new Map(), eyeScales: new Map(), ringMap: null };
 
@@ -8944,7 +8946,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       CROCHET_TEXTURE.materials = null;
       CROCHET_TEXTURE.ringMap = null;
       if (window.ChibionCrochet) window.ChibionCrochet.disposeCrochetTextures();
-    });;
+    });
 
     // '기본' 아이콘 = 사원증 속 치비언 얼굴 (테스트 페이지). 선택창·상단 버튼 썸네일 모두 같은 그림.
     // 이미지 파일(데이터 URL)로 만들지 않고 캔버스에 바로 그린다(사진 저장 규칙의 PNG 금지와 섞이지 않게).
