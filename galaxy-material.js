@@ -238,6 +238,43 @@
     }
   }
 
+  function drawResinChipRingGlow(ctx, options, size) {
+    const colors = options.stripeColors || [options.baseColor, "#8E1B42"];
+    const count = Math.max(8, Number(options.stripeCount) || 16);
+    const segment = size / count;
+    const top = size * 0.30;
+    const bottom = size * 0.70;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (let k = 0; k < count; k++) {
+      const color = colors[k % colors.length];
+      const x = k * segment + segment * 0.06;
+      const width = segment * 0.88;
+      const glow = ctx.createLinearGradient(0, top, 0, bottom);
+      glow.addColorStop(0, rgba(color, 0));
+      glow.addColorStop(0.12, rgba(color, 0.035));
+      glow.addColorStop(0.38, rgba(color, 0.12));
+      glow.addColorStop(0.68, rgba(color, 0.075));
+      glow.addColorStop(1, rgba(color, 0));
+      ctx.fillStyle = glow;
+      ctx.fillRect(x, top, width, bottom - top);
+    }
+    // Low-energy pinpricks glow through the clear coat without washing out the pigment.
+    for (let i = 0; i < Math.round(options.starCount * 0.055); i++) {
+      const x = (i * 137.508 + 31) % size;
+      const y = top + ((i * 73.127 + 19) % 1) * (bottom - top);
+      const r = 0.65 + (i % 4) * 0.22;
+      const color = i % 5 === 0 ? "#FFFFFF" : (i % 2 ? "#FFF0B8" : "#FFD15D");
+      ctx.fillStyle = rgba(color, 0.34);
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 2.2;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function createTextureSet(THREE, options) {
     const size = options.size || 768;
     const cacheKey = JSON.stringify({
@@ -287,6 +324,7 @@
     colorCtx.fillRect(0, 0, size, size);
     if (options.ringPattern) {
       drawResinChipRing(colorCtx, options, size, rand);
+      drawResinChipRingGlow(emissiveCtx, options, size);
     } else if (options.stripeColors && options.stripeColors.length && options.stripeCount > 0) {
       const segment = size / options.stripeCount;
       const coverage = Math.max(0.25, Math.min(1, options.stripeCoverage || 1));
