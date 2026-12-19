@@ -2981,17 +2981,21 @@
         const profileIndex = i % profileCount;
         const originalV = source.getY(i);
         let v = originalV;
-        // Outer bevel: carry the front-face yarn rows smoothly around the rounded edge.
-        if (profileIndex >= 7 && profileIndex <= 13) {
-          const t = (profileIndex - 7) / 6;
+        // Front outer bevel rolls the last front stitch row over the lip.
+        if (profileIndex >= 7 && profileIndex <= 12) {
+          const t = (profileIndex - 7) / 5;
           v = THREE.MathUtils.lerp(originalV, 0, t);
-        // Outer cylindrical wall: use all six crochet rows across the ring's actual thickness.
-        } else if (profileIndex >= 14 && profileIndex <= 20) {
-          const z = sourcePos.getZ(i);
-          const frontZ = pDepth * 0.5 - CHIP_RING.bevel;
-          const backZ = -pDepth * 0.5;
-          v = THREE.MathUtils.clamp((frontZ - z) / (frontZ - backZ), 0, 1);
-        // Inner wall also receives the yarn texture, with its own UV seam at the profile closure.
+        // The actual outer cylindrical wall is the straight profile segment 13 -> 14.
+        // Map that segment over all six rows along the lanyard-like ring depth.
+        } else if (profileIndex === 13) {
+          v = 0;
+        } else if (profileIndex === 14) {
+          v = 1;
+        // The rear bevel rolls the side rows back into the rear annular crochet face.
+        } else if (profileIndex >= 15 && profileIndex <= 20) {
+          const t = (profileIndex - 14) / 6;
+          v = THREE.MathUtils.lerp(1, source.getY((i - profileIndex) + 21), t);
+        // Inner wall receives the same stitch map with a seam at the front profile closure.
         } else if (profileIndex === 27) {
           v = 0;
         } else if (profileIndex === 28) {
