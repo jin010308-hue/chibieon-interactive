@@ -48,8 +48,9 @@ function serve() {
     await page.locator('#rbj-heart-toggle').click();
     check('심장 박동 ON/OFF 토글 동작', await page.locator('#rbj-heart-toggle').evaluate((el) => el.classList.contains('is-off')));
     await page.locator('[data-rbj-action="quick-reveal"]').click();
-    check('비공개 카드 빠른 공개 후 플레이어 턴', await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase === 'player'));
-    await page.locator('[data-rbj-action="stand"]').click();
+    const afterReveal = await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase);
+    check('비공개 카드 빠른 공개 후 플레이어 턴 또는 21 자동 스탠드', afterReveal === 'player' || afterReveal === 'final-choice', afterReveal);
+    if (afterReveal === 'player') await page.locator('[data-rbj-action="stand"]').click();
     check('Stand 후 더블 업/강제 교환 최종 선택 단계', await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase === 'final-choice'));
     await page.locator('[data-rbj-action="double"]').click();
     check('더블 업을 선택하면 판돈 2배 + 카드 한 장', await page.evaluate(() => { const d=window.ChibieonRussianBlackjack.debug(); return d.bet===200 && d.player.length===3 && d.phase==='dealer'; }));
