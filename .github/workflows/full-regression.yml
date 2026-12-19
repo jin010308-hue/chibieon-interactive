@@ -195,7 +195,7 @@ jobs:
       - name: Milky Way resin — front, side and back render
         run: |
           mkdir -p test-results/galaxy
-          node tests/visual/render.js angles test-results/galaxy/skin --texture galaxy --views front,side,back --target full
+          node tests/visual/render.js angles test-results/galaxy/skin --texture galaxy --views front,side,back --target full --dist 6.6
 
       - name: Upload galaxy resin angle renders
         if: always()
