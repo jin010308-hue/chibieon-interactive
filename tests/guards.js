@@ -281,6 +281,138 @@ function serve() {
     await page.evaluate(() => { state.level = 1; state.affection = 0; saveProgress(); });
     check('페이지 JS 오류 없음', errors.length === 0, errors.join(' | '));
     // ---- 👋 인사: 점프 없이 인삿말 + 손 흔들기 / 두 손 가득이면 인삿말만 ----
+    console.log('\n[실행 가드] 은하수 레진: 절차적 PBR · 금색 이목구비 · UV 애니메이션 · 모드 격리');
+    {
+      const original = await page.evaluate(() => {
+        const saved = { level: state.level, unlockedFur: state.unlockedFur, mode: TEXTURE.mode };
+        window.__galaxyOriginals = {
+          torso: torsoMesh.material, face: faceMesh.material, bangs: bangsMesh.material,
+          backMane: backManeMesh.material, tail: tailTip.material, ring: maneRing.material,
+          cheek: leftCheek.material, brow: browL.children[0].material, mouth: mouthLeft.children[0].material
+        };
+        window.__galaxyPedestal = [topDisc, midRing, baseFoot, plateMesh].map((m) => ({
+          material: m.material, geometry: m.geometry, position: m.position.clone(),
+          rotation: m.rotation.clone(), scale: m.scale.clone(), uv: m.geometry.attributes.uv
+        }));
+        state.level = 40;
+        state.unlockedFur = true;
+        renderTextureGrid();
+        toggleTexturePanel(true);
+        return saved;
+      });
+      await page.locator('#texture-grid [data-tex="galaxy"]').click();
+      const applied = await page.evaluate(() => {
+        let goldCount = 0;
+        faceFeatures.traverse((m) => { if (m.isMesh && m.material === galaxyGoldFeatureMaterial) goldCount++; });
+        const ring = GALAXY_TEXTURE.materials.ring;
+        const pupil = eyesNormal.children[0].children[0];
+        return {
+          active: TEXTURE.mode === 'galaxy' && GALAXY_TEXTURE.active,
+          face: faceMesh.material.userData.galaxyBaseColor === '#15143A',
+          body: torsoMesh.material.userData.galaxyBaseColor === '#15143A',
+          ears: (() => { let n=0; characterRoot.traverse((m)=>{if(m.isMesh && m.material===GALAXY_TEXTURE.materials.ears)n++;}); return n>0; })(),
+          amberParts: bangsMesh.material.userData.galaxyBaseColor === '#6E2B0E'
+            && backManeMesh.material.userData.galaxyBaseColor === '#6E2B0E'
+            && tailTip.material.userData.galaxyBaseColor === '#6E2B0E',
+          ringStripe: ring.userData.galaxyStripeCount === 16
+            && ring.userData.galaxyStripeColors[0] === '#D9A438'
+            && ring.userData.galaxyStripeColors[1] === '#8E1B42',
+          pbr: faceMesh.material.isMeshPhysicalMaterial && faceMesh.material.clearcoat === 1
+            && faceMesh.material.roughness === 0.14 && !!faceMesh.material.emissiveMap
+            && !!faceMesh.material.roughnessMap,
+          cheeks: leftCheek.material.userData.galaxyBaseColor === '#F48FB1'
+            && leftCheek.material.emissiveMap && leftCheek.material.emissiveIntensity === 0.22,
+          goldFace: browL.children[0].material === galaxyGoldFeatureMaterial
+            && mouthLeft.children[0].material === galaxyGoldFeatureMaterial && goldCount >= 8
+            && faceFeatures.parent === headModelGroup,
+          goldEyes: galaxyEyeRings.length >= 4 && galaxyEyeRings.every((r) => r.visible && r.material === galaxyGoldFeatureMaterial)
+            && pupil.material === matEyeBlack,
+          mouthCavityKeptDark: openBack.material === matDarkBrown,
+          pedestalUnchanged: [topDisc, midRing, baseFoot, plateMesh].every((m, i) => {
+            const p = window.__galaxyPedestal[i];
+            return m.material === p.material && m.geometry === p.geometry
+              && m.position.distanceTo(p.position) < 1e-8 && m.rotation.equals(p.rotation)
+              && m.scale.distanceTo(p.scale) < 1e-8 && m.geometry.attributes.uv === p.uv;
+          }),
+          savedTexture: restoredTextureMode({ texture: 'galaxy' }) === 'galaxy'
+        };
+      });
+      check('은하수 선택 시 얼굴·몸통·귀·앞머리·뒷갈기·꼬리 끝의 전용 레진 재질 적용',
+        applied.active && applied.face && applied.body && applied.ears && applied.amberParts, JSON.stringify(applied));
+      check('카지노 칩 링 16분할 골드·크림슨 성운과 PBR Color/Emissive/Roughness 맵',
+        applied.ringStripe && applied.pbr, JSON.stringify({ ringStripe: applied.ringStripe, pbr: applied.pbr }));
+      check('눈썹·코·ω 입은 골드, 눈동자는 블랙 + 골드 림, 입 안쪽은 다크 유지',
+        applied.goldFace && applied.goldEyes && applied.mouthCavityKeptDark, JSON.stringify({ goldFace: applied.goldFace, goldEyes: applied.goldEyes, mouthCavityKeptDark: applied.mouthCavityKeptDark }));
+      check('얼굴 이목구비는 headModelGroup 하위에서 유지되고 볼터치는 은은한 핑크 발광',
+        applied.goldFace && applied.cheeks, JSON.stringify({ goldFace: applied.goldFace, cheeks: applied.cheeks }));
+      check('은하수 모드에서도 2단 받침대 재질·형상·변환·UV는 그대로',
+        applied.pedestalUnchanged, String(applied.pedestalUnchanged));
+      check('저장된 texture=galaxy는 레벨 조건을 통과하면 복원 가능', applied.savedTexture, String(applied.savedTexture));
+
+      const flow = await page.evaluate(() => {
+        const m = GALAXY_TEXTURE.materials.body;
+        const before = m.map.offset.clone();
+        const emissiveBefore = m.emissiveMap.offset.clone();
+        const orange = GALAXY_TEXTURE.materials.backMane;
+        const orangeBefore = orange.map.offset.clone();
+        window.ChibionGalaxy.updateGalaxyAnimation(0.05, 2.0);
+        return {
+          bodyMoved: m.map.offset.distanceTo(before) > 0,
+          emissiveSynced: m.map.offset.distanceTo(m.emissiveMap.offset) < 1e-8
+            && m.emissiveMap.offset.distanceTo(emissiveBefore) > 0,
+          orangeMoved: orange.map.offset.distanceTo(orangeBefore) > 0,
+          differentSpeed: m.userData.galaxyFlowSpeedX !== orange.userData.galaxyFlowSpeedX
+        };
+      });
+      check('Color·Emissive UV가 함께 부드럽게 흐르고 오렌지 파츠는 다른 속도로 유영',
+        flow.bodyMoved && flow.emissiveSynced && flow.orangeMoved && flow.differentSpeed, JSON.stringify(flow));
+
+      await page.evaluate(() => setTexture('clay', { silent: true }));
+      const restored = await page.evaluate(() => ({
+        inactive: TEXTURE.mode === 'clay' && !GALAXY_TEXTURE.active,
+        originalMeshes: torsoMesh.material === window.__galaxyOriginals.torso
+          && faceMesh.material === window.__galaxyOriginals.face
+          && bangsMesh.material === window.__galaxyOriginals.bangs
+          && backManeMesh.material === window.__galaxyOriginals.backMane
+          && tailTip.material === window.__galaxyOriginals.tail
+          && maneRing.material === window.__galaxyOriginals.ring
+          && leftCheek.material === window.__galaxyOriginals.cheek,
+        featuresRestored: browL.children[0].material === window.__galaxyOriginals.brow
+          && mouthLeft.children[0].material === window.__galaxyOriginals.mouth
+          && galaxyEyeRings.every((r) => !r.visible),
+        cacheReleased: window.ChibionGalaxy.stats().cachedTextureSets === 0
+          && window.ChibionGalaxy.stats().references === 0
+      }));
+      check('기본 질감 복귀 시 모든 원본 메시·이목구비 재질 복원 및 은하수 텍스처 캐시 해제',
+        restored.inactive && restored.originalMeshes && restored.featuresRestored && restored.cacheReleased, JSON.stringify(restored));
+
+      const isolation = await page.evaluate(() => {
+        setTexture('crochet', { silent: true });
+        const crochetForelock = bangsMesh.material.userData.crochet === true;
+        setTexture('terrazzo', { silent: true });
+        const terrazzoForelock = bangsMesh.material.userData.terrazzo === true
+          && !bangsMesh.material.userData.crochet;
+        setTexture('galaxy', { silent: true });
+        const galaxyForelock = bangsMesh.material.userData.galaxyMaterial === true
+          && !bangsMesh.material.userData.crochet && !bangsMesh.material.userData.terrazzo;
+        setTexture('clay', { silent: true });
+        return {
+          crochetForelock, terrazzoForelock, galaxyForelock,
+          clean: !CROCHET_TEXTURE.active && !TERRAZZO_TEXTURE.active && !GALAXY_TEXTURE.active
+        };
+      });
+      check('코바늘·테라조·은하수 앞머리 재질이 서로 전염되지 않고 모드 전환마다 독립 복원',
+        isolation.crochetForelock && isolation.terrazzoForelock && isolation.galaxyForelock && isolation.clean,
+        JSON.stringify(isolation));
+      await page.evaluate(() => {
+        if (TEXTURE.mode !== original.mode) setTexture(original.mode, { silent: true });
+        state.level = original.level;
+        state.unlockedFur = original.unlockedFur;
+        renderTextureGrid();
+        toggleTexturePanel(false);
+      });
+    }
+
     console.log('\n[실행 가드] 코바늘 니트 질감: 선택 · PBR 맵 · 비즈 눈 · texture 저장 호환');
     {
       const initial = await page.evaluate(() => TEXTURE.mode);
