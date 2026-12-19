@@ -237,7 +237,12 @@ function serve() {
       const compatibility = await page.evaluate(() => ({
         migrated: restoredTextureMode({ skin: 'crochet', texture: 'fur' }) === 'crochet',
         oldTextureStillWorks: restoredTextureMode({ texture: 'brick' }) === 'brick',
-        missingFieldsDefault: restoredTextureMode({}) === 'clay'
+        classicSkin: restoredTextureMode({ skin: 'classic' }) === 'clay',
+        terrazzoSkin: restoredTextureMode({ skin: 'terrazzo' }) === 'terrazzo',
+        invalidSkinFallsBack: restoredTextureMode({ skin: 'broken', texture: 'terrazzo', furOn: true }) === 'clay',
+        invalidTextureFallsBack: restoredTextureMode({ texture: 'unknown', furOn: true }) === 'clay',
+        missingFieldsDefault: restoredTextureMode({}) === 'clay',
+        legacyFurStillWorks: restoredTextureMode({ furOn: true }) === 'fur'
       }));
       await page.evaluate(() => { setTexture('clay', { silent: true }); toggleTexturePanel(false); });
       const classic = await page.evaluate(() => TEXTURE.mode === 'clay' && !CROCHET_TEXTURE.active && torsoMesh.material === matTorso && backManeMesh.material === matClayVertex && backManeGeo.attributes.uv === window.__chibionBackUvBeforeCrochet && !CROCHET_TEXTURE.uvOriginals.has(backManeGeo));
@@ -252,7 +257,9 @@ function serve() {
       check('눈썹·ω 입은 검정 자수 실로 전환', crochet.embroidery, String(crochet.embroidery));
       check('코바늘 타일만 활성화되고 별도 스킨 버튼은 없음', crochet.tileActive && crochet.skinButtonAbsent, String(crochet.tileActive));
       check('이전 임시 skin=crochet 데이터는 texture=crochet로 마이그레이션',
-        compatibility.migrated && compatibility.oldTextureStillWorks && compatibility.missingFieldsDefault, JSON.stringify(compatibility));
+        compatibility.migrated && compatibility.oldTextureStillWorks && compatibility.classicSkin && compatibility.terrazzoSkin
+          && compatibility.invalidSkinFallsBack && compatibility.invalidTextureFallsBack && compatibility.missingFieldsDefault
+          && compatibility.legacyFurStillWorks, JSON.stringify(compatibility));
       check('코바늘에서 기본 질감으로 전환 시 원본 재질 복구 + 캐시 해제', classic, String(classic));
       await page.reload(); await ready();
       const restored = await page.evaluate(() => TEXTURE.mode);

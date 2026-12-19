@@ -8085,9 +8085,17 @@ float furHash(vec3 p) {
       return !!d && (!d.level || state.level >= d.level);
     }
     function restoredTextureMode(saved) {
-      // Migrate the short-lived standalone skin field into the single texture field.
-      const requested = saved && saved.skin === 'crochet' ? 'crochet' : (saved && saved.texture);
-      return texModeUnlocked(requested) ? requested : (saved && saved.furOn ? 'fur' : 'clay');
+      // Migrate known standalone skin IDs, but never let an invalid stored skin silently select another preset.
+      const legacySkin = saved && saved.skin;
+      if (legacySkin === 'classic') return 'clay';
+      if (legacySkin === 'crochet' || legacySkin === 'terrazzo') {
+        return texModeUnlocked(legacySkin) ? legacySkin : 'clay';
+      }
+      if (legacySkin != null && legacySkin !== '') return 'clay';
+      const requested = saved && saved.texture;
+      if (requested != null && requested !== '') return texModeUnlocked(requested) ? requested : 'clay';
+      // Older progress records without a texture field may still use the original furOn toggle.
+      return saved && saved.furOn ? 'fur' : 'clay';
     }
     const STYLE_TEX = ['jelly', 'holo']; // Shader-based art styles only.
     const EXTRA_TEX = [...STYLE_TEX, 'chrome']; // Additional Lv.13 material presets.
