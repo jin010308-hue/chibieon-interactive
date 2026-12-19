@@ -296,12 +296,26 @@
       clearcoatRoughness: 0.06,
       envMapIntensity: 0.9
     });
+    // r128 has no built-in iridescence property; add a restrained view-angle spectral tint at output.
+    material.onBeforeCompile = function (shader) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <output_fragment>",
+        "float chibiGalaxyFacing = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\n" +
+        "vec3 chibiGalaxyIri = mix(vec3(0.18, 0.46, 0.92), vec3(0.84, 0.30, 0.72), smoothstep(0.08, 0.92, chibiGalaxyFacing));\n" +
+        "outgoingLight = mix(outgoingLight, outgoingLight * 0.72 + chibiGalaxyIri * 0.28, 0.065 * (1.0 - chibiGalaxyFacing));\n" +
+        "#include <output_fragment>"
+      );
+    };
+    material.customProgramCacheKey = function () { return "chibion-galaxy-resin-r128-v1"; };
     material.userData = Object.assign({}, material.userData, {
       galaxyMaterial: true,
       galaxyTextureKey: set.key,
       galaxyBaseColor: options.baseColor,
       galaxyFlowSpeedX: set.speedX,
-      galaxyFlowSpeedY: set.speedY
+      galaxyFlowSpeedY: set.speedY,
+      galaxyStripeCount: options.stripeCount || 0,
+      galaxyStripeColors: (options.stripeColors || []).slice(),
+      galaxyEmissiveIntensity: options.emissiveIntensity
     });
     return material;
   }
