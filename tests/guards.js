@@ -192,7 +192,19 @@ function serve() {
             const value = arguments[1];
             const type = value && value.constructor ? value.constructor.name : String(value);
             const keys = value && typeof value === 'object' ? Object.keys(value).slice(0, 8).join(',') : '';
-            throw new Error('[uniform3fv trace] type=' + type + ' iterable=' +
+            const program = this.getParameter(this.CURRENT_PROGRAM);
+            let uniformName = 'unknown';
+            if (program) {
+              const count = this.getProgramParameter(program, this.ACTIVE_UNIFORMS);
+              for (let i = 0; i < count; i++) {
+                const info = this.getActiveUniform(program, i);
+                if (info && this.getUniformLocation(program, info.name) === arguments[0]) {
+                  uniformName = info.name + ' (size=' + info.size + ', type=' + info.type + ')';
+                  break;
+                }
+              }
+            }
+            throw new Error('[uniform3fv trace] uniform=' + uniformName + ' type=' + type + ' iterable=' +
               (!!value && typeof value[Symbol.iterator] === 'function') + ' keys=' + keys +
               ' original=' + error.message + '\n' + new Error().stack);
           }
