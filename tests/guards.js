@@ -316,8 +316,8 @@ function serve() {
             && tailTip.material.userData.galaxyBaseColor === '#581D08',
           ringStripe: ring.userData.galaxyRingPattern === true
             && ring.userData.galaxyStripeCount === 16
-            && ring.userData.galaxyStripeColors[0] === '#D49A22'
-            && ring.userData.galaxyStripeColors[1] === '#870A35',
+            && ring.userData.galaxyStripeColors[0] === '#BD7B08'
+            && ring.userData.galaxyStripeColors[1] === '#790024',
           ringProfileUv: maneRing.geometry !== maneRingGeo
             && maneRing.geometry.userData.galaxyProfileUV === true
             && Math.abs(maneRing.geometry.attributes.uv.getY(6) - 0.30) < 1e-5
@@ -325,9 +325,10 @@ function serve() {
             && Math.abs(maneRing.geometry.attributes.uv.getY(13) - 0.30) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.70) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 0.70) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(21) - 0.70) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(27) - 0.30) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(28) - 0.16) < 1e-5,
+            && Math.abs(maneRing.geometry.attributes.uv.getY(21) - 0.30) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(27) - 0.16) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(28) - 0.16) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(0) - maneRing.geometry.attributes.uv.getY(28)) < 1e-5,
           ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.085
             && ring.clearcoat === 1 && ring.clearcoatRoughness === 0.018
             && ring.envMapIntensity === 1.8 && ring.userData.galaxyEmissiveIntensity === 0.28,
@@ -407,7 +408,8 @@ function serve() {
             && maneRing.geometry.userData.galaxyProfileUV === true
             && Math.abs(maneRing.geometry.attributes.uv.getY(13) - 0.30) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.70) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 0.70) < 1e-5,
+            && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 0.70) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(21) - 0.30) < 1e-5,
           forelockReplaced: next.forelock !== old.forelock
             && next.forelock.userData.galaxyBaseColor === '#0C78B8'
             && bangsMesh.material === next.forelock,
@@ -494,13 +496,12 @@ function serve() {
           && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 1) < 1e-5
           && Math.abs(maneRing.geometry.attributes.uv.getY(27)) < 1e-5
           && Math.abs(maneRing.geometry.attributes.uv.getY(28) - 1) < 1e-5,
-        ringDebug: {
-          geometryDifferent: maneRing.geometry !== maneRingGeo,
-          userData: maneRing.geometry.userData,
-          profileCount: maneRing.geometry.userData.ringProfileCount,
-          uvCount: maneRing.geometry.attributes.uv.count,
-          values: [13,14,20,21,27,28].map((i) => maneRing.geometry.attributes.uv.getY(i))
-        },
+        ringRearFace: maneRing.geometry.attributes.uv.getY(20) > 0.80
+          && maneRing.geometry.attributes.uv.getY(21) < 0.20
+          && maneRing.geometry.attributes.uv.getY(20) - maneRing.geometry.attributes.uv.getY(21) > 0.60
+          && Math.abs(maneRing.geometry.attributes.uv.getY(20) - maneRingGeo.attributes.uv.getY(20)) < 1e-5
+          && Math.abs(maneRing.geometry.attributes.uv.getY(21) - maneRingGeo.attributes.uv.getY(21)) < 1e-5,
+        ringProfileSeam: Math.abs(maneRing.geometry.attributes.uv.getY(0) - maneRing.geometry.attributes.uv.getY(28)) < 1e-5,
         backManeRadial: backManeMesh.material === CROCHET_TEXTURE.materials.backMane && backManeMesh.material.map === CROCHET_TEXTURE.backManeMaps.map && CROCHET_TEXTURE.uvOriginals.has(backManeGeo),
         forelockWool: bangsMesh.material === CROCHET_TEXTURE.materials.forelock && bangsMesh.material.bumpScale >= 0.06
           && CROCHET_TEXTURE.meshOriginals.get(bangsMesh) === window.__chibionBangsMaterialBeforeCrochet
@@ -574,14 +575,9 @@ function serve() {
             && maneRing.material.map === CROCHET_TEXTURE.ringMap
             && maneRing.geometry.userData.crochetProfileUV === true
             && Math.abs(maneRing.geometry.attributes.uv.getY(13)) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 1) < 1e-5,
-          ringDebug: {
-            material: maneRing.material === CROCHET_TEXTURE.materials.ring,
-            map: maneRing.material.map === CROCHET_TEXTURE.ringMap,
-            geometryDifferent: maneRing.geometry !== maneRingGeo,
-            userData: maneRing.geometry.userData,
-            uv: [13,14,20,21,27,28].map((i) => maneRing.geometry.attributes.uv.getY(i))
-          },
+            && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 1) < 1e-5
+            && maneRing.geometry.attributes.uv.getY(20) > 0.80
+            && maneRing.geometry.attributes.uv.getY(21) < 0.20,
           tailStillCrochet: tailTip.material === CROCHET_TEXTURE.materials.tail
             && tailTip.material.userData.crochetBaseColor === t.baseHex.toUpperCase()
         };
@@ -593,8 +589,9 @@ function serve() {
         JSON.stringify(crochetStudio));
       await page.evaluate(() => { applyColorTheme('original', true); setTexture('clay', { silent: true }); });
       check('칩 갈기 링 전체 폭의 분할 색상·코바늘 범프·거칠기 맵', !!crochet.ring && crochet.ringFullBandMap, JSON.stringify({ ring: !!crochet.ring, fullBand: !!crochet.ringFullBandMap }));
-      check('코바늘 V 스티치가 링 바깥 측면과 안쪽 단면까지 이어지고 기본 복귀 시 원본 지오메트리 복원',
-        crochet.ringSideStitches && classic, JSON.stringify({ ringSideStitches: crochet.ringSideStitches, restored: classic }));
+      check('코바늘 V 스티치가 링 앞면·바깥 측면·뒷면·안쪽 단면에 끊김 없이 이어지고 원본 복원',
+        crochet.ringSideStitches && crochet.ringRearFace && crochet.ringProfileSeam && classic,
+        JSON.stringify({ ringSideStitches: crochet.ringSideStitches, ringRearFace: crochet.ringRearFace, ringProfileSeam: crochet.ringProfileSeam, restored: classic }));
       check('뒷갈기 정면이 아닌 후면은 동심원 코바늘 라운드로 매핑', !!crochet.backManeRadial, String(!!crochet.backManeRadial));
       check('앞머리는 더 큼직한 전용 양모 짜임 적용', !!crochet.forelockWool, String(!!crochet.forelockWool));
       check('유광 비즈 눈·핑크 펠트 볼터치 적용', crochet.bead && crochet.blush, JSON.stringify({ bead: crochet.bead, blush: crochet.blush }));
