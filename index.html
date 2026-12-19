@@ -6133,7 +6133,9 @@
     }
 
 
-    // ---------- 🪽 Layered ivory flight feathers (paired wings, body-rooted) ----------
+    // ---------- 🪽 Sculpted ivory feather wings (paired, body-rooted) ----------
+    // Replace the old flat feather sheets and nested miniature-wing copies with one coherent,
+    // mirrored pair of soft volumetric feathers, layered as primaries, secondaries and coverts.
     function buildWings() {
       const g = new THREE.Group();
       g.name = 'chibion_prop_wings';
@@ -6142,9 +6144,9 @@
       const ivory = srgbColor('#FFFDF7');
       const warmIvory = srgbColor('#F2EDDF');
       const featherShadow = srgbColor('#DCD5C7');
+      const tempColor = new THREE.Color();
+      let featherCount = 0;
 
-      // Find the rear torso surface at each wing root. The first feather millimeters touch the body;
-      // the rest of the wing curves rearward instead of crossing the head ring.
       function bodyBackSurfaceZ(x, y) {
         if (Math.abs(x) > TORSO.W + 0.02 || y < TORSO.yBot - 0.02 || y > TORSO.yTop + 0.02) return null;
         if (torsoSdf(x, y, 0, false) >= 0) return null;
@@ -6156,76 +6158,82 @@
         }
         return (lo + hi) * 0.5;
       }
-      function clearWingDepth(x, y, z) {
-        const surface = bodyBackSurfaceZ(x, y);
-        return surface === null ? Math.min(z, -0.265) : Math.min(z, surface - 0.012);
+      function safeBackPoint(point, clearance = 0.030) {
+        const surface = bodyBackSurfaceZ(point.x, point.y);
+        if (surface !== null) point.z = Math.min(point.z, surface - clearance);
+        return point;
       }
-      function appendFeather(start, end, halfWidth, bend, detail = true, depthOffset = 0) {
+
+      function appendFeather(start, end, halfWidth, bend, depthOffset = 0, tone = 0) {
         const delta = end.clone().sub(start);
         const side = V3(-delta.y, delta.x, 0).normalize();
-        const rows = 18, across = 6, base = featherPositions.length / 3;
-        const centerAt = (t) => start.clone().addScaledVector(delta, t)
-          .addScaledVector(side, bend * Math.sin(Math.PI * t));
-        const widthAt = (t) => halfWidth * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(t, 0.78))), 0.68) * (0.86 + 0.14 * t);
+        const rows = 18, around = 12, ringSize = around + 1;
+        const base = featherPositions.length / 3;
+        const centerAt = (t) => {
+          const p = start.clone().addScaledVector(delta, t);
+          p.addScaledVector(side, bend * Math.sin(Math.PI * t));
+          p.z -= 0.022 * Math.sin(Math.PI * t);
+          p.z += depthOffset;
+          return safeBackPoint(p);
+        };
+        // Rounded tapers at both ends make the feathers feel padded rather than flat or needle-sharp.
+        const widthAt = (t) => {
+          const f = Math.max(0, Math.sin(Math.PI * Math.pow(t, 0.70)));
+          return halfWidth * Math.pow(f, 0.54) * (0.92 + 0.08 * Math.cos(Math.PI * t));
+        };
 
         for (let row = 0; row <= rows; row++) {
           const t = row / rows;
           const center = centerAt(t);
-          const w = Math.max(0.0009, widthAt(t));
-          for (let col = 0; col <= across; col++) {
-            const s = -1 + 2 * col / across;
-            const edge = Math.abs(s);
-            const p = center.clone().addScaledVector(side, s * w);
-            p.z += (1 - edge) * (0.009 + 0.008 * Math.sin(Math.PI * t));
-            const safeZ = clearWingDepth(p.x, p.y, p.z);
-            const bodySurface = bodyBackSurfaceZ(p.x, p.y);
-            const frontLimit = bodySurface === null ? -0.265 : bodySurface - 0.012;
-            p.z = Math.min(safeZ + depthOffset * Math.pow(t, 1.15), frontLimit);
+          const w = Math.max(0.0012, widthAt(t));
+          const thickness = w * 0.36 + 0.0035;
+          for (let k = 0; k <= around; k++) {
+            const theta = (k / around) * Math.PI * 2;
+            const across = Math.cos(theta);
+            const depth = Math.sin(theta);
+            const p = center.clone().addScaledVector(side, across * w);
+            p.z += depth * thickness;
+            safeBackPoint(p, 0.028);
             featherPositions.push(p.x, p.y, p.z);
-            const shade = featherShadow.clone()
-              .lerp(warmIvory, 0.30 + (1 - edge) * 0.34)
-              .lerp(ivory, (1 - edge) * 0.34);
-            const grain = 0.965 + 0.035 * Math.sin(t * Math.PI * 2 + s * 3.1);
-            featherColors.push(shade.r * grain, shade.g * grain, shade.b * grain);
+            const edge = Math.pow(Math.abs(across), 1.35);
+            const shade = Math.min(0.82, 0.10 + edge * 0.44 + tone);
+            tempColor.copy(ivory).lerp(warmIvory, shade);
+            tempColor.lerp(featherShadow, edge * 0.13);
+            tempColor.lerp(ivory, Math.max(0, depth) * 0.035);
+            featherColors.push(tempColor.r, tempColor.g, tempColor.b);
           }
         }
-        for (let row = 0; row < rows; row++) for (let col = 0; col < across; col++) {
-          const a = base + row * (across + 1) + col;
-          const b = a + 1, c = a + across + 1, d = c + 1;
-          featherIndices.push(a, c, d, a, d, b);
+        for (let row = 0; row < rows; row++) {
+          for (let k = 0; k < around; k++) {
+            const a = base + row * ringSize + k;
+            const b = a + 1, c = a + ringSize, d = c + 1;
+            featherIndices.push(a, d, c, a, b, d);
+          }
         }
-        if (!detail) return;
-        let prev = null;
+
+        // Low-contrast shafts and barbs reinforce the feather direction without drawing a flat outline.
+        let previous = null;
         for (let i = 0; i <= 14; i++) {
-          const t = i / 14;
-          const p = centerAt(t);
-          const safeZ = clearWingDepth(p.x, p.y, p.z + 0.021);
-          const bodySurface = bodyBackSurfaceZ(p.x, p.y);
-          const frontLimit = bodySurface === null ? -0.265 : bodySurface - 0.012;
-          p.z = Math.min(safeZ + depthOffset * Math.pow(t, 1.15), frontLimit);
-          if (prev) shaftPositions.push(prev.x, prev.y, prev.z, p.x, p.y, p.z);
-          prev = p;
+          const p = centerAt(i / 14);
+          p.z -= 0.004;
+          safeBackPoint(p, 0.034);
+          if (previous) shaftPositions.push(previous.x, previous.y, previous.z, p.x, p.y, p.z);
+          previous = p;
         }
-        for (let i = 2; i <= 12; i += 2) {
-          const t = i / 14, center = centerAt(t), w = widthAt(t) * 0.88;
-          const root = center.clone();
-          const rootSurface = bodyBackSurfaceZ(root.x, root.y);
-          root.z = Math.min(
-            clearWingDepth(root.x, root.y, root.z + 0.017) + depthOffset * Math.pow(t, 1.15),
-            rootSurface === null ? -0.265 : rootSurface - 0.012
-          );
+        [0.23, 0.37, 0.51, 0.65, 0.77].forEach((t) => {
+          const center = centerAt(t), w = widthAt(t) * 0.78;
           [-1, 1].forEach((sign) => {
-            const tip = center.clone().addScaledVector(side, sign * w).addScaledVector(delta, -0.032);
-            const tipSurface = bodyBackSurfaceZ(tip.x, tip.y);
-            tip.z = Math.min(
-              clearWingDepth(tip.x, tip.y, tip.z + 0.010) + depthOffset * Math.pow(t, 1.15),
-              tipSurface === null ? -0.265 : tipSurface - 0.012
-            );
-            barbPositions.push(root.x, root.y, root.z, tip.x, tip.y, tip.z);
+            const inner = center.clone().addScaledVector(side, sign * w * 0.12);
+            const outer = center.clone().addScaledVector(side, sign * w * 0.78);
+            inner.z -= 0.005; outer.z -= 0.005;
+            safeBackPoint(inner, 0.036); safeBackPoint(outer, 0.036);
+            barbPositions.push(inner.x, inner.y, inner.z, outer.x, outer.y, outer.z);
           });
-        }
+        });
+        featherCount++;
       }
 
+      // Outer tips form one broad, rounded arc like the supplied reference.
       const primary = [
         [0.84,2.02,0.080], [1.05,1.99,0.085], [1.25,1.90,0.089], [1.43,1.77,0.090],
         [1.59,1.61,0.086], [1.70,1.44,0.082], [1.73,1.25,0.078], [1.68,1.06,0.074],
@@ -6235,67 +6243,48 @@
         [0.91,0.47,0.104], [1.06,0.49,0.108], [1.20,0.55,0.110], [1.34,0.64,0.108],
         [1.46,0.76,0.104], [1.54,0.89,0.098], [1.55,1.03,0.092], [1.49,1.16,0.086]
       ];
-      let featherCount = 0;
+
       [-1, 1].forEach((sideSign) => {
+        // Long primaries define the outside edge and fan from the shoulder seam.
         primary.forEach(([ex, ey, w], i) => {
-          const t = i / (primary.length - 1), sx = 0.245 + t * 0.090, sy = 0.635 + t * 0.105;
-          const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.14) - 0.018;
+          const t = i / (primary.length - 1);
+          const sx = 0.245 + t * 0.090, sy = 0.635 + t * 0.105;
+          const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.14) - 0.040;
           appendFeather(V3(sideSign * sx, sy, zRoot), V3(sideSign * ex, ey, -0.43 - (i % 3) * 0.012),
-            w, 0.025 + (i % 3) * 0.008, true);
-          featherCount++;
+            w * 1.06, 0.025 + (i % 3) * 0.006, 0, (i % 3) * 0.018);
         });
+
+        // Secondaries complete the lower curve with soft overlapping tips.
         secondary.forEach(([ex, ey, w], i) => {
-          const t = i / (secondary.length - 1), sx = 0.235 + t * 0.095, sy = 0.615 + t * 0.105;
-          const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.16) - 0.020;
+          const t = i / (secondary.length - 1);
+          const sx = 0.235 + t * 0.095, sy = 0.615 + t * 0.105;
+          const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.16) - 0.044;
           appendFeather(V3(sideSign * sx, sy, zRoot), V3(sideSign * ex, ey, -0.405 - (i % 2) * 0.012),
-            w, 0.020 + (i % 3) * 0.006, true);
-          featherCount++;
+            w * 0.98, 0.019 + (i % 3) * 0.005, -0.010, 0.035);
         });
-        for (let row = 0; row < 3; row++) for (let col = 0; col < 9; col++) {
-          const t = col / 8, sx = 0.238 + t * 0.102 + row * 0.010, sy = 0.625 + t * 0.098 + row * 0.030;
-          const ex = sx + 0.19 + row * 0.018, ey = sy + 0.045 - row * 0.010;
-          const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.17) - 0.022 - row * 0.006;
-          appendFeather(V3(sideSign * sx, sy, zRoot), V3(sideSign * ex, ey, -0.35 - row * 0.015),
-            0.047 + row * 0.003, 0.008, col % 2 === 0);
-          featherCount++;
+
+        // Three covert rows overlap like scales, hiding the roots and joining the wing into one silhouette.
+        for (let row = 0; row < 3; row++) {
+          for (let col = 0; col < 11; col++) {
+            const t = col / 10;
+            const sx = 0.235 + t * 0.285 + row * 0.040;
+            const sy = 0.770 - t * 0.060 - row * 0.056;
+            const ex = sx + 0.315 + row * 0.018;
+            const ey = sy + 0.145 - row * 0.092;
+            const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.17) - 0.052 - row * 0.008;
+            appendFeather(V3(sideSign * sx, sy, zRoot), V3(sideSign * ex, ey, -0.345 - row * 0.016),
+              0.060 - row * 0.002, 0.012, -0.022 - row * 0.006, 0.025 + row * 0.018);
+          }
         }
 
-        // Add smaller overlapping wing silhouettes at stepped depths, like layered secondary wings.
-        // Their bases stay on the same back attachment seam and their tips progressively shorten.
-        const miniWingLayers = [
-          { scale: 0.78, depth: 0.045 },
-          { scale: 0.78, depth: -0.075 },
-          { scale: 0.58, depth: 0.075 },
-          { scale: 0.58, depth: -0.115 },
-          { scale: 0.46, depth: 0.095 },
-          { scale: 0.46, depth: -0.145 },
-          { scale: 0.34, depth: 0.125 },
-          { scale: 0.34, depth: -0.175 }
-        ];
-        miniWingLayers.forEach((layer, layerIndex) => {
-          primary.forEach(([ex, ey, w], i) => {
-            const t = i / (primary.length - 1);
-            const sx = 0.245 + t * 0.090, sy = 0.635 + t * 0.105;
-            const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.14) - 0.020 - layerIndex * 0.002;
-            const start = V3(sideSign * sx, sy, zRoot);
-            const fullEnd = V3(sideSign * ex, ey, -0.43 - (i % 3) * 0.012);
-            const end = start.clone().lerp(fullEnd, layer.scale);
-            appendFeather(start, end, w * layer.scale * 0.82, (0.025 + (i % 3) * 0.008) * layer.scale,
-              i % 2 === 0, layer.depth);
-            featherCount++;
-          });
-          secondary.forEach(([ex, ey, w], i) => {
-            const t = i / (secondary.length - 1);
-            const sx = 0.235 + t * 0.095, sy = 0.615 + t * 0.105;
-            const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.16) - 0.022 - layerIndex * 0.002;
-            const start = V3(sideSign * sx, sy, zRoot);
-            const fullEnd = V3(sideSign * ex, ey, -0.405 - (i % 2) * 0.012);
-            const end = start.clone().lerp(fullEnd, layer.scale);
-            appendFeather(start, end, w * layer.scale * 0.84, (0.020 + (i % 3) * 0.006) * layer.scale,
-              i % 2 === 0, layer.depth);
-            featherCount++;
-          });
-        });
+        // A compact shoulder row rounds the attachment point against the back.
+        for (let i = 0; i < 6; i++) {
+          const t = i / 5;
+          const sx = 0.215 + t * 0.155, sy = 0.585 + t * 0.155;
+          const zRoot = (bodyBackSurfaceZ(sideSign * sx, sy) ?? -0.18) - 0.056;
+          appendFeather(V3(sideSign * sx, sy, zRoot), V3(sideSign * (sx + 0.205), sy + 0.155, -0.315),
+            0.050, 0.010, -0.035, 0.045);
+        }
       });
 
       const featherGeo = new THREE.BufferGeometry();
@@ -6303,8 +6292,10 @@
       featherGeo.setAttribute('color', new THREE.Float32BufferAttribute(featherColors, 3));
       featherGeo.setIndex(featherIndices);
       featherGeo.computeVertexNormals();
+      featherGeo.computeBoundingBox();
+      featherGeo.computeBoundingSphere();
       const featherMat = new THREE.MeshStandardMaterial({
-        color: 0xffffff, vertexColors: true, roughness: 0.88, metalness: 0.0, side: THREE.DoubleSide
+        color: 0xffffff, vertexColors: true, roughness: 0.91, metalness: 0.0, side: THREE.DoubleSide
       });
       const featherMesh = new THREE.Mesh(featherGeo, featherMat);
       featherMesh.name = 'layered_wing_feathers';
@@ -6314,21 +6305,24 @@
 
       const shaftGeo = new THREE.BufferGeometry();
       shaftGeo.setAttribute('position', new THREE.Float32BufferAttribute(shaftPositions, 3));
-      const shaftMat = new THREE.LineBasicMaterial({ color: srgbColor('#CBBF9F'), transparent: true, opacity: 0.86 });
+      const shaftMat = new THREE.LineBasicMaterial({ color: srgbColor('#CFC6B7'), transparent: true, opacity: 0.44 });
       const shafts = new THREE.LineSegments(shaftGeo, shaftMat);
       shafts.name = 'wing_feather_shafts';
+      shafts.renderOrder = 1;
       g.add(shafts);
 
       const barbGeo = new THREE.BufferGeometry();
       barbGeo.setAttribute('position', new THREE.Float32BufferAttribute(barbPositions, 3));
-      const barbMat = new THREE.LineBasicMaterial({ color: srgbColor('#E3DCCF'), transparent: true, opacity: 0.72 });
+      const barbMat = new THREE.LineBasicMaterial({ color: srgbColor('#E2DACE'), transparent: true, opacity: 0.24 });
       const barbs = new THREE.LineSegments(barbGeo, barbMat);
       barbs.name = 'wing_feather_barbs';
+      barbs.renderOrder = 2;
       g.add(barbs);
 
       g.userData.featherCount = featherCount;
-      g.userData.miniWingLayerCount = 8;
-      g.userData.miniWingDepths = [0.045, -0.075, 0.075, -0.115, 0.095, -0.145, 0.125, -0.175];
+      g.userData.featherRowCount = 5;
+      g.userData.featherGeometry = 'rounded-volume';
+      g.userData.verticesPerFeatherRing = 13;
       g.userData.rootAnchors = [
         [-0.25,0.68], [0.25,0.68], [-0.23,0.65], [0.23,0.65], [-0.21,0.62], [0.21,0.62]
       ];
