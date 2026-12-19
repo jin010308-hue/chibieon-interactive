@@ -19,7 +19,7 @@ function serve() {
       if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
         res.writeHead(404); return res.end();
       }
-      res.writeHead(200, { 'Content-Type': file.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream' });
+      res.writeHead(200, { 'Content-Type': file.endsWith('.html') ? 'text/html; charset=utf-8' : file.endsWith('.js') ? 'application/javascript; charset=utf-8' : 'application/octet-stream' });
       fs.createReadStream(file).pipe(res);
     }).listen(0, '127.0.0.1', () => resolve(server));
   });
@@ -48,6 +48,7 @@ function serve() {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (msg) => { if (msg.type() === 'error') errors.push('console: ' + msg.text()); });
     await page.route('**/three.min.js', (route) => route.fulfill({
       body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')),
       contentType: 'application/javascript'
