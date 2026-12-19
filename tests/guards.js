@@ -284,7 +284,7 @@ function serve() {
     console.log('\n[실행 가드] 코바늘 니트 질감: 선택 · PBR 맵 · 비즈 눈 · texture 저장 호환');
     {
       const initial = await page.evaluate(() => TEXTURE.mode);
-      await page.evaluate(() => { window.__chibionBackUvBeforeCrochet = backManeGeo.attributes.uv; window.__chibionBangsMaterialBeforeCrochet = bangsMesh.material; window.__chibionBangsUvBeforeCrochet = bangsGeo.attributes.uv; window.__crochetRingMapBeforeStudio = null; state.level = 40; state.unlockedFur = true; toggleTexturePanel(true); });
+      await page.evaluate(() => { window.__chibionBackUvBeforeCrochet = backManeGeo.attributes.uv; window.__chibionBangsMaterialBeforeCrochet = bangsMesh.material; window.__chibionBangsUvBeforeCrochet = bangsGeo.attributes.uv; window.__crochetRingMapBeforeStudio = null; state.level = 40; state.unlockedFur = true; document.getElementById('btn-fur').click(); });
       await page.locator('#texture-grid [data-tex="crochet"]').click();
       const crochet = await page.evaluate(() => ({
         active: TEXTURE.mode === 'crochet' && CROCHET_TEXTURE.active,
@@ -342,7 +342,7 @@ function serve() {
         return { terrazzoClean, brickClean, restoredMaterial: bangsMesh.material === window.__chibionBangsMaterialBeforeCrochet,
           restoredUv: bangsGeo.attributes.uv === window.__chibionBangsUvBeforeCrochet };
       });
-      toggleTexturePanel(false);
+      await page.locator('#btn-close-texture').click();
       check('기본 질감 시작값은 clay', initial === 'clay', String(initial));
       check('질감 메뉴에서 코바늘 선택 시 얼굴·몸통 UV 및 Color/Bump/Roughness 적용',
         crochet.active && crochet.bodyPhysical && crochet.facePhysical && crochet.uv && crochet.maps && crochet.wrapping, JSON.stringify(crochet));
