@@ -443,16 +443,31 @@
       envMapIntensity: Number.isFinite(options.envMapIntensity) ? options.envMapIntensity : 0.9
     });
     // r128 has no built-in iridescence property; add a restrained view-angle spectral tint at output.
+    const ringGlossShader = options.ringPattern
+      ? "vec3 chibiRingN = normalize(normal);\n" +
+        "vec3 chibiRingV = normalize(vViewPosition);\n" +
+        "vec3 chibiRingL = normalize(vec3(-0.28, 0.58, 0.86));\n" +
+        "vec3 chibiRingH = normalize(chibiRingV + chibiRingL);\n" +
+        "float chibiRingSpec = max(dot(chibiRingN, chibiRingH), 0.0);\n" +
+        "float chibiRingSoftbox = pow(chibiRingSpec, 18.0);\n" +
+        "float chibiRingHotspot = pow(chibiRingSpec, 82.0);\n" +
+        "outgoingLight += vec3(1.0, 0.94, 0.80) * (0.20 * chibiRingSoftbox + 0.78 * chibiRingHotspot);\n" +
+        "float chibiRingFresnel = pow(1.0 - clamp(dot(chibiRingN, chibiRingV), 0.0, 1.0), 3.0);\n" +
+        "outgoingLight += vec3(1.0, 0.72, 0.38) * chibiRingFresnel * 0.12;\n"
+      : "";
     material.onBeforeCompile = function (shader) {
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <output_fragment>",
         "float chibiGalaxyFacing = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\n" +
         "vec3 chibiGalaxyIri = mix(vec3(0.18, 0.46, 0.92), vec3(0.84, 0.30, 0.72), smoothstep(0.08, 0.92, chibiGalaxyFacing));\n" +
         "outgoingLight = mix(outgoingLight, outgoingLight * 0.72 + chibiGalaxyIri * 0.28, 0.065 * (1.0 - chibiGalaxyFacing));\n" +
+        ringGlossShader +
         "#include <output_fragment>"
       );
     };
-    material.customProgramCacheKey = function () { return "chibion-galaxy-resin-r128-v1"; };
+    material.customProgramCacheKey = function () {
+      return "chibion-galaxy-resin-r128-v1" + (options.ringPattern ? "-chip-ring-gloss" : "-nebula-surface");
+    };
     material.userData = Object.assign({}, material.userData, {
       galaxyMaterial: true,
       galaxyTextureKey: set.key,
