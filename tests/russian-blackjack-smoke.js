@@ -59,7 +59,10 @@ function serve() {
     check('딜러 17+ 자동 진행 후 쇼다운·비공개 카드 공개', showdown.phase==='result' && showdown.dealerHoleRevealed, JSON.stringify(showdown));
     await page.locator('[data-rbj-action="replay"]').click();
     await page.locator('[data-rbj-action="quick-reveal"]').click();
-    await page.locator('[data-rbj-action="stand"]').click();
+    const secondPhase = await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase);
+    if (secondPhase === 'player') await page.locator('[data-rbj-action="stand"]').click();
+    check('두 번째 판도 자동 21 처리 또는 Stand 이후 최종 선택 단계',
+      await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase === 'final-choice'));
     await page.locator('[data-rbj-action="swap"]').click();
     check('강제 교환 단계에서 내 카드 선택 가능', await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase==='swap-select') && await page.locator('[data-rbj-player-card="0"]').count()===1);
     await page.locator('[data-rbj-player-card="0"]').click();
