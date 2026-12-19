@@ -320,6 +320,7 @@ function serve() {
             && ring.userData.galaxyStripeColors[1] === '#790024',
           ringProfileUv: maneRing.geometry !== maneRingGeo
             && maneRing.geometry.userData.galaxyProfileUV === true
+            // Front annular face, full outer side, and rear annular face each span their intended UV band.
             && Math.abs(maneRing.geometry.attributes.uv.getY(6) - 0.30) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(7) - 0.70) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(13) - 0.30) < 1e-5
@@ -329,9 +330,19 @@ function serve() {
             && Math.abs(maneRing.geometry.attributes.uv.getY(27) - 0.16) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(28) - 0.16) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(0) - maneRing.geometry.attributes.uv.getY(28)) < 1e-5,
-          ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.085
-            && ring.clearcoat === 1 && ring.clearcoatRoughness === 0.018
-            && ring.envMapIntensity === 1.8 && ring.userData.galaxyEmissiveIntensity === 0.28,
+          ringPigmentContrast: (() => {
+            const canvas = ring.map && ring.map.image;
+            if (!canvas || !canvas.getContext) return false;
+            const ctx = canvas.getContext('2d');
+            const y = Math.floor(canvas.height * 0.50), segment = canvas.width / 16;
+            const gold = ctx.getImageData(Math.floor(segment * 0.5), y, 1, 1).data;
+            const crimson = ctx.getImageData(Math.floor(segment * 1.5), y, 1, 1).data;
+            return gold[0] > 160 && gold[1] > 70 && gold[2] < 50
+              && crimson[0] < 145 && crimson[1] < 45 && crimson[2] < 65;
+          })(),
+          ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.12
+            && ring.clearcoat === 1 && ring.clearcoatRoughness === 0.028
+            && ring.envMapIntensity === 1.1 && ring.userData.galaxyEmissiveIntensity === 0.16,
           pbr: faceMesh.material.isMeshPhysicalMaterial && faceMesh.material.clearcoat === 1
             && faceMesh.material.roughness === 0.14 && !!faceMesh.material.emissiveMap
             && !!faceMesh.material.roughnessMap,
@@ -356,8 +367,10 @@ function serve() {
         applied.active && applied.face && applied.body && applied.ears && applied.amberParts, JSON.stringify(applied));
       check('카지노 칩 링 16분할 골드·크림슨 레진 인레이와 PBR 글로스',
         applied.ringStripe && applied.ringGloss, JSON.stringify({ ringStripe: applied.ringStripe, ringGloss: applied.ringGloss }));
-      check('칩 링 앞·뒤 면과 바깥 베벨·측면 전체에 16분할 레진 패턴 연결',
+      check('은하수 링 앞면·외측 360도·뒷면의 16분할 패턴이 전 폭으로 이어짐',
         applied.ringProfileUv, JSON.stringify({ ringProfileUv: applied.ringProfileUv }));
+      check('골드와 크림슨 레진 안료의 실제 텍스처 픽셀 대비가 충분함',
+        applied.ringPigmentContrast, String(applied.ringPigmentContrast));
       check('본체 Color·Emissive·Roughness 맵은 기존 PBR 구성 유지',
         applied.pbr, String(applied.pbr));
       check('눈썹·코·ω 입은 골드, 눈동자는 블랙 + 골드 림, 입 안쪽은 다크 유지',
@@ -501,7 +514,8 @@ function serve() {
           && maneRing.geometry.attributes.uv.getY(20) - maneRing.geometry.attributes.uv.getY(21) > 0.60
           && Math.abs(maneRing.geometry.attributes.uv.getY(20) - maneRingGeo.attributes.uv.getY(20)) < 1e-5
           && Math.abs(maneRing.geometry.attributes.uv.getY(21) - maneRingGeo.attributes.uv.getY(21)) < 1e-5,
-        ringProfileSeam: Math.abs(maneRing.geometry.attributes.uv.getY(0) - maneRing.geometry.attributes.uv.getY(28)) < 1e-5,
+        ringProfileSeam: Math.abs(maneRing.geometry.attributes.uv.getY(0)) < 1e-5
+          && Math.abs(maneRing.geometry.attributes.uv.getY(28) - 1) < 1e-5,
         backManeRadial: backManeMesh.material === CROCHET_TEXTURE.materials.backMane && backManeMesh.material.map === CROCHET_TEXTURE.backManeMaps.map && CROCHET_TEXTURE.uvOriginals.has(backManeGeo),
         forelockWool: bangsMesh.material === CROCHET_TEXTURE.materials.forelock && bangsMesh.material.bumpScale >= 0.06
           && CROCHET_TEXTURE.meshOriginals.get(bangsMesh) === window.__chibionBangsMaterialBeforeCrochet
