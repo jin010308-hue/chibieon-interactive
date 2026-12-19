@@ -316,14 +316,14 @@ function serve() {
             && tailTip.material.userData.galaxyBaseColor === '#581D08',
           ringStripe: ring.userData.galaxyRingPattern === true
             && ring.userData.galaxyStripeCount === 16
-            && ring.userData.galaxyStripeColors[0] === '#E8B83F'
-            && ring.userData.galaxyStripeColors[1] === '#A30F43',
+            && ring.userData.galaxyStripeColors[0] === '#D49A22'
+            && ring.userData.galaxyStripeColors[1] === '#870A35',
           ringProfileUv: maneRing.geometry !== maneRingGeo
             && maneRing.geometry.userData.galaxyProfileUV === true
             && Math.abs(maneRing.geometry.attributes.uv.getY(6) - 0.30) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(7) - 0.70) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(13) - 0.30) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.30) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.70) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 0.70) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(21) - 0.70) < 1e-5
             && Math.abs(maneRing.geometry.attributes.uv.getY(27) - 0.30) < 1e-5
