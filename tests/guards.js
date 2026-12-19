@@ -225,24 +225,40 @@ function serve() {
       check('테라조 선택 시 캐릭터 파츠와 카지노 링만 물리 재질로 전환', stone.active && stone.body && stone.face && stone.ring && stone.ringUvReparameterized, JSON.stringify(stone));
       check('단상은 테라조 선택 중에도 기본 재질·메시·UV·위치·회전·크기 그대로 유지', stone.pedestalUnchanged, String(stone.pedestalUnchanged));
       check('테라조 Color·Roughness·Bump 맵 RepeatWrapping + 반광 PBR 값', stone.maps && stone.finish, JSON.stringify({maps:stone.maps,finish:stone.finish}));
-      await page.evaluate(() => applyColorTheme('vip', true));
+      await page.evaluate(() => {
+        window.__terrazzoPaletteBeforeStudio = {
+          ring: maneRing.material, rear: backManeMesh.material, bangs: bangsMesh.material, tail: tailTip.material
+        };
+        applyColorTheme('vip', true);
+      });
       const studioTerrazzo = await page.evaluate(() => {
         const t = COLOR_THEMES.find((x) => x.id === state.activeThemeId);
+        const firstSwap = Object.entries({
+          ring: maneRing.material, rear: backManeMesh.material, bangs: bangsMesh.material, tail: tailTip.material
+        }).every(([key, material]) => material !== window.__terrazzoPaletteBeforeStudio[key]);
+        applyColorTheme('sky', true);
+        const second = COLOR_THEMES.find((x) => x.id === state.activeThemeId);
+        const secondSwap = maneRing.material.userData.baseColor === second.baseHex
+          && backManeMesh.material.userData.baseColor === second.darkHex
+          && bangsMesh.material.userData.baseColor === second.baseHex
+          && tailTip.material.userData.baseColor === second.baseHex;
         return {
           active: TEXTURE.mode === 'terrazzo' && TERRAZZO_TEXTURE.active,
           ring: maneRing.material === TERRAZZO_TEXTURE.materials.ring
-            && maneRing.material.userData.baseColor === t.baseHex
-            && maneRing.material.userData.terrazzoOptions.stripeColor === t.stripeHex,
+            && maneRing.material.userData.baseColor === second.baseHex
+            && maneRing.material.userData.terrazzoOptions.stripeColor === second.stripeHex,
           rear: backManeMesh.material === TERRAZZO_TEXTURE.materials.orange
-            && backManeMesh.material.userData.baseColor === t.darkHex,
+            && backManeMesh.material.userData.baseColor === second.darkHex,
           bangs: bangsMesh.material === TERRAZZO_TEXTURE.materials.forelock
-            && bangsMesh.material.userData.baseColor === t.baseHex,
+            && bangsMesh.material.userData.baseColor === second.baseHex,
           tail: tailTip.material === TERRAZZO_TEXTURE.materials.tailTip
-            && tailTip.material.userData.baseColor === t.baseHex
+            && tailTip.material.userData.baseColor === second.baseHex,
+          firstSwap, secondSwap
         };
       });
-      check('테라조 착용 중 컬러 스튜디오가 갈기 링·뒷갈기·앞머리·꼬리에 실시간 반영됨',
-        studioTerrazzo.active && studioTerrazzo.ring && studioTerrazzo.rear && studioTerrazzo.bangs && studioTerrazzo.tail,
+      check('테라조 착용 중 컬러 스튜디오가 링·뒷갈기·앞머리·꼬리 재질을 연속 교체하며 실시간 반영됨',
+        studioTerrazzo.active && studioTerrazzo.ring && studioTerrazzo.rear && studioTerrazzo.bangs
+          && studioTerrazzo.tail && studioTerrazzo.firstSwap && studioTerrazzo.secondSwap,
         JSON.stringify(studioTerrazzo));
       await page.evaluate(() => applyColorTheme('original', true));
       check('몸통 칩 크기·컬러가 사진 기준(테라코타·머스터드·웜그레이·오프화이트)', stone.bodyChips && stone.bodyPalette, JSON.stringify({chips:stone.bodyChips,palette:stone.bodyPalette}));
@@ -268,7 +284,7 @@ function serve() {
     console.log('\n[실행 가드] 코바늘 니트 질감: 선택 · PBR 맵 · 비즈 눈 · texture 저장 호환');
     {
       const initial = await page.evaluate(() => TEXTURE.mode);
-      await page.evaluate(() => { window.__chibionBackUvBeforeCrochet = backManeGeo.attributes.uv; window.__chibionBangsMaterialBeforeCrochet = bangsMesh.material; window.__chibionBangsUvBeforeCrochet = bangsGeo.attributes.uv; state.level = 40; state.unlockedFur = true; toggleTexturePanel(true); });
+      await page.evaluate(() => { window.__chibionBackUvBeforeCrochet = backManeGeo.attributes.uv; window.__chibionBangsMaterialBeforeCrochet = bangsMesh.material; window.__chibionBangsUvBeforeCrochet = bangsGeo.attributes.uv; window.__crochetRingMapBeforeStudio = null; state.level = 40; state.unlockedFur = true; toggleTexturePanel(true); });
       await page.locator('#texture-grid [data-tex="crochet"]').click();
       const crochet = await page.evaluate(() => ({
         active: TEXTURE.mode === 'crochet' && CROCHET_TEXTURE.active,
@@ -331,6 +347,33 @@ function serve() {
       check('질감 메뉴에서 코바늘 선택 시 얼굴·몸통 UV 및 Color/Bump/Roughness 적용',
         crochet.active && crochet.bodyPhysical && crochet.facePhysical && crochet.uv && crochet.maps && crochet.wrapping, JSON.stringify(crochet));
       check('양모 PBR 수치와 범프 높이 적용', crochet.bump && crochet.wool, JSON.stringify(crochet));
+      await page.evaluate(() => {
+        window.__crochetForelockBeforeStudio = bangsMesh.material;
+        window.__crochetBackMapBeforeStudio = CROCHET_TEXTURE.backManeMaps.map;
+        applyColorTheme('vip', true);
+      });
+      const crochetStudio = await page.evaluate(() => {
+        const t = COLOR_THEMES.find((x) => x.id === state.activeThemeId);
+        return {
+          active: TEXTURE.mode === 'crochet' && CROCHET_TEXTURE.active,
+          forelockSwapped: bangsMesh.material !== window.__crochetForelockBeforeStudio,
+          forelockColor: bangsMesh.material.userData.crochetBaseColor === t.baseHex,
+          forelockStitch: bangsMesh.material.userData.crochetPart === 'forelock'
+            && bangsMesh.material.bumpScale >= 0.06 && bangsMesh.material.roughness === 0.96,
+          backMapChanged: CROCHET_TEXTURE.backManeMaps.map !== window.__crochetBackMapBeforeStudio
+            && backManeMesh.material.map === CROCHET_TEXTURE.backManeMaps.map,
+          ringStillCrochet: maneRing.material === CROCHET_TEXTURE.materials.ring
+            && maneRing.material.map === CROCHET_TEXTURE.ringMap,
+          tailStillCrochet: tailTip.material === CROCHET_TEXTURE.materials.tail
+            && tailTip.material.userData.crochetBaseColor === t.baseHex
+        };
+      });
+      check('코바늘 니트 모드의 컬러 스튜디오가 앞머리·뒷갈기·꼬리 색상을 니트 질감 그대로 갱신함',
+        crochetStudio.active && crochetStudio.forelockSwapped && crochetStudio.forelockColor
+          && crochetStudio.forelockStitch && crochetStudio.backMapChanged
+          && crochetStudio.ringStillCrochet && crochetStudio.tailStillCrochet,
+        JSON.stringify(crochetStudio));
+      await page.evaluate(() => applyColorTheme('original', true));
       check('칩 갈기 링 전체 폭의 분할 색상·코바늘 범프·거칠기 맵', !!crochet.ring && crochet.ringFullBandMap, JSON.stringify({ ring: !!crochet.ring, fullBand: !!crochet.ringFullBandMap }));
       check('뒷갈기 정면이 아닌 후면은 동심원 코바늘 라운드로 매핑', !!crochet.backManeRadial, String(!!crochet.backManeRadial));
       check('앞머리는 더 큼직한 전용 양모 짜임 적용', !!crochet.forelockWool, String(!!crochet.forelockWool));
