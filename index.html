@@ -9508,11 +9508,19 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const uv = new Float32Array(source.count * 2);
       for (let i = 0; i < source.count; i++) {
         const profileIndex = i % profileCount;
-        // Side wall stays on a plain resin channel (v=.16). Only the two broad annular
-        // faces interpolate across the chip inlay band; their bevels softly fade in/out.
-        let v = 0.16;
-        if (profileIndex === 6 || profileIndex === 20) v = 0.42;
-        else if (profileIndex === 7 || profileIndex === 21) v = 0.58;
+        // Inner hole wall stays plain amber resin. The front/back annular faces use the
+        // full inlay band; the outer bevel fades into the alternating sectors so the
+        // casino-chip blocks wrap around the outside rim without creating horizontal seams.
+        const outerRimProfileV = [
+          0.16, 0.16, 0.16, 0.16, 0.16, 0.16,
+          0.42, 0.58,
+          0.56, 0.54, 0.52, 0.50, 0.48, 0.46,
+          0.46, 0.48, 0.50, 0.52, 0.54, 0.56, 0.58,
+          0.42,
+          0.16, 0.16, 0.16, 0.16, 0.16,
+          0.16
+        ];
+        const v = outerRimProfileV[profileIndex] ?? 0.16;
         uv[i * 2] = source.getX(i);
         uv[i * 2 + 1] = v;
       }
