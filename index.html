@@ -9095,6 +9095,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       ];
       entries.forEach(([base, crochet]) => { FUR_SKIN.delete(crochet); FUR_SKIN.add(base); });
       FUR_SKIN.delete(materials.cheek);
+      FUR_SKIN.delete(materials.forelock);
+      FUR_SKIN.delete(materials.backMane);
       Object.values(materials).forEach((mat) => {
         LIQUID_CHROME_ROLES.delete(mat);
         if (!mat || !mat.userData || !mat.userData.crochet) return;

@@ -182,7 +182,7 @@ function serve() {
     console.log('\n[실행 가드] 코바늘 니트 질감: 선택 · PBR 맵 · 비즈 눈 · texture 저장 호환');
     {
       const initial = await page.evaluate(() => TEXTURE.mode);
-      await page.evaluate(() => { state.level = 40; state.unlockedFur = true; toggleTexturePanel(true); });
+      await page.evaluate(() => { window.__chibionBackUvBeforeCrochet = backManeGeo.attributes.uv; state.level = 40; state.unlockedFur = true; toggleTexturePanel(true); });
       await page.locator('#texture-grid [data-tex="crochet"]').click();
       const crochet = await page.evaluate(() => ({
         active: TEXTURE.mode === 'crochet' && CROCHET_TEXTURE.active,
@@ -191,14 +191,14 @@ function serve() {
         uv: !!faceGeo.attributes.uv && faceGeo.attributes.uv.count === faceGeo.attributes.position.count,
         maps: !!torsoMesh.material.map && !!torsoMesh.material.bumpMap && !!torsoMesh.material.roughnessMap,
         wrapping: torsoMesh.material.bumpMap.wrapS === THREE.RepeatWrapping && torsoMesh.material.bumpMap.wrapT === THREE.RepeatWrapping,
-        bump: torsoMesh.material.bumpScale >= 0.035 && torsoMesh.material.bumpScale <= 0.05,
-        wool: torsoMesh.material.roughness === 0.92 && torsoMesh.material.metalness === 0 && !!torsoMesh.material.sheen && torsoMesh.material.sheen.isColor && torsoMesh.material.userData.crochetSheen === 0.85 && torsoMesh.material.userData.crochetSheenRoughness === 0.72,
+        bump: torsoMesh.material.bumpScale >= 0.05 && torsoMesh.material.bumpScale <= 0.06,
+        wool: torsoMesh.material.roughness === 0.96 && torsoMesh.material.metalness === 0 && !!torsoMesh.material.sheen && torsoMesh.material.sheen.isColor && torsoMesh.material.userData.crochetSheen === 0.32 && torsoMesh.material.userData.crochetSheenRoughness === 0.86,
         ring: maneRing.material.userData.crochetPart === 'chip-mane' && maneRing.material.map === CROCHET_TEXTURE.ringMap && maneRing.material.bumpMap === CROCHET_TEXTURE.ringBumpMap && maneRing.material.roughnessMap === CROCHET_TEXTURE.ringRoughnessMap,
         ringFullBandMap: CROCHET_TEXTURE.ringMap && CROCHET_TEXTURE.ringMap.image.width === 3072 && CROCHET_TEXTURE.ringMap.image.height === 384,
         backManeRadial: backManeMesh.material === CROCHET_TEXTURE.materials.backMane && backManeMesh.material.map === CROCHET_TEXTURE.backManeMaps.map && CROCHET_TEXTURE.uvOriginals.has(backManeGeo),
         forelockWool: bangsMesh.material === CROCHET_TEXTURE.materials.forelock && bangsMesh.material.bumpScale >= 0.06,
         bead: (() => { let n = 0; faceFeatures.traverse((o) => { if (o.isMesh && o.material === CROCHET_TEXTURE.materials.bead) n++; }); return n >= 2; })(),
-        blush: rightCheek.material.userData.crochetPart === 'blush-felt' && rightCheek.material.roughness === 0.95,
+        blush: rightCheek.material.userData.crochetPart === 'blush-felt' && rightCheek.material.roughness === 0.98,
         embroidery: browL.children[0].material === CROCHET_TEXTURE.materials.embroidery && mouthLeft.children[0].material === CROCHET_TEXTURE.materials.embroidery,
         tileActive: document.querySelector('#texture-grid [data-tex="crochet"]').classList.contains('active'),
         skinButtonAbsent: !document.getElementById('btn-skin'),
@@ -210,7 +210,7 @@ function serve() {
         missingFieldsDefault: restoredTextureMode({}) === 'clay'
       }));
       await page.evaluate(() => { setTexture('clay', { silent: true }); toggleTexturePanel(false); });
-      const classic = await page.evaluate(() => TEXTURE.mode === 'clay' && !CROCHET_TEXTURE.active && torsoMesh.material === matTorso && backManeMesh.material === matClayVertex && !CROCHET_TEXTURE.uvOriginals.has(backManeGeo));
+      const classic = await page.evaluate(() => TEXTURE.mode === 'clay' && !CROCHET_TEXTURE.active && torsoMesh.material === matTorso && backManeMesh.material === matClayVertex && backManeGeo.attributes.uv === window.__chibionBackUvBeforeCrochet && !CROCHET_TEXTURE.uvOriginals.has(backManeGeo));
       check('기본 질감 시작값은 clay', initial === 'clay', String(initial));
       check('질감 메뉴에서 코바늘 선택 시 얼굴·몸통 UV 및 Color/Bump/Roughness 적용',
         crochet.active && crochet.bodyPhysical && crochet.facePhysical && crochet.uv && crochet.maps && crochet.wrapping, JSON.stringify(crochet));
