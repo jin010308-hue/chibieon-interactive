@@ -146,8 +146,9 @@
     ctx.restore();
   }
 
-  // A casino-chip resin ring is not a nebula surface: keep its colored inlay on the
-  // front/back annular faces only. The mesh's dedicated UVs map its side wall elsewhere.
+  // A casino-chip ring uses one continuous 16-sector map: the annular face band is
+  // reused by the front and rear faces, and the same band is mapped across the outer wall
+  // through its physical thickness. This keeps all three visible surfaces in register.
   function drawResinChipRing(ctx, options, size, rand) {
     const colors = options.stripeColors || [options.baseColor, "#8E1B42"];
     const count = Math.max(8, Number(options.stripeCount) || 16);
@@ -170,10 +171,10 @@
       const width = segment - inset * 2;
       const alpha = ctx.createLinearGradient(0, top, 0, bottom);
       alpha.addColorStop(0, rgba(color, 0));
-      alpha.addColorStop(0.055, rgba(color, 0.60));
-      alpha.addColorStop(0.16, rgba(color, 0.96));
-      alpha.addColorStop(0.84, rgba(color, 0.96));
-      alpha.addColorStop(0.945, rgba(color, 0.60));
+      alpha.addColorStop(0.035, rgba(color, 0.78));
+      alpha.addColorStop(0.12, rgba(color, 1));
+      alpha.addColorStop(0.88, rgba(color, 1));
+      alpha.addColorStop(0.965, rgba(color, 0.78));
       alpha.addColorStop(1, rgba(color, 0));
       ctx.save();
       roundedRectPath(ctx, x, top, width, height, Math.min(segment * 0.12, height * 0.16));
@@ -184,8 +185,8 @@
       // Soft internal amber/rose marbling. No directional strokes, so the ring cannot
       // develop the thin horizontal bands that appeared when nebula spirals used its UVs.
       const bloom = ctx.createRadialGradient(x + width * 0.5, top + height * 0.45, 1, x + width * 0.5, top + height * 0.45, width * 0.72);
-      bloom.addColorStop(0, "rgba(255,255,255,0.13)");
-      bloom.addColorStop(0.42, "rgba(255,224,154,0.045)");
+      bloom.addColorStop(0, "rgba(255,255,255,0.07)");
+      bloom.addColorStop(0.42, "rgba(255,224,154,0.025)");
       bloom.addColorStop(1, "rgba(35,12,5,0.07)");
       ctx.fillStyle = bloom;
       ctx.fillRect(x, top, width, height);
@@ -515,9 +516,9 @@
         "float chibiRingSpec = max(dot(chibiRingN, chibiRingH), 0.0);\n" +
         "float chibiRingSoftbox = pow(chibiRingSpec, 18.0);\n" +
         "float chibiRingHotspot = pow(chibiRingSpec, 82.0);\n" +
-        "outgoingLight += vec3(1.0, 0.94, 0.80) * (0.20 * chibiRingSoftbox + 0.78 * chibiRingHotspot);\n" +
+        "outgoingLight += vec3(1.0, 0.94, 0.80) * (0.14 * chibiRingSoftbox + 0.42 * chibiRingHotspot);\n" +
         "float chibiRingFresnel = pow(1.0 - clamp(dot(chibiRingN, chibiRingV), 0.0, 1.0), 3.0);\n" +
-        "outgoingLight += vec3(1.0, 0.72, 0.38) * chibiRingFresnel * 0.12;\n"
+        "outgoingLight += vec3(1.0, 0.72, 0.38) * chibiRingFresnel * 0.08;\n"
       : "";
     material.onBeforeCompile = function (shader) {
       shader.fragmentShader = shader.fragmentShader.replace(
