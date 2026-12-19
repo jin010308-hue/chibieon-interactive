@@ -9128,6 +9128,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       replaceCrochetLiveMaterial('mane', createCrochetAccentMaterial('mane', t));
       replaceCrochetLiveMaterial('forelock', createCrochetAccentMaterial('forelock', t));
       replaceCrochetLiveMaterial('tail', createCrochetAccentMaterial('tail-tip', t));
+      // Bind the visible feature meshes explicitly as well as replacing shared material references.
+      if (bangsMesh) bangsMesh.material = CROCHET_TEXTURE.materials.forelock;
+      if (tailTip) tailTip.material = CROCHET_TEXTURE.materials.tail;
     }
 
     function replaceCharacterMaterialsForCrochet(materials) {
