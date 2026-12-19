@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+'use strict';
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+const ROOT = path.resolve(__dirname, '..');
+const THREE_LOCAL = path.join(ROOT, 'node_modules/three/build/three.min.js');
+const failures = [];
+function check(name, ok, detail = '') { console.log((ok ? '✅ ' : '❌ ') + name + (detail ? ' — ' + detail : '')); if (!ok) failures.push(name); }
+const mime = { '.html':'text/html; charset=utf-8', '.js':'application/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json; charset=utf-8' };
+function serve() {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      const requestPath = decodeURIComponent((req.url || '/').split('?')[0]);
+      const file = path.resolve(ROOT, requestPath === '/' ? 'index.html' : '.' + requestPath);
+      if (!file.startsWith(ROOT + path.sep) && file !== path.join(ROOT, 'index.html')) { res.writeHead(403); return res.end(); }
+      fs.readFile(file, (error, data) => { if (error) { res.writeHead(404); return res.end('Not found'); }
+        res.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream' }); res.end(data); });
+    }).listen(0, '127.0.0.1', () => resolve(server));
+  });
+}
+(async () => {
+  if (!fs.existsSync(THREE_LOCAL)) throw new Error('Three.js dependency is missing; run npm install first.');
+  const server = await serve();
+  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  try {
+    const context = await browser.newContext({ viewport: { width:390, height:844 }, hasTouch:true });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route('**/three.min.js', (route) => route.fulfill({ body:fs.readFileSync(THREE_LOCAL), contentType:'application/javascript' }));
+    const url = 'http://127.0.0.1:' + server.address().port + '/?test=1';
+    await page.goto(url, { waitUntil:'load' });
+    await page.waitForFunction(() => typeof state !== 'undefined' && typeof renderer !== 'undefined' && renderer.info.render.frame > 5, null, { timeout:20000 });
+    await page.locator('#btn-games').click();
+    await page.locator('#game-picker [data-game="russian-blackjack"]').click();
+    await page.waitForFunction(() => document.getElementById('mini-start-gate').classList.contains('open'));
+    check('러시안 블랙잭이 미니게임 선택창에 등록됨', await page.locator('#game-picker').evaluate((el) => !el.classList.contains('open')));
+    await page.locator('#mini-start-begin').click();
+    await page.waitForFunction(() => document.getElementById('rbj-game').classList.contains('open'));
+    const mounted = await page.evaluate(() => ({ canvas:!!document.querySelector('#rbj-dealer-view canvas'), active:window.ChibieonRussianBlackjack.isActive(), phase:window.ChibieonRussianBlackjack.debug().phase }));
+    check('1인칭 블랙잭 화면과 딜러 3D 캔버스 마운트', mounted.canvas && mounted.active && mounted.phase === 'squeeze', JSON.stringify(mounted));
+    check('정식 게임 타이틀 표시', await page.locator('.rbj-header h1').textContent() === '치비언 러시안 블랙잭');
+    await page.locator('[data-rbj-action="rules"]').click();
+    check('룰 모달 열기', await page.locator('#rbj-rules-modal').evaluate((el) => el.classList.contains('open')));
+    await page.locator('[data-rbj-action="rules-close"]').click();
+    await page.locator('#rbj-heart-toggle').click();
+    check('심장 박동 ON/OFF 토글 동작', await page.locator('#rbj-heart-toggle').evaluate((el) => el.classList.contains('is-off')));
+    await page.locator('[data-rbj-action="quick-reveal"]').click();
+    check('비공개 카드 빠른 공개 후 플레이어 턴', await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase === 'player'));
+    await page.locator('[data-rbj-action="stand"]').click();
+    check('Stand 후 더블 업/강제 교환 최종 선택 단계', await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase === 'final-choice'));
+    await page.locator('[data-rbj-action="double"]').click();
+    check('더블 업을 선택하면 판돈 2배 + 카드 한 장', await page.evaluate(() => { const d=window.ChibieonRussianBlackjack.debug(); return d.bet===200 && d.player.length===3 && d.phase==='dealer'; }));
+    await page.waitForFunction(() => document.getElementById('rbj-result').classList.contains('open'), null, { timeout:12000 });
+    const showdown = await page.evaluate(() => ({ phase:window.ChibieonRussianBlackjack.debug().phase, dealerHoleRevealed:window.ChibieonRussianBlackjack.debug().dealerHoleRevealed }));
+    check('딜러 17+ 자동 진행 후 쇼다운·비공개 카드 공개', showdown.phase==='result' && showdown.dealerHoleRevealed, JSON.stringify(showdown));
+    await page.locator('[data-rbj-action="replay"]').click();
+    await page.locator('[data-rbj-action="quick-reveal"]').click();
+    await page.locator('[data-rbj-action="stand"]').click();
+    await page.locator('[data-rbj-action="swap"]').click();
+    check('강제 교환 단계에서 내 카드 선택 가능', await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase==='swap-select') && await page.locator('[data-rbj-player-card="0"]').count()===1);
+    await page.locator('[data-rbj-player-card="0"]').click();
+    check('강제 교환 이후 딜러 진행 단계', await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase==='dealer'));
+    await page.waitForFunction(() => document.getElementById('rbj-result').classList.contains('open'), null, { timeout:12000 });
+    await page.locator('#rbj-result [data-rbj-action="exit"]').click();
+    await page.waitForFunction(() => !document.getElementById('rbj-game').classList.contains('open'));
+    const cleaned = await page.evaluate(() => ({ active:window.ChibieonRussianBlackjack.isActive(), bodyLocked:document.body.classList.contains('lp-on'), canvas:!!document.querySelector('#rbj-dealer-view canvas') }));
+    check('종료 시 게임 오버레이·3D 렌더러·본문 잠금 정상 정리', !cleaned.active && !cleaned.bodyLocked && !cleaned.canvas, JSON.stringify(cleaned));
+    check('게임 플레이 중 페이지 JavaScript 오류 없음', errors.length===0, errors.join(' | '));
+    await context.close();
+  } finally { await browser.close(); server.close(); }
+  if (failures.length) { console.error('❌ Russian Blackjack browser regression failed: ' + failures.length); process.exit(1); }
+  console.log('✅ Russian Blackjack browser regression passed');
+})().catch((error) => { console.error(error); process.exit(1); });
