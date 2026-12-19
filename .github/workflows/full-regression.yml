@@ -53,20 +53,6 @@ jobs:
           mkdir -p test-results/crochet
           node tests/visual/render.js angles test-results/crochet/skin --texture crochet --views front,side,back --target full
 
-      - name: Milky Way resin — front, side and back render
-        run: |
-          mkdir -p test-results/galaxy
-          node tests/visual/render.js angles test-results/galaxy/skin --texture galaxy --views front,side,back --target full
-
-      - name: Upload galaxy resin angle renders
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: galaxy-resin-angle-renders
-          path: test-results/galaxy/*.jpg
-          if-no-files-found: warn
-          retention-days: 7
-
       - name: Upload crochet skin angle renders
         if: always()
         uses: actions/upload-artifact@v4
@@ -180,6 +166,43 @@ jobs:
         with:
           name: terrazzo-stone-angle-renders
           path: test-results/terrazzo/*.jpg
+          if-no-files-found: warn
+          retention-days: 7
+  galaxy-visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out work branch
+        uses: actions/checkout@v4
+        with:
+          ref: claude/seoul-cap-fit
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Focused galaxy resin material, gold face and UV-flow regression
+        run: npm run test:galaxy
+
+      - name: Milky Way resin — front, side and back render
+        run: |
+          mkdir -p test-results/galaxy
+          node tests/visual/render.js angles test-results/galaxy/skin --texture galaxy --views front,side,back --target full
+
+      - name: Upload galaxy resin angle renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: galaxy-resin-angle-renders
+          path: test-results/galaxy/*.jpg
           if-no-files-found: warn
           retention-days: 7
 
