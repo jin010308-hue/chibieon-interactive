@@ -347,6 +347,8 @@ function serve() {
       check('질감 메뉴에서 코바늘 선택 시 얼굴·몸통 UV 및 Color/Bump/Roughness 적용',
         crochet.active && crochet.bodyPhysical && crochet.facePhysical && crochet.uv && crochet.maps && crochet.wrapping, JSON.stringify(crochet));
       check('양모 PBR 수치와 범프 높이 적용', crochet.bump && crochet.wool, JSON.stringify(crochet));
+      // The isolation sequence above intentionally leaves clay active; re-enter crochet before testing its live palette.
+      await page.evaluate(() => setTexture('crochet', { silent: true }));
       await page.evaluate(() => {
         window.__crochetForelockBeforeStudio = bangsMesh.material;
         window.__crochetBackMapBeforeStudio = CROCHET_TEXTURE.backManeMaps.map;
@@ -373,7 +375,7 @@ function serve() {
           && crochetStudio.forelockStitch && crochetStudio.backMapChanged
           && crochetStudio.ringStillCrochet && crochetStudio.tailStillCrochet,
         JSON.stringify(crochetStudio));
-      await page.evaluate(() => applyColorTheme('original', true));
+      await page.evaluate(() => { applyColorTheme('original', true); setTexture('clay', { silent: true }); });
       check('칩 갈기 링 전체 폭의 분할 색상·코바늘 범프·거칠기 맵', !!crochet.ring && crochet.ringFullBandMap, JSON.stringify({ ring: !!crochet.ring, fullBand: !!crochet.ringFullBandMap }));
       check('뒷갈기 정면이 아닌 후면은 동심원 코바늘 라운드로 매핑', !!crochet.backManeRadial, String(!!crochet.backManeRadial));
       check('앞머리는 더 큼직한 전용 양모 짜임 적용', !!crochet.forelockWool, String(!!crochet.forelockWool));
