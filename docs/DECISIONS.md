@@ -242,3 +242,9 @@ and the guard that protects it. Edited only by the doc owner (see `AGENTS.md` se
 - Replace the prior flat feather sheets plus eight repeated miniature-wing copies with one mirrored pair of sculpted volumetric wings. Use rounded feather volumes with elliptical cross-sections, overlapping primary/secondary feathers, three covert rows and a shoulder-cover row (six visible structural rows in the generated model).
 - Preserve the original six shoulder/back anchors, outer wing silhouette envelope, body-SDF rear clearance and the existing back-accessory slot/persistence interface.
 - Keep shafts and barbs subtle; dispose their LineSegments geometry/materials together with the feather Mesh on unequip.
+
+
+## Crochet is a texture mode (2026-12-19)
+- The amigurumi/crochet finish is one option inside the existing Texture picker, not a separate character skin, outfit layer or top-level toggle.
+- Store it through the existing v1 texture field as crochet; do not create or save a separate skin property. Older v1 records without skin continue using their existing texture value, with missing texture falling back to clay.
+- Migrate records from the short-lived interim implementation with skin='crochet' to texture='crochet' on restore. Crochet is mutually exclusive with fur, brick, glass, jelly, holo and chrome, and must restore the original character materials before another texture mode is applied.

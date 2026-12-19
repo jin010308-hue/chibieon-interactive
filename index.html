@@ -1125,15 +1125,9 @@
     <button id="btn-fur"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="질감 고르기 (기본 · 털 · 레고 · 유리 · 젤리 · 홀로그램)">
+            title="질감 고르기 (기본 · 털 · 레고 · 유리 · 코바늘 니트 · 젤리 · 홀로그램)">
       <span id="btn-fur-icon">🧱</span>
       <span class="hidden sm:inline">질감</span>
-    </button>
-
-    <button id="btn-skin" type="button" aria-pressed="false"
-            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="코바늘 니트 스킨으로 전환">
-      <span>🧶</span><span id="skin-button-label" class="hidden sm:inline">니트 스킨</span>
     </button>
 
     <button id="btn-bg"
@@ -1314,6 +1308,7 @@
       <button type="button" data-tex="fur" class="tex-opt action-btn rounded-2xl bg-white/70 py-2 flex flex-col items-center gap-0.5"><span class="text-2xl">🧸</span><span class="text-[11px] font-bold text-amber-950">털</span></button>
       <button type="button" data-tex="brick" class="tex-opt action-btn rounded-2xl bg-white/70 py-2 flex flex-col items-center gap-0.5"><span class="text-2xl">🧱</span><span class="text-[11px] font-bold text-amber-950">레고</span></button>
       <button type="button" data-tex="glass" class="tex-opt action-btn rounded-2xl bg-white/70 py-2 flex flex-col items-center gap-0.5"><span class="text-2xl">🔮</span><span class="text-[11px] font-bold text-amber-950">유리</span></button>
+      <button type="button" data-tex="crochet" class="tex-opt action-btn rounded-2xl bg-white/70 py-2 flex flex-col items-center gap-0.5"><span class="text-2xl">🧶</span><span class="text-[11px] font-bold text-amber-950">코바늘 니트</span></button>
     </div>
   </aside>
 
@@ -4440,7 +4435,6 @@
       capturePending: false,
       clayMode: false,
       activeThemeId: 'original',
-      skin: 'classic',
       studioOpen: false,
 
       // Soft clay belly squish spring physics
@@ -4770,7 +4764,7 @@
 
       // 3. Update Tail Tuft Material Color
       matTailTip.color.copy(srgbColor(theme.baseHex));
-      if (CROCHET_SKIN.active) updateCrochetManePattern(theme);
+      if (CROCHET_TEXTURE.active) updateCrochetManePattern(theme);
 
       // Liquid chrome swaps in its own clones, so repaint them from the new theme too.
       if (LIQUID_CHROME.active) applyLiquidChromePalette();
@@ -7922,6 +7916,7 @@ float furHash(vec3 p) {
       fur: { icon: '🧸', name: '털', speech: '보송보송~ 인형이 됐어요! 🧸' },
       brick: { icon: '🧱', name: '레고', speech: '딸깍딸깍~ 브릭으로 조립 완료! 🧱' },
       glass: { icon: '🔮', name: '유리', speech: '반짝반짝~ 투명한 유리 치비언! 🔮' },
+      crochet: { icon: '🧶', name: '코바늘 니트', speech: '한 코 한 코 포근하게 짠 코바늘 치비언! 🧶' },
       // 화풍 질감 = 친밀도 Lv.13 해금 (사용자 결정 2026-12-15). 기본·털·레고·유리는 Lv.6 그대로.
       jelly: { icon: '🍮', name: '젤리', speech: '탱글탱글~ 과즙 가득 젤리 치비언! 🍮', style: 1, level: 13 },
       holo: { icon: '💠', name: '홀로그램', speech: '삐빅~ 홀로그램 치비언 접속 완료! 💠', style: 3, level: 13 },
@@ -7932,6 +7927,11 @@ float furHash(vec3 p) {
     function texModeUnlocked(id) {
       const d = TEX_MODES[id];
       return !!d && (!d.level || state.level >= d.level);
+    }
+    function restoredTextureMode(saved) {
+      // Migrate the short-lived standalone skin field into the single texture field.
+      const requested = saved && saved.skin === 'crochet' ? 'crochet' : (saved && saved.texture);
+      return texModeUnlocked(requested) ? requested : (saved && saved.furOn ? 'fur' : 'clay');
     }
     const STYLE_TEX = ['jelly', 'holo']; // Shader-based art styles only.
     const EXTRA_TEX = [...STYLE_TEX, 'chrome']; // Additional Lv.13 material presets.
@@ -8746,16 +8746,42 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function setTexture(mode, { silent = false } = {}) {
       if (!TEX_MODES[mode]) mode = 'clay';
-      const prev = TEXTURE.mode;
+      let prev = TEXTURE.mode;
+
+      // Crochet is one mutually-exclusive texture mode, not a second skin layer or top-level toggle.
+      if (mode === 'crochet') {
+        if (!CROCHET_TEXTURE.active) {
+          // Peel off the currently-selected texture first so fur, bricks, glass and shader styles cannot remain wrapped.
+          if (prev !== 'clay') setTexture('clay', { silent: true });
+          const materials = crochetMaterialSet();
+          CROCHET_TEXTURE.meshOriginals.clear();
+          CROCHET_TEXTURE.eyeScales.clear();
+          registerCrochetMaterials(materials);
+          replaceCharacterMaterialsForCrochet(materials);
+          CROCHET_TEXTURE.materials = materials;
+          CROCHET_TEXTURE.active = true;
+        }
+        TEXTURE.mode = 'crochet';
+        furBtnEl.classList.toggle('fur-on', true);
+        setTextureButtonIcon('crochet');
+        document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.classList.toggle('active', b.dataset.tex === 'crochet'));
+        if (furUnlocked()) furShortcutTextEl.textContent = '질감: ' + TEX_MODES.crochet.name;
+        if (!silent) { SoundFX.pop(); showSpeech(TEX_MODES.crochet.speech, 2200); }
+        saveProgress();
+        return;
+      }
+
+      // Leaving crochet restores original materials before applying another texture.
+      if (prev === 'crochet' && CROCHET_TEXTURE.active) {
+        restoreCrochetTexture();
+        prev = 'clay';
+      }
+
       TEXTURE.mode = mode;
-      // 털은 다른 질감(레고·유리·화풍)을 다 걷어낸 뒤에 켠다: 털 가닥 재질은 켜는 순간의 피부 재질을 복제하므로,
-      // 먼저 켜면 레고(숨긴 재질)에선 털이 안 생기고 유리에선 유리 값이 털에 남았다(2026-12-14).
+      // Fur is created from the currently active skin material, so strip other modes before enabling it.
       if (mode !== 'fur' && FUR.on) setFur(false);
       if (prev === 'brick' && mode !== 'brick') { clearBricks(); TEXTURE.key = ''; }
       if (mode === 'brick' && prev !== 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
-      // 유리와 화풍은 서로의 재질 값(투명도·광택)을 저장·복원하므로 겹치지 않게 순서를 지킨다:
-      // 유리를 끄는 중이면 유리를 먼저 끄고 화풍을, 유리를 켜는 중이면 화풍을 먼저 풀고 유리를 켠다.
-      // (예전엔 유리 → 젤리에서 화풍이 유리 값을 '원래 값'으로 저장해, 기본으로 돌아와도 투명·광택이 남았다)
       const glassChange = (prev === 'glass') !== (mode === 'glass');
       const chromeChange = (prev === 'chrome') !== (mode === 'chrome');
       if (glassChange && mode !== 'glass') setGlass(false);
@@ -8767,15 +8793,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       furBtnEl.classList.toggle('fur-on', mode !== 'clay');
       setTextureButtonIcon(mode);
       document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.classList.toggle('active', b.dataset.tex === mode));
-      if (furUnlocked()) furShortcutTextEl.textContent = `질감: ${TEX_MODES[mode].name}`;
+      if (furUnlocked()) furShortcutTextEl.textContent = '질감: ' + TEX_MODES[mode].name;
       if (!silent) { SoundFX.pop(); showSpeech(TEX_MODES[mode].speech, 2200); }
       saveProgress();
-    }
-
+    }    // CROCHET / AMIGURUMI SKIN — separate from the existing clay/fur/brick/glass texture mode.
     // ==========================================================================
-    // CROCHET / AMIGURUMI SKIN — separate from the existing clay/fur/brick/glass texture mode.
-    // ==========================================================================
-    const CROCHET_SKIN = { active: false, materials: null, meshOriginals: new Map(), eyeScales: new Map(), ringMap: null };
+    const CROCHET_TEXTURE = { active: false, materials: null, meshOriginals: new Map(), eyeScales: new Map(), ringMap: null };
 
     function crochetMaterialSet() {
       const api = window.ChibionCrochet;
@@ -8784,7 +8807,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const theme = COLOR_THEMES.find((t) => t.id === state.activeThemeId) || COLOR_THEMES[0];
       const ringBase = theme.id === 'original' ? '#F2C94C' : theme.baseHex;
       const ringStripe = theme.id === 'original' ? '#D9434E' : theme.stripeHex;
-      CROCHET_SKIN.ringMap = createManeTexture(ringBase, ringStripe);
+      CROCHET_TEXTURE.ringMap = createManeTexture(ringBase, ringStripe);
 
       const common = { bumpScale: 0.04, roughness: 0.92, sheen: 0.85, sheenRoughness: 0.72 };
       const material = (opts) => api.createCrochetMaterial(THREE, Object.assign({}, common, opts));
@@ -8795,35 +8818,23 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         ears: material({ part: 'ears', color: cream, materialColor: srgbColor(cream), neutralColorMap: true, vertexColors: true, repeatX: 2.2, repeatY: 2.3, sheenColor: '#FFF0CC' }),
         mane: material({ part: 'mane', color: orange, repeatX: 4.6, repeatY: 4.4, sheenColor: '#FFD19A' }),
         tail: material({ part: 'tail-tip', color: orange, repeatX: 2.8, repeatY: 3.4, sheenColor: '#FFD19A' }),
-        ring: material({ part: 'chip-mane', color: ringBase, mapOverride: CROCHET_SKIN.ringMap, repeatX: 14, repeatY: 4, sheenColor: '#FFF0B8' }),
+        ring: material({ part: 'chip-mane', color: ringBase, mapOverride: CROCHET_TEXTURE.ringMap, repeatX: 14, repeatY: 4, sheenColor: '#FFF0B8' }),
         cheek: material({ part: 'blush-felt', color: '#F29CB0', repeatX: 2.0, repeatY: 2.0, bumpScale: 0.022, roughness: 0.95, sheen: 0.6, sheenRoughness: 0.8, sheenColor: '#FFD4DD' }),
         embroidery: new THREE.MeshStandardMaterial({ color: srgbColor('#222222'), roughness: 0.96, metalness: 0.0, envMapIntensity: 0.08 }),
         bead: new THREE.MeshStandardMaterial({ color: srgbColor('#111111'), roughness: 0.08, metalness: 0.15, envMapIntensity: 0.38 })
       };
     }
 
-    function syncSkinButton() {
-      const button = document.getElementById('btn-skin');
-      const label = document.getElementById('skin-button-label');
-      if (!button || !label) return;
-      const crochet = state.skin === 'crochet';
-      button.setAttribute('aria-pressed', String(crochet));
-      button.classList.toggle('ring-2', crochet);
-      button.classList.toggle('ring-amber-500', crochet);
-      label.textContent = crochet ? '클래식' : '니트 스킨';
-      button.title = crochet ? '클래식 스킨으로 전환' : '코바늘 니트 스킨으로 전환';
-    }
-
     function updateCrochetManePattern(theme) {
-      if (!CROCHET_SKIN.active || !CROCHET_SKIN.materials || !CROCHET_SKIN.materials.ring) return;
+      if (!CROCHET_TEXTURE.active || !CROCHET_TEXTURE.materials || !CROCHET_TEXTURE.materials.ring) return;
       const t = theme || COLOR_THEMES.find((x) => x.id === state.activeThemeId) || COLOR_THEMES[0];
       const base = t.id === 'original' ? '#F2C94C' : t.baseHex;
       const stripe = t.id === 'original' ? '#D9434E' : t.stripeHex;
       const next = createManeTexture(base, stripe);
-      const previous = CROCHET_SKIN.ringMap;
-      CROCHET_SKIN.ringMap = next;
-      CROCHET_SKIN.materials.ring.map = next;
-      CROCHET_SKIN.materials.ring.needsUpdate = true;
+      const previous = CROCHET_TEXTURE.ringMap;
+      CROCHET_TEXTURE.ringMap = next;
+      CROCHET_TEXTURE.materials.ring.map = next;
+      CROCHET_TEXTURE.materials.ring.needsUpdate = true;
       if (previous && previous !== next) previous.dispose();
     }
 
@@ -8844,11 +8855,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (Array.isArray(source)) {
           const next = source.map((m) => replacements.get(m) || m);
           if (next.some((m, i) => m !== source[i])) {
-            CROCHET_SKIN.meshOriginals.set(mesh, source);
+            CROCHET_TEXTURE.meshOriginals.set(mesh, source);
             mesh.material = next;
           }
         } else if (replacements.has(source)) {
-          CROCHET_SKIN.meshOriginals.set(mesh, source);
+          CROCHET_TEXTURE.meshOriginals.set(mesh, source);
           mesh.material = replacements.get(source);
         }
       });
@@ -8858,9 +8869,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (!mesh.isMesh) return;
         const original = mesh.material;
         if (original !== matDarkBrown && original !== matEyeBlack) return;
-        CROCHET_SKIN.meshOriginals.set(mesh, original);
+        CROCHET_TEXTURE.meshOriginals.set(mesh, original);
         if (original === matEyeBlack && mesh.geometry && mesh.geometry.type === 'SphereGeometry') {
-          CROCHET_SKIN.eyeScales.set(mesh, mesh.scale.clone());
+          CROCHET_TEXTURE.eyeScales.set(mesh, mesh.scale.clone());
           mesh.scale.z = Math.max(mesh.scale.z, 0.78);
           mesh.material = materials.bead;
         } else {
@@ -8912,72 +8923,28 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (mat && mat.userData && mat.userData.crochet) window.ChibionCrochet.releaseCrochetMaterial(mat);
         else if (mat && typeof mat.dispose === 'function') mat.dispose();
       });
-      if (CROCHET_SKIN.ringMap) { CROCHET_SKIN.ringMap.dispose(); CROCHET_SKIN.ringMap = null; }
+      if (CROCHET_TEXTURE.ringMap) { CROCHET_TEXTURE.ringMap.dispose(); CROCHET_TEXTURE.ringMap = null; }
     }
 
-    function setSkin(mode, options) {
-      options = options || {};
-      const silent = !!options.silent;
-      mode = mode === 'crochet' ? 'crochet' : 'classic';
-      if (BUBBLE && BUBBLE.on) {
-        if (!silent) { SoundFX.locked(); showToast('🫧', '뽁뽁이 모드에서는 스킨을 바꿀 수 없어요.'); }
-        return false;
-      }
-      if (mode === (state.skin || 'classic') && CROCHET_SKIN.active === (mode === 'crochet')) {
-        syncSkinButton();
-        return true;
-      }
-
-      // Appearance systems temporarily wrap/replace skin materials. Unwind them before changing
-      // the base skin, then restore the selected texture mode after the new material set is active.
-      const previousTexture = TEXTURE.mode || 'clay';
-      if (previousTexture !== 'clay') setTexture('clay', { silent: true });
-      if (FUR.on) setFur(false);
-
-      if (mode === 'crochet') {
-        const materials = crochetMaterialSet();
-        CROCHET_SKIN.meshOriginals.clear();
-        CROCHET_SKIN.eyeScales.clear();
-        registerCrochetMaterials(materials);
-        replaceCharacterMaterialsForCrochet(materials);
-        CROCHET_SKIN.materials = materials;
-        CROCHET_SKIN.active = true;
-        state.skin = 'crochet';
-      } else if (CROCHET_SKIN.active) {
-        const materials = CROCHET_SKIN.materials;
-        CROCHET_SKIN.meshOriginals.forEach((original, mesh) => { if (mesh && mesh.material) mesh.material = original; });
-        CROCHET_SKIN.eyeScales.forEach((scale, mesh) => { if (mesh && mesh.scale) mesh.scale.copy(scale); });
-        CROCHET_SKIN.meshOriginals.clear();
-        CROCHET_SKIN.eyeScales.clear();
-        unregisterCrochetMaterials(materials);
-        CROCHET_SKIN.active = false;
-        CROCHET_SKIN.materials = null;
-        state.skin = 'classic';
-        releaseCrochetSet(materials);
-      } else {
-        state.skin = 'classic';
-      }
-
-      if (previousTexture !== 'clay') setTexture(previousTexture, { silent: true });
-      syncSkinButton();
-      if (!silent) {
-        SoundFX.pop();
-        showSpeech(mode === 'crochet' ? '포근한 코바늘 니트로 변신!' : '클래식 치비언으로 돌아왔어!', 2100);
-      }
-      saveProgress();
-      return true;
+    function restoreCrochetTexture() {
+      if (!CROCHET_TEXTURE.active) return;
+      const materials = CROCHET_TEXTURE.materials;
+      CROCHET_TEXTURE.meshOriginals.forEach((original, mesh) => { if (mesh && mesh.material) mesh.material = original; });
+      CROCHET_TEXTURE.eyeScales.forEach((scale, mesh) => { if (mesh && mesh.scale) mesh.scale.copy(scale); });
+      CROCHET_TEXTURE.meshOriginals.clear();
+      CROCHET_TEXTURE.eyeScales.clear();
+      unregisterCrochetMaterials(materials);
+      CROCHET_TEXTURE.active = false;
+      CROCHET_TEXTURE.materials = null;
+      releaseCrochetSet(materials);
     }
 
-    document.getElementById('btn-skin').addEventListener('click', () => {
-      setSkin(state.skin === 'crochet' ? 'classic' : 'crochet');
-    });
-    syncSkinButton();
     window.addEventListener('unload', () => {
-      if (CROCHET_SKIN.materials) releaseCrochetSet(CROCHET_SKIN.materials);
-      CROCHET_SKIN.materials = null;
-      CROCHET_SKIN.ringMap = null;
+      if (CROCHET_TEXTURE.materials) releaseCrochetSet(CROCHET_TEXTURE.materials);
+      CROCHET_TEXTURE.materials = null;
+      CROCHET_TEXTURE.ringMap = null;
       if (window.ChibionCrochet) window.ChibionCrochet.disposeCrochetTextures();
-    });
+    });;
 
     // '기본' 아이콘 = 사원증 속 치비언 얼굴 (테스트 페이지). 선택창·상단 버튼 썸네일 모두 같은 그림.
     // 이미지 파일(데이터 URL)로 만들지 않고 캔버스에 바로 그린다(사진 저장 규칙의 PNG 금지와 섞이지 않게).
@@ -9002,7 +8969,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         grid.appendChild(b);
       });
       renderTextureGrid();
-      furBtnEl.title = '질감 고르기 (기본 · 털 · 레고 · 유리 · 젤리 · 홀로그램 · 크롬)';
+      furBtnEl.title = '질감 고르기 (기본 · 털 · 레고 · 유리 · 코바늘 니트 · 젤리 · 홀로그램 · 크롬)';
     }
     // 젤리·홀로그램 칸: Lv.13 전에는 🔒 + 'Lv.13'(누르면 안내), 해금되면 원래 아이콘·이름
     function renderTextureGrid() {
@@ -12146,7 +12113,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           unlockedAccessories: state.unlockedAccessories,
           unlockedFur: state.unlockedFur,
           activeThemeId: state.activeThemeId,
-          skin: state.skin === 'crochet' ? 'crochet' : 'classic',
           // 뽁뽁이 모드 중엔 잠깐 벗겨 둔 상태가 아니라 나오면 다시 입을 원래 상태를 저장한다
           accessories: { ...accessorySnapshot },
           equippedProps: CHIBION_PROP_IDS.filter((id) => {
@@ -12279,10 +12245,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             ? saved.activeThemeId : 'original';
           applyColorTheme(savedTheme, true);
         }],
-        ['skin', () => {
-          // Older v1 records have no skin field: preserve the classic appearance by default.
-          setSkin(saved.skin === 'crochet' ? 'crochet' : 'classic', { silent: true });
-        }],
         ['panels', () => {
           if (state.unlockedAccessories) renderAccessoryGrid();
           if (state.unlockedEmotes) renderEmoteGrid();
@@ -12291,8 +12253,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           applyTailVisibility();
         }],
         ['texture', () => {
-          // Lv.13 special textures (jelly, holo, chrome) remain locked until their level threshold.
-          if (state.unlockedFur) setTexture(texModeUnlocked(saved.texture) ? saved.texture : (saved.furOn ? 'fur' : 'clay'), { silent: true });
+          // Keep existing texture saves; migrate legacy standalone skin=crochet records into the texture field.
+          if (state.unlockedFur) setTexture(restoredTextureMode(saved), { silent: true });
           renderTextureGrid();
         }],
         ['background', () => {
