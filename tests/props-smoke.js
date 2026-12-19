@@ -152,10 +152,17 @@ function serve() {
       const wingShafts = wingModel.getObjectByName('wing_feather_shafts');
       const wingBarbs = wingModel.getObjectByName('wing_feather_barbs');
       const wingFeatherCount = wingVisual ? wingVisual.userData.featherCount || 0 : 0;
+      const wingFeatherRows = wingVisual ? wingVisual.userData.featherRowCount || 0 : 0;
       const wingRootAnchors = wingVisual ? wingVisual.userData.rootAnchors || [] : [];
       const wingDetails = !!wingMesh && !!wingShafts && !!wingBarbs &&
+        wingMesh.geometry.attributes.normal.count === wingMesh.geometry.attributes.position.count &&
         wingShafts.geometry.attributes.position.count > 1000 &&
         wingBarbs.geometry.attributes.position.count > 1000;
+      const ringSize = wingVisual ? wingVisual.userData.verticesPerFeatherRing || 0 : 0;
+      const wingPos = wingMesh && wingMesh.geometry.attributes.position;
+      const featherMidRing = [];
+      if (wingPos && ringSize) for (let i = 9 * ringSize; i < 10 * ringSize; i++) featherMidRing.push(wingPos.getZ(i));
+      const wingFeatherThickness = featherMidRing.length ? Math.max(...featherMidRing) - Math.min(...featherMidRing) : 0;
       const wingBounds = { maxY: -Infinity, maxAbsX: 0 };
       const featherMesh = ACC_BY_ID.wings.group.getObjectByName('layered_wing_feathers');
       const featherPos = featherMesh && featherMesh.geometry.attributes.position;
@@ -392,7 +399,7 @@ function serve() {
       });
       return {
         equipped: { ...accEquipped },
-        wings, wingMane, ring, wingAnchor, wingBounds, wingFeatherCount, wingRootAnchors, wingDetails, miniWingLayerCount: wingVisual ? wingVisual.userData.miniWingLayerCount : 0,
+        wings, wingMane, ring, wingAnchor, wingBounds, wingFeatherCount, wingFeatherRows, wingFeatherThickness, wingRootAnchors, wingDetails,
         mask, maskBounds, maskRounded, maskGridResolution, maskPanelTopology, maskSurfaceGap, maskCornerProfiles, earLoopBands, earLoopContact, cup, cupFace, cupRing, arm, handleArm, handleCup, armCollisionInCup, handleBasisInArm, tumblerFrontWorld, tumblerLidAxisWorld, armHeadingDot, stanleySilhouette,
         tumblerScale: ACC_BY_ID.tumbler2_3.group.children[0] && ACC_BY_ID.tumbler2_3.group.children[0].scale.x,
         allVisible: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => ACC_BY_ID[id].group.visible)
@@ -404,9 +411,12 @@ function serve() {
     check('대형 날개가 머리가 아닌 등(몸통 루트)에 장착되고 몸통을 관통하지 않음',
       geometry.wingAnchor && geometry.wings.vertices > 1000 && geometry.wings.min > 0.005,
       JSON.stringify({ anchor: geometry.wingAnchor, torso: geometry.wings }));
-    check('날개가 90개 이상의 독립 깃털·깃대·잔깃 레이어로 모델링됨',
-      geometry.wingFeatherCount >= 400 && geometry.wingDetails && geometry.miniWingLayerCount === 8,
-      JSON.stringify({ count: geometry.wingFeatherCount, layers: geometry.miniWingLayerCount, details: geometry.wingDetails }));
+    check('날개가 둥근 3D 깃털 100개 이상과 5겹의 겹침 레이어로 구성됨',
+      geometry.wingFeatherCount >= 100 && geometry.wingFeatherRows === 5 && geometry.wingDetails,
+      JSON.stringify({ count: geometry.wingFeatherCount, rows: geometry.wingFeatherRows, details: geometry.wingDetails }));
+    check('깃털 메시가 평면이 아닌 두께 있는 볼륨으로 생성됨',
+      geometry.wingFeatherThickness > 0.04,
+      `mid-ring depth ${geometry.wingFeatherThickness.toFixed(4)}`);
     check('날개 뿌리가 기존 몸 쪽 부착 좌표를 유지함',
       geometry.wingRootAnchors.length === 6 &&
       JSON.stringify(geometry.wingRootAnchors) === JSON.stringify([[-0.25,0.68],[0.25,0.68],[-0.23,0.65],[0.23,0.65],[-0.21,0.62],[0.21,0.62]]),
