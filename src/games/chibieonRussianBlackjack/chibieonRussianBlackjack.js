@@ -479,13 +479,6 @@
         selectSwap(Number(card.dataset.rbjPlayerCard));
         return;
       }
-      const hole = event.target.closest('[data-rbj-hole="player"]');
-      if (hole && game && game.phase === 'squeeze') {
-        squeeze = { side: 'player', progress: 0 };
-        squeeze.progress = 0.24;
-        renderCards();
-        if (squeeze.progress >= 0.22) revealPlayerHole();
-      }
     });
 
     on(panel, 'pointerdown', function (event) {
@@ -627,6 +620,7 @@
 
   function shutdown() {
     if (!active && !dealerRenderer) return;
+    const exitBridge = bridge;
     active = false;
     pointer = null;
     squeeze = null;
@@ -651,6 +645,9 @@
     $('rbj-result').classList.remove('open');
     $('rbj-rules-modal').classList.remove('open');
     document.body.classList.remove('lp-on');
+    if (exitBridge && typeof exitBridge.onExit === 'function') {
+      try { exitBridge.onExit(); } catch (error) { /* never leave the main app locked by cleanup */ }
+    }
   }
 
   root.ChibieonRussianBlackjack = Object.freeze({
