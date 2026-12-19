@@ -205,33 +205,30 @@
       metalness: 0,
       vertexColors: !!options.vertexColors
     });
-    // Keep the requested PBR values inspectable even on r128, whose Physical shader has no native sheen.
+    // r128 has no native PhysicalMaterial sheen uniforms. Keep the requested controls as metadata,
+    // and bake the per-part wool rim tint/strength into the shader to avoid non-portable vec3 uniforms.
+    const rimColor = colorObject(THREE, sheenColor);
+    const rimColorLiteral = 'vec3(' + rimColor.r.toFixed(6) + ', ' + rimColor.g.toFixed(6) + ', ' + rimColor.b.toFixed(6) + ')';
+    const sheenStrengthLiteral = Number(sheen).toFixed(4);
     material.sheen = sheen;
     material.sheenRoughness = sheenRoughness;
-    material.sheenColor = colorObject(THREE, sheenColor);
     material.envMapIntensity = 0.14;
     material.userData = Object.assign({}, material.userData, {
       crochet: true,
       crochetPart: part,
       crochetSheen: sheen,
       crochetSheenRoughness: sheenRoughness,
+      crochetSheenColor: [rimColor.r, rimColor.g, rimColor.b],
       crochetTextureKey: textures.key
     });
-    const rimColor = colorObject(THREE, sheenColor);
     material.onBeforeCompile = function (shader) {
-      // r128 routes vec3 uniforms through uniform3fv, which requires an iterable array rather than THREE.Color.
-      shader.uniforms.uCrochetSheenColor = { value: new Float32Array([rimColor.r, rimColor.g, rimColor.b]) };
-      shader.uniforms.uCrochetSheenStrength = { value: sheen };
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <common>",
-        "#include <common>\nuniform vec3 uCrochetSheenColor;\nuniform float uCrochetSheenStrength;"
-      );
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <normal_fragment_maps>",
         "#include <normal_fragment_maps>\n" +
+        "vec3 crochetSheenColor = " + rimColorLiteral + ";\n" +
         "float crochetNdotV = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\n" +
         "float crochetRim = pow(1.0 - crochetNdotV, 2.15);\n" +
-        "diffuseColor.rgb += uCrochetSheenColor * crochetRim * uCrochetSheenStrength * 0.115;"
+        "diffuseColor.rgb += crochetSheenColor * crochetRim * " + sheenStrengthLiteral + " * 0.115;"
       );
     };
     material.customProgramCacheKey = function () { return "chibion-crochet-v1-" + key; };
