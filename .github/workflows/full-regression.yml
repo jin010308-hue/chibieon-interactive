@@ -154,7 +154,7 @@ jobs:
       - name: Terrazzo stone — front, side and back render
         run: |
           mkdir -p test-results/terrazzo
-          node tests/visual/render.js angles test-results/terrazzo/stone --texture terrazzo --views front,side,back --target full
+          node tests/visual/render.js angles test-results/terrazzo/stone --texture terrazzo --views front,side,back --target full --dist 6.6
 
       - name: Upload terrazzo stone angle renders
         if: always()
