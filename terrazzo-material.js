@@ -1,1 +1,147 @@
-(function(root){'use strict';const cache=new Map();function rng(seed){let s=(Math.floor(seed)||1)%2147483647;if(s<=0)s+=2147483646;return()=>((s=s*16807%2147483647)-1)/2147483646;}function build(T,o){const key=[o.baseColor,o.chipColors.join(','),o.chipCount,o.repeatX,o.repeatY,o.seed].join('|');if(cache.has(key))return cache.get(key);const S=512,R=rng(o.seed),cs=[0,1,2].map(()=>{const c=document.createElement('canvas');c.width=c.height=S;return c;}),[cc,rc,bc]=cs,[c,r,b]=cs.map(x=>x.getContext('2d'));c.fillStyle=o.baseColor;c.fillRect(0,0,S,S);r.fillStyle='rgb(255,255,255)';r.fillRect(0,0,S,S);b.fillStyle='rgb(128,128,128)';b.fillRect(0,0,S,S);for(let i=0;i<9000;i++){const x=R()*S,y=R()*S,a=.025+R()*.045,fill=R()>.5?'rgba(255,255,255,'+a+')':'rgba(75,65,55,'+a+')',xs=[x],ys=[y];if(x<2)xs.push(x+S);if(x>S-2)xs.push(x-S);if(y<2)ys.push(y+S);if(y>S-2)ys.push(y-S);for(const xx of xs)for(const yy of ys){c.fillStyle=fill;c.fillRect(xx,yy,1.2,1.2);}}for(let i=0;i<o.chipCount;i++){const x=R()*S,y=R()*S,t=R(),rad=t<.66?1.8+R()*2.8:t<.93?3.8+R()*4.8:7+R()*7,n=4+Math.floor(R()*4),rot=R()*Math.PI*2,p=[];for(let k=0;k<n;k++){const a=rot+k*Math.PI*2/n+(R()-.5)*.38,q=rad*(.62+R()*.48);p.push([Math.cos(a)*q,Math.sin(a)*q]);}const col=o.chipColors[Math.floor(R()*o.chipColors.length)],rv=138+Math.floor(R()*12),bv=132+Math.floor(R()*10),xo=[0],yo=[0];if(x-rad<0)xo.push(S);if(x+rad>S)xo.push(-S);if(y-rad<0)yo.push(S);if(y+rad>S)yo.push(-S);for(const dx of xo)for(const dy of yo)for(const [ctx,fill] of [[c,col],[r,'rgb('+rv+','+rv+','+rv+')'],[b,'rgb('+bv+','+bv+','+bv+')']]){ctx.beginPath();p.forEach((v,j)=>j?ctx.lineTo(x+dx+v[0],y+dy+v[1]):ctx.moveTo(x+dx+v[0],y+dy+v[1]));ctx.closePath();ctx.fillStyle=fill;ctx.fill();}}const tex=(cv,srgb)=>{const t=new T.CanvasTexture(cv);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(o.repeatX,o.repeatY);t.anisotropy=4;if(srgb)t.encoding=T.sRGBEncoding;t.needsUpdate=true;return t;};const e={map:tex(cc,true),roughnessMap:tex(rc,false),bumpMap:tex(bc,false),refs:0};cache.set(key,e);return e;}function createTerrazzoMaterial(T,opt){const o=Object.assign({baseColor:'#EFE3C8',chipColors:['#C45C3E','#DFB14B','#9A968E','#FAF6EE'],chipCount:220,repeatX:2,repeatY:2,seed:101,roughness:.32,metalness:.02,clearcoat:.45,clearcoatRoughness:.22,bumpScale:.008},opt||{}),maps=build(T,o);maps.refs++;const m=new T.MeshPhysicalMaterial({map:maps.map,roughnessMap:maps.roughnessMap,bumpMap:maps.bumpMap,bumpScale:o.bumpScale,roughness:o.roughness,metalness:o.metalness,clearcoat:o.clearcoat,clearcoatRoughness:o.clearcoatRoughness,vertexColors:!!o.vertexColors,envMapIntensity:.35});m.userData.terrazzo=true;m.userData.terrazzoMaps=maps;return m;}function releaseTerrazzoMaterial(m){if(!m||!m.userData||!m.userData.terrazzo)return;const e=m.userData.terrazzoMaps;m.dispose();if(e&&--e.refs<=0){e.map.dispose();e.roughnessMap.dispose();e.bumpMap.dispose();for(const [k,v] of cache)if(v===e)cache.delete(k);}}function disposeTerrazzoTextures(){cache.forEach(e=>{e.map.dispose();e.roughnessMap.dispose();e.bumpMap.dispose();});cache.clear();}root.ChibionTerrazzo=Object.freeze({createTerrazzoMaterial,releaseTerrazzoMaterial,disposeTerrazzoTextures,stats:()=>({cachedTextureSets:cache.size})});})(window);
+(function (root) {
+  "use strict";
+  const textureCache = new Map();
+
+  function seededRandom(seed) {
+    let s = (Math.floor(Number(seed) || 101) % 2147483647);
+    if (s <= 0) s += 2147483646;
+    return () => ((s = s * 16807 % 2147483647) - 1) / 2147483646;
+  }
+  function polygon(ctx, x, y, points) {
+    ctx.beginPath();
+    points.forEach((p, i) => i ? ctx.lineTo(x + p[0], y + p[1]) : ctx.moveTo(x + p[0], y + p[1]));
+    ctx.closePath();
+  }
+  function wrappedOffsets(center, min, max, size) {
+    const xs = [0], ys = [0];
+    if (center.x + min.x < 0) xs.push(size);
+    if (center.x + max.x > size) xs.push(-size);
+    if (center.y + min.y < 0) ys.push(size);
+    if (center.y + max.y > size) ys.push(-size);
+    return [xs, ys];
+  }
+  function makeMaps(THREE, options) {
+    const o = Object.assign({
+      baseColor: "#EFE3C8",
+      chipColors: ["#C45C3E", "#DFB14B", "#9A968E", "#FAF6EE"],
+      chipCount: 240, repeatX: 2.5, repeatY: 2.5, seed: 101, stripeColor: null
+    }, options || {});
+    const key = [o.baseColor, o.chipColors.join(","), o.chipCount, o.repeatX, o.repeatY, o.seed, o.stripeColor || ""].join("|");
+    let maps = textureCache.get(key);
+    if (maps) { maps.refs++; return maps; }
+
+    const size = 512, rand = seededRandom(o.seed);
+    const canvases = ["color", "roughness", "bump"].map(() => {
+      const c = document.createElement("canvas"); c.width = c.height = size; return c;
+    });
+    const [colorCanvas, roughCanvas, bumpCanvas] = canvases;
+    const color = colorCanvas.getContext("2d"), rough = roughCanvas.getContext("2d"), bump = bumpCanvas.getContext("2d");
+    color.fillStyle = o.baseColor; color.fillRect(0, 0, size, size);
+    rough.fillStyle = "rgb(107,107,107)"; rough.fillRect(0, 0, size, size); // cement ~0.42
+    bump.fillStyle = "rgb(128,128,128)"; bump.fillRect(0, 0, size, size);
+
+    // The mane uses the original 16 alternating casino sectors: 8 red blocks over a gold base.
+    // CanvasTexture.flipY maps the top 62% of this image to the ring's outer band.
+    if (o.stripeColor) {
+      color.fillStyle = o.baseColor; color.fillRect(0, 0, size, size);
+      color.fillStyle = o.stripeColor;
+      const bandH = size * 0.62, segW = size / 16;
+      for (let k = 0; k < 8; k++) {
+        const x = k * size / 8 - segW / 2;
+        color.fillRect(x, 0, segW, bandH);
+        if (x < 0) color.fillRect(x + size, 0, segW, bandH);
+      }
+    }
+
+    // Mineral/sand aggregate. Edge grains are copied to the opposite side for seamless wrapping.
+    for (let i = 0; i < 10500; i++) {
+      const x = rand() * size, y = rand() * size, r = 0.55 + rand() * 1.25;
+      const a = 0.025 + rand() * 0.045;
+      color.fillStyle = rand() > 0.5 ? "rgba(255,250,239," + a + ")" : "rgba(74,58,45," + a + ")";
+      const dx = x < 2 ? [0, size] : x > size - 2 ? [0, -size] : [0];
+      const dy = y < 2 ? [0, size] : y > size - 2 ? [0, -size] : [0];
+      dx.forEach(px => dy.forEach(py => color.fillRect(x + px, y + py, r, r)));
+      bump.fillStyle = rand() > 0.5 ? "rgb(131,131,131)" : "rgb(125,125,125)";
+      bump.fillRect(x, y, r, r);
+    }
+
+    // Irregular 4–7 sided marble/quartz fragments in three size classes.
+    for (let i = 0; i < o.chipCount; i++) {
+      const x = rand() * size, y = rand() * size, tier = rand();
+      const radius = tier < 0.58 ? 1.8 + rand() * 2.8 : tier < 0.92 ? 3.8 + rand() * 4.8 : 7 + rand() * 7;
+      const sides = 4 + Math.floor(rand() * 4), rotation = rand() * Math.PI * 2, points = [];
+      for (let j = 0; j < sides; j++) {
+        const a = rotation + j * Math.PI * 2 / sides + (rand() - 0.5) * 0.42;
+        const r = radius * (0.58 + rand() * 0.55);
+        points.push([Math.cos(a) * r, Math.sin(a) * r]);
+      }
+      const min = { x: Math.min(...points.map(p => p[0])), y: Math.min(...points.map(p => p[1])) };
+      const max = { x: Math.max(...points.map(p => p[0])), y: Math.max(...points.map(p => p[1])) };
+      const [xs, ys] = wrappedOffsets({ x, y }, min, max, size);
+      const chipColor = o.chipColors[Math.floor(rand() * o.chipColors.length)];
+      const roughValue = Math.round(40 + rand() * 25); // polished inclusions ~0.18
+      const bumpValue = Math.round(130 + rand() * 12);
+      xs.forEach(dx => ys.forEach(dy => {
+        polygon(color, x + dx, y + dy, points);
+        color.fillStyle = chipColor; color.fill();
+        color.save(); color.strokeStyle = "rgba(73,54,43,0.12)"; color.lineWidth = 1; color.stroke(); color.restore();
+        polygon(rough, x + dx, y + dy, points);
+        rough.fillStyle = "rgb(" + roughValue + "," + roughValue + "," + roughValue + ")"; rough.fill();
+        polygon(bump, x + dx, y + dy, points);
+        bump.fillStyle = "rgb(" + bumpValue + "," + bumpValue + "," + bumpValue + ")"; bump.fill();
+      }));
+    }
+
+    const texture = (canvas, srgb) => {
+      const t = new THREE.CanvasTexture(canvas);
+      t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(o.repeatX, o.repeatY);
+      t.anisotropy = Math.min(8, 4);
+      t.generateMipmaps = true;
+      if (srgb) t.encoding = THREE.sRGBEncoding;
+      t.needsUpdate = true;
+      return t;
+    };
+    maps = { key, refs: 1, map: texture(colorCanvas, true), roughnessMap: texture(roughCanvas, false), bumpMap: texture(bumpCanvas, false) };
+    textureCache.set(key, maps);
+    return maps;
+  }
+
+  function createTerrazzoMaterial(THREE, options) {
+    const o = Object.assign({
+      baseColor: "#EFE3C8", chipColors: ["#C45C3E", "#DFB14B", "#9A968E", "#FAF6EE"],
+      chipCount: 240, repeatX: 2.5, repeatY: 2.5, seed: 101, stripeColor: null,
+      roughness: 0.32, metalness: 0.02, clearcoat: 0.45, clearcoatRoughness: 0.22, bumpScale: 0.008
+    }, options || {});
+    const maps = makeMaps(THREE, o);
+    const material = new THREE.MeshPhysicalMaterial({
+      map: maps.map, roughnessMap: maps.roughnessMap, bumpMap: maps.bumpMap,
+      bumpScale: o.bumpScale, roughness: o.roughness, metalness: o.metalness,
+      clearcoat: o.clearcoat, clearcoatRoughness: o.clearcoatRoughness,
+      vertexColors: false
+    });
+    material.envMapIntensity = 0.42;
+    material.userData = { terrazzo: true, terrazzoMaps: maps, terrazzoKey: maps.key, baseColor: o.baseColor };
+    return material;
+  }
+
+  function releaseTerrazzoMaterial(material) {
+    if (!material || !material.userData || !material.userData.terrazzo) return;
+    const maps = material.userData.terrazzoMaps;
+    material.dispose();
+    if (maps && --maps.refs <= 0) {
+      maps.map.dispose(); maps.roughnessMap.dispose(); maps.bumpMap.dispose();
+      textureCache.delete(maps.key);
+    }
+  }
+  function disposeTerrazzoTextures() {
+    textureCache.forEach(maps => {
+      maps.map.dispose(); maps.roughnessMap.dispose(); maps.bumpMap.dispose();
+    });
+    textureCache.clear();
+  }
+  root.ChibionTerrazzo = Object.freeze({
+    createTerrazzoMaterial, releaseTerrazzoMaterial, disposeTerrazzoTextures,
+    stats: () => ({ cachedTextureSets: textureCache.size })
+  });
+})(window);
