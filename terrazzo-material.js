@@ -27,9 +27,9 @@
       chipColors: ["#C45C3E", "#DFB14B", "#9A968E", "#FAF6EE"],
       chipCount: 240, repeatX: 2.5, repeatY: 2.5, seed: 101, stripeColor: null,
       chipScaleX: 1, chipScaleY: 1, chipSizeScale: 1, chipWeights: null,
-      grainCount: 24000, grainOpacity: 0.085, tint: "#FFFFFF"
+      grainCount: 24000, grainOpacity: 0.085, grainScaleX: 1, grainScaleY: 1, chipOpacity: 0.88, tint: "#FFFFFF"
     }, options || {});
-    const key = JSON.stringify([o.baseColor, o.chipColors, o.chipCount, o.repeatX, o.repeatY, o.seed, o.stripeColor, o.chipScaleX, o.chipScaleY, o.chipSizeScale, o.chipWeights, o.grainCount, o.grainOpacity]);
+    const key = JSON.stringify([o.baseColor, o.chipColors, o.chipCount, o.repeatX, o.repeatY, o.seed, o.stripeColor, o.chipScaleX, o.chipScaleY, o.chipSizeScale, o.chipWeights, o.chipOpacity, o.grainCount, o.grainOpacity, o.grainScaleX, o.grainScaleY]);
     let maps = textureCache.get(key);
     if (maps) { maps.refs++; return maps; }
 
@@ -60,7 +60,8 @@
     // Fine mineral aggregate is deliberately more frequent than the visible chips. It creates
     // the peppered stone body between larger inclusions, and grain copies cross every tile edge.
     for (let i = 0; i < o.grainCount; i++) {
-      const x = rand() * size, y = rand() * size, r = 0.55 + rand() * 1.4;
+      const x = rand() * size, y = rand() * size, rawR = 0.55 + rand() * 1.4;
+      const rx = rawR * o.grainScaleX, ry = rawR * o.grainScaleY;
       const a = o.grainOpacity * (0.48 + rand() * 0.78);
       const tone = rand();
       color.fillStyle = tone < 0.38
@@ -70,11 +71,11 @@
           : tone < 0.88
             ? "rgba(150,147,137," + (a * 0.75) + ")"
             : "rgba(190,139,91," + (a * 0.72) + ")";
-      const dx = x < 2 ? [0, size] : x > size - 2 ? [0, -size] : [0];
-      const dy = y < 2 ? [0, size] : y > size - 2 ? [0, -size] : [0];
-      dx.forEach(px => dy.forEach(py => color.fillRect(x + px, y + py, r, r)));
+      const dx = x < rx ? [0, size] : x + rx > size ? [0, -size] : [0];
+      const dy = y < ry ? [0, size] : y + ry > size ? [0, -size] : [0];
+      dx.forEach(px => dy.forEach(py => color.fillRect(x + px, y + py, rx, ry)));
       bump.fillStyle = tone < 0.5 ? "rgb(131,131,131)" : "rgb(124,124,124)";
-      dx.forEach(px => dy.forEach(py => bump.fillRect(x + px, y + py, r, r)));
+      dx.forEach(px => dy.forEach(py => bump.fillRect(x + px, y + py, rx, ry)));
     }
 
     // Irregular 4–7 sided mineral inclusions. Most remain small, with occasional medium and
@@ -108,8 +109,8 @@
       const bumpValue = Math.round(130 + rand() * 15);
       xs.forEach(dx => ys.forEach(dy => {
         polygon(color, x + dx, y + dy, points);
-        color.fillStyle = chipColor; color.fill();
-        color.save(); color.strokeStyle = "rgba(73,54,43,0.12)"; color.lineWidth = 1; color.stroke(); color.restore();
+        color.save(); color.globalAlpha = o.chipOpacity; color.fillStyle = chipColor; color.fill();
+        color.globalAlpha = o.chipOpacity * 0.42; color.strokeStyle = "rgba(73,54,43,0.16)"; color.lineWidth = 1; color.stroke(); color.restore();
         polygon(rough, x + dx, y + dy, points);
         rough.fillStyle = "rgb(" + roughValue + "," + roughValue + "," + roughValue + ")"; rough.fill();
         polygon(bump, x + dx, y + dy, points);
@@ -136,10 +137,10 @@
     const o = Object.assign({
       baseColor: "#EFE3C8", chipColors: ["#C45C3E", "#DFB14B", "#9A968E", "#FAF6EE"],
       chipCount: 240, repeatX: 2.5, repeatY: 2.5, seed: 101, stripeColor: null,
-      chipScaleX: 1, chipScaleY: 1, chipSizeScale: 1, chipWeights: null, grainCount: 24000, grainOpacity: 0.085,
+      chipScaleX: 1, chipScaleY: 1, chipSizeScale: 1, chipWeights: null, chipOpacity: 0.88, grainCount: 24000, grainOpacity: 0.085, grainScaleX: 1, grainScaleY: 1, envMapIntensity: 0.36,
       roughness: 0.32, metalness: 0.02, clearcoat: 0.45, clearcoatRoughness: 0.22, bumpScale: 0.008
     }, options || {});
-    const materialKey = JSON.stringify([o.baseColor, o.chipColors, o.chipCount, o.repeatX, o.repeatY, o.seed, o.stripeColor, o.chipScaleX, o.chipScaleY, o.chipSizeScale, o.chipWeights, o.grainCount, o.grainOpacity, o.tint, o.roughness, o.metalness, o.clearcoat, o.clearcoatRoughness, o.bumpScale]);
+    const materialKey = JSON.stringify([o.baseColor, o.chipColors, o.chipCount, o.repeatX, o.repeatY, o.seed, o.stripeColor, o.chipScaleX, o.chipScaleY, o.chipSizeScale, o.chipWeights, o.chipOpacity, o.grainCount, o.grainOpacity, o.grainScaleX, o.grainScaleY, o.tint, o.envMapIntensity, o.roughness, o.metalness, o.clearcoat, o.clearcoatRoughness, o.bumpScale]);
     const cached = materialCache.get(materialKey);
     if (cached) { cached.refs++; return cached.material; }
     const maps = makeMaps(THREE, o);
@@ -150,8 +151,8 @@
       vertexColors: false,
       color: new THREE.Color(o.tint).convertSRGBToLinear()
     });
-    material.envMapIntensity = 0.42;
-    material.userData = { terrazzo: true, terrazzoMaps: maps, terrazzoKey: maps.key, baseColor: o.baseColor, terrazzoStripeCount: o.stripeColor ? 16 : 0, terrazzoOptions: { chipColors: o.chipColors.slice(), chipCount: o.chipCount, chipScaleX: o.chipScaleX, chipScaleY: o.chipScaleY, chipSizeScale: o.chipSizeScale, chipWeights: o.chipWeights && o.chipWeights.slice(), grainCount: o.grainCount, grainOpacity: o.grainOpacity, stripeColor: o.stripeColor } };
+    material.envMapIntensity = o.envMapIntensity;
+    material.userData = { terrazzo: true, terrazzoMaps: maps, terrazzoKey: maps.key, baseColor: o.baseColor, terrazzoStripeCount: o.stripeColor ? 16 : 0, terrazzoOptions: { chipColors: o.chipColors.slice(), chipCount: o.chipCount, chipScaleX: o.chipScaleX, chipScaleY: o.chipScaleY, chipSizeScale: o.chipSizeScale, chipWeights: o.chipWeights && o.chipWeights.slice(), chipOpacity: o.chipOpacity, grainCount: o.grainCount, grainOpacity: o.grainOpacity, grainScaleX: o.grainScaleX, grainScaleY: o.grainScaleY, stripeColor: o.stripeColor } };
     materialCache.set(materialKey, { material, refs: 1, mapKey: maps.key });
     return material;
   }

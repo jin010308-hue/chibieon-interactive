@@ -180,7 +180,7 @@ function serve() {
     }
     console.log('\n[실행 가드] 테라조 스톤: 심리스 칩 맵 · 캐릭터 파츠 · 받침대 · 복원');
     {
-      await page.evaluate(() => { state.level = 40; window.__terrazzoRingUvOriginal = maneRingGeo.attributes.uv; window.__terrazzoPedestalScales = [topDisc,midRing,baseFoot,plateMesh].map(o => o.scale.clone()); toggleTexturePanel(true); });
+      await page.evaluate(() => { state.level = 40; window.__terrazzoRingUvOriginal = maneRingGeo.attributes.uv; window.__terrazzoPedestalScales = [topDisc,midRing,baseFoot,plateMesh].map(o => o.scale.clone()); window.__terrazzoPedestalGroupScale=pedestalGroup.scale.clone(); toggleTexturePanel(true); });
       await page.locator('#texture-grid [data-tex="terrazzo"]').click();
       const stone = await page.evaluate(() => ({ active: TEXTURE.mode === 'terrazzo' && TERRAZZO_TEXTURE.active,
         body: torsoMesh.material.isMeshPhysicalMaterial && torsoMesh.material.map && torsoMesh.material.bumpMap && torsoMesh.material.roughnessMap,
@@ -189,7 +189,8 @@ function serve() {
           && TERRAZZO_TEXTURE.ringUvOriginal === window.__terrazzoRingUvOriginal,
         pedestal: topDisc.material.userData.terrazzo === true && midRing.material.userData.terrazzo === true && midRing.material !== topDisc.material && baseFoot.material === midRing.material && plateMesh.material === midRing.material
           && midRing.material.bumpMap.wrapS === THREE.RepeatWrapping && midRing.material.clearcoat === .45,
-        pedestalScale: Math.abs(topDisc.scale.x-.91)<1e-6 && Math.abs(midRing.scale.x-.88)<1e-6 && Math.abs(baseFoot.scale.x-.85)<1e-6 && Math.abs(plateMesh.scale.x-.88)<1e-6,
+        pedestalScale: Math.abs(topDisc.scale.x-.91)<1e-6 && Math.abs(midRing.scale.x-.88)<1e-6 && Math.abs(baseFoot.scale.x-.85)<1e-6 && Math.abs(plateMesh.scale.x-.88)<1e-6
+          && Math.abs(pedestalGroup.scale.y - window.__terrazzoPedestalGroupScale.y*.64)<1e-6,
         bodyChips: torsoMesh.material.userData.terrazzoOptions.chipCount===360 && torsoMesh.material.userData.terrazzoOptions.chipSizeScale===1.34,
         bodyPalette: ['#C45C3E','#DFB14B','#9A968E','#FAF6EE'].every(c=>torsoMesh.material.userData.terrazzoOptions.chipColors.includes(c)),
         ringFlecks: maneRing.material.userData.terrazzoOptions.chipSizeScale===.86 && maneRing.material.userData.terrazzoOptions.chipScaleX===.58 && maneRing.material.userData.terrazzoOptions.chipCount===1650,
@@ -197,7 +198,9 @@ function serve() {
         maps: [torsoMesh.material.map,torsoMesh.material.bumpMap,torsoMesh.material.roughnessMap].every(t => t.wrapS === THREE.RepeatWrapping && t.wrapT === THREE.RepeatWrapping),
         finish: torsoMesh.material.roughness === .32 && torsoMesh.material.metalness === .02 && torsoMesh.material.clearcoat === .45 && torsoMesh.material.bumpScale === .008,
         ringPalette: (() => { const d=maneRing.material.map.image.getContext('2d').getImageData(0,80,512,1).data; let gold=0,red=0; for(let x=0;x<512;x++){const r=d[x*4],gg=d[x*4+1],b=d[x*4+2];if(r>180&&gg>115&&gg<205&&b<130)gold++;if(r>120&&r<220&&gg<105&&b<105)red++;} return gold>12&&red>12; })(),
-        orangeMane: backManeMesh.material === TERRAZZO_TEXTURE.materials.orange && bangsMesh.material === TERRAZZO_TEXTURE.materials.orange && tailTip.material === TERRAZZO_TEXTURE.materials.tailTip,
+        orangeMane: backManeMesh.material === TERRAZZO_TEXTURE.materials.orange && bangsMesh.material === TERRAZZO_TEXTURE.materials.forelock && tailTip.material === TERRAZZO_TEXTURE.materials.tailTip
+          && TERRAZZO_TEXTURE.materials.orange.userData.terrazzoOptions.chipCount === 275
+          && TERRAZZO_TEXTURE.materials.orange.userData.terrazzoOptions.chipOpacity < TERRAZZO_TEXTURE.materials.forelock.userData.terrazzoOptions.chipOpacity,
         bead: (() => {let n=0;faceFeatures.traverse(o=>{if(o.isMesh&&o.material===TERRAZZO_TEXTURE.materials.bead)n++;});return n>=2&&TERRAZZO_TEXTURE.materials.bead.roughness===.08&&TERRAZZO_TEXTURE.materials.bead.metalness===.15;})(),
         blush: rightCheek.material === TERRAZZO_TEXTURE.materials.blush && rightCheek.material.roughness === .45,
         embroidery: browL.children[0].material === TERRAZZO_TEXTURE.materials.inlay && mouthLeft.children[0].material === TERRAZZO_TEXTURE.materials.inlay }));
@@ -211,7 +214,8 @@ function serve() {
       check('유광 흑요석 비즈 눈·핑크 스톤 볼터치·검정 자수 디테일', stone.bead && stone.blush && stone.embroidery, JSON.stringify({bead:stone.bead,blush:stone.blush,embroidery:stone.embroidery}));
       await page.locator('#texture-grid [data-tex="clay"]').click();
       const restored = await page.evaluate(() => ({ inactive: !TERRAZZO_TEXTURE.active && TEXTURE.mode === 'clay', torso: torsoMesh.material === matTorso, face: faceMesh.material === matFace, ring: maneRing.material === matManeRing && maneRingGeo.attributes.uv === window.__terrazzoRingUvOriginal, pedestal: topDisc.material === silverMat && midRing.material === silverMat && baseFoot.material === silverDarkMat && plateMesh.material === plateMat,
-        pedestalScale: [topDisc,midRing,baseFoot,plateMesh].every((o,i) => o.scale.distanceTo(window.__terrazzoPedestalScales[i]) < 1e-8) }));
+        pedestalScale: [topDisc,midRing,baseFoot,plateMesh].every((o,i) => o.scale.distanceTo(window.__terrazzoPedestalScales[i]) < 1e-8)
+          && pedestalGroup.scale.distanceTo(window.__terrazzoPedestalGroupScale)<1e-8 }));
       check('기본 질감으로 돌아오면 캐릭터와 받침대 원본 재질 완전 복원', restored.inactive && restored.torso && restored.face && restored.ring && restored.pedestal && restored.pedestalScale, JSON.stringify(restored));
     }
 
