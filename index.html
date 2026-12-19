@@ -4940,11 +4940,8 @@
 
       // 3. Update the original tail material; each active texture owns its own palette.
       matTailTip.color.copy(srgbColor(theme.baseHex));
-      if (CROCHET_TEXTURE.active) updateCrochetManePattern(theme);
-      if (TERRAZZO_TEXTURE.active) {
-        restoreTerrazzoTexture();
-        applyTerrazzoTexture(theme);
-      }
+      if (TEXTURE.mode === 'crochet' && CROCHET_TEXTURE.active) updateCrochetManePattern(theme);
+      if (TEXTURE.mode === 'terrazzo' && TERRAZZO_TEXTURE.active) updateTerrazzoTextureTheme(theme);
 
       // Liquid chrome swaps in its own clones, so repaint them from the new theme too.
       if (LIQUID_CHROME.active) applyLiquidChromePalette();
@@ -9006,8 +9003,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function crochetMaterialSet() {
       const api = window.ChibionCrochet;
       if (!api || typeof api.createCrochetMaterial !== 'function') throw new Error('Crochet material module did not load');
-      const cream = '#F5EBD4', orange = '#D98547';
+      const cream = '#F5EBD4';
       const theme = COLOR_THEMES.find((t) => t.id === state.activeThemeId) || COLOR_THEMES[0];
+      const orange = theme.id === 'original' ? '#D98547' : theme.baseHex;
+      const yarnHighlight = theme.id === 'original' ? '#F4C18D' : theme.lightHex;
       const ringBase = theme.id === 'original' ? '#E2B844' : theme.baseHex;
       const ringStripe = theme.id === 'original' ? '#C73F47' : theme.stripeHex;
       const ringMaps = createCrochetRingMaps(ringBase, ringStripe);
@@ -9024,10 +9023,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         face: material({ part: 'face', color: cream, repeatX: 3.15, repeatY: 3.15, sheenColor: '#FFF3D5' }),
         limbs: material({ part: 'limbs', color: cream, repeatX: 2.65, repeatY: 3.9, sheenColor: '#FFF3D5' }),
         ears: material({ part: 'ears', color: cream, materialColor: srgbColor(cream), neutralColorMap: true, vertexColors: true, repeatX: 2.2, repeatY: 2.3, sheenColor: '#FFF3D5' }),
-        mane: material({ part: 'mane', color: orange, repeatX: 3.7, repeatY: 3.7, bumpScale: 0.06, sheenColor: '#F4C18D' }),
-        forelock: material({ part: 'forelock', color: orange, repeatX: 2.9, repeatY: 2.7, bumpScale: 0.062, sheenColor: '#F4C18D' }),
-        backMane: material({ part: 'back-mane', color: orange, mapOverride: backManeMaps.map, bumpMapOverride: backManeMaps.bumpMap, roughnessMapOverride: backManeMaps.roughnessMap, repeatX: 1, repeatY: 1, sheenColor: '#F4C18D' }),
-        tail: material({ part: 'tail-tip', color: orange, repeatX: 2.5, repeatY: 2.9, bumpScale: 0.06, sheenColor: '#F4C18D' }),
+        mane: material({ part: 'mane', color: orange, repeatX: 3.7, repeatY: 3.7, bumpScale: 0.06, sheenColor: yarnHighlight }),
+        forelock: material({ part: 'forelock', color: orange, repeatX: 2.9, repeatY: 2.7, bumpScale: 0.062, sheenColor: yarnHighlight }),
+        backMane: material({ part: 'back-mane', color: orange, mapOverride: backManeMaps.map, bumpMapOverride: backManeMaps.bumpMap, roughnessMapOverride: backManeMaps.roughnessMap, repeatX: 1, repeatY: 1, sheenColor: yarnHighlight }),
+        tail: material({ part: 'tail-tip', color: orange, repeatX: 2.5, repeatY: 2.9, bumpScale: 0.06, sheenColor: yarnHighlight }),
         ring: material({ part: 'chip-mane', color: ringBase, mapOverride: ringMaps.map, bumpMapOverride: ringMaps.bumpMap, roughnessMapOverride: ringMaps.roughnessMap, repeatX: 1, repeatY: 1, bumpScale: 0.058, sheenColor: '#FFF0BA' }),
         cheek: material({ part: 'blush-felt', color: '#F09DB0', repeatX: 1.8, repeatY: 1.8, bumpScale: 0.028, roughness: 0.98, sheen: 0.22, sheenRoughness: 0.9, sheenColor: '#FFD6E0' }),
         embroidery: new THREE.MeshStandardMaterial({ color: srgbColor('#211A17'), roughness: 0.98, metalness: 0.0, envMapIntensity: 0.06 }),
@@ -9035,25 +9034,100 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       };
     }
 
+    function replaceCrochetLiveMaterial(slot, nextMaterial) {
+      if (!CROCHET_TEXTURE.active || !CROCHET_TEXTURE.materials || !nextMaterial) return;
+      const previous = CROCHET_TEXTURE.materials[slot];
+      if (!previous || previous === nextMaterial) return;
+
+      // Replace only meshes currently using this crochet material; saved originals remain untouched.
+      characterRoot.traverse((mesh) => {
+        if (!mesh.isMesh) return;
+        const source = mesh.material;
+        if (Array.isArray(source)) {
+          let changed = false;
+          const next = source.map((material) => {
+            if (material !== previous) return material;
+            changed = true;
+            return nextMaterial;
+          });
+          if (changed) mesh.material = next;
+        } else if (source === previous) {
+          mesh.material = nextMaterial;
+        }
+      });
+
+      const role = LIQUID_CHROME_ROLES.get(previous);
+      FUR_SKIN.delete(previous);
+      FUR_SKIN.add(nextMaterial);
+      LIQUID_CHROME_ROLES.delete(previous);
+      if (role) LIQUID_CHROME_ROLES.set(nextMaterial, role);
+
+      // No stale chrome clone may retain the retired yarn material as its source.
+      const prefix = previous.uuid + '|';
+      for (const [key, clone] of LIQUID_CHROME.clones.entries()) {
+        if (key.indexOf(prefix) === 0) {
+          clone.dispose();
+          LIQUID_CHROME.clones.delete(key);
+        }
+      }
+
+      CROCHET_TEXTURE.materials[slot] = nextMaterial;
+      window.ChibionCrochet.releaseCrochetMaterial(previous);
+    }
+
+    function createCrochetAccentMaterial(part, theme) {
+      const accent = theme.id === 'original' ? '#D98547' : theme.baseHex;
+      const sheenColor = theme.id === 'original' ? '#F4C18D' : theme.lightHex;
+      const api = window.ChibionCrochet;
+      const common = { roughness: 0.96, sheen: 0.32, sheenRoughness: 0.86, sheenColor };
+      const parts = {
+        mane: { repeatX: 3.7, repeatY: 3.7, bumpScale: 0.06 },
+        forelock: { repeatX: 2.9, repeatY: 2.7, bumpScale: 0.062 },
+        'tail-tip': { repeatX: 2.5, repeatY: 2.9, bumpScale: 0.06 }
+      };
+      return api.createCrochetMaterial(THREE, Object.assign({}, common, parts[part], {
+        part, color: accent
+      }));
+    }
+
     function updateCrochetManePattern(theme) {
-      if (!CROCHET_TEXTURE.active || !CROCHET_TEXTURE.materials || !CROCHET_TEXTURE.materials.ring) return;
+      if (TEXTURE.mode !== 'crochet' || !CROCHET_TEXTURE.active || !CROCHET_TEXTURE.materials || !CROCHET_TEXTURE.materials.ring) return;
       const t = theme || COLOR_THEMES.find((x) => x.id === state.activeThemeId) || COLOR_THEMES[0];
       const base = t.id === 'original' ? '#E2B844' : t.baseHex;
       const stripe = t.id === 'original' ? '#C73F47' : t.stripeHex;
-      const next = createCrochetRingMaps(base, stripe);
-      const previous = {
+
+      // Preserve the crochet stitch layout while rebuilding the ring's colour, bump and roughness maps.
+      const nextRing = createCrochetRingMaps(base, stripe);
+      const previousRing = {
         map: CROCHET_TEXTURE.ringMap,
         bumpMap: CROCHET_TEXTURE.ringBumpMap,
         roughnessMap: CROCHET_TEXTURE.ringRoughnessMap
       };
-      CROCHET_TEXTURE.ringMap = next.map;
-      CROCHET_TEXTURE.ringBumpMap = next.bumpMap;
-      CROCHET_TEXTURE.ringRoughnessMap = next.roughnessMap;
-      CROCHET_TEXTURE.materials.ring.map = next.map;
-      CROCHET_TEXTURE.materials.ring.bumpMap = next.bumpMap;
-      CROCHET_TEXTURE.materials.ring.roughnessMap = next.roughnessMap;
+      CROCHET_TEXTURE.ringMap = nextRing.map;
+      CROCHET_TEXTURE.ringBumpMap = nextRing.bumpMap;
+      CROCHET_TEXTURE.ringRoughnessMap = nextRing.roughnessMap;
+      CROCHET_TEXTURE.materials.ring.map = nextRing.map;
+      CROCHET_TEXTURE.materials.ring.bumpMap = nextRing.bumpMap;
+      CROCHET_TEXTURE.materials.ring.roughnessMap = nextRing.roughnessMap;
       CROCHET_TEXTURE.materials.ring.needsUpdate = true;
-      Object.values(previous).forEach((texture) => { if (texture) texture.dispose(); });
+      Object.values(previousRing).forEach((texture) => { if (texture) texture.dispose(); });
+
+      // The rear mane uses its own radial stitch map; rebuild it with the selected yarn colour.
+      const accent = t.id === 'original' ? '#D98547' : t.baseHex;
+      const nextBackMaps = createCrochetRadialManeMaps(accent);
+      const previousBackMaps = CROCHET_TEXTURE.backManeMaps;
+      CROCHET_TEXTURE.backManeMaps = nextBackMaps;
+      CROCHET_TEXTURE.materials.backMane.map = nextBackMaps.map;
+      CROCHET_TEXTURE.materials.backMane.bumpMap = nextBackMaps.bumpMap;
+      CROCHET_TEXTURE.materials.backMane.roughnessMap = nextBackMaps.roughnessMap;
+      CROCHET_TEXTURE.materials.backMane.needsUpdate = true;
+      if (previousBackMaps) Object.values(previousBackMaps).forEach((texture) => { if (texture) texture.dispose(); });
+
+      // The forelock itself is a separate crochet yarn material, not the clay/terrazzo forelock.
+      // Recreate its yarn maps so the colour changes without losing the chunky V-stitch relief.
+      replaceCrochetLiveMaterial('mane', createCrochetAccentMaterial('mane', t));
+      replaceCrochetLiveMaterial('forelock', createCrochetAccentMaterial('forelock', t));
+      replaceCrochetLiveMaterial('tail', createCrochetAccentMaterial('tail-tip', t));
     }
 
     function replaceCharacterMaterialsForCrochet(materials) {
@@ -9200,6 +9274,63 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
 
     const TERRAZZO_TEXTURE = { active: false, materials: null, meshOriginals: new Map(), eyeScales: new Map(), ringUvOriginal: null };
+    function createTerrazzoPaletteMaterials(theme) {
+      const api = window.ChibionTerrazzo;
+      if (!api) throw new Error('Terrazzo module did not load');
+      const common = { roughness: .32, metalness: .02, clearcoat: .42, clearcoatRoughness: .24, bumpScale: .008, grainCount: 10500, grainOpacity: .052, envMapIntensity: .34 };
+      const themedPalette = [theme.lightHex, theme.stripeHex, theme.baseHex, theme.darkHex, '#FAF6EE', '#9A968E'];
+      const themedWeights = [.16, .19, .18, .17, .18, .12];
+      const make = (baseColor, seed, repeatX, repeatY, extra) =>
+        api.createTerrazzoMaterial(THREE, Object.assign({}, common, { baseColor, seed, repeatX, repeatY }, extra || {}));
+      return {
+        orange: make(theme.darkHex, 1202, 1.15, 1.15, { chipCount: 300, chipColors: themedPalette, chipWeights: themedWeights, chipSizeScale: 1.28, chipOpacity: .81, grainCount: 7200, grainOpacity: .04, tint: '#FFFFFF', envMapIntensity: .28, clearcoat: .35 }),
+        forelock: make(theme.baseHex, 1209, 1.15, 1.15, { chipCount: 280, chipColors: themedPalette, chipWeights: themedWeights, chipSizeScale: 1.18, chipOpacity: .87, grainCount: 7800, grainOpacity: .044, tint: '#FFFFFF', envMapIntensity: .34 }),
+        tailTip: make(theme.baseHex, 1208, 1, 1, { chipCount: 115, chipColors: themedPalette, chipWeights: themedWeights, chipSizeScale: 1.32, chipOpacity: .84, grainCount: 5200, grainOpacity: .04, tint: '#FFFFFF' }),
+        ring: make(theme.baseHex, 1204, 1, 2, { stripeColor: theme.stripeHex, chipColors: [theme.lightHex, theme.darkHex, theme.stripeHex, '#E3CFAB', '#9A968E', '#76675B'], chipWeights: [.20, .18, .18, .18, .18, .08], chipCount: 1720, chipScaleX: .34, chipScaleY: 1, chipSizeScale: .70, chipOpacity: .85, grainCount: 13000, grainOpacity: .05, tint: '#FFFFFF', envMapIntensity: .30, clearcoat: .38 })
+      };
+    }
+
+    function updateTerrazzoTextureTheme(theme) {
+      if (TEXTURE.mode !== 'terrazzo' || !TERRAZZO_TEXTURE.active || !TERRAZZO_TEXTURE.materials) return;
+      const previous = TERRAZZO_TEXTURE.materials;
+      const next = createTerrazzoPaletteMaterials(theme);
+      const replacements = new Map([
+        [previous.orange, next.orange],
+        [previous.forelock, next.forelock],
+        [previous.tailTip, next.tailTip],
+        [previous.ring, next.ring]
+      ]);
+
+      // Swap the live meshes in place. Do not restore/reapply the skin: that path can overwrite
+      // a mesh's true original material with an intermediate terrazzo material during repeated picks.
+      characterRoot.traverse((mesh) => {
+        if (!mesh.isMesh) return;
+        const source = mesh.material;
+        if (Array.isArray(source)) {
+          let changed = false;
+          const updated = source.map((material) => {
+            if (!replacements.has(material)) return material;
+            changed = true;
+            return replacements.get(material);
+          });
+          if (changed) mesh.material = updated;
+        } else if (replacements.has(source)) {
+          mesh.material = replacements.get(source);
+        }
+      });
+
+      // Explicitly bind the four Color Studio targets to the newly generated palette.
+      backManeMesh.material = next.orange;
+      bangsMesh.material = next.forelock;
+      tailTip.material = next.tailTip;
+      maneRing.material = next.ring;
+
+      TERRAZZO_TEXTURE.materials = Object.assign({}, previous, next);
+      [previous.orange, previous.forelock, previous.tailTip, previous.ring].forEach((material) => {
+        window.ChibionTerrazzo.releaseTerrazzoMaterial(material);
+      });
+    }
+
     function applyTerrazzoTexture(themeOverride) {
       const api = window.ChibionTerrazzo;
       if (!api) throw new Error('Terrazzo module did not load');
@@ -9209,19 +9340,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const common = { roughness: .32, metalness: .02, clearcoat: .42, clearcoatRoughness: .24, bumpScale: .008, grainCount: 10500, grainOpacity: .052, envMapIntensity: .34 };
       const bodyPalette = ['#C45C3E', '#DFB14B', '#9A968E', '#FAF6EE'];
       const bodyWeights = [.14, .22, .27, .37];
-      // Studio colors drive every terrazzo mane component, while neutral mineral flecks keep the stone read.
-      const themedPalette = [theme.lightHex, theme.stripeHex, theme.baseHex, theme.darkHex, '#FAF6EE', '#9A968E'];
-      const themedWeights = [.16, .19, .18, .17, .18, .12];
       const make = (baseColor, seed, repeatX, repeatY, extra) =>
         api.createTerrazzoMaterial(THREE, Object.assign({}, common, { baseColor, seed, repeatX, repeatY }, extra || {}));
 
       const body = make('#EFE3C8', 1201, 1.15, 1.15, { chipCount: 220, chipColors: bodyPalette, chipWeights: bodyWeights, chipSizeScale: 1.72, chipOpacity: .92, grainCount: 7200, grainOpacity: .044, tint: '#FFFFFF' });
       const face = make('#EFE3C8', 1206, 1.15, 1.15, { chipCount: 270, chipColors: bodyPalette, chipWeights: bodyWeights, chipSizeScale: 1.58, chipOpacity: .92, grainCount: 8500, grainOpacity: .046, tint: '#FFFFFF' });
-      const orange = make(theme.darkHex, 1202, 1.15, 1.15, { chipCount: 300, chipColors: themedPalette, chipWeights: themedWeights, chipSizeScale: 1.28, chipOpacity: .81, grainCount: 7200, grainOpacity: .04, tint: '#FFFFFF', envMapIntensity: .28, clearcoat: .35 });
-      const forelock = make(theme.baseHex, 1209, 1.15, 1.15, { chipCount: 280, chipColors: themedPalette, chipWeights: themedWeights, chipSizeScale: 1.18, chipOpacity: .87, grainCount: 7800, grainOpacity: .044, tint: '#FFFFFF', envMapIntensity: .34 });
-      const tailTip = make(theme.baseHex, 1208, 1, 1, { chipCount: 115, chipColors: themedPalette, chipWeights: themedWeights, chipSizeScale: 1.32, chipOpacity: .84, grainCount: 5200, grainOpacity: .04, tint: '#FFFFFF' });
+      const { orange, forelock, tailTip, ring } = createTerrazzoPaletteMaterials(theme);
       const blush = make('#DF9EA4', 1203, 1, 1, { chipColors: ['#F7C7C8', '#B96F79', '#F4D9CF'], chipWeights: [.5, .16, .34], chipCount: 20, chipSizeScale: .78, chipOpacity: .7, grainCount: 5200, grainOpacity: .035, roughness: .45, clearcoat: .25, envMapIntensity: .22 });
-      const ring = make(theme.baseHex, 1204, 1, 2, { stripeColor: theme.stripeHex, chipColors: [theme.lightHex, theme.darkHex, theme.stripeHex, '#E3CFAB', '#9A968E', '#76675B'], chipWeights: [.20, .18, .18, .18, .18, .08], chipCount: 1720, chipScaleX: .34, chipScaleY: 1, chipSizeScale: .70, chipOpacity: .85, grainCount: 13000, grainOpacity: .05, tint: '#FFFFFF', envMapIntensity: .30, clearcoat: .38 });
       const inlay = new THREE.MeshPhysicalMaterial({ color: srgbColor('#1E1E1E'), roughness: .15, metalness: .02, clearcoat: .6 });
       const bead = new THREE.MeshPhysicalMaterial({ color: srgbColor('#111111'), roughness: .08, metalness: .15, clearcoat: .65, clearcoatRoughness: .1 });
 
@@ -9259,7 +9384,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         }
       });
       if (bangsMesh && bangsMesh.material !== forelock) {
-        TERRAZZO_TEXTURE.meshOriginals.set(bangsMesh, bangsMesh.material);
+        if (!TERRAZZO_TEXTURE.meshOriginals.has(bangsMesh)) {
+          TERRAZZO_TEXTURE.meshOriginals.set(bangsMesh, bangsMesh.material);
+        }
         bangsMesh.material = forelock;
       }
       faceFeatures.traverse((mesh) => {
