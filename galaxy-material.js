@@ -324,7 +324,6 @@
     colorCtx.fillRect(0, 0, size, size);
     if (options.ringPattern) {
       drawResinChipRing(colorCtx, options, size, rand);
-      drawResinChipRingGlow(emissiveCtx, options, size);
     } else if (options.stripeColors && options.stripeColors.length && options.stripeCount > 0) {
       const segment = size / options.stripeCount;
       const coverage = Math.max(0.25, Math.min(1, options.stripeCoverage || 1));
@@ -336,6 +335,7 @@
 
     emissiveCtx.fillStyle = "#000000";
     emissiveCtx.fillRect(0, 0, size, size);
+    if (options.ringPattern) drawResinChipRingGlow(emissiveCtx, options, size);
     roughCtx.fillStyle = "rgb(34,34,34)";
     roughCtx.fillRect(0, 0, size, size);
 
