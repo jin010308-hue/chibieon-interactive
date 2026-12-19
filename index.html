@@ -1503,6 +1503,7 @@
   </footer>
 
   <script src="crochet-material.js"></script>
+  <script src="terrazzo-material.js"></script>
   <script>
     // ==========================================================================
     // 1. CONFIGURATION, 8-COLOR THEMES & WEB AUDIO SYNTHESIZER
@@ -8069,6 +8070,7 @@ float furHash(vec3 p) {
       brick: { icon: '🧱', name: '레고', speech: '딸깍딸깍~ 브릭으로 조립 완료! 🧱' },
       glass: { icon: '🔮', name: '유리', speech: '반짝반짝~ 투명한 유리 치비언! 🔮' },
       crochet: { icon: '🧶', name: '코바늘 니트', speech: '한 코 한 코 포근하게 짠 코바늘 치비언! 🧶' },
+      terrazzo: { icon: '🪨', name: '테라조 스톤', speech: '알록달록 석재 칩을 박아 연마한 테라조 치비언! 🪨', level: 13 },
       // 화풍 질감 = 친밀도 Lv.13 해금 (사용자 결정 2026-12-15). 기본·털·레고·유리는 Lv.6 그대로.
       jelly: { icon: '🍮', name: '젤리', speech: '탱글탱글~ 과즙 가득 젤리 치비언! 🍮', style: 1, level: 13 },
       holo: { icon: '💠', name: '홀로그램', speech: '삐빅~ 홀로그램 치비언 접속 완료! 💠', style: 3, level: 13 },
@@ -8086,7 +8088,7 @@ float furHash(vec3 p) {
       return texModeUnlocked(requested) ? requested : (saved && saved.furOn ? 'fur' : 'clay');
     }
     const STYLE_TEX = ['jelly', 'holo']; // Shader-based art styles only.
-    const EXTRA_TEX = [...STYLE_TEX, 'chrome']; // Additional Lv.13 material presets.
+    const EXTRA_TEX = [...STYLE_TEX, 'chrome', 'terrazzo']; // Additional Lv.13 material presets.
     const TEXTURE = { mode: 'clay', bricks: [], key: '', keyAt: 0, pendingKey: '', panelOpen: false, features: null, faceKey: '', pendingFace: '' };
     const BRICK = 0.062;
     const brickMat = new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.0, envMapIntensity: 0.55 });
@@ -8901,6 +8903,16 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       let prev = TEXTURE.mode;
 
       // Crochet is one mutually-exclusive texture mode, not a second skin layer or top-level toggle.
+      if (mode === 'terrazzo') {
+        if (prev !== 'clay') setTexture('clay', { silent: true });
+        applyTerrazzoTexture(); TEXTURE.mode = 'terrazzo';
+        furBtnEl.classList.toggle('fur-on', true); setTextureButtonIcon('terrazzo');
+        document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.classList.toggle('active', b.dataset.tex === 'terrazzo'));
+        if (furUnlocked()) furShortcutTextEl.textContent = '질감: ' + TEX_MODES.terrazzo.name;
+        if (!silent) { SoundFX.pop(); showSpeech(TEX_MODES.terrazzo.speech, 2200); }
+        saveProgress(); return;
+      }
+
       if (mode === 'crochet') {
         if (!CROCHET_TEXTURE.active) {
           // Peel off the currently-selected texture first so fur, bricks, glass and shader styles cannot remain wrapped.
@@ -8922,6 +8934,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         saveProgress();
         return;
       }
+
+      if (prev === 'terrazzo' && TERRAZZO_TEXTURE.active) restoreTerrazzoTexture();
 
       // Leaving crochet restores original materials before applying another texture.
       if (prev === 'crochet' && CROCHET_TEXTURE.active) {
@@ -9136,7 +9150,30 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       releaseCrochetSet(materials);
     }
 
+    const TERRAZZO_TEXTURE = { active: false, materials: null, meshOriginals: new Map(), pedestalOriginals: new Map(), eyeScales: new Map() };
+    function applyTerrazzoTexture() {
+      const api = window.ChibionTerrazzo; if (!api) throw new Error('Terrazzo module did not load');
+      const common={chipColors:['#C45C3E','#DFB14B','#9A968E','#FAF6EE','#7A6B5D'],chipCount:240,roughness:.32,metalness:.02,clearcoat:.45,clearcoatRoughness:.22,bumpScale:.008};
+      const make=(baseColor,seed,repeatX,repeatY,extra)=>api.createTerrazzoMaterial(THREE,Object.assign({},common,{baseColor,seed,repeatX,repeatY},extra||{}));
+      const ivory=make('#EFE3C8',1201,2.6,3),orange=make('#D67942',1202,2.8,2.8,{chipColors:['#F6E8CF','#A95A3D','#6D4938','#B8B3A9','#FAF6EE']}),
+        blush=make('#DF9EA4',1203,1.5,1.5,{chipColors:['#F7C7C8','#B96F79','#F4D9CF'],chipCount:80,roughness:.45,clearcoat:.25}),
+        ring=make('#FAF6EE',1204,1,1,{chipColors:['#E5D6B8','#C7B99E','#B8B3A9','#FDFBF5'],chipCount:200,vertexColors:true}),
+        pedestal=make('#EAE5DB',1205,2.2,1,{chipColors:['#C45C3E','#DFB14B','#9A968E','#FAF6EE'],chipCount:280}),
+        inlay=new THREE.MeshPhysicalMaterial({color:srgbColor('#1E1E1E'),roughness:.15,metalness:.02,clearcoat:.6}),
+        bead=new THREE.MeshPhysicalMaterial({color:srgbColor('#111111'),roughness:.08,metalness:.15,clearcoat:.65,clearcoatRoughness:.1});
+      const mats={ivory,orange,blush,ring,pedestal,inlay,bead};
+      const map=new Map([[matClayVertex,orange],[matTorso,ivory],[matFace,ivory],[matYellow,ivory],[matTailTip,orange],[matManeRing,ring],[matEarOuter,ivory],[matCheek,blush]]);
+      characterRoot.traverse(mesh=>{if(!mesh.isMesh||isAccessoryOrProp(mesh))return;const old=mesh.material;if(Array.isArray(old)){const next=old.map(m=>map.get(m)||m);if(next.some((m,i)=>m!==old[i])){TERRAZZO_TEXTURE.meshOriginals.set(mesh,old);mesh.material=next;}}else if(map.has(old)){TERRAZZO_TEXTURE.meshOriginals.set(mesh,old);mesh.material=map.get(old);}});
+      if(bangsMesh&&bangsMesh.material!==orange){TERRAZZO_TEXTURE.meshOriginals.set(bangsMesh,bangsMesh.material);bangsMesh.material=orange;}
+      faceFeatures.traverse(mesh=>{if(!mesh.isMesh)return;if(mesh.material===matDarkBrown){TERRAZZO_TEXTURE.meshOriginals.set(mesh,mesh.material);mesh.material=inlay;}else if(mesh.material===matEyeBlack&&mesh.geometry&&mesh.geometry.type==='SphereGeometry'){TERRAZZO_TEXTURE.meshOriginals.set(mesh,mesh.material);TERRAZZO_TEXTURE.eyeScales.set(mesh,mesh.scale.clone());mesh.scale.z=Math.max(mesh.scale.z,.82);mesh.material=bead;}});
+      [[topDisc,pedestal],[midRing,pedestal],[baseFoot,pedestal]].forEach(([mesh,mat])=>{TERRAZZO_TEXTURE.pedestalOriginals.set(mesh,mesh.material);mesh.material=mat;});
+      TERRAZZO_TEXTURE.materials=mats;TERRAZZO_TEXTURE.active=true;
+    }
+    function restoreTerrazzoTexture(){if(!TERRAZZO_TEXTURE.active)return;TERRAZZO_TEXTURE.meshOriginals.forEach((m,o)=>{if(o)o.material=m;});TERRAZZO_TEXTURE.pedestalOriginals.forEach((m,o)=>{if(o)o.material=m;});TERRAZZO_TEXTURE.eyeScales.forEach((v,o)=>{if(o)o.scale.copy(v);});TERRAZZO_TEXTURE.meshOriginals.clear();TERRAZZO_TEXTURE.pedestalOriginals.clear();TERRAZZO_TEXTURE.eyeScales.clear();Object.values(TERRAZZO_TEXTURE.materials||{}).forEach(m=>{if(m.userData&&m.userData.terrazzo)window.ChibionTerrazzo.releaseTerrazzoMaterial(m);else m.dispose();});TERRAZZO_TEXTURE.materials=null;TERRAZZO_TEXTURE.active=false;}
+
     window.addEventListener('unload', () => {
+      if (TERRAZZO_TEXTURE.active) restoreTerrazzoTexture();
+      if (window.ChibionTerrazzo) window.ChibionTerrazzo.disposeTerrazzoTextures();
       if (CROCHET_TEXTURE.materials) releaseCrochetSet(CROCHET_TEXTURE.materials);
       CROCHET_TEXTURE.materials = null;
       CROCHET_TEXTURE.ringMap = null;
@@ -9169,7 +9206,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         grid.appendChild(b);
       });
       renderTextureGrid();
-      furBtnEl.title = '질감 고르기 (기본 · 털 · 레고 · 유리 · 코바늘 니트 · 젤리 · 홀로그램 · 크롬)';
+      furBtnEl.title = '질감 고르기 (기본 · 털 · 레고 · 유리 · 코바늘 니트 · 테라조 스톤 · 젤리 · 홀로그램 · 크롬)';
     }
     // 젤리·홀로그램 칸: Lv.13 전에는 🔒 + 'Lv.13'(누르면 안내), 해금되면 원래 아이콘·이름
     function renderTextureGrid() {

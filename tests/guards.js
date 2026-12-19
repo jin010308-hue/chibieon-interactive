@@ -30,8 +30,9 @@ check('케이크 높이·받침 기준 위치 유지 (0, 0.52, 0.44)',
 check('진행 저장 키 chibion-progress-v1 유지 (기존 사용자 데이터 호환)',
   /PROGRESS_STORAGE_KEY = 'chibion-progress-v1'/.test(src) && /format: 'chibion-progress'/.test(src));
 check('코바늘 니트가 기존 texture 모드에 통합되고 별도 skin 저장 필드가 없음',
-  /src="crochet-material.js"/.test(src) && /crochet: \{ icon: '🧶', name: '코바늘 니트'/.test(src) &&
+  /src="crochet-material.js"/.test(src) && /src="terrazzo-material.js"/.test(src) && /terrazzo: \{ icon: '🪨', name: '테라조 스톤'/.test(src) && /crochet: \{ icon: '🧶', name: '코바늘 니트'/.test(src) &&
   /texture: state\.bubbleOutfit \? state\.bubbleOutfit\.tex : TEXTURE\.mode/.test(src) &&
+  /function applyTerrazzoTexture\(/.test(src) && /function restoreTerrazzoTexture\(/.test(src) && /clearcoat: 0\.45/.test(src) && /pedestalOriginals/.test(src) &&
   !/skin: state\.skin/.test(src));
 check('AR은 모든 브라우저에서 카메라 모드로 통일 (USE_WEBXR = false)', /const USE_WEBXR = false;/.test(src) && /if \(USE_WEBXR\)/.test(src));
 check('인앱 브라우저(카카오톡 등) 저장 시 안내 + 외부 브라우저 열기', /kakaotalk:\/\/web\/openExternal/.test(src) && /if \(IN_APP_BROWSER\) \{/.test(src));
