@@ -25,9 +25,11 @@
     const o = Object.assign({
       baseColor: "#EFE3C8",
       chipColors: ["#C45C3E", "#DFB14B", "#9A968E", "#FAF6EE"],
-      chipCount: 240, repeatX: 2.5, repeatY: 2.5, seed: 101, stripeColor: null
+      chipCount: 240, repeatX: 2.5, repeatY: 2.5, seed: 101, stripeColor: null,
+      chipScaleX: 1, chipScaleY: 1, chipSizeScale: 1, chipWeights: null,
+      grainCount: 24000, grainOpacity: 0.085
     }, options || {});
-    const key = [o.baseColor, o.chipColors.join(","), o.chipCount, o.repeatX, o.repeatY, o.seed, o.stripeColor || ""].join("|");
+    const key = JSON.stringify([o.baseColor, o.chipColors, o.chipCount, o.repeatX, o.repeatY, o.seed, o.stripeColor, o.chipScaleX, o.chipScaleY, o.chipSizeScale, o.chipWeights, o.grainCount, o.grainOpacity]);
     let maps = textureCache.get(key);
     if (maps) { maps.refs++; return maps; }
 
@@ -55,31 +57,53 @@
     }
 
     // Mineral/sand aggregate. Edge grains are copied to the opposite side for seamless wrapping.
-    for (let i = 0; i < 10500; i++) {
-      const x = rand() * size, y = rand() * size, r = 0.55 + rand() * 1.25;
-      const a = 0.025 + rand() * 0.045;
-      color.fillStyle = rand() > 0.5 ? "rgba(255,250,239," + a + ")" : "rgba(74,58,45," + a + ")";
+    // Fine mineral aggregate is deliberately more frequent than the visible chips. It creates
+    // the peppered stone body between larger inclusions, and grain copies cross every tile edge.
+    for (let i = 0; i < o.grainCount; i++) {
+      const x = rand() * size, y = rand() * size, r = 0.45 + rand() * 1.05;
+      const a = o.grainOpacity * (0.35 + rand() * 0.75);
+      const tone = rand();
+      color.fillStyle = tone < 0.38
+        ? "rgba(255,250,239," + a + ")"
+        : tone < 0.70
+          ? "rgba(125,104,77," + (a * 0.72) + ")"
+          : tone < 0.88
+            ? "rgba(150,147,137," + (a * 0.75) + ")"
+            : "rgba(190,139,91," + (a * 0.72) + ")";
       const dx = x < 2 ? [0, size] : x > size - 2 ? [0, -size] : [0];
       const dy = y < 2 ? [0, size] : y > size - 2 ? [0, -size] : [0];
       dx.forEach(px => dy.forEach(py => color.fillRect(x + px, y + py, r, r)));
-      bump.fillStyle = rand() > 0.5 ? "rgb(131,131,131)" : "rgb(125,125,125)";
+      bump.fillStyle = tone < 0.5 ? "rgb(131,131,131)" : "rgb(124,124,124)";
       dx.forEach(px => dy.forEach(py => bump.fillRect(x + px, y + py, r, r)));
     }
 
-    // Irregular 4–7 sided marble/quartz fragments in three size classes.
+    // Irregular 4–7 sided mineral inclusions. Most remain small, with occasional medium and
+    // large quartz flecks; part-specific UV compensation prevents the casino ring from streaking.
+    const weights = Array.isArray(o.chipWeights) && o.chipWeights.length === o.chipColors.length
+      ? o.chipWeights.map(v => Math.max(0, Number(v) || 0))
+      : o.chipColors.map(() => 1);
+    const weightTotal = weights.reduce((sum, v) => sum + v, 0) || weights.length;
+    function pickChipColor() {
+      let pick = rand() * weightTotal;
+      for (let i = 0; i < o.chipColors.length; i++) {
+        pick -= weights[i] || (weightTotal === weights.length ? 1 : 0);
+        if (pick <= 0) return o.chipColors[i];
+      }
+      return o.chipColors[o.chipColors.length - 1];
+    }
     for (let i = 0; i < o.chipCount; i++) {
       const x = rand() * size, y = rand() * size, tier = rand();
-      const radius = tier < 0.42 ? 2.5 + rand() * 3.5 : tier < 0.82 ? 5.5 + rand() * 5.5 : 10 + rand() * 8;
+      const radius = (tier < 0.72 ? 1.05 + rand() * 1.65 : tier < 0.96 ? 2.8 + rand() * 2.35 : 5.2 + rand() * 3.25) * o.chipSizeScale;
       const sides = 4 + Math.floor(rand() * 4), rotation = rand() * Math.PI * 2, points = [];
       for (let j = 0; j < sides; j++) {
         const a = rotation + j * Math.PI * 2 / sides + (rand() - 0.5) * 0.42;
-        const r = radius * (0.58 + rand() * 0.55);
-        points.push([Math.cos(a) * r, Math.sin(a) * r]);
+        const r = radius * (0.64 + rand() * 0.48);
+        points.push([Math.cos(a) * r * o.chipScaleX, Math.sin(a) * r * o.chipScaleY]);
       }
       const min = { x: Math.min(...points.map(p => p[0])), y: Math.min(...points.map(p => p[1])) };
       const max = { x: Math.max(...points.map(p => p[0])), y: Math.max(...points.map(p => p[1])) };
       const [xs, ys] = wrappedOffsets({ x, y }, min, max, size);
-      const chipColor = o.chipColors[Math.floor(rand() * o.chipColors.length)];
+      const chipColor = pickChipColor();
       const roughValue = Math.round(138 + rand() * 12); // polished inclusions ~0.18
       const bumpValue = Math.round(130 + rand() * 12);
       xs.forEach(dx => ys.forEach(dy => {
@@ -112,9 +136,10 @@
     const o = Object.assign({
       baseColor: "#EFE3C8", chipColors: ["#C45C3E", "#DFB14B", "#9A968E", "#FAF6EE"],
       chipCount: 240, repeatX: 2.5, repeatY: 2.5, seed: 101, stripeColor: null,
+      chipScaleX: 1, chipScaleY: 1, chipSizeScale: 1, chipWeights: null, grainCount: 24000, grainOpacity: 0.085,
       roughness: 0.32, metalness: 0.02, clearcoat: 0.45, clearcoatRoughness: 0.22, bumpScale: 0.008
     }, options || {});
-    const materialKey = JSON.stringify([o.baseColor, o.chipColors, o.chipCount, o.repeatX, o.repeatY, o.seed, o.stripeColor, o.roughness, o.metalness, o.clearcoat, o.clearcoatRoughness, o.bumpScale]);
+    const materialKey = JSON.stringify([o.baseColor, o.chipColors, o.chipCount, o.repeatX, o.repeatY, o.seed, o.stripeColor, o.chipScaleX, o.chipScaleY, o.chipSizeScale, o.chipWeights, o.grainCount, o.grainOpacity, o.roughness, o.metalness, o.clearcoat, o.clearcoatRoughness, o.bumpScale]);
     const cached = materialCache.get(materialKey);
     if (cached) { cached.refs++; return cached.material; }
     const maps = makeMaps(THREE, o);

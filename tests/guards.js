@@ -54,8 +54,9 @@ check('상호작용: 카메라·선물·잠자리채·돋보기·뿅망치·광�
   ['camera', 'gift', 'net', 'magnifier', 'hammer', 'sword'].every((id) => new RegExp(`\\b${id}: \\{[^\\n]*dur:`).test(src.slice(src.indexOf('const ITEM_ACTIONS'), src.indexOf('const ITEM_ACTIONS') + 3000))));
 check("광선검 상호작용 대사 \"I'm your father\"", /showSpeech\("I'm your father"/.test(src));
 check("딜러 코스튬 = Lv.4 '세븐럭 크루' 그룹", /\{ level: 4, key: 'crew'/.test(src) && /id: 'dealer', name: '딜러'[^\n]*group: 'crew'/.test(src));
-check("질감 기본 5칸 이름: 기본 · 털 · 레고 · 유리 · 코바늘 (추가 질감은 스크립트가 덧붙임)",
-  ['clay"[^\\n]*>기본<', 'fur"[^\\n]*>털<', 'brick"[^\\n]*>레고<', 'glass"[^\\n]*>유리<'].every((r) => new RegExp('data-tex="' + r).test(src)));
+check("질감 기본 6칸 이름: 기본 · 털 · 레고 · 유리 · 코바늘 · 테라조 (나머지 추가 질감은 스크립트가 덧붙임)",
+  ['clay"[^\\n]*>기본<', 'fur"[^\\n]*>털<', 'brick"[^\\n]*>레고<', 'glass"[^\\n]*>유리<',
+    'crochet"[^\\n]*>코바늘 니트<', 'terrazzo"[^\\n]*>테라조 스톤<'].every((r) => new RegExp('data-tex="' + r).test(src)));
 check('카지노(Dragon·Lotte·Coex) 배경은 AR에서 숨김 (updateBackground가 AR.mode 확인, animate에서 매 프레임 호출)',
   /const want = AR\.mode \? null : /.test(src) && /for \(const k in BG\.halls\) BG\.halls\[k\]\.visible = k === want;/.test(src)
   && /updateBackground\(\);\n\n\s*\/\/ 1\. Smooth Orbit/.test(src));

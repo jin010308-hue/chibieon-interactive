@@ -9154,13 +9154,16 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const TERRAZZO_TEXTURE = { active: false, materials: null, meshOriginals: new Map(), pedestalOriginals: new Map(), eyeScales: new Map() };
     function applyTerrazzoTexture() {
       const api = window.ChibionTerrazzo; if (!api) throw new Error('Terrazzo module did not load');
-      const common={chipColors:['#C45C3E','#DFB14B','#9A968E','#FAF6EE','#7A6B5D'],chipCount:40,roughness:.32,metalness:.02,clearcoat:.45,clearcoatRoughness:.22,bumpScale:.008};
+      const common={chipColors:['#C9815A','#D7B66F','#A9A69D','#FAF6EE','#8C725B'],chipCount:300,roughness:.32,metalness:.02,clearcoat:.45,clearcoatRoughness:.22,bumpScale:.008,grainCount:30000,grainOpacity:.09};
+      const bodyPalette=['#C9815A','#D7B66F','#A9A69D','#FAF6EE','#8C725B'];
+      const bodyWeights=[0.14,0.22,0.24,0.34,0.06];
       const make=(baseColor,seed,repeatX,repeatY,extra)=>api.createTerrazzoMaterial(THREE,Object.assign({},common,{baseColor,seed,repeatX,repeatY},extra||{}));
-      const body=make('#EFE3C8',1201,1.15,1.15,{chipCount:160}),face=make('#EFE3C8',1206,1.15,1.15,{chipCount:220}),
-        orange=make('#D67942',1202,1.15,1.15,{chipCount:220,chipColors:['#F6E8CF','#A95A3D','#6D4938','#B8B3A9','#FAF6EE']}),
-        blush=make('#DF9EA4',1203,1,1,{chipColors:['#F7C7C8','#B96F79','#F4D9CF'],chipCount:24,roughness:.45,clearcoat:.25}),
-        ring=make('#DFB14B',1204,1,1,{stripeColor:'#B8403A',chipColors:['#FAF6EE','#E8D6B5','#9A968E','#F3D28A'],chipCount:420}),
-        pedestal=make('#EAE5DB',1205,1.15,1,{chipColors:['#C45C3E','#DFB14B','#9A968E','#FAF6EE'],chipCount:160}),
+      const body=make('#EFE3C8',1201,1.15,1.15,{chipCount:260,chipColors:bodyPalette,chipWeights:bodyWeights,chipSizeScale:.82}),
+        face=make('#EFE3C8',1206,1.15,1.15,{chipCount:340,chipColors:bodyPalette,chipWeights:bodyWeights,chipSizeScale:.78}),
+        orange=make('#D67942',1202,1.15,1.15,{chipCount:360,chipColors:['#F6E8CF','#C18B65','#6D4938','#B8B3A9','#FAF6EE'],chipWeights:[.30,.18,.16,.14,.22],chipSizeScale:.8}),
+        blush=make('#DF9EA4',1203,1,1,{chipColors:['#F7C7C8','#B96F79','#F4D9CF'],chipWeights:[.5,.16,.34],chipCount:26,chipSizeScale:.55,grainCount:18000,grainOpacity:.05,roughness:.45,clearcoat:.25}),
+        ring=make('#DFB14B',1204,1,1,{stripeColor:'#B8403A',chipColors:['#FAF6EE','#E8D6B5','#9A968E','#F3D28A'],chipWeights:[.30,.34,.16,.20],chipCount:600,chipScaleX:.12,chipScaleY:1.55,chipSizeScale:.88,grainCount:24000,grainOpacity:.075}),
+        pedestal=make('#EAE5DB',1205,1.15,1,{chipColors:['#C45C3E','#DFB14B','#9A968E','#FAF6EE'],chipWeights:[.13,.2,.32,.35],chipCount:240,chipSizeScale:.72}),
         inlay=new THREE.MeshPhysicalMaterial({color:srgbColor('#1E1E1E'),roughness:.15,metalness:.02,clearcoat:.6}),
         bead=new THREE.MeshPhysicalMaterial({color:srgbColor('#111111'),roughness:.08,metalness:.15,clearcoat:.65,clearcoatRoughness:.1});
       const mats={body,face,orange,blush,ring,pedestal,inlay,bead};
