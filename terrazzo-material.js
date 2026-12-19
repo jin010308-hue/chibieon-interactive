@@ -27,7 +27,7 @@
       chipColors: ["#C45C3E", "#DFB14B", "#9A968E", "#FAF6EE"],
       chipCount: 240, repeatX: 2.5, repeatY: 2.5, seed: 101, stripeColor: null,
       chipScaleX: 1, chipScaleY: 1, chipSizeScale: 1, chipWeights: null,
-      grainCount: 24000, grainOpacity: 0.085
+      grainCount: 24000, grainOpacity: 0.085, tint: "#FFFFFF"
     }, options || {});
     const key = JSON.stringify([o.baseColor, o.chipColors, o.chipCount, o.repeatX, o.repeatY, o.seed, o.stripeColor, o.chipScaleX, o.chipScaleY, o.chipSizeScale, o.chipWeights, o.grainCount, o.grainOpacity]);
     let maps = textureCache.get(key);
@@ -93,7 +93,7 @@
     }
     for (let i = 0; i < o.chipCount; i++) {
       const x = rand() * size, y = rand() * size, tier = rand();
-      const radius = (tier < 0.66 ? 2.0 + rand() * 1.8 : tier < 0.95 ? 3.9 + rand() * 2.5 : 6.8 + rand() * 3.8) * o.chipSizeScale;
+      const radius = (tier < 0.58 ? 1.9 + rand() * 1.8 : tier < 0.92 ? 3.7 + rand() * 2.5 : 6.6 + rand() * 4.0) * o.chipSizeScale;
       const sides = 4 + Math.floor(rand() * 4), rotation = rand() * Math.PI * 2, points = [];
       for (let j = 0; j < sides; j++) {
         const a = rotation + j * Math.PI * 2 / sides + (rand() - 0.5) * 0.42;
@@ -139,7 +139,7 @@
       chipScaleX: 1, chipScaleY: 1, chipSizeScale: 1, chipWeights: null, grainCount: 24000, grainOpacity: 0.085,
       roughness: 0.32, metalness: 0.02, clearcoat: 0.45, clearcoatRoughness: 0.22, bumpScale: 0.008
     }, options || {});
-    const materialKey = JSON.stringify([o.baseColor, o.chipColors, o.chipCount, o.repeatX, o.repeatY, o.seed, o.stripeColor, o.chipScaleX, o.chipScaleY, o.chipSizeScale, o.chipWeights, o.grainCount, o.grainOpacity, o.roughness, o.metalness, o.clearcoat, o.clearcoatRoughness, o.bumpScale]);
+    const materialKey = JSON.stringify([o.baseColor, o.chipColors, o.chipCount, o.repeatX, o.repeatY, o.seed, o.stripeColor, o.chipScaleX, o.chipScaleY, o.chipSizeScale, o.chipWeights, o.grainCount, o.grainOpacity, o.tint, o.roughness, o.metalness, o.clearcoat, o.clearcoatRoughness, o.bumpScale]);
     const cached = materialCache.get(materialKey);
     if (cached) { cached.refs++; return cached.material; }
     const maps = makeMaps(THREE, o);
@@ -147,7 +147,8 @@
       map: maps.map, roughnessMap: maps.roughnessMap, bumpMap: maps.bumpMap,
       bumpScale: o.bumpScale, roughness: o.roughness, metalness: o.metalness,
       clearcoat: o.clearcoat, clearcoatRoughness: o.clearcoatRoughness,
-      vertexColors: false
+      vertexColors: false,
+      color: new THREE.Color(o.tint).convertSRGBToLinear()
     });
     material.envMapIntensity = 0.42;
     material.userData = { terrazzo: true, terrazzoMaps: maps, terrazzoKey: maps.key, baseColor: o.baseColor, terrazzoStripeCount: o.stripeColor ? 16 : 0 };
