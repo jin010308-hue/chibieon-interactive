@@ -225,6 +225,26 @@ function serve() {
       check('테라조 선택 시 캐릭터 파츠와 카지노 링만 물리 재질로 전환', stone.active && stone.body && stone.face && stone.ring && stone.ringUvReparameterized, JSON.stringify(stone));
       check('단상은 테라조 선택 중에도 기본 재질·메시·UV·위치·회전·크기 그대로 유지', stone.pedestalUnchanged, String(stone.pedestalUnchanged));
       check('테라조 Color·Roughness·Bump 맵 RepeatWrapping + 반광 PBR 값', stone.maps && stone.finish, JSON.stringify({maps:stone.maps,finish:stone.finish}));
+      await page.evaluate(() => applyColorTheme('vip', true));
+      const studioTerrazzo = await page.evaluate(() => {
+        const t = COLOR_THEMES.find((x) => x.id === state.activeThemeId);
+        return {
+          active: TEXTURE.mode === 'terrazzo' && TERRAZZO_TEXTURE.active,
+          ring: maneRing.material === TERRAZZO_TEXTURE.materials.ring
+            && maneRing.material.userData.baseColor === t.baseHex
+            && maneRing.material.userData.terrazzoOptions.stripeColor === t.stripeHex,
+          rear: backManeMesh.material === TERRAZZO_TEXTURE.materials.orange
+            && backManeMesh.material.userData.baseColor === t.darkHex,
+          bangs: bangsMesh.material === TERRAZZO_TEXTURE.materials.forelock
+            && bangsMesh.material.userData.baseColor === t.baseHex,
+          tail: tailTip.material === TERRAZZO_TEXTURE.materials.tailTip
+            && tailTip.material.userData.baseColor === t.baseHex
+        };
+      });
+      check('테라조 착용 중 컬러 스튜디오가 갈기 링·뒷갈기·앞머리·꼬리에 실시간 반영됨',
+        studioTerrazzo.active && studioTerrazzo.ring && studioTerrazzo.rear && studioTerrazzo.bangs && studioTerrazzo.tail,
+        JSON.stringify(studioTerrazzo));
+      await page.evaluate(() => applyColorTheme('original', true));
       check('몸통 칩 크기·컬러가 사진 기준(테라코타·머스터드·웜그레이·오프화이트)', stone.bodyChips && stone.bodyPalette, JSON.stringify({chips:stone.bodyChips,palette:stone.bodyPalette}));
       check('갈기 링의 석재 칩이 정면·측면 UV에서 읽히는 크기로 매핑', stone.ringFlecks, String(stone.ringFlecks));
       check('갈기 링은 머스터드·레드 16분할을 유지하며 석재 칩이 들어감', stone.ringPalette, String(stone.ringPalette));
@@ -248,7 +268,7 @@ function serve() {
     console.log('\n[실행 가드] 코바늘 니트 질감: 선택 · PBR 맵 · 비즈 눈 · texture 저장 호환');
     {
       const initial = await page.evaluate(() => TEXTURE.mode);
-      await page.evaluate(() => { window.__chibionBackUvBeforeCrochet = backManeGeo.attributes.uv; state.level = 40; state.unlockedFur = true; toggleTexturePanel(true); });
+      await page.evaluate(() => { window.__chibionBackUvBeforeCrochet = backManeGeo.attributes.uv; window.__chibionBangsMaterialBeforeCrochet = bangsMesh.material; window.__chibionBangsUvBeforeCrochet = bangsGeo.attributes.uv; state.level = 40; state.unlockedFur = true; toggleTexturePanel(true); });
       await page.locator('#texture-grid [data-tex="crochet"]').click();
       const crochet = await page.evaluate(() => ({
         active: TEXTURE.mode === 'crochet' && CROCHET_TEXTURE.active,
@@ -262,7 +282,9 @@ function serve() {
         ring: maneRing.material.userData.crochetPart === 'chip-mane' && maneRing.material.map === CROCHET_TEXTURE.ringMap && maneRing.material.bumpMap === CROCHET_TEXTURE.ringBumpMap && maneRing.material.roughnessMap === CROCHET_TEXTURE.ringRoughnessMap,
         ringFullBandMap: CROCHET_TEXTURE.ringMap && CROCHET_TEXTURE.ringMap.image.width === 3072 && CROCHET_TEXTURE.ringMap.image.height === 384,
         backManeRadial: backManeMesh.material === CROCHET_TEXTURE.materials.backMane && backManeMesh.material.map === CROCHET_TEXTURE.backManeMaps.map && CROCHET_TEXTURE.uvOriginals.has(backManeGeo),
-        forelockWool: bangsMesh.material === CROCHET_TEXTURE.materials.forelock && bangsMesh.material.bumpScale >= 0.06,
+        forelockWool: bangsMesh.material === CROCHET_TEXTURE.materials.forelock && bangsMesh.material.bumpScale >= 0.06
+          && CROCHET_TEXTURE.meshOriginals.get(bangsMesh) === window.__chibionBangsMaterialBeforeCrochet
+          && CROCHET_TEXTURE.uvOriginals.get(bangsGeo) === window.__chibionBangsUvBeforeCrochet,
         bead: (() => { let n = 0; faceFeatures.traverse((o) => { if (o.isMesh && o.material === CROCHET_TEXTURE.materials.bead) n++; }); return n >= 2; })(),
         blush: rightCheek.material.userData.crochetPart === 'blush-felt' && rightCheek.material.roughness === 0.98,
         embroidery: browL.children[0].material === CROCHET_TEXTURE.materials.embroidery && mouthLeft.children[0].material === CROCHET_TEXTURE.materials.embroidery,
@@ -280,8 +302,31 @@ function serve() {
         missingFieldsDefault: restoredTextureMode({}) === 'clay',
         legacyFurStillWorks: restoredTextureMode({ furOn: true }) === 'fur'
       }));
-      await page.evaluate(() => { setTexture('clay', { silent: true }); toggleTexturePanel(false); });
-      const classic = await page.evaluate(() => TEXTURE.mode === 'clay' && !CROCHET_TEXTURE.active && torsoMesh.material === matTorso && backManeMesh.material === matClayVertex && backManeGeo.attributes.uv === window.__chibionBackUvBeforeCrochet && !CROCHET_TEXTURE.uvOriginals.has(backManeGeo));
+      await page.evaluate(() => { setTexture('clay', { silent: true }); });
+      const classic = await page.evaluate(() => TEXTURE.mode === 'clay' && !CROCHET_TEXTURE.active
+        && torsoMesh.material === matTorso && backManeMesh.material === matClayVertex
+        && backManeGeo.attributes.uv === window.__chibionBackUvBeforeCrochet
+        && bangsMesh.material === window.__chibionBangsMaterialBeforeCrochet
+        && bangsGeo.attributes.uv === window.__chibionBangsUvBeforeCrochet
+        && !CROCHET_TEXTURE.uvOriginals.has(backManeGeo) && !CROCHET_TEXTURE.uvOriginals.has(bangsGeo));
+      const modeIsolation = await page.evaluate(() => {
+        setTexture('crochet', { silent: true });
+        setTexture('terrazzo', { silent: true });
+        const terrazzoClean = TEXTURE.mode === 'terrazzo' && TERRAZZO_TEXTURE.active
+          && bangsMesh.material === TERRAZZO_TEXTURE.materials.forelock
+          && !bangsMesh.material.userData.crochet
+          && !CROCHET_TEXTURE.active;
+        setTexture('clay', { silent: true });
+        setTexture('crochet', { silent: true });
+        setTexture('brick', { silent: true });
+        const brickClean = TEXTURE.mode === 'brick' && !CROCHET_TEXTURE.active
+          && !bangsMesh.material.userData.crochet
+          && bangsMesh.material !== CROCHET_TEXTURE.materials?.forelock;
+        setTexture('clay', { silent: true });
+        return { terrazzoClean, brickClean, restoredMaterial: bangsMesh.material === window.__chibionBangsMaterialBeforeCrochet,
+          restoredUv: bangsGeo.attributes.uv === window.__chibionBangsUvBeforeCrochet };
+      });
+      toggleTexturePanel(false);
       check('기본 질감 시작값은 clay', initial === 'clay', String(initial));
       check('질감 메뉴에서 코바늘 선택 시 얼굴·몸통 UV 및 Color/Bump/Roughness 적용',
         crochet.active && crochet.bodyPhysical && crochet.facePhysical && crochet.uv && crochet.maps && crochet.wrapping, JSON.stringify(crochet));
@@ -296,7 +341,8 @@ function serve() {
         compatibility.migrated && compatibility.oldTextureStillWorks && compatibility.classicSkin && compatibility.terrazzoSkin
           && compatibility.invalidSkinFallsBack && compatibility.invalidTextureFallsBack && compatibility.missingFieldsDefault
           && compatibility.legacyFurStillWorks, JSON.stringify(compatibility));
-      check('코바늘에서 기본 질감으로 전환 시 원본 재질 복구 + 캐시 해제', classic, String(classic));
+      check('코바늘에서 기본 질감으로 전환 시 앞머리 재질·UV까지 원본 복구 + 캐시 해제', classic, String(classic));
+      check('코바늘 앞머리가 테라조·레고 등 다른 질감에 잔류하지 않음', modeIsolation.terrazzoClean && modeIsolation.brickClean && modeIsolation.restoredMaterial && modeIsolation.restoredUv, JSON.stringify(modeIsolation));
       await page.reload(); await ready();
       const restored = await page.evaluate(() => TEXTURE.mode);
       check('기존 저장 체계가 texture 모드로 복원됨',
