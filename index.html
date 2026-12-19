@@ -3507,6 +3507,26 @@
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     }
 
+    // The forelock keeps a normalized, texture-neutral UV layout outside crochet mode.
+    // Crochet temporarily swaps in the raw object-space stitch projection, then restores this buffer.
+    function addDefaultForelockUV(geo) {
+      const pos = geo && geo.attributes && geo.attributes.position;
+      if (!pos || !pos.count) return;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i);
+        minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+      }
+      const spanX = Math.max(1e-6, maxX - minX), spanY = Math.max(1e-6, maxY - minY);
+      const uv = new Float32Array(pos.count * 2);
+      for (let i = 0; i < pos.count; i++) {
+        uv[i * 2] = (pos.getX(i) - minX) / spanX;
+        uv[i * 2 + 1] = (pos.getY(i) - minY) / spanY;
+      }
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    }
+
     // Re-tint an SDF mesh's vertex colors cleanly when switching between the 8 color themes
     function recolorSDFGeometry(geo, darkHex, lightHex) {
       const shades = geo.userData.shadeFactors;
@@ -4263,7 +4283,7 @@
       COLOR_THEMES[0].lightHex,
       (x, y, z, nx, ny, nz) => Math.min(1, Math.max(0.2, 0.3 + ny * 0.34 + nz * 0.12))
     );
-    addCrochetPlanarUV(bangsGeo);
+    addDefaultForelockUV(bangsGeo);
     const bangsMesh = new THREE.Mesh(bangsGeo, matClayVertex);
     headModelGroup.add(bangsMesh);
     tagInteractive(bangsMesh, 'head');
@@ -4913,13 +4933,19 @@
       matManeRing.needsUpdate = true;
       if (oldMap) oldMap.dispose();
 
-      // 2. Update Sculpted 2-Tier Back Mane & Forelock Bangs Vertex Colors
-      recolorSDFGeometry(backManeGeo, theme.darkHex, theme.lightHex);
-      recolorSDFGeometry(bangsGeo, theme.darkHex, theme.lightHex);
+      // 2. Update sculpted geometry only when its base materials are currently in use.
+      if (!TERRAZZO_TEXTURE.active) {
+        recolorSDFGeometry(backManeGeo, theme.darkHex, theme.lightHex);
+        recolorSDFGeometry(bangsGeo, theme.darkHex, theme.lightHex);
+      }
 
-      // 3. Update Tail Tuft Material Color
+      // 3. Update the original tail material; each active texture owns its own palette.
       matTailTip.color.copy(srgbColor(theme.baseHex));
       if (CROCHET_TEXTURE.active) updateCrochetManePattern(theme);
+      if (TERRAZZO_TEXTURE.active) {
+        restoreTerrazzoTexture();
+        applyTerrazzoTexture(theme);
+      }
 
       // Liquid chrome swaps in its own clones, so repaint them from the new theme too.
       if (LIQUID_CHROME.active) applyLiquidChromePalette();
@@ -9032,6 +9058,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
 
     function replaceCharacterMaterialsForCrochet(materials) {
+      const originalForelockMaterial = bangsMesh ? bangsMesh.material : null;
       const replacements = new Map([
         [matClayVertex, materials.mane],
         [matTorso, materials.torso],
@@ -9070,9 +9097,18 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         backUV[i * 2 + 1] = Math.min(1, Math.hypot(dx, dy));
       }
       backManeGeo.setAttribute('uv', new THREE.BufferAttribute(backUV, 2));
-      CROCHET_TEXTURE.meshOriginals.set(backManeMesh, matClayVertex);
+      CROCHET_TEXTURE.meshOriginals.set(backManeMesh, backManeMesh.material === materials.mane ? matClayVertex : backManeMesh.material);
       backManeMesh.material = materials.backMane;
-      if (bangsMesh) bangsMesh.material = materials.forelock;
+      if (bangsMesh) {
+        if (!CROCHET_TEXTURE.meshOriginals.has(bangsMesh)) {
+          CROCHET_TEXTURE.meshOriginals.set(bangsMesh, originalForelockMaterial);
+        }
+        if (bangsGeo) {
+          CROCHET_TEXTURE.uvOriginals.set(bangsGeo, bangsGeo.attributes.uv || null);
+          addCrochetPlanarUV(bangsGeo);
+        }
+        bangsMesh.material = materials.forelock;
+      }
 
       // Facial details are embroidered, while spherical eyes become glossy black safety-bead eyes.
       faceFeatures.traverse((mesh) => {
@@ -9152,7 +9188,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       CROCHET_TEXTURE.eyeScales.forEach((scale, mesh) => { if (mesh && mesh.scale) mesh.scale.copy(scale); });
       CROCHET_TEXTURE.meshOriginals.clear();
       CROCHET_TEXTURE.eyeScales.clear();
-      CROCHET_TEXTURE.uvOriginals.forEach((uv, geometry) => { if (geometry && uv) geometry.setAttribute('uv', uv); });
+      CROCHET_TEXTURE.uvOriginals.forEach((uv, geometry) => {
+        if (!geometry) return;
+        if (uv) geometry.setAttribute('uv', uv);
+        else geometry.deleteAttribute('uv');
+      });
       CROCHET_TEXTURE.uvOriginals.clear();
       unregisterCrochetMaterials(materials);
       CROCHET_TEXTURE.active = false;
@@ -9161,25 +9201,32 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
 
     const TERRAZZO_TEXTURE = { active: false, materials: null, meshOriginals: new Map(), eyeScales: new Map(), ringUvOriginal: null };
-    function applyTerrazzoTexture() {
-      const api = window.ChibionTerrazzo; if (!api) throw new Error('Terrazzo module did not load');
-      const common={roughness:.32,metalness:.02,clearcoat:.42,clearcoatRoughness:.24,bumpScale:.008,grainCount:10500,grainOpacity:.052,envMapIntensity:.34};
-      const bodyPalette=['#C45C3E','#DFB14B','#9A968E','#FAF6EE'];
-      const bodyWeights=[0.14,0.22,0.27,0.37];
-      const orangePalette=['#FAF6EE','#D8C2A3','#C45C3E','#9A968E','#745B4B'];
-      const orangeWeights=[0.28,0.22,0.18,0.22,0.10];
-      const make=(baseColor,seed,repeatX,repeatY,extra)=>api.createTerrazzoMaterial(THREE,Object.assign({},common,{baseColor,seed,repeatX,repeatY},extra||{}));
-      const body=make('#EFE3C8',1201,1.15,1.15,{chipCount:220,chipColors:bodyPalette,chipWeights:bodyWeights,chipSizeScale:1.72,chipOpacity:.92,grainCount:7200,grainOpacity:.044,tint:'#F0EEE6'}),
-        face=make('#EFE3C8',1206,1.15,1.15,{chipCount:270,chipColors:bodyPalette,chipWeights:bodyWeights,chipSizeScale:1.58,chipOpacity:.92,grainCount:8500,grainOpacity:.046,tint:'#F0EDE4'}),
-        orange=make('#B96847',1202,1.15,1.15,{chipCount:300,chipColors:orangePalette,chipWeights:orangeWeights,chipSizeScale:1.28,chipOpacity:.81,grainCount:7200,grainOpacity:.04,tint:'#E9E0D5',envMapIntensity:.28,clearcoat:.35}),
-        forelock=make('#C77848',1209,1.15,1.15,{chipCount:280,chipColors:orangePalette,chipWeights:orangeWeights,chipSizeScale:1.18,chipOpacity:.87,grainCount:7800,grainOpacity:.044,tint:'#EEE5D9',envMapIntensity:.34}),
-        tailTip=make('#C77848',1208,1,1,{chipCount:115,chipColors:orangePalette,chipWeights:orangeWeights,chipSizeScale:1.32,chipOpacity:.84,grainCount:5200,grainOpacity:.04,tint:'#EEE5D9'}),
-        blush=make('#DF9EA4',1203,1,1,{chipColors:['#F7C7C8','#B96F79','#F4D9CF'],chipWeights:[.5,.16,.34],chipCount:20,chipSizeScale:.78,chipOpacity:.7,grainCount:5200,grainOpacity:.035,roughness:.45,clearcoat:.25,envMapIntensity:.22}),
-        ring=make('#D0A34F',1204,1,2,{stripeColor:'#A43F37',chipColors:['#F1E7D4','#E3CFAB','#9A968E','#E9CF91','#C45C3E','#76675B'],chipWeights:[.22,.20,.19,.18,.15,.06],chipCount:1720,chipScaleX:.34,chipScaleY:1,chipSizeScale:.70,chipOpacity:.85,grainCount:13000,grainOpacity:.05,tint:'#EFE4D0',envMapIntensity:.30,clearcoat:.38}),
-        inlay=new THREE.MeshPhysicalMaterial({color:srgbColor('#1E1E1E'),roughness:.15,metalness:.02,clearcoat:.6}),
-        bead=new THREE.MeshPhysicalMaterial({color:srgbColor('#111111'),roughness:.08,metalness:.15,clearcoat:.65,clearcoatRoughness:.1});
-      // Reparameterize only the stone ring: the old radial-only UV repeated the same chip row
-      // across front/back surfaces and created horizontal mineral streaks in profile views.
+    function applyTerrazzoTexture(themeOverride) {
+      const api = window.ChibionTerrazzo;
+      if (!api) throw new Error('Terrazzo module did not load');
+      if (TERRAZZO_TEXTURE.active) return;
+
+      const theme = themeOverride || COLOR_THEMES.find((t) => t.id === state.activeThemeId) || COLOR_THEMES[0];
+      const common = { roughness: .32, metalness: .02, clearcoat: .45, clearcoatRoughness: .22, bumpScale: .008, grainCount: 10500, grainOpacity: .052, envMapIntensity: .34 };
+      const bodyPalette = ['#C45C3E', '#DFB14B', '#9A968E', '#FAF6EE'];
+      const bodyWeights = [.14, .22, .27, .37];
+      // Studio colors drive every terrazzo mane component, while neutral mineral flecks keep the stone read.
+      const themedPalette = [theme.lightHex, theme.stripeHex, theme.baseHex, theme.darkHex, '#FAF6EE', '#9A968E'];
+      const themedWeights = [.16, .19, .18, .17, .18, .12];
+      const make = (baseColor, seed, repeatX, repeatY, extra) =>
+        api.createTerrazzoMaterial(THREE, Object.assign({}, common, { baseColor, seed, repeatX, repeatY }, extra || {}));
+
+      const body = make('#EFE3C8', 1201, 1.15, 1.15, { chipCount: 220, chipColors: bodyPalette, chipWeights: bodyWeights, chipSizeScale: 1.72, chipOpacity: .92, grainCount: 7200, grainOpacity: .044, tint: '#FFFFFF' });
+      const face = make('#EFE3C8', 1206, 1.15, 1.15, { chipCount: 270, chipColors: bodyPalette, chipWeights: bodyWeights, chipSizeScale: 1.58, chipOpacity: .92, grainCount: 8500, grainOpacity: .046, tint: '#FFFFFF' });
+      const orange = make(theme.darkHex, 1202, 1.15, 1.15, { chipCount: 300, chipColors: themedPalette, chipWeights: themedWeights, chipSizeScale: 1.28, chipOpacity: .81, grainCount: 7200, grainOpacity: .04, tint: '#FFFFFF', envMapIntensity: .28, clearcoat: .35 });
+      const forelock = make(theme.baseHex, 1209, 1.15, 1.15, { chipCount: 280, chipColors: themedPalette, chipWeights: themedWeights, chipSizeScale: 1.18, chipOpacity: .87, grainCount: 7800, grainOpacity: .044, tint: '#FFFFFF', envMapIntensity: .34 });
+      const tailTip = make(theme.baseHex, 1208, 1, 1, { chipCount: 115, chipColors: themedPalette, chipWeights: themedWeights, chipSizeScale: 1.32, chipOpacity: .84, grainCount: 5200, grainOpacity: .04, tint: '#FFFFFF' });
+      const blush = make('#DF9EA4', 1203, 1, 1, { chipColors: ['#F7C7C8', '#B96F79', '#F4D9CF'], chipWeights: [.5, .16, .34], chipCount: 20, chipSizeScale: .78, chipOpacity: .7, grainCount: 5200, grainOpacity: .035, roughness: .45, clearcoat: .25, envMapIntensity: .22 });
+      const ring = make(theme.baseHex, 1204, 1, 2, { stripeColor: theme.stripeHex, chipColors: [theme.lightHex, theme.darkHex, theme.stripeHex, '#E3CFAB', '#9A968E', '#76675B'], chipWeights: [.20, .18, .18, .18, .18, .08], chipCount: 1720, chipScaleX: .34, chipScaleY: 1, chipSizeScale: .70, chipOpacity: .85, grainCount: 13000, grainOpacity: .05, tint: '#FFFFFF', envMapIntensity: .30, clearcoat: .38 });
+      const inlay = new THREE.MeshPhysicalMaterial({ color: srgbColor('#1E1E1E'), roughness: .15, metalness: .02, clearcoat: .6 });
+      const bead = new THREE.MeshPhysicalMaterial({ color: srgbColor('#111111'), roughness: .08, metalness: .15, clearcoat: .65, clearcoatRoughness: .1 });
+
+      // Reparameterize only the stone ring. Its front/side profile needs its own UV V coordinate.
       const originalRingUv = maneRingGeo.attributes.uv;
       const ringProfileCount = maneRingGeo.userData.ringProfileCount;
       if (!originalRingUv || !ringProfileCount) throw new Error('Casino ring UV profile metadata missing');
@@ -9192,13 +9239,45 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       TERRAZZO_TEXTURE.ringUvOriginal = originalRingUv;
       maneRingGeo.setAttribute('uv', new THREE.BufferAttribute(ringUv, 2));
 
-      const mats={body,face,orange,forelock,tailTip,blush,ring,inlay,bead};
-      const map=new Map([[matClayVertex,orange],[matTorso,body],[matFace,face],[matYellow,body],[matTailTip,tailTip],[matManeRing,ring],[matEarOuter,body],[matEarInner,body],[matCheek,blush]]);
-      characterRoot.traverse(mesh=>{if(!mesh.isMesh||isAccessoryOrProp(mesh))return;const old=mesh.material;if(Array.isArray(old)){const next=old.map(m=>map.get(m)||m);if(next.some((m,i)=>m!==old[i])){TERRAZZO_TEXTURE.meshOriginals.set(mesh,old);mesh.material=next;}}else if(map.has(old)){TERRAZZO_TEXTURE.meshOriginals.set(mesh,old);mesh.material=map.get(old);}});
-      if(bangsMesh&&bangsMesh.material!==forelock){TERRAZZO_TEXTURE.meshOriginals.set(bangsMesh,bangsMesh.material);bangsMesh.material=forelock;}
-      faceFeatures.traverse(mesh=>{if(!mesh.isMesh)return;if(mesh.material===matDarkBrown){TERRAZZO_TEXTURE.meshOriginals.set(mesh,mesh.material);mesh.material=inlay;}else if(mesh.material===matEyeBlack&&mesh.geometry&&mesh.geometry.type==='SphereGeometry'){TERRAZZO_TEXTURE.meshOriginals.set(mesh,mesh.material);TERRAZZO_TEXTURE.eyeScales.set(mesh,mesh.scale.clone());mesh.scale.z=Math.max(mesh.scale.z,.82);mesh.material=bead;}});
-      // The two-tier pedestal is intentionally excluded from texture skins; its base finish and transforms never change.
-      TERRAZZO_TEXTURE.materials=mats;TERRAZZO_TEXTURE.active=true;
+      const mats = { body, face, orange, forelock, tailTip, blush, ring, inlay, bead, themeId: theme.id };
+      const map = new Map([
+        [matClayVertex, orange], [matTorso, body], [matFace, face], [matYellow, body],
+        [matTailTip, tailTip], [matManeRing, ring], [matEarOuter, body],
+        [matEarInner, body], [matCheek, blush]
+      ]);
+      characterRoot.traverse((mesh) => {
+        if (!mesh.isMesh || isAccessoryOrProp(mesh)) return;
+        const old = mesh.material;
+        if (Array.isArray(old)) {
+          const next = old.map((m) => map.get(m) || m);
+          if (next.some((m, i) => m !== old[i])) {
+            TERRAZZO_TEXTURE.meshOriginals.set(mesh, old);
+            mesh.material = next;
+          }
+        } else if (map.has(old)) {
+          TERRAZZO_TEXTURE.meshOriginals.set(mesh, old);
+          mesh.material = map.get(old);
+        }
+      });
+      if (bangsMesh && bangsMesh.material !== forelock) {
+        TERRAZZO_TEXTURE.meshOriginals.set(bangsMesh, bangsMesh.material);
+        bangsMesh.material = forelock;
+      }
+      faceFeatures.traverse((mesh) => {
+        if (!mesh.isMesh) return;
+        if (mesh.material === matDarkBrown) {
+          TERRAZZO_TEXTURE.meshOriginals.set(mesh, mesh.material);
+          mesh.material = inlay;
+        } else if (mesh.material === matEyeBlack && mesh.geometry && mesh.geometry.type === 'SphereGeometry') {
+          TERRAZZO_TEXTURE.meshOriginals.set(mesh, mesh.material);
+          TERRAZZO_TEXTURE.eyeScales.set(mesh, mesh.scale.clone());
+          mesh.scale.z = Math.max(mesh.scale.z, .82);
+          mesh.material = bead;
+        }
+      });
+      // The two-tier pedestal is intentionally excluded from texture skins.
+      TERRAZZO_TEXTURE.materials = mats;
+      TERRAZZO_TEXTURE.active = true;
     }
     function restoreTerrazzoTexture(){if(!TERRAZZO_TEXTURE.active)return;TERRAZZO_TEXTURE.meshOriginals.forEach((m,o)=>{if(o)o.material=m;});TERRAZZO_TEXTURE.eyeScales.forEach((v,o)=>{if(o)o.scale.copy(v);});if(TERRAZZO_TEXTURE.ringUvOriginal){maneRingGeo.setAttribute('uv',TERRAZZO_TEXTURE.ringUvOriginal);TERRAZZO_TEXTURE.ringUvOriginal=null;}TERRAZZO_TEXTURE.meshOriginals.clear();TERRAZZO_TEXTURE.eyeScales.clear();Object.values(TERRAZZO_TEXTURE.materials||{}).forEach(m=>{if(m.userData&&m.userData.terrazzo)window.ChibionTerrazzo.releaseTerrazzoMaterial(m);else m.dispose();});TERRAZZO_TEXTURE.materials=null;TERRAZZO_TEXTURE.active=false;}
 
