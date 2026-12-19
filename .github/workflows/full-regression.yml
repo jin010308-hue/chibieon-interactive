@@ -84,3 +84,41 @@ jobs:
 
       - name: Run complete browser regression
         run: npm test
+
+  wing-geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out work branch
+        uses: actions/checkout@v4
+        with:
+          ref: claude/seoul-cap-fit
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run accessory geometry, clearance, persistence and disposal checks
+        run: node tests/props-smoke.js
+
+      - name: Render wings from back, three-quarter and side
+        run: |
+          mkdir -p test-results/wings
+          node tests/visual/render.js angles test-results/wings/wing --wings --views back,q34,side --target full
+
+      - name: Upload wing angle renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wing-feather-volume-renders
+          path: test-results/wings/*.jpg
+          if-no-files-found: warn
+          retention-days: 7
