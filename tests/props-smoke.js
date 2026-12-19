@@ -414,7 +414,7 @@ function serve() {
       geometry.wingAnchor && geometry.wings.vertices > 1000 && geometry.wings.min > 0.005,
       JSON.stringify({ anchor: geometry.wingAnchor, torso: geometry.wings }));
     check('날개가 둥근 3D 깃털 100개 이상과 5겹의 겹침 레이어로 구성됨',
-      geometry.wingFeatherCount >= 100 && geometry.wingFeatherRows === 5 && geometry.wingDetails,
+      geometry.wingFeatherCount >= 100 && geometry.wingFeatherRows === 6 && geometry.wingDetails,
       JSON.stringify({ count: geometry.wingFeatherCount, rows: geometry.wingFeatherRows, details: geometry.wingDetails }));
     check('깃털 메시가 평면이 아닌 두께 있는 볼륨으로 생성됨',
       geometry.wingFeatherThickness > 0.04,

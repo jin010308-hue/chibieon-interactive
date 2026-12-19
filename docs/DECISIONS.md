@@ -236,3 +236,9 @@ and the guard that protects it. Edited only by the doc owner (see `AGENTS.md` se
 - Both ear elastics keep their existing mask-side anchor, sweep around the outside of the cheeks, and physically terminate at the lower-outer corner of the corresponding ear. The endpoint is derived from the ear sphere's actual transform and mirrored for left/right.
 - All four mask corners use one 0.075 radius, with the upper and lower boundary profiles generated from the same symmetric rounded-rectangle function. Increase backing resolution to 112×80 and perimeter arc sampling to 48 steps per corner.
 - Regression compares the real upper/lower vertex profiles and the ear-loop tube end-ring centroids against the calculated ear-contact endpoints. Do not treat metadata flags alone as proof of contact or corner symmetry.
+
+
+## Wing model reconstruction from user reference (2026-12-19)
+- Replace the prior flat feather sheets plus eight repeated miniature-wing copies with one mirrored pair of sculpted volumetric wings. Use rounded feather volumes with elliptical cross-sections, overlapping primary/secondary feathers, three covert rows and a shoulder-cover row (six visible structural rows in the generated model).
+- Preserve the original six shoulder/back anchors, outer wing silhouette envelope, body-SDF rear clearance and the existing back-accessory slot/persistence interface.
+- Keep shafts and barbs subtle; dispose their LineSegments geometry/materials together with the feather Mesh on unequip.
