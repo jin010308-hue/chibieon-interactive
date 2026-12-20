@@ -383,9 +383,9 @@ function serve() {
             const shaderSource = ring.onBeforeCompile.toString();
             return !shaderSource.includes('chibiRingSoftbox') && !shaderSource.includes('chibiRingHotspot');
           })(),
-          ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.15
-            && ring.clearcoat === 1 && ring.clearcoatRoughness === 0.035
-            && ring.envMapIntensity === 0.78 && ring.userData.galaxyEmissiveIntensity === 0.16,
+          ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.18
+            && ring.clearcoat === 0.82 && ring.clearcoatRoughness === 0.07
+            && ring.envMapIntensity === 0.62 && ring.userData.galaxyEmissiveIntensity === 0.16,
           pbr: faceMesh.material.isMeshPhysicalMaterial && faceMesh.material.clearcoat === 1
             && faceMesh.material.roughness === 0.14 && !!faceMesh.material.emissiveMap
             && !!faceMesh.material.roughnessMap,
