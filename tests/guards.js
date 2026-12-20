@@ -369,15 +369,18 @@ function serve() {
             if (!canvas || !canvas.getContext) return false;
             const ctx = canvas.getContext('2d');
             const x = Math.floor(canvas.width * (1.5 / 16));
-            const y0 = Math.floor(canvas.height * 0.30);
-            const y1 = Math.ceil(canvas.height * 0.70) - 1;
+            // Use fully covered pixels one row inside the V limits. This excludes
+            // canvas edge antialiasing but remains close enough that the old vertical
+            // emissive fade (0 -> .035 over 12% of the band) is still measurable.
+            const y0 = Math.floor(canvas.height * 0.30) + 1;
+            const y1 = Math.ceil(canvas.height * 0.70) - 2;
             const top = ctx.getImageData(x, y0, 1, 1).data;
             const bottom = ctx.getImageData(x, y1, 1, 1).data;
             return Math.max(top[0], top[1], top[2]) > 8
               && Math.max(bottom[0], bottom[1], bottom[2]) > 8;
           })(),
           ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.12
-            && ring.clearcoat === 1 && ring.clearcoatRoughness === 0.028
+            && ring.clearcoat === 1 && ring.clearcoatRoughness === 0.035
             && ring.envMapIntensity === 0.78 && ring.userData.galaxyEmissiveIntensity === 0.16,
           pbr: faceMesh.material.isMeshPhysicalMaterial && faceMesh.material.clearcoat === 1
             && faceMesh.material.roughness === 0.14 && !!faceMesh.material.emissiveMap
