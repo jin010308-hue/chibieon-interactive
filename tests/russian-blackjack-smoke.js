@@ -76,7 +76,11 @@ function serve() {
     if (afterReveal === 'player') await page.locator('[data-rbj-action="stand"]').click();
     check('Stand 후 더블 업/강제 교환 최종 선택 단계', await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase === 'final-choice'));
     await page.locator('[data-rbj-action="double"]').click();
-    check('더블 업을 선택하면 판돈 2배 + 카드 한 장', await page.evaluate(() => { const d=window.ChibieonRussianBlackjack.debug(); return d.bet===200 && d.player.length===3 && d.phase==='dealer'; }));
+    const afterDouble = await page.evaluate(() => window.ChibieonRussianBlackjack.debug());
+    check('더블 업을 선택하면 판돈 2배 + 카드 한 장 (딜러가 이미 쇼다운을 마친 상태 포함)',
+      afterDouble.bet===200 && afterDouble.player.length===3 && afterDouble.doubleUsed
+        && (afterDouble.phase==='dealer' || (afterDouble.phase==='result' && afterDouble.dealerHoleRevealed)),
+      JSON.stringify(afterDouble));
     await page.waitForFunction(() => document.getElementById('rbj-result').classList.contains('open'), null, { timeout:12000 });
     const showdown = await page.evaluate(() => ({ phase:window.ChibieonRussianBlackjack.debug().phase, dealerHoleRevealed:window.ChibieonRussianBlackjack.debug().dealerHoleRevealed }));
     check('딜러 17+ 자동 진행 후 쇼다운·비공개 카드 공개', showdown.phase==='result' && showdown.dealerHoleRevealed, JSON.stringify(showdown));
