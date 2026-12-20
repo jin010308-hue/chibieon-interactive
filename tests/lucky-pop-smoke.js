@@ -87,14 +87,16 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       ACC_BY_ID.kf94Mask.group.traverse((o) => { if (o.isMesh && o.geometry) maskGeometries.add(o.geometry); });
       if (COS.active) Object.values(COS.active.parts).forEach((g) => g.traverse((o) => { if (o.isMesh && o.geometry) costumeGeometries.add(o.geometry); }));
       const moleMaterials = new Set(), moleGeometries = new Set();
+      let moleMeshCount = 0;
       LP.pool.lucky[0].obj.traverse((o) => {
         if (!o.isMesh) return;
+        moleMeshCount++;
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         mats.forEach((m) => { if (m) moleMaterials.add(m); });
         if (o.geometry) moleGeometries.add(o.geometry);
       });
       return { minis: LP.pool.lucky.length, coins: LP.pool.bonus.length, bombs: LP.pool.trap.length,
-        miniMeshes: moleGeometries.size, sharesLiveMaterial: [...moleMaterials].some((m) => liveMaterials.has(m)),
+        miniMeshes: moleMeshCount, sharesLiveMaterial: [...moleMaterials].some((m) => liveMaterials.has(m)),
         sharesLiveGeometry: [...moleGeometries].some((g) => liveGeometries.has(g)),
         includesMaskGeometry: [...moleGeometries].some((g) => maskGeometries.has(g)),
         includesCostumeGeometry: [...moleGeometries].some((g) => costumeGeometries.has(g)),
