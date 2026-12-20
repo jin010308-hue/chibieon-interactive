@@ -1998,6 +1998,44 @@
       scene.environment = studioEnvMap;
     }
 
+    // Galaxy resin gets a dedicated broad, diffused reflection environment.
+    // The shared studio map intentionally contains two narrow vertical chrome strips;
+    // those are useful for metal props but created two unwanted lines on the resin ring.
+    let galaxyResinEnvironmentTarget = null;
+    function getGalaxyResinEnvironmentMap() {
+      if (galaxyResinEnvironmentTarget) return galaxyResinEnvironmentTarget.texture;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      envScene.background = srgbColor('#9A8875');
+      const addSoftPanel = (hex, w, h, x, y, z) => {
+        const material = new THREE.MeshBasicMaterial({ color: srgbColor(hex), side: THREE.DoubleSide });
+        const geometry = new THREE.PlaneGeometry(w, h);
+        const panel = new THREE.Mesh(geometry, material);
+        panel.position.set(x, y, z);
+        panel.lookAt(0, 0, 0);
+        envScene.add(panel);
+      };
+      // Large cards create broad resin highlights without narrow stripe reflections.
+      addSoftPanel('#FFF9EE', 14, 11, 0, 8, 4);
+      addSoftPanel('#FFE9CC', 13, 10, -8, 3, 3);
+      addSoftPanel('#E7EEFF', 13, 10, 8, 3, 3);
+      addSoftPanel('#FFF0D8', 15, 11, 0, 3, -10);
+      addSoftPanel('#33263A', 18, 12, 0, -8, 1);
+      try {
+        galaxyResinEnvironmentTarget = pmrem.fromScene(envScene, 0.06);
+      } finally {
+        pmrem.dispose();
+        envScene.traverse((object) => {
+          if (object.geometry) object.geometry.dispose();
+          if (object.material) {
+            const materials = Array.isArray(object.material) ? object.material : [object.material];
+            materials.forEach((material) => material.dispose());
+          }
+        });
+      }
+      return galaxyResinEnvironmentTarget.texture;
+    }
+
     // Balanced 3-Point Warm Studio Lighting (rich depth without bleaching clay tones)
     const hemiLight = new THREE.HemisphereLight(0xfff6e5, 0xc9ae89, 0.56);
     scene.add(hemiLight);
@@ -9729,33 +9767,35 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         emissiveIntensity: 0.37, size: 768
       }, options, { seed: seed + offset }));
 
-      return {
-        forelock: make({
-          baseColor: palette.darkHex, nebulaColors: warmNebula,
-          repeatX: 1.2, repeatY: 1.0, flowSpeedX: 0.016, flowSpeedY: 0.008,
-          starCount: 700, nebulaCount: 34, emissiveIntensity: 0.46
-        }, 1),
-        backMane: make({
-          baseColor: palette.darkHex, nebulaColors: [palette.baseHex, palette.lightHex, '#FFB52E', '#F07819', palette.stripeHex, '#F6A64A'],
-          repeatX: 1.0, repeatY: 1.0, flowSpeedX: 0.011, flowSpeedY: -0.006,
-          starCount: 860, nebulaCount: 38, emissiveIntensity: 0.46
-        }, 2),
-        tailTip: make({
-          baseColor: palette.darkHex, nebulaColors: warmNebula,
-          repeatX: 1.0, repeatY: 1.25, flowSpeedX: 0.014, flowSpeedY: 0.007,
-          starCount: 640, nebulaCount: 30, emissiveIntensity: 0.44
-        }, 3),
-        ring: make({
-          baseColor: palette.baseHex,
-          nebulaColors: [palette.lightHex, palette.baseHex, palette.stripeHex],
-          starColors: ['#FFFFFF', '#FFF6D8', '#FFE8A3', palette.lightHex],
-          starCount: 920, nebulaCount: 0, repeatX: 1, repeatY: 1,
-          emissiveIntensity: 0.16, flowSpeedX: 0.002, flowSpeedY: 0,
-          ringPattern: true, stripeColors: [palette.baseHex, palette.stripeHex], stripeCount: 16,
-          roughness: 0.18, metalness: 0.035, clearcoat: 0.82,
-          clearcoatRoughness: 0.07, envMapIntensity: 0.62, size: 768
-        }, 4)
-      };
+      const forelock = make({
+        baseColor: palette.darkHex, nebulaColors: warmNebula,
+        repeatX: 1.2, repeatY: 1.0, flowSpeedX: 0.016, flowSpeedY: 0.008,
+        starCount: 700, nebulaCount: 34, emissiveIntensity: 0.46
+      }, 1);
+      const backMane = make({
+        baseColor: palette.darkHex, nebulaColors: [palette.baseHex, palette.lightHex, '#FFB52E', '#F07819', palette.stripeHex, '#F6A64A'],
+        repeatX: 1.0, repeatY: 1.0, flowSpeedX: 0.011, flowSpeedY: -0.006,
+        starCount: 860, nebulaCount: 38, emissiveIntensity: 0.46
+      }, 2);
+      const tailTip = make({
+        baseColor: palette.darkHex, nebulaColors: warmNebula,
+        repeatX: 1.0, repeatY: 1.25, flowSpeedX: 0.014, flowSpeedY: 0.007,
+        starCount: 640, nebulaCount: 30, emissiveIntensity: 0.44
+      }, 3);
+      const ring = make({
+        baseColor: palette.baseHex,
+        nebulaColors: [palette.lightHex, palette.baseHex, palette.stripeHex],
+        starColors: ['#FFFFFF', '#FFF6D8', '#FFE8A3', palette.lightHex],
+        starCount: 920, nebulaCount: 0, repeatX: 1, repeatY: 1,
+        emissiveIntensity: 0.16, flowSpeedX: 0.002, flowSpeedY: 0,
+        ringPattern: true, stripeColors: [palette.baseHex, palette.stripeHex], stripeCount: 16,
+        roughness: 0.18, metalness: 0.035, clearcoat: 0.82,
+        clearcoatRoughness: 0.07, envMapIntensity: 0.62, size: 768
+      }, 4);
+      ring.envMap = getGalaxyResinEnvironmentMap();
+      ring.userData.galaxyRingNoStripEnvironment = !!ring.envMap;
+      ring.needsUpdate = true;
+      return { forelock, backMane, tailTip, ring };
     }
 
     function createGalaxyRingGeometry() {
@@ -9978,6 +10018,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     window.addEventListener('pagehide', () => {
       if (GALAXY_TEXTURE.active) restoreGalaxyTexture();
       if (window.ChibionGalaxy) window.ChibionGalaxy.disposeGalaxyTextures();
+      if (galaxyResinEnvironmentTarget) {
+        galaxyResinEnvironmentTarget.dispose();
+        galaxyResinEnvironmentTarget = null;
+      }
       if (TERRAZZO_TEXTURE.active) restoreTerrazzoTexture();
       if (window.ChibionTerrazzo) window.ChibionTerrazzo.disposeTerrazzoTextures();
       if (CROCHET_TEXTURE.materials) releaseCrochetSet(CROCHET_TEXTURE.materials);
