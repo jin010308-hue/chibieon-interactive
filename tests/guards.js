@@ -356,33 +356,55 @@ function serve() {
             if (!canvas || !canvas.getContext) return false;
             const ctx = canvas.getContext('2d');
             const x = Math.floor(canvas.width * (1.5 / 16));
-            const y0 = Math.floor(canvas.height * 0.30);
-            const y1 = Math.ceil(canvas.height * 0.70) - 1;
+            const bandHeight = canvas.height * 0.40;
+            const y0 = Math.floor(canvas.height * 0.30 + bandHeight * 0.19);
+            const y1 = Math.ceil(canvas.height * 0.70 - bandHeight * 0.19) - 1;
             const top = ctx.getImageData(x, y0, 1, 1).data;
             const bottom = ctx.getImageData(x, y1, 1, 1).data;
             const mid = ctx.getImageData(x, Math.floor(canvas.height * 0.50), 1, 1).data;
             const redPigment = (p) => p[0] < 180 && p[1] < 90 && p[2] < 100;
             return redPigment(top) && redPigment(bottom) && redPigment(mid);
           })(),
-          ringContinuousGlowEdges: (() => {
+          ringFeatheredGlowEdges: (() => {
             const canvas = ring.emissiveMap && ring.emissiveMap.image;
             if (!canvas || !canvas.getContext) return false;
             const ctx = canvas.getContext('2d');
             const x = Math.floor(canvas.width * (1.5 / 16));
-            // Use fully covered pixels one row inside the V limits. This excludes
-            // canvas edge antialiasing but remains close enough that the old vertical
-            // emissive fade (0 -> .035 over 12% of the band) is still measurable.
-            const y0 = Math.floor(canvas.height * 0.30) + 1;
-            const y1 = Math.ceil(canvas.height * 0.70) - 2;
-            const top = ctx.getImageData(x, y0, 1, 1).data;
-            const bottom = ctx.getImageData(x, y1, 1, 1).data;
-            return Math.max(top[0], top[1], top[2]) > 8
-              && Math.max(bottom[0], bottom[1], bottom[2]) > 8;
+            const top = ctx.getImageData(x, Math.floor(canvas.height * 0.30), 1, 1).data;
+            const bottom = ctx.getImageData(x, Math.ceil(canvas.height * 0.70) - 1, 1, 1).data;
+            let peak = 0;
+            for (let y = Math.floor(canvas.height * 0.34); y < canvas.height * 0.66; y += 4) {
+              for (let dx = -8; dx <= 8; dx += 4) {
+                const p = ctx.getImageData(x + dx, y, 1, 1).data;
+                peak = Math.max(peak, p[0], p[1], p[2]);
+              }
+            }
+            const edgePeak = Math.max(top[0], top[1], top[2], bottom[0], bottom[1], bottom[2]);
+            return edgePeak <= 4 && peak > 8;
           })(),
           ringShaderHasNoHardcodedStreaks: (() => {
             const shaderSource = ring.onBeforeCompile.toString();
             return !shaderSource.includes('chibiRingSoftbox') && !shaderSource.includes('chibiRingHotspot');
           })(),
+          ringNebulaMarbling: ring.userData.galaxyRingNebula === true
+            && ring.userData.galaxyRingNebulaClouds >= 160
+            && (() => {
+              const canvas = ring.map && ring.map.image;
+              if (!canvas || !canvas.getContext) return false;
+              const ctx = canvas.getContext('2d');
+              const x0 = 2, x1 = Math.floor(canvas.width / 16) - 2;
+              let min = 255, max = 0;
+              for (let y = Math.floor(canvas.height * 0.33); y < canvas.height * 0.67; y += 7) {
+                for (let x = x0; x < x1; x += 3) {
+                  const p = ctx.getImageData(x, y, 1, 1).data;
+                  const luma = Math.round(p[0] * 0.2126 + p[1] * 0.7152 + p[2] * 0.0722);
+                  min = Math.min(min, luma); max = Math.max(max, luma);
+                }
+              }
+              return max - min > 55;
+            })(),
+          ringSoftEnvironment: !!ring.envMap && ring.envMap !== scene.environment
+            && ring.userData.galaxyRingNoStripEnvironment === true,
           ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.18
             && ring.clearcoat === 0.82 && ring.clearcoatRoughness === 0.07
             && ring.envMapIntensity === 0.62 && ring.userData.galaxyEmissiveIntensity === 0.16,
@@ -409,15 +431,15 @@ function serve() {
       check('은하수 선택 시 얼굴·몸통·귀·앞머리·뒷갈기·꼬리 끝의 전용 레진 재질 적용',
         applied.active && applied.face && applied.body && applied.ears && applied.amberParts, JSON.stringify(applied));
       check('카지노 칩 링 16분할 골드·크림슨 레진 인레이와 매끄러운 PBR 클리어코트',
-        applied.ringStripe && applied.ringGloss && applied.ringShaderHasNoHardcodedStreaks,
-        JSON.stringify({ ringStripe: applied.ringStripe, ringGloss: applied.ringGloss, cleanShader: applied.ringShaderHasNoHardcodedStreaks }));
+        applied.ringStripe && applied.ringGloss && applied.ringShaderHasNoHardcodedStreaks && applied.ringSoftEnvironment,
+        JSON.stringify({ ringStripe: applied.ringStripe, ringGloss: applied.ringGloss, cleanShader: applied.ringShaderHasNoHardcodedStreaks, noStripEnvironment: applied.ringSoftEnvironment }));
       check('은하수 링 앞면·외측 360도·뒷면의 16분할 패턴이 전 폭으로 이어짐',
         applied.ringProfileUv, JSON.stringify({ ringProfileUv: applied.ringProfileUv }));
       check('골드와 크림슨 레진 안료의 실제 텍스처 픽셀 대비가 충분함',
         applied.ringPigmentContrast, String(applied.ringPigmentContrast));
-      check('은하수 링 16개 포인트가 앞면에서 외측면·뒷면까지 경계 픽셀에서 끊기지 않음',
-        applied.ringContinuousPigmentEdges && applied.ringContinuousGlowEdges,
-        JSON.stringify({ pigment: applied.ringContinuousPigmentEdges, glow: applied.ringContinuousGlowEdges }));
+      check('은하수 링 안료가 앞·뒤로 자연스럽게 이어지고 경계 발광선 없이 마블링 구름이 유지됨',
+        applied.ringContinuousPigmentEdges && applied.ringFeatheredGlowEdges && applied.ringNebulaMarbling,
+        JSON.stringify({ pigment: applied.ringContinuousPigmentEdges, featheredGlow: applied.ringFeatheredGlowEdges, marbling: applied.ringNebulaMarbling }));
       check('본체 Color·Emissive·Roughness 맵은 기존 PBR 구성 유지',
         applied.pbr, String(applied.pbr));
       check('눈썹·코·ω 입은 골드, 눈동자는 블랙 + 골드 림, 입 안쪽은 다크 유지',
