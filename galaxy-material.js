@@ -34,6 +34,14 @@
     return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + alpha + ")";
   }
 
+  function mixHex(a, b, amount) {
+    const ca = rgb(a), cb = rgb(b);
+    const t = Math.max(0, Math.min(1, Number(amount) || 0));
+    return "#" + ca.map(function (v, i) {
+      return Math.round(v + (cb[i] - v) * t).toString(16).padStart(2, "0");
+    }).join("").toUpperCase();
+  }
+
   function wrapOffsets(coord, radius, size) {
     const out = [0];
     if (coord - radius < 0) out.push(size);
@@ -132,6 +140,85 @@
   // Continuous casino-chip inlay strip. The only visible transitions are the 16
   // intended gold/crimson sectors. No drawn glint bars, horizontal fades or glow bands:
   // physical clearcoat supplies the smooth resin reflection in 3D.
+  // Soft, layered marbling made from overlapping radial clouds. No stroked paths:
+  // avoiding line geometry here prevents the ring from acquiring artificial parallel streaks.
+  function drawResinChipMarbling(ctx, x, top, width, height, baseColor, accentColor, lightColor, rand, size) {
+    const deep = mixHex(baseColor, "#210B25", 0.44);
+    const pearl = mixHex(baseColor, "#FFF4D8", 0.72);
+    const glow = mixHex(baseColor, lightColor, 0.76);
+    const warm = mixHex(baseColor, accentColor, 0.32);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, top, width, height);
+    ctx.clip();
+    ctx.globalCompositeOperation = "screen";
+
+    // Broad cloudy pools create the translucent, poured-resin depth seen in the reference.
+    for (let i = 0; i < 3; i++) {
+      const cx = x + width * (0.18 + rand() * 0.64);
+      const cy = top + height * (0.16 + rand() * 0.68);
+      const rx = width * (0.24 + rand() * 0.18);
+      const ry = height * (0.10 + rand() * 0.08);
+      const color = i === 1 ? pearl : (i === 2 ? warm : glow);
+      drawNebula(ctx, cx, cy, rx, ry, rand() * Math.PI, color, 0.23 + rand() * 0.08, size);
+    }
+
+    // An interrupted spiral of soft cloud lobes suggests a galaxy without drawing visible lines.
+    const centerX = x + width * (0.34 + rand() * 0.32);
+    const centerY = top + height * (0.34 + rand() * 0.32);
+    const phase = rand() * Math.PI * 2;
+    for (let i = 0; i < 6; i++) {
+      const t = i / 5;
+      const angle = phase + t * Math.PI * 1.72;
+      const orbitX = width * (0.035 + t * 0.20);
+      const orbitY = height * (0.018 + t * 0.13);
+      drawNebula(
+        ctx,
+        centerX + Math.cos(angle) * orbitX,
+        centerY + Math.sin(angle) * orbitY,
+        width * (0.12 + rand() * 0.035),
+        height * (0.045 + rand() * 0.03),
+        angle + Math.PI * 0.5,
+        i % 2 ? pearl : glow,
+        0.25 + rand() * 0.08,
+        size
+      );
+    }
+
+    // Dark amber/burgundy inclusions add depth, but remain diffuse rather than linear.
+    ctx.globalCompositeOperation = "multiply";
+    drawNebula(
+      ctx,
+      x + width * (0.24 + rand() * 0.52),
+      top + height * (0.22 + rand() * 0.56),
+      width * 0.38,
+      height * 0.19,
+      rand() * Math.PI,
+      deep,
+      0.10,
+      size
+    );
+    ctx.globalCompositeOperation = "screen";
+    for (let i = 0; i < 3; i++) {
+      drawNebula(
+        ctx,
+        x + width * (0.15 + rand() * 0.70),
+        top + height * (0.15 + rand() * 0.70),
+        width * 0.09,
+        height * 0.045,
+        rand() * Math.PI,
+        i % 2 ? pearl : glow,
+        0.20,
+        size
+      );
+    }
+    ctx.restore();
+  }
+
+  // Continuous casino-chip inlay with softly feathered inner/outer edges.
+  // The two old full-width rectangular beds are intentionally gone: they produced
+  // a pair of visible concentric lines at the V=0.30 and V=0.70 boundaries.
   function drawResinChipRing(ctx, options, size, rand) {
     const colors = options.stripeColors || [options.baseColor, "#790024"];
     const count = Math.max(8, Number(options.stripeCount) || 16);
@@ -139,44 +226,63 @@
     const top = size * 0.30;
     const bottom = size * 0.70;
     const height = bottom - top;
-
-    // Slightly deepen the pigment bed uniformly without adding directional banding.
-    ctx.fillStyle = "rgba(22,10,10,0.12)";
-    ctx.fillRect(0, top, size, height);
+    const lightColor = (options.nebulaColors && options.nebulaColors[0]) || "#FFD15A";
 
     for (let k = 0; k < count; k++) {
       const color = colors[k % colors.length];
+      const accent = colors[(k + 1) % colors.length] || lightColor;
       const inset = segment * 0.035;
       const x = k * segment + inset;
       const width = segment - inset * 2;
+      const tileCanvas = document.createElement("canvas");
+      tileCanvas.width = Math.max(2, Math.ceil(width));
+      tileCanvas.height = Math.ceil(height);
+      const tileCtx = tileCanvas.getContext("2d");
+      if (!tileCtx) continue;
 
-      // Feather only the U edges between chip sectors. V remains fully opaque, so
-      // every colored point continues across front face → bevel → outer wall → rear.
-      const sectorMask = ctx.createLinearGradient(x, 0, x + width, 0);
-      sectorMask.addColorStop(0, rgba(color, 0));
-      sectorMask.addColorStop(0.075, rgba(color, 0.92));
-      sectorMask.addColorStop(0.15, rgba(color, 1));
-      sectorMask.addColorStop(0.85, rgba(color, 1));
-      sectorMask.addColorStop(0.925, rgba(color, 0.92));
-      sectorMask.addColorStop(1, rgba(color, 0));
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x, top, width, height);
-      ctx.clip();
-      ctx.fillStyle = sectorMask;
-      ctx.fillRect(x, top, width, height);
-      ctx.restore();
+      tileCtx.fillStyle = color;
+      tileCtx.fillRect(0, 0, tileCanvas.width, tileCanvas.height);
+
+      // Multiply two smooth alpha masks instead of cutting a rectangular band:
+      // X separates chip sectors; Y rolls the pigment into the ring bevel without a hard line.
+      const xMask = tileCtx.createLinearGradient(0, 0, tileCanvas.width, 0);
+      xMask.addColorStop(0, "rgba(255,255,255,0)");
+      xMask.addColorStop(0.075, "rgba(255,255,255,0.90)");
+      xMask.addColorStop(0.16, "rgba(255,255,255,1)");
+      xMask.addColorStop(0.84, "rgba(255,255,255,1)");
+      xMask.addColorStop(0.925, "rgba(255,255,255,0.90)");
+      xMask.addColorStop(1, "rgba(255,255,255,0)");
+      tileCtx.globalCompositeOperation = "destination-in";
+      tileCtx.fillStyle = xMask;
+      tileCtx.fillRect(0, 0, tileCanvas.width, tileCanvas.height);
+
+      const yMask = tileCtx.createLinearGradient(0, 0, 0, tileCanvas.height);
+      yMask.addColorStop(0, "rgba(255,255,255,0)");
+      yMask.addColorStop(0.08, "rgba(255,255,255,0.68)");
+      yMask.addColorStop(0.19, "rgba(255,255,255,1)");
+      yMask.addColorStop(0.81, "rgba(255,255,255,1)");
+      yMask.addColorStop(0.92, "rgba(255,255,255,0.68)");
+      yMask.addColorStop(1, "rgba(255,255,255,0)");
+      tileCtx.fillStyle = yMask;
+      tileCtx.fillRect(0, 0, tileCanvas.width, tileCanvas.height);
+      tileCtx.globalCompositeOperation = "source-over";
+
+      ctx.drawImage(tileCanvas, x, top, width, height);
+      drawResinChipMarbling(ctx, x, top, width, height, color, accent, lightColor, rand, size);
+      tileCanvas.width = 0;
+      tileCanvas.height = 0;
     }
 
-    // Fine foil dust: small round flecks only; no cross-shaped stars or blur streaks.
-    const flakes = Math.round(options.starCount * 0.48);
+    // Fine suspended foil particles: round micro-flakes only, never streaks or crosses.
+    const flakes = Math.round(options.starCount * 0.52);
     for (let i = 0; i < flakes; i++) {
-      const x = rand() * size;
-      const y = top + rand() * height;
-      const radius = 0.28 + rand() * 0.58;
-      const color = i % 4 === 0 ? "#FFF5D2" : (i % 2 ? "#EAC36C" : "#DCA94A");
+      const sector = Math.floor(rand() * count);
+      const x = sector * segment + segment * (0.12 + rand() * 0.76);
+      const y = top + height * (0.08 + rand() * 0.84);
+      const radius = 0.26 + rand() * 0.62;
+      const color = i % 5 === 0 ? "#FFF7DD" : (i % 2 ? "#F1C96E" : "#DDA84C");
       ctx.save();
-      ctx.globalAlpha = 0.20 + rand() * 0.30;
+      ctx.globalAlpha = 0.18 + rand() * 0.30;
       ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(x, y, radius, 0, Math.PI * 2);
@@ -188,17 +294,46 @@
   function drawResinChipRingGlow(ctx, options, size) {
     const top = size * 0.30;
     const bottom = size * 0.70;
-    // A barely perceptible, even resin lift—no repeating stripe or softbox geometry.
-    ctx.fillStyle = "rgba(255,196,92,0.04)";
-    ctx.fillRect(0, top, size, bottom - top);
+    const height = bottom - top;
+    const count = Math.max(8, Number(options.stripeCount) || 16);
+    const segment = size / count;
+    const rand = seededRandom((Number(options.seed) || 777) + 1907);
+    const glowColors = ["#FFF7DA", "#FFE9A8", "#FFD078"];
+
+    // Local diffuse glows follow the resin clouds. No full-width fillRect, so neither
+    // boundary produces a continuous emissive contour around the head.
+    for (let k = 0; k < count; k++) {
+      const x = k * segment + segment * 0.04;
+      const width = segment * 0.92;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, top, width, height);
+      ctx.clip();
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = 0; i < 3; i++) {
+        drawNebula(
+          ctx,
+          x + width * (0.22 + rand() * 0.56),
+          top + height * (0.24 + rand() * 0.52),
+          width * (0.18 + rand() * 0.06),
+          height * (0.07 + rand() * 0.04),
+          rand() * Math.PI,
+          glowColors[i],
+          0.055 + rand() * 0.025,
+          size
+        );
+      }
+      ctx.restore();
+    }
+
     const pinpricks = Math.max(18, Math.round(options.starCount * 0.018));
     for (let i = 0; i < pinpricks; i++) {
-      const x = (i * 137.508 + 31) % size;
-      const y = top + ((i * 73.127 + 19) % 1) * (bottom - top);
-      const radius = 0.42 + (i % 3) * 0.14;
+      const x = rand() * size;
+      const y = top + height * (0.10 + rand() * 0.80);
+      const radius = 0.38 + rand() * 0.18;
       ctx.fillStyle = i % 4 === 0
-        ? "rgba(255,248,220,0.22)"
-        : "rgba(232,180,74,0.18)";
+        ? "rgba(255,248,220,0.19)"
+        : "rgba(232,180,74,0.14)";
       ctx.beginPath();
       ctx.arc(x, y, radius, 0, Math.PI * 2);
       ctx.fill();
@@ -469,7 +604,9 @@
       galaxyStripeCount: options.stripeCount || 0,
       galaxyStripeColors: (options.stripeColors || []).slice(),
       galaxyEmissiveIntensity: options.emissiveIntensity,
-      galaxyRingPattern: !!options.ringPattern
+      galaxyRingPattern: !!options.ringPattern,
+      galaxyRingNebula: !!options.ringPattern,
+      galaxyRingNebulaClouds: options.ringPattern ? Math.max(8, Number(options.stripeCount) || 16) * 12 : 0
     });
     return material;
   }
