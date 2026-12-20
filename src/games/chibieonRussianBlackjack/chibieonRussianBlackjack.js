@@ -337,10 +337,15 @@
       Engine.exchangeWithDealerHole(game.player, game.dealer, index);
       game.swapUsed = true;
       game.selectedSwap = index;
-      mood('fluster', 1.5);
-      setMessage('카드가 교환됐어요. 딜러의 뒷면에 무엇이 있을까요?', 'red');
+      // The swap can give the player a bust hand; detect it immediately instead of
+      // letting the dealer draw as though the player were still alive.
+      game.playerBust = Engine.scoreHand(game.player).bust;
+      mood(game.playerBust ? 'disappointed' : 'fluster', 1.5);
+      setMessage(game.playerBust
+        ? '교환한 카드로 21점을 넘었어요. 딜러의 패를 공개합니다.'
+        : '카드가 교환됐어요. 딜러의 뒷면에 무엇이 있을까요?', 'red');
       renderCards();
-      beginShowdown(false);
+      beginShowdown(game.playerBust);
     } catch (error) {
       setMessage(error.message, 'red');
     }
