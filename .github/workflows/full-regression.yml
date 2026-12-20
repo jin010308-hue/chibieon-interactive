@@ -93,6 +93,31 @@ jobs:
       - name: Run complete browser regression
         run: npm test
 
+
+  russian-blackjack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out work branch
+        uses: actions/checkout@v4
+        with:
+          ref: claude/seoul-cap-fit
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Russian Blackjack engine and mobile browser smoke test
+        run: npm run test:russian-blackjack
+
   wing-geometry:
     runs-on: ubuntu-latest
     timeout-minutes: 20
