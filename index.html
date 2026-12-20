@@ -13191,6 +13191,68 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       }
     }
 
+    // Lucky Pop owns a pristine base-avatar snapshot. Capture it before restoreProgress()
+    // applies a returning player's theme, texture, accessories, costume or badge.
+    // Geometry/material/texture resources are cloned so later customization and sculpting
+    // cannot mutate the mole characters or dispose their maps.
+    let LP_BASE_CHARACTER_TEMPLATE = null;
+    let LP_BASE_CHARACTER_SOURCE_MAP = null;
+    let LP_BASE_EAR_LOD_GEOMETRIES = new Map();
+    function lpCaptureBaseCharacterTemplate() {
+      const template = characterRoot.clone(true);
+      const sourceNodes = [], templateNodes = [];
+      characterRoot.traverse((o) => sourceNodes.push(o));
+      template.traverse((o) => templateNodes.push(o));
+      const sourceToTemplate = new Map(sourceNodes.map((o, i) => [o, templateNodes[i]]));
+      const geometryCopies = new Map();
+      const materialCopies = new Map();
+      const textureCopies = new Map();
+
+      const cloneMaterial = (source) => {
+        if (!source) return source;
+        if (materialCopies.has(source)) return materialCopies.get(source);
+        const copy = source.clone();
+        materialCopies.set(source, copy);
+        Object.keys(source).forEach((key) => {
+          const value = source[key];
+          if (!value || !value.isTexture) return;
+          let texture = textureCopies.get(value);
+          if (!texture) {
+            texture = value.clone();
+            texture.needsUpdate = true;
+            textureCopies.set(value, texture);
+          }
+          copy[key] = texture;
+        });
+        return copy;
+      };
+
+      template.traverse((node) => {
+        if (!node.isMesh) return;
+        if (node.geometry) {
+          let geometry = geometryCopies.get(node.geometry);
+          if (!geometry) {
+            geometry = node.geometry.clone();
+            geometryCopies.set(node.geometry, geometry);
+          }
+          node.geometry = geometry;
+        }
+        node.material = Array.isArray(node.material)
+          ? node.material.map(cloneMaterial)
+          : cloneMaterial(node.material);
+      });
+
+      LP_BASE_CHARACTER_TEMPLATE = template;
+      LP_BASE_CHARACTER_SOURCE_MAP = sourceToTemplate;
+      LP_BASE_EAR_LOD_GEOMETRIES = new Map();
+      sourceNodes.forEach((source) => {
+        if (!source.isMesh || !source.geometry) return;
+        const low = EAR_LOD_GEO.get(source.geometry);
+        const target = sourceToTemplate.get(source);
+        if (low && target && target.geometry) LP_BASE_EAR_LOD_GEOMETRIES.set(target.geometry, low.clone());
+      });
+    }
+
     // 저장 복원은 항목별로 나눠 실행한다. 한 항목(예: 코스튬)이 오류를 내도 나머지(소품·컬러·질감…)는 복원되고,
     // 오류 난 항목은 스크립트가 끝난 뒤(모든 선언이 끝난 시점) 한 번 더 시도한다.
     // 예전에는 복원 중 오류 하나로 저장이 세션 내내 꺼져, 그 뒤에 바꾼 소품·컬러가 새로고침하면 사라졌다.
@@ -13343,6 +13405,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       (levelLabelEl.previousElementSibling || levelLabelEl.parentElement).appendChild(tag); // '❤️ 친밀도 [테스트]'
       document.documentElement.classList.add('test-mode');
     }
+    // Lucky Pop must stay in its canonical, undecorated character form regardless of saved appearance.
+    try { lpCaptureBaseCharacterTemplate(); } catch (error) { console.warn('Lucky Pop base character snapshot failed:', error); }
     // 저장 데이터 복원이 실패해도 앱(렌더 루프·AR·캐릭터 표시)은 반드시 계속 시작한다.
     try { restoreProgress(); } catch (error) { console.warn('Chibion progress could not be restored:', error); progressStorageReady = true; }
     // Hard guard: the visible test URL must never boot at the default Lv.1, even if a restore section fails.
@@ -15096,17 +15160,20 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function lpNoShadow(o) { o.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }); return o; }
 
-    // Mini Chibion: a clone of the live character (geometry and materials shared, so color studio themes and
-    // textures follow). Only what is visible is kept (hidden costumes/props/expressions dropped: 547 -> ~30
-    // meshes); fur/lego instanced meshes are skipped. Face fixed to happy eyes + smile, squish eyes on a hit.
+    // Mini Chibion: always clone the clean, original avatar captured before saved appearance
+    // restoration. Current themes, crochet/terrazzo/galaxy textures, props, masks, costumes,
+    // badges and sculpt edits on the main character are intentionally never inherited.
+    // Only visible base parts are retained; face is fixed to happy eyes + smile, squish eyes on hit.
     function lpCloneCharacter() {
-      const dst = characterRoot.clone(true);
+      const sourceRoot = LP_BASE_CHARACTER_TEMPLATE || characterRoot;
+      const dst = sourceRoot.clone(true);
       const a = [], b = [];
-      characterRoot.traverse((o) => a.push(o)); dst.traverse((o) => b.push(o));
+      sourceRoot.traverse((o) => a.push(o)); dst.traverse((o) => b.push(o));
       const map = new Map(a.map((o, i) => [o, b[i]]));
-      Object.entries(EYE_SETS).forEach(([k, g]) => { const c = map.get(g); if (c) c.visible = k === 'happy' || k === 'squish'; });
-      Object.entries(BROW_SETS).forEach(([k, g]) => { const c = map.get(g); if (c) c.visible = k === 'normal'; });
-      Object.entries(MOUTH_SETS).forEach(([k, g]) => { const c = map.get(g); if (c) c.visible = k === 'smile'; });
+      const baseNode = (node) => LP_BASE_CHARACTER_SOURCE_MAP ? LP_BASE_CHARACTER_SOURCE_MAP.get(node) : node;
+      Object.entries(EYE_SETS).forEach(([k, g]) => { const c = map.get(baseNode(g)); if (c) c.visible = k === 'happy' || k === 'squish'; });
+      Object.entries(BROW_SETS).forEach(([k, g]) => { const c = map.get(baseNode(g)); if (c) c.visible = k === 'normal'; });
+      Object.entries(MOUTH_SETS).forEach(([k, g]) => { const c = map.get(baseNode(g)); if (c) c.visible = k === 'smile'; });
       const prune = (o) => {
         for (const ch of [...o.children]) {
           if (!ch.visible || ch.isInstancedMesh || ch.isPoints || ch.isSprite || ch.isLine || ch.userData.isBubble) o.remove(ch);
@@ -15114,11 +15181,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         }
       };
       prune(dst);
-      dst.traverse((o) => { const lo = o.isMesh && EAR_LOD_GEO.get(o.geometry); if (lo) o.geometry = lo; });   // 작은 미니엔 80×60 귀
-      const happy = map.get(EYE_SETS.happy), squish = map.get(EYE_SETS.squish);
+      dst.traverse((o) => {
+        const lo = o.isMesh && LP_BASE_EAR_LOD_GEOMETRIES.get(o.geometry);
+        if (lo) o.geometry = lo;   // small 80×60 ear mesh, shared only by the immutable mole template
+      });
+      const happy = map.get(baseNode(EYE_SETS.happy)), squish = map.get(baseNode(EYE_SETS.squish));
       if (squish) squish.visible = false;
       dst.position.set(0, 0, 0); dst.rotation.set(0, 0, 0); dst.scale.set(1, 1, 1);
-      const head = map.get(headModelGroup);
+      const head = map.get(baseNode(headModelGroup));
       dst.updateMatrixWorld(true);
       const hb = new THREE.Box3().setFromObject(head), inv = new THREE.Matrix4().copy(dst.matrixWorld).invert();
       hb.applyMatrix4(inv);
