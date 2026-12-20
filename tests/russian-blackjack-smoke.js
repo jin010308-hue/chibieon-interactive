@@ -28,7 +28,9 @@ function serve() {
     const context = await browser.newContext({ viewport: { width:390, height:844 }, hasTouch:true });
     const page = await context.newPage();
     const errors = [];
+    const consoleErrors = [];
     page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
     await page.route('**/three.min.js', (route) => route.fulfill({ body:fs.readFileSync(THREE_LOCAL), contentType:'application/javascript' }));
     const url = 'http://127.0.0.1:' + server.address().port + '/?test=1';
     await page.goto(url, { waitUntil:'load' });
@@ -37,8 +39,29 @@ function serve() {
     await page.locator('#game-picker [data-game="russian-blackjack"]').click();
     await page.waitForFunction(() => document.getElementById('mini-start-gate').classList.contains('open'));
     check('러시안 블랙잭이 미니게임 선택창에 등록됨', await page.locator('#game-picker').evaluate((el) => !el.classList.contains('open')));
+    await page.evaluate(() => {
+      window.__rbjStartButtonClicked = false;
+      document.getElementById('mini-start-begin').addEventListener('click', () => { window.__rbjStartButtonClicked = true; });
+    });
     await page.locator('#mini-start-begin').click();
-    await page.waitForFunction(() => document.getElementById('rbj-game').classList.contains('open'));
+    const entered = await page.waitForFunction(() => document.getElementById('rbj-game').classList.contains('open'),
+      null, { timeout:9000 }).then(() => true).catch(() => false);
+    if (!entered) {
+      const diagnostic = await page.evaluate(() => ({
+        gameClass: document.getElementById('rbj-game')?.className,
+        gateClass: document.getElementById('mini-start-gate')?.className,
+        buttonClicked: window.__rbjStartButtonClicked,
+        actionPending: typeof MINI_START_ACTION !== 'undefined' && !!MINI_START_ACTION,
+        arMode: typeof AR !== 'undefined' ? AR.mode : 'missing',
+        clayMode: typeof state !== 'undefined' ? state.clayMode : 'missing',
+        bubbleOn: typeof BUBBLE !== 'undefined' ? BUBBLE.on : 'missing',
+        hasGameModule: !!window.ChibieonRussianBlackjack,
+        gameActive: !!(window.ChibieonRussianBlackjack && window.ChibieonRussianBlackjack.isActive()),
+        gameDebug: window.ChibieonRussianBlackjack && window.ChibieonRussianBlackjack.debug()
+      }));
+      console.error('Russian Blackjack entry diagnostic: ' + JSON.stringify({ diagnostic, pageErrors: errors, consoleErrors }));
+      throw new Error('Russian Blackjack did not enter the game screen.');
+    }
     const mounted = await page.evaluate(() => ({ canvas:!!document.querySelector('#rbj-dealer-view canvas'), active:window.ChibieonRussianBlackjack.isActive(), phase:window.ChibieonRussianBlackjack.debug().phase }));
     check('1인칭 블랙잭 화면과 딜러 3D 캔버스 마운트', mounted.canvas && mounted.active && mounted.phase === 'squeeze', JSON.stringify(mounted));
     check('정식 게임 타이틀 표시', await page.locator('.rbj-header h1').textContent() === '치비언 러시안 블랙잭');
