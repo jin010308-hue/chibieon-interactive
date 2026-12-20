@@ -662,6 +662,8 @@
       playerScore: Engine.scoreHand(game.player),
       dealerScore: Engine.scoreHand(game.dealer),
       bet: game.bet,
+      doubleUsed: game.doubleUsed,
+      swapUsed: game.swapUsed,
       playerHoleRevealed: game.playerHoleRevealed,
       dealerHoleRevealed: game.dealerHoleRevealed
     } : null; }
