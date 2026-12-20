@@ -32,6 +32,19 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     const before = await page.evaluate(() => ({ btn: getComputedStyle(document.getElementById('btn-games')).display !== 'none',
       turntable: state.turntableActive, bg: BG.mode, level: state.level }));
     check('테스트 페이지에 🎮 게임 버튼 표시 + 기본 레벨 40', before.btn && before.level === 40, before);
+    const equippedLook = await page.evaluate(() => {
+      const alternateTheme = COLOR_THEMES.find((t) => t.id !== 'original');
+      if (alternateTheme) applyColorTheme(alternateTheme.id, true);
+      setTexture('terrazzo', { silent: true });
+      equipAccessory('kf94Mask');
+      const outfit = COSTUMES[0];
+      if (outfit) setCostume(outfit.id);
+      return { theme: state.activeThemeId, texture: TEXTURE.mode, mask: accEquipped.face,
+        costume: COS.active && COS.active.id, baseSnapshot: !!LP_BASE_CHARACTER_TEMPLATE };
+    });
+    check('두더지 고정 외형 회귀 조건: 다른 컬러·테라조·마스크·코스튬을 먼저 장착', equippedLook.baseSnapshot &&
+      equippedLook.theme !== 'original' && equippedLook.texture === 'terrazzo' && equippedLook.mask === 'kf94Mask' && !!equippedLook.costume, equippedLook);
+
     await page.click('#btn-games');
     const picker = await page.evaluate(() => {
       const grid = document.querySelector('#game-picker .gp-grid'), cells = [...grid.children];
@@ -63,10 +76,37 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       return { phase: LP.phase, targets: LP.targets.filter((t) => !t.hit).length, time: LP.time };
     });
     check('럭키 팝: 시작 버튼 후에만 카운트다운 → 플레이·타깃 생성', advanced.phase === 'play' && advanced.targets >= 2 && advanced.time < 60, advanced);
-    const pools = await page.evaluate(() => ({ minis: LP.pool.lucky.length, coins: LP.pool.bonus.length, bombs: LP.pool.trap.length,
-      miniMeshes: (() => { let n = 0; LP.pool.lucky[0].obj.traverse((o) => { if (o.isMesh) n++; }); return n; })(),
-      sharesTheme: (() => { let same = false; LP.pool.lucky[0].obj.traverse((o) => { if (o.isMesh && o.material === matManeRing) same = true; }); return same; })() }));
-    check('3D 타깃: 미니 치비언 5 · 코인 5 · 폭탄 5 (종류별 동시 여러 개), 미니는 보이는 메시만(≤60) + 원본 재질 공유(테마 따라감)', pools.minis === 5 && pools.coins === 5 && pools.bombs === 5 && pools.miniMeshes > 10 && pools.miniMeshes <= 60 && pools.sharesTheme, pools);
+    const pools = await page.evaluate(() => {
+      const liveMaterials = new Set(), liveGeometries = new Set(), maskGeometries = new Set(), costumeGeometries = new Set();
+      characterRoot.traverse((o) => {
+        if (!o.isMesh) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => { if (m) liveMaterials.add(m); });
+        if (o.geometry) liveGeometries.add(o.geometry);
+      });
+      ACC_BY_ID.kf94Mask.group.traverse((o) => { if (o.isMesh && o.geometry) maskGeometries.add(o.geometry); });
+      if (COS.active) Object.values(COS.active.parts).forEach((g) => g.traverse((o) => { if (o.isMesh && o.geometry) costumeGeometries.add(o.geometry); }));
+      const moleMaterials = new Set(), moleGeometries = new Set();
+      LP.pool.lucky[0].obj.traverse((o) => {
+        if (!o.isMesh) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => { if (m) moleMaterials.add(m); });
+        if (o.geometry) moleGeometries.add(o.geometry);
+      });
+      return { minis: LP.pool.lucky.length, coins: LP.pool.bonus.length, bombs: LP.pool.trap.length,
+        miniMeshes: moleGeometries.size, sharesLiveMaterial: [...moleMaterials].some((m) => liveMaterials.has(m)),
+        sharesLiveGeometry: [...moleGeometries].some((g) => liveGeometries.has(g)),
+        includesMaskGeometry: [...moleGeometries].some((g) => maskGeometries.has(g)),
+        includesCostumeGeometry: [...moleGeometries].some((g) => costumeGeometries.has(g)),
+        sharesBaseMaterial: (() => { let same = false; LP_BASE_CHARACTER_TEMPLATE.traverse((o) => {
+          if (!o.isMesh) return; const mats = Array.isArray(o.material) ? o.material : [o.material];
+          if (mats.some((m) => moleMaterials.has(m))) same = true;
+        }); return same; })()
+      };
+    });
+    check('3D 타깃: 미니 치비언 5 · 코인 5 · 폭탄 5 (종류별 동시 여러 개), 미니는 보이는 메시만(≤60)', pools.minis === 5 && pools.coins === 5 && pools.bombs === 5 && pools.miniMeshes > 10 && pools.miniMeshes <= 60, pools);
+    check('럭키 팝 두더지 외형 고정: 메인 캐릭터의 실시간 테마·질감 재질/지오메트리 미공유, 장착 마스크·코스튬 미포함, 기본형 템플릿 재질 사용',
+      !pools.sharesLiveMaterial && !pools.sharesLiveGeometry && !pools.includesMaskGeometry && !pools.includesCostumeGeometry && pools.sharesBaseMaterial, pools);
     if (shot) { await page.waitForTimeout(250); await page.screenshot({ path: `${shot}-play.jpg`, type: 'jpeg', quality: 80 }); }
 
     // Real tap on a visible target goes through hit-testing (not just lpHit).
