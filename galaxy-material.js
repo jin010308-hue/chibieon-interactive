@@ -129,31 +129,9 @@
     ctx.closePath();
   }
 
-  function drawResinGlint(ctx, x, y, radiusX, radiusY, alpha, rotation) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rotation || 0);
-    ctx.scale(radiusX, radiusY);
-    const gloss = ctx.createRadialGradient(0, 0, 0.02, 0, 0, 1);
-    gloss.addColorStop(0, rgba("#FFFDF5", alpha));
-    gloss.addColorStop(0.18, rgba("#FFF6D9", alpha * 0.72));
-    gloss.addColorStop(0.46, rgba("#FFFFFF", alpha * 0.22));
-    gloss.addColorStop(1, rgba("#FFFFFF", 0));
-    ctx.fillStyle = gloss;
-    ctx.beginPath();
-    ctx.arc(0, 0, 1, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // A casino-chip ring uses one continuous 16-sector map: the annular face band is
-  // reused by the front and rear faces, and the same band is mapped across the outer wall
-  // through its physical thickness. This keeps all three visible surfaces in register.
-  // The chip inlay is a single wraparound strip: U follows the ring's 16 sectors,
-  // while V follows the radial face → outer bevel → side wall → rear bevel → rear face.
-  // Keep pigment opaque from V=.30 through V=.70. The previous top/bottom alpha fade
-  // made every motif disappear precisely at the rear bevel/side transitions, even when
-  // the geometry UVs were continuous. Only the sector's angular ends are softened.
+  // Continuous casino-chip inlay strip. The only visible transitions are the 16
+  // intended gold/crimson sectors. No drawn glint bars, horizontal fades or glow bands:
+  // physical clearcoat supplies the smooth resin reflection in 3D.
   function drawResinChipRing(ctx, options, size, rand) {
     const colors = options.stripeColors || [options.baseColor, "#790024"];
     const count = Math.max(8, Number(options.stripeCount) || 16);
@@ -162,27 +140,24 @@
     const bottom = size * 0.70;
     const height = bottom - top;
 
-    const bodySheen = ctx.createLinearGradient(0, 0, 0, size);
-    bodySheen.addColorStop(0, "rgba(255,239,183,0.07)");
-    bodySheen.addColorStop(0.48, "rgba(255,255,255,0.015)");
-    bodySheen.addColorStop(1, "rgba(28,10,8,0.11)");
-    ctx.fillStyle = bodySheen;
-    ctx.fillRect(0, 0, size, size);
+    // Slightly deepen the pigment bed uniformly without adding directional banding.
+    ctx.fillStyle = "rgba(22,10,10,0.12)";
+    ctx.fillRect(0, top, size, height);
 
     for (let k = 0; k < count; k++) {
       const color = colors[k % colors.length];
-      const inset = segment * 0.055;
+      const inset = segment * 0.035;
       const x = k * segment + inset;
       const width = segment - inset * 2;
 
-      // Alpha only tapers across U (between neighbouring chip sectors). Along V it
-      // stays opaque at both boundaries so front/back face motifs meet the side band.
+      // Feather only the U edges between chip sectors. V remains fully opaque, so
+      // every colored point continues across front face → bevel → outer wall → rear.
       const sectorMask = ctx.createLinearGradient(x, 0, x + width, 0);
       sectorMask.addColorStop(0, rgba(color, 0));
-      sectorMask.addColorStop(0.075, rgba(color, 0.90));
-      sectorMask.addColorStop(0.16, rgba(color, 1));
-      sectorMask.addColorStop(0.84, rgba(color, 1));
-      sectorMask.addColorStop(0.925, rgba(color, 0.90));
+      sectorMask.addColorStop(0.075, rgba(color, 0.92));
+      sectorMask.addColorStop(0.15, rgba(color, 1));
+      sectorMask.addColorStop(0.85, rgba(color, 1));
+      sectorMask.addColorStop(0.925, rgba(color, 0.92));
       sectorMask.addColorStop(1, rgba(color, 0));
       ctx.save();
       ctx.beginPath();
@@ -190,102 +165,44 @@
       ctx.clip();
       ctx.fillStyle = sectorMask;
       ctx.fillRect(x, top, width, height);
-
-      // Fine resin depth is blended within the active strip, never used to cut holes
-      // at either profile edge. This keeps each crimson/gold inlay continuous in 3D.
-      const bloom = ctx.createRadialGradient(
-        x + width * 0.5, top + height * 0.45, 1,
-        x + width * 0.5, top + height * 0.45, width * 0.72
-      );
-      bloom.addColorStop(0, "rgba(255,255,255,0.065)");
-      bloom.addColorStop(0.42, "rgba(255,224,154,0.025)");
-      bloom.addColorStop(1, "rgba(18,5,8,0.055)");
-      ctx.fillStyle = bloom;
-      ctx.fillRect(x, top, width, height);
       ctx.restore();
     }
 
-    // Localized resin glints are kept away from the U seam; no long streak can
-    // create a false break in the rear-facing chip marks.
-    drawResinGlint(ctx, size * 0.16, size * 0.475, size * 0.070, size * 0.042, 0.34, -0.24);
-    drawResinGlint(ctx, size * 0.48, size * 0.525, size * 0.052, size * 0.030, 0.26, 0.18);
-    drawResinGlint(ctx, size * 0.79, size * 0.455, size * 0.078, size * 0.044, 0.36, -0.18);
-    drawResinGlint(ctx, size * 0.29, size * 0.16, size * 0.105, size * 0.022, 0.37, -0.12);
-    drawResinGlint(ctx, size * 0.67, size * 0.16, size * 0.090, size * 0.020, 0.30, 0.11);
-
-    // Suspended foil flakes repeat across U and V, including the two horizontal
-    // atlas edges, so rotating the ring cannot expose an untextured rear seam.
-    for (let i = 0; i < Math.round(options.starCount * 0.95); i++) {
+    // Fine foil dust: small round flecks only; no cross-shaped stars or blur streaks.
+    const flakes = Math.round(options.starCount * 0.48);
+    for (let i = 0; i < flakes; i++) {
       const x = rand() * size;
       const y = top + rand() * height;
-      const color = (i % 5 === 0) ? "#FFFFFF" : (i % 2 ? "#FFF0B5" : "#E8B94D");
-      const radius = 0.35 + rand() * 0.95;
-      const alpha = 0.22 + rand() * 0.58;
-      drawWrapped(ctx, x, y, radius + 2, size, function (dx, dy) {
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = color;
-        ctx.shadowColor = color;
-        ctx.shadowBlur = radius * 1.25;
-        ctx.beginPath();
-        ctx.arc(dx, dy, radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      });
-    }
-
-    for (let i = 0; i < Math.max(18, Math.round(options.starCount * 0.025)); i++) {
-      const x = rand() * size;
-      const y = top + rand() * height;
-      const color = i % 3 === 0 ? "#FFFFFF" : "#FFE6A0";
-      const radius = 1.15 + rand() * 1.45;
-      drawWrapped(ctx, x, y, radius * 2.8, size, function (dx, dy) {
-        ctx.save();
-        ctx.globalAlpha = 0.78;
-        ctx.shadowColor = color;
-        ctx.shadowBlur = radius * 2.2;
-        drawSparkle(ctx, dx, dy, radius, color);
-        ctx.restore();
-      });
+      const radius = 0.28 + rand() * 0.58;
+      const color = i % 4 === 0 ? "#FFF5D2" : (i % 2 ? "#EAC36C" : "#DCA94A");
+      ctx.save();
+      ctx.globalAlpha = 0.20 + rand() * 0.30;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
   }
 
   function drawResinChipRingGlow(ctx, options, size) {
-    const colors = options.stripeColors || [options.baseColor, "#790024"];
-    const count = Math.max(8, Number(options.stripeCount) || 16);
-    const segment = size / count;
     const top = size * 0.30;
     const bottom = size * 0.70;
-    ctx.save();
-    ctx.globalCompositeOperation = "screen";
-    for (let k = 0; k < count; k++) {
-      const color = colors[k % colors.length];
-      const x = k * segment + segment * 0.06;
-      const width = segment * 0.88;
-      const edgeGlow = ctx.createLinearGradient(x, 0, x + width, 0);
-      edgeGlow.addColorStop(0, rgba(color, 0));
-      edgeGlow.addColorStop(0.12, rgba(color, 0.035));
-      edgeGlow.addColorStop(0.35, rgba(color, 0.095));
-      edgeGlow.addColorStop(0.65, rgba(color, 0.095));
-      edgeGlow.addColorStop(0.88, rgba(color, 0.035));
-      edgeGlow.addColorStop(1, rgba(color, 0));
-      ctx.fillStyle = edgeGlow;
-      ctx.fillRect(x, top, width, bottom - top);
-    }
-    // Low-energy pinpricks also reach the front/back transition rows.
-    for (let i = 0; i < Math.round(options.starCount * 0.055); i++) {
+    // A barely perceptible, even resin lift—no repeating stripe or softbox geometry.
+    ctx.fillStyle = "rgba(255,196,92,0.04)";
+    ctx.fillRect(0, top, size, bottom - top);
+    const pinpricks = Math.max(18, Math.round(options.starCount * 0.018));
+    for (let i = 0; i < pinpricks; i++) {
       const x = (i * 137.508 + 31) % size;
       const y = top + ((i * 73.127 + 19) % 1) * (bottom - top);
-      const r = 0.65 + (i % 4) * 0.22;
-      const color = i % 5 === 0 ? "#FFFFFF" : (i % 2 ? "#FFF0B8" : "#FFD15D");
-      ctx.fillStyle = rgba(color, 0.34);
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 2.2;
+      const radius = 0.42 + (i % 3) * 0.14;
+      ctx.fillStyle = i % 4 === 0
+        ? "rgba(255,248,220,0.22)"
+        : "rgba(232,180,74,0.18)";
       ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.restore();
   }
 
   function createTextureSet(THREE, options) {
@@ -392,13 +309,22 @@
 
     // Wrapped stars: every mark touching one edge is repeated on the opposite edge.
     const stars = options.starColors;
-    const glitterLayers = Math.max(1, Math.round(options.starCount * (options.ringPattern ? 0.18 : 1.85)));
+    const glitterLayers = Math.max(1, Math.round(options.starCount * (options.ringPattern ? 0.045 : 1.85)));
     for (let i = 0; i < glitterLayers; i++) {
       const x = rand() * size;
       const y = options.ringPattern ? size * (0.30 + rand() * 0.40) : rand() * size;
       const color = stars[Math.floor(rand() * stars.length)];
       const tier = rand();
-      if (tier < 0.77) {
+      if (options.ringPattern) {
+        const r = 0.38 + rand() * 0.48;
+        const alpha = 0.18 + rand() * 0.28;
+        drawWrapped(colorCtx, x, y, r + 1, size, function (dx, dy) {
+          colorCtx.fillStyle = rgba(color, alpha);
+          colorCtx.beginPath();
+          colorCtx.arc(dx, dy, r, 0, Math.PI * 2);
+          colorCtx.fill();
+        });
+      } else if (tier < 0.77) {
         const r = 0.65 + rand() * 1.25;
         const alpha = 0.46 + rand() * 0.50;
         drawWrapped(colorCtx, x, y, r + 2, size, function (dx, dy) {
@@ -440,7 +366,7 @@
     }
 
     // A small number of brighter gold/cyan flecks create the resin's suspended glitter depth.
-    for (let i = 0; i < Math.floor(options.starCount * 0.075); i++) {
+    if (!options.ringPattern) for (let i = 0; i < Math.floor(options.starCount * 0.075); i++) {
       const x = rand() * size, y = rand() * size, r = 0.7 + rand() * 1.3;
       const color = i % 2 ? "#FFE8A3" : "#B8E7FF";
       drawWrapped(colorCtx, x, y, r + 2, size, function (dx, dy) {
@@ -519,31 +445,20 @@
       clearcoatRoughness: Number.isFinite(options.clearcoatRoughness) ? options.clearcoatRoughness : 0.06,
       envMapIntensity: Number.isFinite(options.envMapIntensity) ? options.envMapIntensity : 0.9
     });
-    // r128 has no built-in iridescence property; add a restrained view-angle spectral tint at output.
-    const ringGlossShader = options.ringPattern
-      ? "vec3 chibiRingN = normalize(normal);\n" +
-        "vec3 chibiRingV = normalize(vViewPosition);\n" +
-        "vec3 chibiRingL = normalize(vec3(-0.28, 0.58, 0.86));\n" +
-        "vec3 chibiRingH = normalize(chibiRingV + chibiRingL);\n" +
-        "float chibiRingSpec = max(dot(chibiRingN, chibiRingH), 0.0);\n" +
-        "float chibiRingSoftbox = pow(chibiRingSpec, 18.0);\n" +
-        "float chibiRingHotspot = pow(chibiRingSpec, 82.0);\n" +
-        "outgoingLight += vec3(1.0, 0.94, 0.80) * (0.14 * chibiRingSoftbox + 0.42 * chibiRingHotspot);\n" +
-        "float chibiRingFresnel = pow(1.0 - clamp(dot(chibiRingN, chibiRingV), 0.0, 1.0), 3.0);\n" +
-        "outgoingLight += vec3(1.0, 0.72, 0.38) * chibiRingFresnel * 0.08;\n"
-      : "";
+    // Smooth spectral tint only. The old custom softbox half-vector created
+    // sharp highlight bands along the rear bevel; standard clearcoat now handles gloss.
+    const facingTint = options.ringPattern ? "0.022" : "0.065";
     material.onBeforeCompile = function (shader) {
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <output_fragment>",
-        "float chibiGalaxyFacing = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\n" +
-        "vec3 chibiGalaxyIri = mix(vec3(0.18, 0.46, 0.92), vec3(0.84, 0.30, 0.72), smoothstep(0.08, 0.92, chibiGalaxyFacing));\n" +
-        "outgoingLight = mix(outgoingLight, outgoingLight * 0.72 + chibiGalaxyIri * 0.28, 0.065 * (1.0 - chibiGalaxyFacing));\n" +
-        ringGlossShader +
+        "float chibiGalaxyFacing = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\\n" +
+        "vec3 chibiGalaxyIri = mix(vec3(0.18, 0.46, 0.92), vec3(0.84, 0.30, 0.72), smoothstep(0.08, 0.92, chibiGalaxyFacing));\\n" +
+        "outgoingLight = mix(outgoingLight, outgoingLight * 0.72 + chibiGalaxyIri * 0.28, " + facingTint + " * (1.0 - chibiGalaxyFacing));\\n" +
         "#include <output_fragment>"
       );
     };
     material.customProgramCacheKey = function () {
-      return "chibion-galaxy-resin-r128-v1" + (options.ringPattern ? "-chip-ring-gloss" : "-nebula-surface");
+      return "chibion-galaxy-resin-r128-v2-smooth" + (options.ringPattern ? "-chip-ring" : "-nebula-surface");
     };
     material.userData = Object.assign({}, material.userData, {
       galaxyMaterial: true,
