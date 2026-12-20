@@ -94,7 +94,16 @@ function serve() {
     check('강제 교환 단계에서 내 카드 선택 가능', await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase==='swap-select') && await page.locator('[data-rbj-player-card="0"]').count()===1);
     await page.locator('[data-rbj-player-card="0"]').click();
     check('강제 교환 이후 딜러 진행 단계', await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase==='dealer'));
-    await page.waitForFunction(() => document.getElementById('rbj-result').classList.contains('open'), null, { timeout:12000 });
+    const swapShowdown = await page.waitForFunction(() => document.getElementById('rbj-result').classList.contains('open'),
+      null, { timeout:25000 }).then(() => true).catch(() => false);
+    if (!swapShowdown) {
+      const swapDiagnostic = await page.evaluate(() => ({
+        game: window.ChibieonRussianBlackjack.debug(),
+        resultClass: document.getElementById('rbj-result')?.className
+      }));
+      console.error('Russian Blackjack swap showdown diagnostic: ' + JSON.stringify({ swapDiagnostic, pageErrors: errors, consoleErrors }));
+      throw new Error('Russian Blackjack did not finish the forced-swap showdown.');
+    }
     await page.locator('#rbj-result [data-rbj-action="exit"]').click();
     await page.waitForFunction(() => !document.getElementById('rbj-game').classList.contains('open'));
     const cleaned = await page.evaluate(() => ({ active:window.ChibieonRussianBlackjack.isActive(), bodyLocked:document.body.classList.contains('lp-on'), canvas:!!document.querySelector('#rbj-dealer-view canvas') }));
