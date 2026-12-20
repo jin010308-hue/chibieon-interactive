@@ -451,9 +451,9 @@
     material.onBeforeCompile = function (shader) {
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <output_fragment>",
-        "float chibiGalaxyFacing = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\\n" +
-        "vec3 chibiGalaxyIri = mix(vec3(0.18, 0.46, 0.92), vec3(0.84, 0.30, 0.72), smoothstep(0.08, 0.92, chibiGalaxyFacing));\\n" +
-        "outgoingLight = mix(outgoingLight, outgoingLight * 0.72 + chibiGalaxyIri * 0.28, " + facingTint + " * (1.0 - chibiGalaxyFacing));\\n" +
+        "float chibiGalaxyFacing = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);\n" +
+        "vec3 chibiGalaxyIri = mix(vec3(0.18, 0.46, 0.92), vec3(0.84, 0.30, 0.72), smoothstep(0.08, 0.92, chibiGalaxyFacing));\n" +
+        "outgoingLight = mix(outgoingLight, outgoingLight * 0.72 + chibiGalaxyIri * 0.28, " + facingTint + " * (1.0 - chibiGalaxyFacing));\n" +
         "#include <output_fragment>"
       );
     };
