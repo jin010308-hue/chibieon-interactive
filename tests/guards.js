@@ -379,7 +379,11 @@ function serve() {
             return Math.max(top[0], top[1], top[2]) > 8
               && Math.max(bottom[0], bottom[1], bottom[2]) > 8;
           })(),
-          ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.12
+          ringShaderHasNoHardcodedStreaks: (() => {
+            const shaderSource = ring.onBeforeCompile.toString();
+            return !shaderSource.includes('chibiRingSoftbox') && !shaderSource.includes('chibiRingHotspot');
+          })(),
+          ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.15
             && ring.clearcoat === 1 && ring.clearcoatRoughness === 0.035
             && ring.envMapIntensity === 0.78 && ring.userData.galaxyEmissiveIntensity === 0.16,
           pbr: faceMesh.material.isMeshPhysicalMaterial && faceMesh.material.clearcoat === 1
@@ -404,8 +408,9 @@ function serve() {
       });
       check('은하수 선택 시 얼굴·몸통·귀·앞머리·뒷갈기·꼬리 끝의 전용 레진 재질 적용',
         applied.active && applied.face && applied.body && applied.ears && applied.amberParts, JSON.stringify(applied));
-      check('카지노 칩 링 16분할 골드·크림슨 레진 인레이와 PBR 글로스',
-        applied.ringStripe && applied.ringGloss, JSON.stringify({ ringStripe: applied.ringStripe, ringGloss: applied.ringGloss }));
+      check('카지노 칩 링 16분할 골드·크림슨 레진 인레이와 매끄러운 PBR 클리어코트',
+        applied.ringStripe && applied.ringGloss && applied.ringShaderHasNoHardcodedStreaks,
+        JSON.stringify({ ringStripe: applied.ringStripe, ringGloss: applied.ringGloss, cleanShader: applied.ringShaderHasNoHardcodedStreaks }));
       check('은하수 링 앞면·외측 360도·뒷면의 16분할 패턴이 전 폭으로 이어짐',
         applied.ringProfileUv, JSON.stringify({ ringProfileUv: applied.ringProfileUv }));
       check('골드와 크림슨 레진 안료의 실제 텍스처 픽셀 대비가 충분함',
