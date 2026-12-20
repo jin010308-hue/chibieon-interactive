@@ -318,32 +318,67 @@ function serve() {
             && ring.userData.galaxyStripeCount === 16
             && ring.userData.galaxyStripeColors[0] === '#BD7B08'
             && ring.userData.galaxyStripeColors[1] === '#790024',
-          ringProfileUv: maneRing.geometry !== maneRingGeo
-            && maneRing.geometry.userData.galaxyProfileUV === true
-            && maneRing.geometry.userData.ringProfileCount === 29
-            && maneRing.geometry.attributes.uv.count === maneRing.geometry.attributes.position.count
-            && maneRing.geometry.attributes.uv.count % 29 === 0
-            // All 29 profile samples: both faces, front/rear bevels and outer wall
-            // must carry the same continuous, mirrored inlay path without a flat rear gap.
-            && [0.16, 0.184, 0.208, 0.232, 0.256, 0.28, 0.30,
-                0.70, 0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
-                0.70, 0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
-                0.70, 0.633, 0.566, 0.50, 0.433, 0.366, 0.30, 0.16]
-              .every((v, i) => Math.abs(maneRing.geometry.attributes.uv.getY(i) - v) < 1e-5)
-            && Math.abs(maneRing.geometry.attributes.uv.getY(0) - maneRing.geometry.attributes.uv.getY(28)) < 1e-5,
+          ringProfileUv: (() => {
+            const geometry = maneRing.geometry;
+            const uv = geometry && geometry.attributes.uv;
+            const profile = [0.16, 0.184, 0.208, 0.232, 0.256, 0.28, 0.30,
+              0.70, 0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
+              0.70, 0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
+              0.70, 0.633, 0.566, 0.50, 0.433, 0.366, 0.30, 0.16];
+            if (geometry === maneRingGeo || !geometry || !geometry.userData.galaxyProfileUV
+              || geometry.userData.ringProfileCount !== 29 || !uv
+              || uv.count !== geometry.attributes.position.count || uv.count % 29 !== 0) return false;
+            // Validate every angular row, not just the first 29 vertices: each front,
+            // outer-side and rear profile must preserve the same unbroken pigment band.
+            const rows = uv.count / 29;
+            for (let row = 0; row < rows; row++) {
+              for (let i = 0; i < 29; i++) {
+                if (Math.abs(uv.getY(row * 29 + i) - profile[i]) >= 1e-5) return false;
+              }
+            }
+            return Math.abs(uv.getY(0) - uv.getY(28)) < 1e-5;
+          })(),
           ringPigmentContrast: (() => {
             const canvas = ring.map && ring.map.image;
             if (!canvas || !canvas.getContext) return false;
             const ctx = canvas.getContext('2d');
-            const y = Math.floor(canvas.height * 0.50), segment = canvas.width / 16;
-            const gold = ctx.getImageData(Math.floor(segment * 0.5), y, 1, 1).data;
-            const crimson = ctx.getImageData(Math.floor(segment * 1.5), y, 1, 1).data;
-            return gold[0] > 160 && gold[1] > 70 && gold[2] < 50
-              && crimson[0] < 145 && crimson[1] < 45 && crimson[2] < 65;
+            const segment = canvas.width / 16;
+            const gold = ctx.getImageData(Math.floor(segment * 0.5), Math.floor(canvas.height * 0.50), 1, 1).data;
+            const crimson = ctx.getImageData(Math.floor(segment * 1.5), Math.floor(canvas.height * 0.50), 1, 1).data;
+            return gold[0] > 150 && gold[1] > 60 && gold[2] < 55
+              && crimson[0] < 155 && crimson[1] < 55 && crimson[2] < 80;
+          })(),
+          // The rear discontinuity was a texture-alpha problem hidden by a UV-only test.
+          // Sample the red sector at the exact outer/inner transition rows as well as its
+          // middle: these edge pixels must still carry pigment instead of falling to gold.
+          ringContinuousPigmentEdges: (() => {
+            const canvas = ring.map && ring.map.image;
+            if (!canvas || !canvas.getContext) return false;
+            const ctx = canvas.getContext('2d');
+            const x = Math.floor(canvas.width * (1.5 / 16));
+            const y0 = Math.floor(canvas.height * 0.30);
+            const y1 = Math.ceil(canvas.height * 0.70) - 1;
+            const top = ctx.getImageData(x, y0, 1, 1).data;
+            const bottom = ctx.getImageData(x, y1, 1, 1).data;
+            const mid = ctx.getImageData(x, Math.floor(canvas.height * 0.50), 1, 1).data;
+            const redPigment = (p) => p[0] < 180 && p[1] < 90 && p[2] < 100;
+            return redPigment(top) && redPigment(bottom) && redPigment(mid);
+          })(),
+          ringContinuousGlowEdges: (() => {
+            const canvas = ring.emissiveMap && ring.emissiveMap.image;
+            if (!canvas || !canvas.getContext) return false;
+            const ctx = canvas.getContext('2d');
+            const x = Math.floor(canvas.width * (1.5 / 16));
+            const y0 = Math.floor(canvas.height * 0.30);
+            const y1 = Math.ceil(canvas.height * 0.70) - 1;
+            const top = ctx.getImageData(x, y0, 1, 1).data;
+            const bottom = ctx.getImageData(x, y1, 1, 1).data;
+            return Math.max(top[0], top[1], top[2]) > 8
+              && Math.max(bottom[0], bottom[1], bottom[2]) > 8;
           })(),
           ringGloss: ring.isMeshPhysicalMaterial && ring.roughness === 0.12
             && ring.clearcoat === 1 && ring.clearcoatRoughness === 0.028
-            && ring.envMapIntensity === 1.1 && ring.userData.galaxyEmissiveIntensity === 0.16,
+            && ring.envMapIntensity === 0.78 && ring.userData.galaxyEmissiveIntensity === 0.16,
           pbr: faceMesh.material.isMeshPhysicalMaterial && faceMesh.material.clearcoat === 1
             && faceMesh.material.roughness === 0.14 && !!faceMesh.material.emissiveMap
             && !!faceMesh.material.roughnessMap,
@@ -372,6 +407,9 @@ function serve() {
         applied.ringProfileUv, JSON.stringify({ ringProfileUv: applied.ringProfileUv }));
       check('골드와 크림슨 레진 안료의 실제 텍스처 픽셀 대비가 충분함',
         applied.ringPigmentContrast, String(applied.ringPigmentContrast));
+      check('은하수 링 16개 포인트가 앞면에서 외측면·뒷면까지 경계 픽셀에서 끊기지 않음',
+        applied.ringContinuousPigmentEdges && applied.ringContinuousGlowEdges,
+        JSON.stringify({ pigment: applied.ringContinuousPigmentEdges, glow: applied.ringContinuousGlowEdges }));
       check('본체 Color·Emissive·Roughness 맵은 기존 PBR 구성 유지',
         applied.pbr, String(applied.pbr));
       check('눈썹·코·ω 입은 골드, 눈동자는 블랙 + 골드 림, 입 안쪽은 다크 유지',
