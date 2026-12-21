@@ -55,10 +55,18 @@ const srv = http.createServer((req, res) => {
         const fitPoints = items.filter(o => o.userData.yukataPart === 'geta-hanao')
           .flatMap(o => o.userData.yukataFitPoints || []);
         const inverseRoot = new THREE.Matrix4().copy(characterRoot.matrixWorld).invert();
-        let minStrapClearance = Infinity;
+        let minStrapClearance = Infinity, maxStrapUpNormal = -1, maxStrapSideNormal = -1;
         fitPoints.forEach(p => {
           const v = new THREE.Vector3(...p).applyMatrix4(geta.matrixWorld).applyMatrix4(inverseRoot);
           minStrapClearance = Math.min(minStrapClearance, torsoSdf(v.x,v.y,v.z));
+          const e = 0.0015;
+          const n = new THREE.Vector3(
+            torsoSdf(v.x+e,v.y,v.z)-torsoSdf(v.x-e,v.y,v.z),
+            torsoSdf(v.x,v.y+e,v.z)-torsoSdf(v.x,v.y-e,v.z),
+            torsoSdf(v.x,v.y,v.z+e)-torsoSdf(v.x,v.y,v.z-e)
+          ).normalize();
+          maxStrapUpNormal = Math.max(maxStrapUpNormal, n.y);
+          maxStrapSideNormal = Math.max(maxStrapSideNormal, Math.abs(n.x));
         });
         const deckNormals = decks.map(o => {
           const n = o.geometry.attributes.normal;
@@ -73,6 +81,8 @@ const srv = http.createServer((req, res) => {
           hanaoStraps: items.filter(o=>o.userData.yukataPart==='geta-hanao').length,
           toePosts: items.filter(o=>o.userData.yukataPart==='geta-toe-post').length,
           minStrapClearance: Number.isFinite(minStrapClearance) ? +minStrapClearance.toFixed(4) : null,
+          maxStrapUpNormal: +maxStrapUpNormal.toFixed(3),
+          maxStrapSideNormal: +maxStrapSideNormal.toFixed(3),
           deckNormals,
           boardThickness,
           haHeights,
@@ -134,6 +144,7 @@ const srv = http.createServer((req, res) => {
       && fit.deckNormals.every(y => y > 0.98)
       && fit.bounds.minY >= -0.006 && fit.bounds.minY <= 0.006
       && fit.minStrapClearance !== null && fit.minStrapClearance > 0.001
+      && fit.maxStrapUpNormal > 0.3 && fit.maxStrapSideNormal > 0.3
       && fit.boardThickness.every(h => h >= 0.054)
       && fit.haHeights.every(h => h >= 0.054)
       && fit.deckHeights.every(y => y >= 0.100)
