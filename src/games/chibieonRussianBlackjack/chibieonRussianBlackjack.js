@@ -548,7 +548,7 @@
       hasCardShoe: tableWorld.userData.hasCardShoe,
       hasDiscardTray: tableWorld.userData.hasDiscardTray,
       hasDealerChipRack: tableWorld.userData.hasDealerChipRack,
-      hasPlayerBetStacks: tableWorld.userData.betStacks.length === 3
+      hasPlayerBetStacks: Array.isArray(tableWorld.userData.betStacks) && tableWorld.userData.betStacks.length >= 3
     };
   }
 
