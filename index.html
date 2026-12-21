@@ -12797,10 +12797,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const cuffMat = new THREE.MeshStandardMaterial({ map: cuffMap, color: 0xffffff, roughness: 0.92, metalness: 0.0 });
         function addCuff(armGroup) {
           const points = [
-            new THREE.Vector2(sleeveR(-0.31, 0.16, false) + 0.002, -0.31),
-            new THREE.Vector2(sleeveR(-0.29, 0.16, false) + 0.003, -0.29),
-            new THREE.Vector2(sleeveR(-0.225, 0.16, false) + 0.003, -0.225),
-            new THREE.Vector2(sleeveR(-0.205, 0.16, false) + 0.002, -0.205)
+            new THREE.Vector2(sleeveR(-0.31, 0.205, false) + 0.002, -0.31),
+            new THREE.Vector2(sleeveR(-0.29, 0.205, false) + 0.003, -0.29),
+            new THREE.Vector2(sleeveR(-0.225, 0.205, false) + 0.003, -0.225),
+            new THREE.Vector2(sleeveR(-0.205, 0.205, false) + 0.002, -0.205)
           ];
           const cuff = new THREE.Mesh(new THREE.LatheGeometry(points, 64), cuffMat);
           cuff.name = 'mens_yukata_wave_cuff';
@@ -12849,7 +12849,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
         // Compact rear obi knot. Its anchor is calculated from the actual back
         // surface of the wrapped obi, so it stays attached when the torso profile changes.
-        const backZ = (sdf, x, y, zFar = -0.82, zNear = 0.38) => {
+        const backZ = (sdf, x, y, zFar = -0.82, zNear = 0.04) => {
           if (sdf(x, y, zFar) < 0) return zFar;
           if (sdf(x, y, zNear) > 0) return null;
           let lo = zFar, hi = zNear;
