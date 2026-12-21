@@ -71,8 +71,10 @@ const srv = http.createServer((req, res) => {
         });
         const deckNormals = decks.map(o => {
           const n = o.geometry.attributes.normal;
-          let meanY = 0; for(let i=0;i<n.count;i++) meanY += n.getY(i);
-          return meanY / n.count;
+          let minY = Infinity, maxY = -Infinity;
+          for(let i=0;i<n.count;i++) { minY = Math.min(minY,n.getY(i)); maxY = Math.max(maxY,n.getY(i)); }
+          return { meanY:+(Array.from({length:n.count},(_,i)=>n.getY(i)).reduce((a,b)=>a+b,0)/n.count).toFixed(4),
+            minY:+minY.toFixed(4), maxY:+maxY.toFixed(4) };
         });
         const deckUvRanges = decks.map(o => {
           const uv = o.geometry.attributes.uv;
@@ -158,7 +160,7 @@ const srv = http.createServer((req, res) => {
     const fit = data.report.geta;
     const valid = fit && fit.boards === 2 && fit.ha === 4 && fit.decks === 2
       && fit.hanaoStraps === 4 && fit.hanaoAnchors === 4 && fit.toePosts === 2
-      && fit.deckNormals.every(y => y > 0.98)
+      && fit.deckNormals.every(n => n.meanY > 0.999 && n.minY > 0.999 && n.maxY > 0.999)
       && fit.deckUvRanges.every(uv => uv.hasWoodMap && uv.minU >= -0.01 && uv.maxU <= 1.01 && uv.minV >= -0.01 && uv.maxV <= 1.01)
       && fit.boardFootprints.every(box => box.width >= 0.30 && box.length >= 0.33 && box.thickness >= 0.057)
       && fit.bounds.minY >= -0.006 && fit.bounds.minY <= 0.006
