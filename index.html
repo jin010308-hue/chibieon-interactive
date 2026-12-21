@@ -889,6 +889,33 @@
     .rbj-face-card { animation:rbj-card-in .22s cubic-bezier(.2,.9,.3,1.2); }
     @keyframes rbj-card-in { from { opacity:0; transform:translateY(-13px) rotate(-4deg) scale(.9); } to { opacity:1; transform:translateY(0) rotate(0) scale(1); } }
     .rbj-reward-note { margin:0 !important; font-size:8px !important; color:#88765e !important; }
+
+    .rbj-bet-panel { grid-column:1/-1; display:flex; flex-direction:column; gap:7px; min-width:0; }
+    .rbj-bet-head { display:flex; align-items:center; justify-content:space-between; color:#f6da91; font-size:10px; font-weight:1000; letter-spacing:.08em; }
+    .rbj-bet-head b { color:#fff4d5; font-size:11px; letter-spacing:0; }
+    .rbj-bet-presets { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; }
+    .rbj-bet-preset { min-width:0; min-height:34px; padding:4px 2px; border:1px solid rgba(244,218,157,.44); border-radius:9px; color:#ffedbf; background:linear-gradient(150deg,rgba(38,70,57,.92),rgba(8,37,29,.94)); font-size:10px; font-weight:1000; box-shadow:0 3px 6px rgba(0,0,0,.18); }
+    .rbj-bet-preset.active { border-color:#ffe4a1; color:#492d0b; background:linear-gradient(155deg,#ffedbd,#d6a447); box-shadow:0 0 0 1px rgba(255,228,161,.25),0 3px 9px rgba(0,0,0,.24); }
+    .rbj-bet-preset.rbj-bet-max { color:#ffe7a8; border-color:rgba(230,185,92,.65); }
+    .rbj-bet-adjust { display:grid; grid-template-columns:54px 1fr 54px; align-items:center; gap:8px; }
+    .rbj-bet-adjust > button { min-height:37px; border:1px solid rgba(236,203,124,.45); border-radius:10px; background:rgba(5,29,23,.88); color:#fff0c8; font-size:13px; font-weight:1000; }
+    .rbj-bet-adjust > strong { display:flex; flex-direction:column; align-items:center; color:#ffedbf; line-height:1.05; }
+    .rbj-bet-adjust > strong small { font-size:8px; letter-spacing:.14em; color:#d6c08d; }
+    .rbj-bet-adjust > strong b { font-size:19px; margin-top:3px; }
+    .rbj-bet-adjust > strong i { font-size:8px; font-style:normal; color:#d5b972; }
+    .rbj-action.rbj-bet-confirm { grid-column:1/-1; width:100%; }
+    .rbj-action:disabled { opacity:.38; filter:saturate(.45); cursor:not-allowed; transform:none; }
+    .rbj-series-rank { margin-top:10px; padding-top:10px; border-top:1px solid rgba(113,83,43,.16); text-align:left; }
+    .rbj-series-rank .rk-title { color:#68461c; font-size:12px; }
+    .rbj-series-rank .rk-list { max-height:175px; overflow:auto; }
+    .rbj-series-rank .rk-msg { color:#715d42; }
+    #rbj-result .rbj-dialog { max-height:92dvh; }
+    .rbj-player-caption > span { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .rbj-player-caption #rbj-stack-label { color:#e8cb86; font-size:8px; font-weight:900; letter-spacing:.03em; }
+    @media (max-width:420px) {
+      .rbj-bet-presets { gap:3px; }
+      .rbj-bet-preset { font-size:9px; }
+    }
     @media (min-width:600px) {
       .rbj-shell { padding:14px 18px; gap:10px; }
       .rbj-header { min-height:54px; }
@@ -1154,7 +1181,7 @@
     <div class="rbj-shell">
       <header class="rbj-header">
         <button type="button" class="rbj-icon-btn" data-rbj-action="exit" aria-label="게임 나가기">×</button>
-        <div><small>GKL · 1:1 PSYCHOLOGICAL CARD DUEL</small><h1>치비언 러시안 블랙잭</h1></div>
+        <div><small id="rbj-series-round">GKL · ROUND 1/5</small><h1>치비언 러시안 블랙잭</h1></div>
         <div class="rbj-head-tools">
           <div id="rbj-timer" class="rbj-timer"><small id="rbj-timer-label">TIME</small><b id="rbj-clock">30</b></div>
           <button type="button" id="rbj-heart-toggle" data-rbj-action="heart">♥ 심장 ON</button>
@@ -1178,7 +1205,7 @@
           <div class="rbj-chip-stack" aria-hidden="true"><span class="rbj-chip">50</span><span class="rbj-chip">10</span></div>
         </div>
         <section class="rbj-player-zone" aria-label="플레이어 카드와 칩">
-          <div class="rbj-player-caption"><span>YOU · PLAYER</span><b id="rbj-player-total">비공개</b></div>
+          <div class="rbj-player-caption"><span>YOU · PLAYER <small id="rbj-stack-label">STACK <b id="rbj-stack-value">1,000</b></small></span><b id="rbj-player-total">비공개</b></div>
           <div id="rbj-player-cards" aria-label="내 카드"></div>
           <div id="rbj-squeeze-meter-wrap" aria-label="카드 공개 진행도"><div id="rbj-squeeze-meter"></div></div>
           <div class="rbj-hand-label"><span>MY CHIPS</span><b>BET <span id="rbj-bet-value">100</span></b></div>
@@ -1207,12 +1234,14 @@
         <h2 id="rbj-result-title">쇼다운</h2>
         <p id="rbj-result-text">승부가 끝났어요.</p>
         <div class="rbj-reward">
-          <div>획득 칩<b id="rbj-result-chips">+0</b></div>
-          <div>친밀도<b id="rbj-result-aff">+0</b></div>
-          <div>EXP 보너스*<b id="rbj-result-exp">+0 EXP</b></div>
+          <div>이번 판 반환<b id="rbj-result-chips">+0</b></div>
+          <div>현재 보유<b id="rbj-result-aff">1,000 칩</b></div>
+          <div>매치 전적<b id="rbj-result-exp">0승 0무 0패</b></div>
         </div>
-        <p class="rbj-reward-note">* 칩·EXP 보상은 상위 앱 콜백으로 전달됩니다. 친밀도는 기존 저장 시스템에 반영됩니다.</p>
-        <button type="button" class="rbj-dialog-primary" data-rbj-action="replay">한 판 더</button>
+        <p class="rbj-reward-note">매치 칩은 블랙잭 전용 가상 칩이며, 실제 앱 재화와 분리됩니다.</p>
+        <div id="rbj-ranking" class="rbj-series-rank" style="display:none"></div>
+        <button type="button" id="rbj-next-round" class="rbj-dialog-primary" data-rbj-action="next-round">다음 판 베팅</button>
+        <button type="button" id="rbj-new-match" class="rbj-dialog-primary" data-rbj-action="new-match" style="display:none">새 5판 매치 도전</button>
         <button type="button" data-rbj-action="exit">나가기</button>
       </div>
     </div>
@@ -17304,6 +17333,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // Board scores are packed numbers for some games; this turns them back into what the player cares about.
     function rankFmt(game, v) {
       v = Number(v);
+      if (game === 'blackjack5') return `${Math.max(0, v - 1).toLocaleString()}칩`;
       if (game === 'cup2') return `${Math.floor(v / 100000)}라운드 · ${(v % 100000).toLocaleString()}칩`;
       if (/^card\d+t$/.test(game)) {
         if (v < 100000000) return `${v.toLocaleString()}점 · 시간 초과`;
@@ -17465,6 +17495,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             }
             if (result.result === 'win') SoundFX.fanfare();
             else SoundFX.pop();
+          },
+          onMatchComplete(result) {
+            const rankingHost = document.getElementById('rbj-ranking');
+            if (rankingHost) rankShow(rankingHost, 'blackjack5', result.rankingScore);
           },
           onExit() {
             if (RBJ_SAVED) {
