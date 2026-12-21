@@ -30,7 +30,16 @@ const srv = http.createServer((req, res) => {
     const data = await page.evaluate(() => {
       scene.updateMatrixWorld(true);
       const inv = new THREE.Matrix4().copy(characterRoot.matrixWorld).invert();
-      const out = { rootWorld: characterRoot.getWorldPosition(new THREE.Vector3()).toArray(), meshes: [] };
+      const out = { rootWorld: characterRoot.getWorldPosition(new THREE.Vector3()).toArray(), meshes: [], footSamples: [] };
+      for (const side of [-1, 1]) {
+        for (const dz of [-0.12, -0.06, 0, 0.06, 0.12, 0.16]) {
+          const x = side * 0.17, z = 0.04 + dz, inside = [];
+          for (let y = 0; y <= 0.55; y += 0.005) if (torsoSdf(x, y, z) <= 0) inside.push(+y.toFixed(3));
+          out.footSamples.push({ side, x: +x.toFixed(3), z: +z.toFixed(3),
+            yMin: inside.length ? Math.min(...inside) : null, yMax: inside.length ? Math.max(...inside) : null,
+            intervals: inside.length ? [inside[0], inside[inside.length-1]] : [] });
+        }
+      }
       const b = new THREE.Box3(), corners = [];
       scene.traverse(o => {
         if (!o.isMesh || !o.visible) return;
@@ -50,17 +59,17 @@ const srv = http.createServer((req, res) => {
       // Render a true lower-body close-up, camera and target defined in characterRoot local coordinates.
       const render = (theta, targetY, dist, name) => {
         const target = characterRoot.localToWorld(new THREE.Vector3(0,targetY,0.06));
-        const cp = characterRoot.localToWorld(new THREE.Vector3(Math.sin(theta)*dist,targetY+0.03,Math.cos(theta)*dist+0.06));
+        const cp = characterRoot.localToWorld(new THREE.Vector3(Math.sin(theta)*dist,targetY+0.28,Math.cos(theta)*dist+0.06));
         const cam = new THREE.PerspectiveCamera(30,1,0.01,100); cam.position.copy(cp);
         cam.up.copy(new THREE.Vector3(0,1,0).transformDirection(characterRoot.matrixWorld)); cam.lookAt(target); cam.updateMatrixWorld(true);
         renderer.setSize(700,700,false); renderer.render(scene,cam);
         return renderer.domElement.toDataURL('image/jpeg',0.94);
       };
       return { report:out, shots:[
-        {name:'feet-front.jpg',url:render(0,-0.18,1.55)},
-        {name:'feet-q34.jpg',url:render(0.65,-0.18,1.65)},
-        {name:'feet-side.jpg',url:render(Math.PI/2,-0.18,1.55)},
-        {name:'feet-back.jpg',url:render(Math.PI,-0.18,1.55)}
+        {name:'feet-front.jpg',url:render(0,0.10,1.05)},
+        {name:'feet-q34.jpg',url:render(0.65,0.10,1.1)},
+        {name:'feet-side.jpg',url:render(Math.PI/2,0.10,1.05)},
+        {name:'feet-back.jpg',url:render(Math.PI,0.10,1.05)}
       ]};
     });
     fs.writeFileSync(path.join(OUT,'geometry.json'),JSON.stringify(data.report,null,2));
