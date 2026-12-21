@@ -493,6 +493,26 @@
     #top-controls.collapsed {
       gap: 0 !important;
     }
+    /* Phones: the open mode drawer is a 2-column grid. A single column of 12 buttons
+       (~524 px tall) ran under the bottom bar on iPhone Safari (375x548 visible), hiding
+       sound and games. Mode toggle and AR keep their labels and span both columns. */
+    @media (max-width: 639px) {
+      #top-controls {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr);
+        justify-content: end;
+        align-items: stretch !important;
+        gap: 6px;
+      }
+      #top-controls > button {
+        width: 100%;
+        justify-content: center;
+      }
+      #top-controls > #btn-toggle-modes,
+      #top-controls > #btn-ar {
+        grid-column: 1 / -1;
+      }
+    }
     .sr-only {
       position: absolute;
       width: 1px;
