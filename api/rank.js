@@ -8,6 +8,7 @@
 // POST /api/rank {game, score, name, device, ns}  -> same, after saving
 //
 // One entry per device per game (best score kept with ZADD GT), so replays never flood the board.
+// blackjack5 ranks the final five-round chip stack (stored as final chips + 1 so a zero-chip finish can still be recorded).
 // Scores come from the browser and can be forged; the caps below only reject impossible values, and a per-IP
 // rate limit (30 writes / 10 min / game / namespace / IP) slows scripted spam without one game's testing blocking another.
 // Packed scores (user 12-16): cup2 = round reached x 100000 + chips; card12t/card16t = a clear is 1e8 + (9999 - finish
