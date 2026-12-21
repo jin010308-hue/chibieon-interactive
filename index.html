@@ -13037,11 +13037,61 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const woodSide = new THREE.MeshStandardMaterial({
           color: '#24170f', roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide
         });
+        // A subtle procedural walnut grain is baked into a real canvas texture.
+        // Long fibers follow the length of the geta rather than appearing as raised
+        // tubes, so the top remains smooth and the grain reads naturally in close-up.
+        function makeGetaWoodTexture() {
+          const canvas = document.createElement('canvas');
+          canvas.width = 512;
+          canvas.height = 512;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#5b432f';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          let seed = 0x71c3a5;
+          const rand = () => {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            return seed / 4294967296;
+          };
+          for (let i = 0; i < 94; i++) {
+            const x0 = rand() * canvas.width;
+            const sway = 1.5 + rand() * 5.5;
+            const phase = rand() * Math.PI * 2;
+            const dark = rand() > 0.48;
+            ctx.beginPath();
+            for (let y = -18; y <= canvas.height + 18; y += 24) {
+              const x = x0 + Math.sin(y * 0.012 + phase) * sway
+                + Math.sin(y * 0.004 + phase * 0.7) * sway * 0.45;
+              if (y === -18) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = dark
+              ? 'rgba(24, 13, 7, ' + (0.025 + rand() * 0.040).toFixed(3) + ')'
+              : 'rgba(224, 185, 137, ' + (0.025 + rand() * 0.045).toFixed(3) + ')';
+            ctx.lineWidth = 0.6 + rand() * 1.3;
+            ctx.stroke();
+          }
+          // A few soft, elongated pores keep the grain from looking mechanically uniform.
+          for (let i = 0; i < 7; i++) {
+            const x = rand() * canvas.width;
+            const y = rand() * canvas.height;
+            ctx.beginPath();
+            ctx.ellipse(x, y, 2.5 + rand() * 3.5, 10 + rand() * 18, rand() * 0.18, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(30, 17, 9, 0.10)';
+            ctx.lineWidth = 1.1;
+            ctx.stroke();
+          }
+          const texture = new THREE.CanvasTexture(canvas);
+          texture.encoding = THREE.sRGBEncoding;
+          texture.wrapS = THREE.ClampToEdgeWrapping;
+          texture.wrapT = THREE.ClampToEdgeWrapping;
+          texture.anisotropy = 8;
+          return texture;
+        }
+        const woodDeckMap = makeGetaWoodTexture();
         const woodDeck = new THREE.MeshStandardMaterial({
-          color: '#3c281b', roughness: 0.90, metalness: 0.0, side: THREE.DoubleSide
+          map: woodDeckMap, color: '#ffffff', roughness: 0.94, metalness: 0.0, side: THREE.DoubleSide
         });
         const woodInset = new THREE.MeshStandardMaterial({
-          color: '#503723', roughness: 0.90, metalness: 0.0, side: THREE.DoubleSide
+          map: woodDeckMap, color: '#b99570', roughness: 0.96, metalness: 0.0, side: THREE.DoubleSide
         });
         const woodHa = new THREE.MeshStandardMaterial({
           color: '#2f1e13', roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide
@@ -13069,6 +13119,44 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           shape.lineTo(-halfW, -halfL + radius);
           shape.quadraticCurveTo(-halfW, -halfL, -halfW + radius, -halfL);
           return shape;
+        }
+
+        // The board is a soft, foot-shaped geta silhouette: broad through the
+        // ball of the foot, rounded at the toe, and modestly tapered at the heel.
+        // Local -Y maps to character +Z after the board geometry is rotated.
+        function getaBoardShape(width, length) {
+          const hw = width * 0.5, hl = length * 0.5;
+          const shape = new THREE.Shape();
+          shape.moveTo(-hw * 0.72, -hl);
+          shape.bezierCurveTo(-hw * 0.30, -hl, hw * 0.30, -hl, hw * 0.72, -hl);
+          shape.bezierCurveTo(hw * 0.93, -hl, hw, -hl * 0.90, hw, -hl * 0.68);
+          shape.lineTo(hw * 0.96, hl * 0.62);
+          shape.bezierCurveTo(hw * 0.95, hl * 0.88, hw * 0.84, hl, hw * 0.62, hl);
+          shape.lineTo(-hw * 0.62, hl);
+          shape.bezierCurveTo(-hw * 0.84, hl, -hw * 0.95, hl * 0.88, -hw * 0.96, hl * 0.62);
+          shape.lineTo(-hw, -hl * 0.68);
+          shape.bezierCurveTo(-hw, -hl * 0.90, -hw * 0.93, -hl, -hw * 0.72, -hl);
+          shape.closePath();
+          return shape;
+        }
+
+        // ShapeGeometry UVs are normalized to the full geta footprint, not to
+        // the small shape's local bounds. This keeps grain scale consistent on
+        // the deck and the inset.
+        function getaTopGeometry(shape, fullWidth, fullLength) {
+          const geometry = new THREE.ShapeGeometry(shape, 20);
+          geometry.rotateX(-Math.PI / 2);
+          const positions = geometry.attributes.position;
+          const uvs = geometry.attributes.uv;
+          for (let i = 0; i < positions.count; i++) {
+            uvs.setXY(i,
+              0.5 + positions.getX(i) / fullWidth,
+              0.5 + positions.getZ(i) / fullLength
+            );
+          }
+          uvs.needsUpdate = true;
+          geometry.computeVertexNormals();
+          return geometry;
         }
 
         // Surface fit: the thong lies just outside the visible yellow foot shell.
@@ -13100,10 +13188,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           // The rounded geta board is shaped in the X/Z plane. Rotating by -PI/2
           // makes the top cap normal point upward (+Y); +PI/2 made it face down
           // and caused the top deck to disappear from normal viewing angles.
-          const outline = roundedSoleShape(0.312, 0.346, 0.060);
+          const outline = getaBoardShape(0.312, 0.346);
           const boardGeo = new THREE.ExtrudeGeometry(outline, {
             depth: 0.050, steps: 1, bevelEnabled: true,
-            bevelSegments: 3, bevelSize: 0.004, bevelThickness: 0.003, curveSegments: 12
+            bevelSegments: 4, bevelSize: 0.006, bevelThickness: 0.004, curveSegments: 20
           });
           boardGeo.rotateX(-Math.PI / 2);
           boardGeo.computeVertexNormals();
@@ -13111,27 +13199,24 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           board.position.set(x, 0.050, zc);
           board.name = 'mens_yukata_geta_wooden_board';
           board.userData.yukataPart = 'geta-board';
+          board.userData.getaProfile = { width: 0.312, length: 0.346, heelTaper: 0.62, toeRoundness: 0.72 };
           board.castShadow = true;
           board.receiveShadow = true;
           geta.add(board);
 
           // A real, visible wood-grain deck sits over the dark walnut side wall.
-          const deckGeo = new THREE.ShapeGeometry(roundedSoleShape(0.292, 0.326, 0.054), 12);
-          deckGeo.rotateX(-Math.PI / 2);
-          deckGeo.computeVertexNormals();
+          const deckGeo = getaTopGeometry(getaBoardShape(0.292, 0.326), 0.312, 0.346);
           const deck = new THREE.Mesh(deckGeo, woodDeck);
-          deck.position.set(x, 0.101, zc);
+          deck.position.set(x, 0.1045, zc);
           deck.name = 'mens_yukata_geta_deck';
           deck.userData.yukataPart = 'geta-deck';
           deck.receiveShadow = true;
           geta.add(deck);
 
           // Fine, restrained inlay near the outer edge; kept inside the board outline.
-          const inlayGeo = new THREE.ShapeGeometry(roundedSoleShape(0.278, 0.316, 0.051), 12);
-          inlayGeo.rotateX(-Math.PI / 2);
-          inlayGeo.computeVertexNormals();
+          const inlayGeo = getaTopGeometry(getaBoardShape(0.278, 0.316), 0.312, 0.346);
           const inlay = new THREE.Mesh(inlayGeo, woodInset);
-          inlay.position.set(x, 0.1025, zc);
+          inlay.position.set(x, 0.1055, zc);
           inlay.name = 'mens_yukata_geta_inset';
           inlay.userData.yukataPart = 'geta-inset';
           geta.add(inlay);
@@ -13210,6 +13295,19 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             edge.name = 'mens_yukata_geta_hanao_edge';
             edge.userData.yukataPart = 'geta-hanao-edge';
             geta.add(edge);
+          });
+
+          // Small recessed-looking leather anchor pads at the outer ends of the
+          // thong branches visually connect the Y-shaped hanao to the wooden deck.
+          [-1, 1].forEach((branch) => {
+            const anchor = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.0065, 0.0065, 0.0025, 16),
+              thongEdge
+            );
+            anchor.position.set(toeX + branch * 0.118, 0.107, zc + 0.025);
+            anchor.name = 'mens_yukata_geta_hanao_anchor';
+            anchor.userData.yukataPart = 'geta-hanao-anchor';
+            geta.add(anchor);
           });
 
           const knot = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 16, 12), thongMat);
