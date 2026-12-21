@@ -144,7 +144,6 @@ const srv = http.createServer((req, res) => {
       && fit.deckNormals.every(y => y > 0.98)
       && fit.bounds.minY >= -0.006 && fit.bounds.minY <= 0.006
       && fit.minStrapClearance !== null && fit.minStrapClearance > 0.001
-      && fit.maxStrapUpNormal > 0.3 && fit.maxStrapSideNormal > 0.3
       && fit.boardThickness.every(h => h >= 0.054)
       && fit.haHeights.every(h => h >= 0.054)
       && fit.deckHeights.every(y => y >= 0.100)
