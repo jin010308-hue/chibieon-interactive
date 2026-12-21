@@ -813,9 +813,12 @@
       match.round + '판 완료 · ' + match.wins + '승 ' + match.draws + '무 ' + match.losses + '패' +
       ' · 총 베팅 ' + match.totalWagered.toLocaleString('ko-KR') + '칩' +
       ' · 순손익 ' + (net > 0 ? '+' : '') + net.toLocaleString('ko-KR') + '칩';
+    $('rbj-result-label-chips').textContent = '최종 보유 칩';
+    $('rbj-result-label-aff').textContent = '매치 전적';
+    $('rbj-result-label-exp').textContent = '총 베팅';
     $('rbj-result-chips').textContent = match.bankroll.toLocaleString('ko-KR') + ' 칩';
     $('rbj-result-aff').textContent = match.wins + '승 ' + match.draws + '무 ' + match.losses + '패';
-    $('rbj-result-exp').textContent = (net > 0 ? '+' : '') + net.toLocaleString('ko-KR') + ' 칩';
+    $('rbj-result-exp').textContent = match.totalWagered.toLocaleString('ko-KR') + ' 칩';
     $('rbj-next-round').style.display = 'none';
     $('rbj-new-match').style.display = 'block';
     $('rbj-ranking').style.display = 'block';
@@ -880,6 +883,9 @@
       (game.doubleUsed ? ' · 더블 업 적용' : '') +
       (game.swapUsed ? ' · 강제 교환 적용' : '') +
       ' · 판돈 ' + wager.toLocaleString('ko-KR') + '칩';
+    $('rbj-result-label-chips').textContent = '이번 판 반환';
+    $('rbj-result-label-aff').textContent = '현재 보유';
+    $('rbj-result-label-exp').textContent = '매치 전적';
     $('rbj-result-chips').textContent = '+' + game.roundPoints.toLocaleString('ko-KR') + ' 칩 반환';
     $('rbj-result-aff').textContent = match.bankroll.toLocaleString('ko-KR') + ' 칩';
     $('rbj-result-exp').textContent = match.wins + '승 ' + match.draws + '무 ' + match.losses + '패';
