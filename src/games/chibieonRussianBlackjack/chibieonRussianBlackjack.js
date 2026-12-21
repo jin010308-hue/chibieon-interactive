@@ -255,9 +255,9 @@
     return texture;
   }
 
-  function createChipStack(THREE, parent, x, z, count, color, radius) {
+  function createChipStack(THREE, parent, x, z, count, color, radius, baseY) {
     const group = new THREE.Group();
-    group.position.set(x, 0.79, z);
+    group.position.set(x, baseY === undefined ? 0.79 : baseY, z);
     const r = radius || 0.115;
     const chipMat = new THREE.MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.12 });
     const edgeMat = new THREE.MeshStandardMaterial({ color: '#f8e7c2', roughness: 0.48, metalness: 0.08 });
@@ -327,7 +327,7 @@
     const brass = new THREE.MeshStandardMaterial({ color: '#d9b56a', roughness: 0.28, metalness: 0.72 });
     const darkMetal = new THREE.MeshStandardMaterial({ color: '#252c2c', roughness: 0.24, metalness: 0.62 });
 
-    group.add(shapeApron(THREE, 1.105, 0.37, wood));
+    group.add(shapeApron(THREE, 1.105, 0.22, wood));
     group.add(shapeSurface(THREE, 1.075, 0.665, woodLight, 'rbj-wood-inlay'));
     group.add(shapeSurface(THREE, 1.045, 0.682, leather, 'rbj-padded-rail'));
     group.add(shapeSurface(THREE, 0.942, 0.704, felt, 'rbj-felt-tabletop'));
@@ -389,10 +389,10 @@
     rack.position.set(2.78, 0.75, -0.46);
     group.add(rack);
     addBox(THREE, rack, 'rbj-chip-rack-base', [0, 0.08, 0], [0.42, 0.16, 0.88], woodLight);
-    createChipStack(THREE, rack, -0.10, -0.23, 5, '#b83242', 0.09);
-    createChipStack(THREE, rack, 0.10, -0.23, 5, '#316ac2', 0.09);
-    createChipStack(THREE, rack, -0.10, 0.22, 5, '#e6e6df', 0.09);
-    createChipStack(THREE, rack, 0.10, 0.22, 5, '#25282e', 0.09);
+    createChipStack(THREE, rack, -0.10, -0.23, 5, '#b83242', 0.09, 0.18);
+    createChipStack(THREE, rack, 0.10, -0.23, 5, '#316ac2', 0.09, 0.18);
+    createChipStack(THREE, rack, -0.10, 0.22, 5, '#e6e6df', 0.09, 0.18);
+    createChipStack(THREE, rack, 0.10, 0.22, 5, '#25282e', 0.09, 0.18);
 
     // Player's active bet is visually anchored near the camera edge.
     const betStacks = [
