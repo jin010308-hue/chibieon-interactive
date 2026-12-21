@@ -13196,6 +13196,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             const strap = new THREE.Mesh(new THREE.TubeGeometry(strapCurve, 28, 0.014, 10, false), thongMat);
             strap.name = 'mens_yukata_geta_hanao_strap';
             strap.userData.yukataPart = 'geta-hanao';
+            strap.userData.yukataFitPoints = points.map((p) => p.toArray());
             strap.castShadow = true;
             geta.add(strap);
 
