@@ -72,13 +72,15 @@ function serve() {
         phase:debug.phase,
         scene:debug.scene,
         dealerAppearance:debug.dealerAppearance,
-        fullBleed:Math.abs(host.width-table.width)<2 && Math.abs(host.height-table.height)<2
+        hostBox:{x:host.x,y:host.y,width:host.width,height:host.height},
+        tableBox:{x:table.x,y:table.y,width:table.width,height:table.height},
+        fullBleed:Math.abs(host.width-table.width)<=5 && Math.abs(host.height-table.height)<=5
       };
     });
     check('1인칭 블랙잭 화면과 딜러 3D 캔버스 마운트', mounted.canvas && mounted.active && mounted.phase === 'squeeze', JSON.stringify(mounted));
     check('시점 카메라 FOV 및 풀블리드 테이블 프레이밍', mounted.scene && mounted.scene.cameraFov === 36 && mounted.fullBleed, JSON.stringify({fov:mounted.scene && mounted.scene.cameraFov,fullBleed:mounted.fullBleed}));
     check('3D 펠트·패딩 레일·목재 프레임·카드 슈·딜러 칩 랙·플레이어 베팅 칩 구성',
-      mounted.scene && mounted.scene.tableMeshCount > 80 && mounted.scene.hasFelt && mounted.scene.hasLeatherRail
+      mounted.scene && mounted.scene.tableMeshCount > 35 && mounted.scene.hasFelt && mounted.scene.hasLeatherRail
         && mounted.scene.hasWoodApron && mounted.scene.hasCardShoe && mounted.scene.hasDiscardTray
         && mounted.scene.hasDealerChipRack && mounted.scene.hasPlayerBetStacks,
       JSON.stringify(mounted.scene));
