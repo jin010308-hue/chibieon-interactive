@@ -1,6 +1,6 @@
 import numpy as np,sys,json
 from PIL import Image
-order=[('original','clay'),('clover','brick'),('sky','crochet'),('snow','chrome'),('cobalt','terrazzo'),('lavender','galaxy'),('blossom','holo'),('vip','jelly')]
+order=[(t,'clay') for t in ['original','clover','sky','snow','cobalt','lavender','blossom','vip']]
 src,out=sys.argv[1],sys.argv[2];S=160
 info=[]
 for i,(t,x) in enumerate(order):

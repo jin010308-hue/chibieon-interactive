@@ -142,18 +142,18 @@
       const pangHomeLink = document.getElementById('pang-home-link');
       if (pangHomeLink) pangHomeLink.href = TEST_MODE ? './?test=1' : './';
       const STREAK_WINDOW_MS = 2000, STREAK_BASE = 1.25;
-      // Tiles = 8 Chibion faces rendered from the real Color Studio presets (color theme + material), user request 12-21.
-      // Old approach: 7 flat SVG poker chips with a symbol (★♣▲…). Images: assets/pang/*.jpg, made with the app renderer
+      // Tiles = 8 Chibion faces, identical shape and basic (clay) material, told apart by Color Studio color theme only (user decision 12-21).
+      // Failed/rejected: per-tile materials (lego, crochet, chrome, terrazzo, galaxy, holo, jelly: 73f664a, too busy); before that 7 flat SVG chips (★♣▲…). Images: assets/pang/*.jpg, made with the app renderer
       // (front view, chip ring cropped to a circle; JPEG + CSS circle clip, no alpha). Re-render them if the head/chip changes.
       const CHIP_TYPES = [
         {id:0,name:'오리지널',theme:'original',tex:'clay',img:'tile-1-original-clay.jpg'},
-        {id:1,name:'클로버 그린 레고',theme:'clover',tex:'brick',img:'tile-2-clover-brick.jpg'},
-        {id:2,name:'스카이 옐로우 코바늘',theme:'sky',tex:'crochet',img:'tile-3-sky-crochet.jpg'},
-        {id:3,name:'스노우 화이트 크롬',theme:'snow',tex:'chrome',img:'tile-4-snow-chrome.jpg'},
-        {id:4,name:'코발트 라임 테라조',theme:'cobalt',tex:'terrazzo',img:'tile-5-cobalt-terrazzo.jpg'},
-        {id:5,name:'라벤더 화이트 갤럭시',theme:'lavender',tex:'galaxy',img:'tile-6-lavender-galaxy.jpg'},
-        {id:6,name:'블라썸 핑크 홀로그램',theme:'blossom',tex:'holo',img:'tile-7-blossom-holo.jpg'},
-        {id:7,name:'VIP 블랙 젤리',theme:'vip',tex:'jelly',img:'tile-8-vip-jelly.jpg'}
+        {id:1,name:'클로버 그린',theme:'clover',tex:'clay',img:'tile-2-clover-clay.jpg'},
+        {id:2,name:'스카이 옐로우',theme:'sky',tex:'clay',img:'tile-3-sky-clay.jpg'},
+        {id:3,name:'스노우 화이트',theme:'snow',tex:'clay',img:'tile-4-snow-clay.jpg'},
+        {id:4,name:'코발트 라임',theme:'cobalt',tex:'clay',img:'tile-5-cobalt-clay.jpg'},
+        {id:5,name:'라벤더 화이트',theme:'lavender',tex:'clay',img:'tile-6-lavender-clay.jpg'},
+        {id:6,name:'블라썸 핑크',theme:'blossom',tex:'clay',img:'tile-7-blossom-clay.jpg'},
+        {id:7,name:'VIP 블랙',theme:'vip',tex:'clay',img:'tile-8-vip-clay.jpg'}
       ];
       const TILE_IMG_DIR='./assets/pang/';
       CHIP_TYPES.forEach(t=>{const im=new Image();im.src=TILE_IMG_DIR+t.img}); // preload so the first board has no blank tiles
