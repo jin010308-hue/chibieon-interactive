@@ -12108,27 +12108,105 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // 딜러 (reference: Seven Luck blackjack / baccarat dealer art): burgundy single-breasted vest
     // with a V opening over a white shirt, black bow tie, white long sleeves with cuffs,
     // two gold buttons and a gold name plate on the left chest.
-    const DEALER_RED = '#8a1c2b', DEALER_EDGE = '#661220';
+    // 2026-12-21 refinement (user: "too rough"): the old vest was a coarse SDF (60×48×50) cut by a hard
+    // V and a flat hem, with every edge, pocket and the back strap only painted on, so it read as a
+    // red box with drawn lines (stair-stepped V, belt-like painted band at the back, flat collar strip).
+    // Now: finer grid, rounded V and hem (smooth max), classic pointed waistcoat front, raised piping,
+    // 3D welt pockets, satin back with a cinch strap + buckle, domed buttons, folded shirt collar,
+    // dealer sleeve garters and cufflinks. All small parts are a few hundred triangles each (iPhone-cheap).
+    const DEALER_RED = '#8a1c2b', DEALER_EDGE = '#5c1019', DEALER_SATIN = '#4e0f19', DEALER_GOLD = '#e2b247';
+    const dealerSmax = (a, b, k) => -smin(-a, -b, k);
+    const dealerVW = (y) => Math.max(0, y - 0.53) * 0.6; // half-width of the V opening
+    // front hem: two waistcoat points either side of the closing line, straight at the sides / back
+    const dealerHem = (x, z) => {
+      const front = Math.min(1, Math.max(0, (z - 0.02) / 0.16));
+      return 0.3 - 0.065 * front * Math.exp(-(((Math.abs(x) - 0.1) / 0.1) ** 2));
+    };
+    function dealerVestSdf(x, y, z) {
+      let d = torsoSdf(x, y, z) - 0.058;
+      d = dealerSmax(d, dealerHem(x, z) - y, 0.012);
+      d = dealerSmax(d, y - 0.86, 0.02);
+      if (z > 0.02) { // open V at the front, rounded so the edge rolls instead of stair-stepping
+        const v = y > 0.53 ? dealerVW(y) - Math.abs(x) : -Math.hypot(Math.abs(x), y - 0.53);
+        d = dealerSmax(d, v * Math.min(1, (z - 0.02) / 0.04), 0.012);
+      }
+      return d;
+    }
+    // point on the vest surface + its outward normal (front: dir 1, back: dir -1)
+    function dealerOnVest(x, y, dir = 1) {
+      // march in from the front to the first cloth hit (frontZ's bisection assumes the cloth is solid
+      // back to zNear, which fails low on the vest where it only wraps the tops of the legs)
+      const f = dir > 0 ? dealerVestSdf : (px, py, pz) => dealerVestSdf(px, py, -pz);
+      let hi = 0.7, lo = null;
+      for (let zz = 0.7; zz > -0.3; zz -= 0.006) { if (f(x, y, zz) < 0) { lo = zz; break; } hi = zz; }
+      if (lo === null) return null;
+      for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (f(x, y, m) < 0) lo = m; else hi = m; }
+      const zf = (lo + hi) / 2;
+      const z = dir * zf, e = 0.004, s = dealerVestSdf;
+      const n = V3(s(x + e, y, z) - s(x - e, y, z), s(x, y + e, z) - s(x, y - e, z), s(x, y, z + e) - s(x, y, z - e)).normalize();
+      return { p: V3(x, y, z), n };
+    }
+    const dealerTwill = (ctx, T, hex, a = 0.07) => { // faint diagonal weave so large panels are not flat colour
+      ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = hex; ctx.lineWidth = 0.004;
+      ctx.beginPath();
+      for (let v = T.x0 - (T.y1 - T.y0); v < T.x1; v += 0.016) { ctx.moveTo(v, T.y0); ctx.lineTo(v + (T.y1 - T.y0), T.y1); }
+      ctx.stroke(); ctx.restore();
+    };
     function dealerVest() {
-      const vw = (y) => Math.max(0, y - 0.53) * 0.6; // half-width of the V opening
-      const sdf = (x, y, z) => {
-        let d = Math.max(torsoSdf(x, y, z) - 0.058, 0.29 - y, y - 0.86);
-        if (z > 0.05 && y > 0.53) d = Math.max(d, vw(y) - Math.abs(x)); // open V at the front
-        return d;
-      };
-      return paintedSDF(sdf, { min: [-0.62, 0.25, -0.5], max: [0.62, 0.9, 0.56] }, [60, 48, 50], (ctx, side, T) => {
+      const mesh = paintedSDF(dealerVestSdf, { min: [-0.62, 0.2, -0.5], max: [0.62, 0.9, 0.56] }, [92, 72, 80], (ctx, side, T) => {
         PT.fill(ctx, T, DEALER_RED);
-        PT.hem(ctx, 0.29, 0.025, DEALER_EDGE);
-        if (side !== 'front') { if (side === 'back') PT.hem(ctx, 0.5, 0.03, DEALER_EDGE); return; }
-        // V edges and the closing seam below them
-        [-1, 1].forEach((s) => PT.line(ctx, [[s * 0.01, 0.53], [s * vw(0.86), 0.86]], 0.011, DEALER_EDGE));
-        PT.line(ctx, [[0.0, 0.3], [0.0, 0.53]], 0.007, DEALER_EDGE, 'butt');
-        // welt pockets low on both sides
-        [-1, 1].forEach((s) => PT.line(ctx, [[s * 0.12, 0.38], [s * 0.25, 0.39]], 0.012, DEALER_EDGE, 'butt'));
-      }, { zc: 0.05 });
+        dealerTwill(ctx, T, '#2a050b');
+        if (side === 'back') { // satin back panel (dealer vests are cloth front / satin back)
+          const g = ctx.createLinearGradient(-0.4, 0, 0.4, 0);
+          g.addColorStop(0, DEALER_SATIN); g.addColorStop(0.35, '#6a1825'); g.addColorStop(0.5, '#7a2030'); g.addColorStop(0.65, '#6a1825'); g.addColorStop(1, DEALER_SATIN);
+          ctx.fillStyle = g; ctx.fillRect(-0.5, 0.2, 1.0, 0.7);
+          PT.line(ctx, [[0, 0.2], [0, 0.9]], 0.004, '#3a0a12', 'butt'); // centre back seam
+        }
+        if (side === 'front') PT.line(ctx, [[0.0, 0.22], [0.0, 0.53]], 0.005, '#4a0c15', 'butt'); // closing line
+      }, { zc: 0.05, rough: 0.62 });
+      return mesh;
+    }
+    // raised piping along the V and the front hem, plus welt pockets, domed buttons and the back strap
+    function dealerVestTrim() {
+      const g = new THREE.Group(), pipe = accMat(DEALER_EDGE, 0.5, 0.05);
+      const along = (fn, n) => { const pts = []; for (let i = 0; i <= n; i++) { const q = fn(i / n); if (q) pts.push(q.p.addScaledVector(q.n, 0.003)); } return pts; };
+      // V: left top → bottom point → right top
+      const vPts = along((k) => { const t = k * 2 - 1, y = 0.54 + 0.31 * Math.abs(t); return dealerOnVest((t < 0 ? -1 : 1) * (dealerVW(y) + 0.012), y); }, 40);
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(vPts), 80, 0.0065, 6), pipe));
+      const hemPts = along((k) => { const x = -0.36 + 0.72 * k; return dealerOnVest(x, dealerHem(x, 0.3) + 0.008); }, 48);
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hemPts), 96, 0.0065, 6), pipe));
+      const place = (o, q, lift) => { o.position.copy(q.p).addScaledVector(q.n, lift); o.quaternion.setFromUnitVectors(V3(0, 0, 1), q.n); return o; };
+      // welt pockets: a thin rounded flap, tilted a little toward the side seam
+      [-1, 1].forEach((s) => {
+        const q = dealerOnVest(s * 0.2, 0.39); if (!q) return;
+        const w = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.018, 0.01), pipe);
+        place(w, q, 0.004); w.rotateZ(s * 0.06); g.add(w);
+      });
+      // two domed gold buttons on the closing line
+      const goldM = accMat(DEALER_GOLD, 0.28, 0.85);
+      const rimGeo = new THREE.CylinderGeometry(0.021, 0.022, 0.007, 24); rimGeo.rotateX(Math.PI / 2);
+      const domeGeo = new THREE.SphereGeometry(0.018, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2); domeGeo.rotateX(Math.PI / 2); domeGeo.scale(1, 1, 0.5);
+      [0.47, 0.37].forEach((y) => {
+        const q = dealerOnVest(0, y); if (!q) return;
+        const b = new THREE.Group(); b.add(new THREE.Mesh(rimGeo, goldM));
+        const dome = new THREE.Mesh(domeGeo, goldM); dome.position.z = 0.0035; b.add(dome);
+        g.add(place(b, q, 0.004));
+      });
+      // back cinch strap with a small gold buckle
+      [-1, 1].forEach((s) => {
+        const pts = along((k) => dealerOnVest(s * (0.02 + 0.15 * k), 0.43, -1), 10);
+        if (pts.length > 2) g.add(ribbonStrip(pts.map((p) => p.addScaledVector(V3(0, 0, -1), 0.003)), 0.035, accMat('#3e0b14', 0.38, 0.1, { side: THREE.DoubleSide })));
+      });
+      const qb = dealerOnVest(0, 0.43, -1);
+      if (qb) {
+        const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 6, 4), goldM);
+        buckle.rotation.z = Math.PI / 4; buckle.scale.set(1.25, 0.9, 1);
+        const holder = new THREE.Group(); holder.add(buckle); g.add(place(holder, qb, 0.008));
+      }
+      return g;
     }
     function dealerBowTie(z0, y0) {
-      const g = new THREE.Group(), m = accMat('#17171a', 0.38, 0.05);
+      const g = new THREE.Group(), m = accMat('#151518', 0.3, 0.12); // satin: a little sheen
       // bow outline (right wing; the left is mirrored): narrow at the knot, wide rounded tip
       // with a soft notch in the middle of the outer edge, extruded with a round bevel
       const sh = new THREE.Shape();
@@ -12158,52 +12236,116 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       g.rotation.x = -0.12;
       return g;
     }
+    // shirt collar: two folded points with real thickness (the old one was a flat ribbon strip that
+    // read as a ragged white smear at the V)
+    function dealerCollar(shirt, cm) {
+      const g = new THREE.Group();
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0); sh.lineTo(0.095, -0.012);
+      sh.quadraticCurveTo(0.112, -0.02, 0.1, -0.034);
+      sh.lineTo(0.03, -0.085); sh.quadraticCurveTo(0.016, -0.094, 0.01, -0.08);
+      sh.lineTo(0, -0.03); sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.004, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 6 });
+      [-1, 1].forEach((s) => {
+        const c = new THREE.Mesh(geo, cm);
+        c.scale.set(s * 1.25, 1.25, 1);
+        c.position.set(s * 0.012, 0.79, (frontZ(shirt, 0.02, 0.76, 0.8, 0.02) || 0.24) + 0.006);
+        // lay the collar along the shirt front, its point dropping toward (x, y)
+        c.rotation.set(-0.42, s * 0.28, 0);
+        g.add(c);
+      });
+      return g;
+    }
     function dealerNamePlate(vest) {
-      const x = 0.19, y = 0.63, z = frontZ(vest, x, y, 0.8, 0.02) || 0.3, e = 0.01;
-      const n = V3(vest(x + e, y, z) - vest(x - e, y, z), vest(x, y + e, z) - vest(x, y - e, z), vest(x, y, z + e) - vest(x, y, z - e)).normalize();
+      const x = 0.19, y = 0.63;
+      const q = dealerOnVest(x, y);
       const tex = (() => {
         const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
         const x2 = cv.getContext('2d'), gr = x2.createLinearGradient(0, 0, 0, 64);
         gr.addColorStop(0, '#ffe58a'); gr.addColorStop(0.5, '#e6b340'); gr.addColorStop(1, '#b8841f');
         x2.fillStyle = gr; x2.fillRect(0, 0, 256, 64);
-        x2.strokeStyle = '#8a5f12'; x2.lineWidth = 5; x2.strokeRect(3, 3, 250, 58);
         x2.fillStyle = '#5a3a08'; x2.font = '800 30px "Inter", sans-serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle';
         x2.fillText('SEVEN LUCK', 128, 34);
         const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
       })();
-      const gold = accMat('#e0ad3c', 0.3, 0.75), face = accMat('#ffffff', 0.32, 0.55, { map: tex });
-      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.036, 0.01), [gold, gold, gold, gold, face, gold]);
-      plate.position.set(x, y, z).addScaledVector(n, 0.008);
-      plate.quaternion.setFromUnitVectors(V3(0, 0, 1), n);
+      // rounded, bevelled gold frame with the engraved face set into it (the old flat box had sharp corners)
+      const W = 0.13, H = 0.036, r = 0.009;
+      const sh = new THREE.Shape();
+      sh.moveTo(-W / 2 + r, -H / 2); sh.lineTo(W / 2 - r, -H / 2); sh.quadraticCurveTo(W / 2, -H / 2, W / 2, -H / 2 + r);
+      sh.lineTo(W / 2, H / 2 - r); sh.quadraticCurveTo(W / 2, H / 2, W / 2 - r, H / 2); sh.lineTo(-W / 2 + r, H / 2);
+      sh.quadraticCurveTo(-W / 2, H / 2, -W / 2, H / 2 - r); sh.lineTo(-W / 2, -H / 2 + r); sh.quadraticCurveTo(-W / 2, -H / 2, -W / 2 + r, -H / 2);
+      const frame = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.004, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2, curveSegments: 4 }), accMat('#c8922c', 0.3, 0.85));
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.012, H - 0.01), accMat('#ffffff', 0.32, 0.55, { map: tex }));
+      face.position.z = 0.0075;
+      const plate = new THREE.Group(); plate.add(frame, face);
+      if (q) { plate.position.copy(q.p).addScaledVector(q.n, 0.004); plate.quaternion.setFromUnitVectors(V3(0, 0, 1), q.n); }
+      else plate.position.set(x, y, 0.3);
+      void vest;
       return plate;
+    }
+    // shirt sleeves that gather into a snug cuff: the shared straight sleeve ends in a wide flat
+    // opening that read as a paper cup / bucket from the side (2026-12-21)
+    const DEALER_SLEEVE_FLARE = 0.015;
+    const dealerCuffR = (y) => armR(y) + 0.022; // +0.016 let fur-mode strands poke through the cuff
+    function dealerSleeveR(y) {
+      const open = sleeveR(y, DEALER_SLEEVE_FLARE), k = smooth01((-0.2 - y) / 0.055); // blend −0.2 → −0.255
+      return open + (dealerCuffR(y) - open) * k;
+    }
+    function dealerSleeves() {
+      const L = new THREE.Group(), R = new THREE.Group();
+      const lathe = (y0, y1, n, hex, closeTop) => {
+        const pts = [];
+        for (let i = 0; i <= n; i++) { const y = y1 + (y0 - y1) * (i / n); pts.push(new THREE.Vector2(dealerSleeveR(y), y)); }
+        if (closeTop) { pts.push(new THREE.Vector2(0.06, 0.095)); pts.push(new THREE.Vector2(0.001, 0.105)); }
+        const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 32), accMat(hex, 0.8, 0, { side: THREE.DoubleSide }));
+        m.scale.set(1, 1, 0.9);
+        return m;
+      };
+      const yEnd = -0.31, rim = 0.008;
+      [L, R].forEach((g) => {
+        g.add(lathe(0.08, -0.255, 18, '#f7f7f4', true));
+        g.add(lathe(-0.255, yEnd, 6, '#efefec', false));
+        const lip = new THREE.Mesh(new THREE.TorusGeometry(dealerSleeveR(yEnd) - rim * 0.4, rim, 8, 40), accMat('#e6e6e1', 0.8));
+        lip.rotation.x = Math.PI / 2; lip.position.y = yEnd + rim * 0.3; lip.scale.set(1, 0.9, 1); g.add(lip);
+      });
+      return { L, R };
+    }
+    // sleeve garters (the classic dealer armband) + gold cufflinks, added to the sleeve groups
+    function dealerSleeveDetails(sl) {
+      const elastic = accMat('#141416', 0.55, 0.05), gold = accMat(DEALER_GOLD, 0.28, 0.85);
+      [sl.L, sl.R].forEach((grp) => {
+        const yG = -0.1, rG = dealerSleeveR(yG) + 0.001;
+        const band = new THREE.Mesh(new THREE.TorusGeometry(rG, 0.009, 8, 40), elastic);
+        band.rotation.x = Math.PI / 2; band.scale.set(1, 0.9, 1.4); band.position.y = yG; grp.add(band);
+        [-1, 1].forEach((k) => {
+          const e = new THREE.Mesh(new THREE.TorusGeometry(rG + 0.001, 0.003, 6, 40), gold);
+          e.rotation.x = Math.PI / 2; e.scale.set(1, 0.9, 1); e.position.y = yG + k * 0.0125; grp.add(e);
+        });
+        // cufflink on the front of the cuff band (an extra cuff tube made the sleeve read as a bucket)
+        const yC = -0.285, rC = dealerSleeveR(yC);
+        const link = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.006, 16), gold);
+        link.rotation.x = Math.PI / 2; link.position.set(0, yC, rC * 0.9 + 0.003); grp.add(link);
+      });
+      return sl;
     }
     COSTUMES.push(
       { id: 'dealer', name: '딜러', icon: '🃏', group: 'crew', speech: '세븐럭 카지노에 오신 걸 환영해요! 🃏',
         build(c) {
-          c.body(partTop('#ffffff', { yb: 0.29, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#ffffff');
-            if (side === 'front') PT.line(ctx, [[0, 0.53], [0, 0.82]], 0.005, '#dedede', 'butt');
+          // shirt stops above the vest hem (yb 0.29 let a white sliver show under the vest at the hips)
+          c.body(partTop('#ffffff', { yb: 0.33, paint: (ctx, side, T) => {
+            PT.fill(ctx, T, '#f7f7f4');
+            if (side === 'front') PT.line(ctx, [[0, 0.53], [0, 0.82]], 0.012, '#ebebe6', 'butt'); // placket
           } }));
           const shirt = c.lastSdf();
           // white long sleeves down to the wrist, with a cuff
-          c.sleeves(partSleeves([[0.08, -0.255, '#ffffff'], [-0.255, -0.31, '#efefec']], 0.015));
-          // pointed shirt collar under the bow tie
-          const cm = accMat('#ffffff', 0.75, 0, { side: THREE.DoubleSide });
-          [-1, 1].forEach((s) => {
-            const pts = [];
-            for (let i = 0; i <= 10; i++) {
-              const k = i / 10, x = s * (0.025 + 0.12 * k), y = 0.795 - 0.1 * k;
-              pts.push(V3(x, y, (frontZ(shirt, x, y, 0.8, 0.02) || 0.24) + 0.01));
-            }
-            c.body(ribbonStrip(pts, 0.06, cm));
-          });
+          c.sleeves(dealerSleeveDetails(dealerSleeves()));
+          const cm = accMat('#fbfbf8', 0.7, 0);
+          c.body(dealerCollar(shirt, cm));
+          // two small shirt buttons in the V
+          [0.69, 0.6].forEach((y) => c.body(ball(0.009, '#e9e6dc', [0, y, (frontZ(shirt, 0, y, 0.8, 0.02) || 0.24) + 0.004], [1, 1, 0.5], 0.35, 0.1)));
           c.body(dealerVest());
           const vest = c.lastSdf();
-          // two gold buttons below the V
-          [0.47, 0.37].forEach((y) => {
-            const z = frontZ(vest, 0.035, y, 0.8, 0.02) || 0.3;
-            c.body(ball(0.021, '#f2c84b', [0.035, y, z + 0.008], [1, 1, 0.45], 0.28, 0.75));
-          });
+          c.body(dealerVestTrim());
           c.body(dealerNamePlate(vest));
           c.body(dealerBowTie(frontZ(shirt, 0, 0.775, 0.8, 0.02) || 0.24, 0.775));
         } }
