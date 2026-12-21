@@ -842,7 +842,7 @@ function serve() {
     }
 
     // ---- 딜러 유니폼 (사용자 결정 2026-12-21): 포인트 배틀·러시안 블랙잭 = 기본 질감 + 딜러 코스튬, 나가면 원래대로 ----
-    console.log('\n[실행 가드] 딜러 유니폼: 포인트 배틀·러시안 블랙잭 중 기본 질감 + 딜러 코스튬 · 소품 벗김 · 저장값은 원래 옷차림 · 나가면 복원');
+    console.log('\n[실행 가드] 딜러 유니폼: 모든 미니게임(포인트 배틀·러시안 블랙잭 등) 중 기본 질감 + 딜러 코스튬 · 소품 벗김 · 저장값은 원래 옷차림 · 나가면 복원');
     {
       const r = await page.evaluate(async () => {
         state.unlockedAccessories = true;
@@ -861,6 +861,12 @@ function serve() {
         const now = () => JSON.stringify({ tex: TEXTURE.mode, cos: COS.active && COS.active.id, cosTime: COS.time, acc: accEquipped });
         const out = { before };
         bcStart(); out.duel = look(); bcStart(); out.duelReplay = look(); bcExit(); out.afterDuel = now();
+        // 사용자 요청 2026-12-21 (확대): 다른 미니게임도 모두 딜러 유니폼
+        out.others = {};
+        for (const [name, start, exit] of [['pop', lpStart, lpExit], ['cup', csStart, csExit], ['card', () => cfStart(12), cfExit], ['hoop', hpStart, hpExit], ['link', llStart, llExit]]) {
+          start(); const during = look(); exit();
+          out.others[name] = { during, restored: now() === before };
+        }
         rbjStart(); out.rbj = look();
         // the 3D dealer is a clone of characterRoot taken at mount: it must wear the dealer costume
         out.rbjActive = window.ChibieonRussianBlackjack.isActive();
@@ -870,6 +876,9 @@ function serve() {
       for (const k of ['duel', 'duelReplay', 'rbj']) {
         check(`${k}: 질감 기본(clay) + 딜러 코스튬 · 소품 0개`, r[k].tex === 'clay' && r[k].cos === 'dealer' && r[k].vest && r[k].props === 0, JSON.stringify(r[k]));
         check(`${k}: 저장용 옷차림(state.bubbleOutfit) = 들어가기 전 그대로`, r[k].saved === r.before, r[k].saved + ' vs ' + r.before);
+      }
+      for (const [k, v] of Object.entries(r.others)) {
+        check(`${k}: 기본 질감 + 딜러 · 소품 0개 · 저장값 원래대로 · 나가면 복원`, v.during.tex === 'clay' && v.during.cos === 'dealer' && v.during.vest && v.during.props === 0 && v.during.saved === r.before && v.restored, JSON.stringify(v));
       }
       check('러시안 블랙잭이 실행됨', r.rbjActive);
       check('포인트 배틀을 나가면 질감·코스튬·소품·우선순위 시간 복원', r.afterDuel === r.before, r.afterDuel);

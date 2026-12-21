@@ -15915,7 +15915,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       applyTailVisibility(); renderCostumeGrid(); renderAccessoryGrid(); updateItemActionButton();
       if (sv.tex !== 'clay' && TEXTURE.mode === 'clay') setTexture(sv.tex, { silent: true });
     }
-    // 딜러 유니폼 (사용자 요청 2026-12-21): 포인트 배틀·러시안 블랙잭에서는 치비언이 딜러이므로 질감 = 기본(clay),
+    // 딜러 유니폼 (사용자 요청 2026-12-21, 같은 날 모든 미니게임으로 확대): 미니게임 속 치비언은 딜러이므로 질감 = 기본(clay),
     // 코스튬 = 딜러로 고정한다. 소품(모자·안경·경극 가면 등)도 잠깐 벗긴다 — 가면은 눈·표정을 가려 딜러 리액션이 안 보이고,
     // 다른 코스튬 부위와 섞이면 유니폼이 깨진다. 뽁뽁이 모드의 벗기기/다시 입히기(state.bubbleOutfit)를 그대로 써서
     // saveProgress()는 게임 중에도 원래 옷차림을 저장하고, 게임을 나가면 순서·우선순위 시간까지 그대로 돌아온다.
@@ -16437,6 +16437,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (LL.on) llExit();
       lpBuildStage();
       if (!LP.on) LP.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
+      dressMiniDealer();
       state.turntableActive = false; turntableGroup.rotation.y = 0;
       try { stopEmote(); } catch (e) { /* no emote running */ }
       if (LP.targets.length) lpClearTargets();
@@ -16458,6 +16459,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       Object.assign(LP, { on: false, phase: 'off', fever: false });
       LP.stage.visible = false; LP.hammer.visible = false;
       if (LP.saved) { state.turntableActive = LP.saved.turntable; turntableGroup.rotation.y = LP.saved.rotY; }
+      undressMiniDealer();
       document.body.classList.remove('lp-on');
       lpEl('lucky-pop').classList.remove('open', 'lp-fever'); lpEl('lp-result').classList.remove('open');
     }
@@ -16834,6 +16836,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (LL.on) llExit();
       csBuildStage();
       if (!CS.on) CS.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
+      dressMiniDealer();
       state.turntableActive = false; turntableGroup.rotation.y = 0;
       try { stopEmote(); } catch (e) { /* no emote running */ }
       Object.assign(CS, { on: true, currentRound: 1, correctCount: 0, correctStreak: 0, bestStreak: 0, score: 0, results: [], slotCup: [0, 1, 2], picked: -1 });
@@ -16853,6 +16856,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       CS.stage.visible = false;
       try { stopEmote(); } catch (e) { /* none */ }
       if (CS.saved) { state.turntableActive = CS.saved.turntable; turntableGroup.rotation.y = CS.saved.rotY; }
+      undressMiniDealer();
       document.body.classList.remove('lp-on');
       csEl('cup-shuffle').classList.remove('open'); csEl('cs-result').classList.remove('open');
     }
@@ -17059,6 +17063,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (HP.on) hpExit();
       if (LL.on) llExit();
       if (!CF.on) CF.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
+      dressMiniDealer();
       state.turntableActive = false; turntableGroup.rotation.y = 0;
       try { stopEmote(); } catch (e) { /* none */ }
       if (count) CF.count = count;
@@ -17075,6 +17080,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       Object.assign(CF, { on: false, phase: 'off' });
       try { stopEmote(); } catch (e) { /* none */ }
       if (CF.saved) { state.turntableActive = CF.saved.turntable; turntableGroup.rotation.y = CF.saved.rotY; }
+      undressMiniDealer();
       document.body.classList.remove('lp-on');
       cfEl('card-flip').classList.remove('open'); cfEl('cf-result').classList.remove('open');
     }
@@ -17605,6 +17611,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (BC.on) bcExit();
       if (LL.on) llExit();
       if (!HP.on) HP.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
+      dressMiniDealer();
       state.turntableActive = false; turntableGroup.rotation.y = 0;
       try { stopEmote(); } catch (e) { /* none */ }
       const cv = hpEl('hp-court');
@@ -17625,6 +17632,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       Object.assign(HP, { on: false, phase: 'off', drag: null });
       try { stopEmote(); } catch (e) { /* none */ }
       if (HP.saved) { state.turntableActive = HP.saved.turntable; turntableGroup.rotation.y = HP.saved.rotY; }
+      undressMiniDealer();
       document.body.classList.remove('lp-on');
       hpEl('hoop').classList.remove('open'); hpEl('hp-result').classList.remove('open');
     }
@@ -17893,6 +17901,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (BC.on) bcExit();
       if (HP.on) hpExit();
       if (!LL.on) LL.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
+      dressMiniDealer();
       state.turntableActive = false; turntableGroup.rotation.y = 0;
       try { stopEmote(); } catch (e) { /* none */ }
       Object.assign(LL, { on: true, phase: 'wait', board: llCreateBoard(), sel: null, score: 0, combo: 0, maxCombo: 0, lastMatch: -99, clock: 0,
@@ -17913,6 +17922,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       llEl('ll-path').innerHTML = '';
       try { stopEmote(); } catch (e) { /* none */ }
       if (LL.saved) { state.turntableActive = LL.saved.turntable; turntableGroup.rotation.y = LL.saved.rotY; }
+      undressMiniDealer();
       document.body.classList.remove('lp-on');
       llEl('lucky-link').classList.remove('open'); llEl('ll-result').classList.remove('open');
     }
