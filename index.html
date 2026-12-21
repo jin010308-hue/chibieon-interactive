@@ -9788,6 +9788,25 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         starCount: 920, nebulaCount: 0, repeatX: 1, repeatY: 1,
         emissiveIntensity: 0.16, flowSpeedX: 0.002, flowSpeedY: 0,
         ringPattern: true, stripeColors: [palette.baseHex, palette.stripeHex], stripeCount: 16,
+        // V spans the whole cross-section; U spans one sector arc. Passing the ratio lets
+        // the map draw round galaxies instead of ones squashed along the ring.
+        ringAspect: (() => {
+          const arc = galaxyRingProfileArc(maneRingGeo);
+          const sectorArc = 2 * Math.PI * (CHIP_RING.inner * 0.4 + CHIP_RING.outer * 0.6) / 16;
+          // Texture is 2:1 (2*size x size): aspect = (V texels per unit) / (U texels per unit).
+          return 8 * sectorArc / arc[arc.length - 1];
+        })(),
+        // Crimson inlay V range, in the same arc-length V as createGalaxyRingGeometry():
+        // from 40% across the front face, over the outer bevels and side wall, to 40%
+        // across the rear face (reference photo: crimson tiles sit on the outer part of the
+        // face and run unbroken over the side). Profile vertices 6/7 = front face inner/outer
+        // edge, 20/21 = rear face outer/inner edge.
+        ringJewelBand: (() => {
+          const arc = galaxyRingProfileArc(maneRingGeo), P = arc[arc.length - 1];
+          const faceInner = arc[6], faceSpan = arc[7] - arc[6];
+          const tileDepth = faceSpan * 0.6;
+          return [(faceSpan - tileDepth) / P, (arc[20] - faceInner + tileDepth) / P];
+        })(),
         roughness: 0.18, metalness: 0.035, clearcoat: 0.82,
         clearcoatRoughness: 0.07, envMapIntensity: 0.62, size: 768
       }, 4);
@@ -9795,6 +9814,20 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       ring.userData.galaxyRingNoStripEnvironment = !!ring.envMap;
       ring.needsUpdate = true;
       return { forelock, backMane, tailTip, ring };
+    }
+
+    // Cumulative arc length along the chip ring's cross-section profile (first angular row).
+    function galaxyRingProfileArc(geometry) {
+      const pos = geometry.attributes.position;
+      const count = geometry.userData.ringProfileCount;
+      const arc = [0];
+      for (let p = 1; p < count; p++) {
+        const a = p - 1;
+        arc.push(arc[a] + Math.hypot(
+          Math.hypot(pos.getX(p), pos.getY(p)) - Math.hypot(pos.getX(a), pos.getY(a)),
+          pos.getZ(p) - pos.getZ(a)));
+      }
+      return arc;
     }
 
     function createGalaxyRingGeometry() {
@@ -9805,43 +9838,27 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         geometry.dispose();
         throw new Error('Galaxy ring profile UV layout is not the expected casino-chip profile');
       }
+      // V = arc length along the ring's cross-section (front face -> outer wall -> rear
+      // face -> hole wall), normalised to 0..1 and closing on itself, so the sector galaxy
+      // runs unbroken over the face, both bevels and the side wall. The texture tiles in V,
+      // so the 1 -> 0 wrap on the hidden hole wall is seamless.
+      // Old approach (removed 2026-12-21): a hand-made V table that jumped .30 -> .70 at
+      // each bevel/side-wall junction; the feathered band edges there showed as two lines
+      // around the ring's side (user report).
+      const arc = galaxyRingProfileArc(geometry);
+      const perimeter = arc[profileCount - 1];
+      // Start V at the front face's inner edge (profile vertex 6) so the face reads as one piece.
+      const start = arc[6];
       const uv = new Float32Array(source.count * 2);
       for (let i = 0; i < source.count; i++) {
         const profileIndex = i % profileCount;
-        // The profile is one closed path around the ring cross-section. Keep the
-        // casino-chip inlay band (.30-.70) moving continuously over BOTH faces,
-        // both outer bevels, and the full outer wall. The previous map held the
-        // entire rear outer bevel at .70, collapsing its 16 inlay points to the
-        // texture's transparent edge; the rear face then appeared to start abruptly.
-        // Front and rear use the same mirrored profile progression. Only the inner
-        // hole wall fades to plain resin, so no visible outer section loses its pattern.
-        const outerRimProfileV = [
-          // 0..6: front inner bevel, fading from the plain inner wall into the inlay.
-          0.16, 0.184, 0.208, 0.232, 0.256, 0.28, 0.30,
-          // 7: front annular face endpoint; 6 -> 7 spans the full inlay band.
-          0.70,
-          // 8..13: front outer bevel, carrying the pattern continuously to the side.
-          0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
-          // 14: outer wall's rear-side endpoint; 13 -> 14 spans the full band.
-          0.70,
-          // 15..20: REAR outer bevel. Mirror the front bevel instead of pinning
-          // every vertex to .70 (which erased the rear-facing points).
-          0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
-          // 21: rear annular face's inner endpoint; 20 -> 21 spans the full band.
-          0.70,
-          // 22..27: rear inner bevel, tapering the inlay into the plain inner wall.
-          0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
-          // 28: close the profile on the same inner-wall UV as vertex 0.
-          0.16
-        ];
-        if (outerRimProfileV.length !== profileCount) {
-          geometry.dispose();
-          throw new Error('Galaxy ring UV profile must cover all 29 cross-section vertices');
-        }
-        const v = outerRimProfileV[profileIndex] ?? 0.16;
+        // No modulo: vertices before the start get small negative V and the closing
+        // duplicate gets exactly 1 more than vertex 0 (RepeatWrapping), so no quad
+        // ever interpolates across a 1 -> 0 jump.
         uv[i * 2] = source.getX(i);
-        uv[i * 2 + 1] = v;
+        uv[i * 2 + 1] = (arc[profileIndex] - start) / perimeter;
       }
+      geometry.userData.galaxyRingPerimeter = perimeter;
       geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       geometry.attributes.uv.needsUpdate = true;
       geometry.computeBoundingSphere();

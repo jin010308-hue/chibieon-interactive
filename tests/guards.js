@@ -318,69 +318,80 @@ function serve() {
             && ring.userData.galaxyStripeCount === 16
             && ring.userData.galaxyStripeColors[0] === '#BD7B08'
             && ring.userData.galaxyStripeColors[1] === '#790024',
+          // V runs by arc length around the whole cross-section (user 2026-12-21). Every
+          // angular row must rise monotonically with no jump (the old table jumped .30 -> .70
+          // at each bevel/side-wall junction, which drew two lines around the ring's side),
+          // and the closing vertex must sit exactly one texture repeat after vertex 0.
           ringProfileUv: (() => {
             const geometry = maneRing.geometry;
             const uv = geometry && geometry.attributes.uv;
-            const profile = [0.16, 0.184, 0.208, 0.232, 0.256, 0.28, 0.30,
-              0.70, 0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
-              0.70, 0.633, 0.566, 0.50, 0.433, 0.366, 0.30,
-              0.70, 0.633, 0.566, 0.50, 0.433, 0.366, 0.30, 0.16];
             if (geometry === maneRingGeo || !geometry || !geometry.userData.galaxyProfileUV
               || geometry.userData.ringProfileCount !== 29 || !uv
               || uv.count !== geometry.attributes.position.count || uv.count % 29 !== 0) return false;
-            // Validate every angular row, not just the first 29 vertices: each front,
-            // outer-side and rear profile must preserve the same unbroken pigment band.
             const rows = uv.count / 29;
             for (let row = 0; row < rows; row++) {
-              for (let i = 0; i < 29; i++) {
-                if (Math.abs(uv.getY(row * 29 + i) - profile[i]) >= 1e-5) return false;
+              const o = row * 29;
+              for (let i = 1; i < 29; i++) {
+                const step = uv.getY(o + i) - uv.getY(o + i - 1);
+                if (!(step > 0) || step > 0.3) return false;
               }
+              if (Math.abs(uv.getY(o + 28) - uv.getY(o) - 1) > 1e-5) return false;
             }
-            return Math.abs(uv.getY(0) - uv.getY(28)) < 1e-5;
+            return true;
           })(),
           ringPigmentContrast: (() => {
             const canvas = ring.map && ring.map.image;
             if (!canvas || !canvas.getContext) return false;
             const ctx = canvas.getContext('2d');
             const segment = canvas.width / 16;
-            const gold = ctx.getImageData(Math.floor(segment * 0.5), Math.floor(canvas.height * 0.50), 1, 1).data;
-            const crimson = ctx.getImageData(Math.floor(segment * 1.5), Math.floor(canvas.height * 0.50), 1, 1).data;
-            return gold[0] > 150 && gold[1] > 60 && gold[2] < 55
-              && crimson[0] < 155 && crimson[1] < 55 && crimson[2] < 80;
+            // Average a patch per sector: single pixels can land on a glitter flake.
+            const avg = (cx, cy) => {
+              const d = ctx.getImageData(Math.floor(cx - 6), Math.floor(cy - 6), 12, 12).data, s = [0, 0, 0];
+              for (let i = 0; i < d.length; i += 4) { s[0] += d[i]; s[1] += d[i + 1]; s[2] += d[i + 2]; }
+              return s.map((v) => v / (d.length / 4));
+            };
+            const gold = avg(segment * 0.5, canvas.height * 0.50);
+            const crimson = avg(segment * 1.5, canvas.height * 0.50);
+            return gold[0] > 150 && gold[1] > 100 && gold[2] < 140
+              && crimson[0] > 70 && crimson[0] < 200 && crimson[1] < 80 && crimson[2] < 120;
           })(),
-          // The rear discontinuity was a texture-alpha problem hidden by a UV-only test.
-          // Sample the red sector at the exact outer/inner transition rows as well as its
-          // middle: these edge pixels must still carry pigment instead of falling to gold.
+          // The crimson tile must cover the outer side wall's full width in one piece and
+          // start/end on the faces, so no pigment edge sits on a bevel or the side wall.
           ringContinuousPigmentEdges: (() => {
             const canvas = ring.map && ring.map.image;
-            if (!canvas || !canvas.getContext) return false;
+            const geometry = maneRing.geometry, uv = geometry.attributes.uv;
+            const band = ring.userData.galaxyRingJewelBand;
+            if (!canvas || !canvas.getContext || !band) return false;
+            const v = (i) => uv.getY(i);
+            // profile vertices 7..20 = front outer edge, outer bevels, side wall, rear outer edge
+            if (!(band[0] < v(7) && band[1] > v(20))) return false;
             const ctx = canvas.getContext('2d');
             const x = Math.floor(canvas.width * (1.5 / 16));
-            const bandHeight = canvas.height * 0.40;
-            const y0 = Math.floor(canvas.height * 0.30 + bandHeight * 0.19);
-            const y1 = Math.ceil(canvas.height * 0.70 - bandHeight * 0.19) - 1;
-            const top = ctx.getImageData(x, y0, 1, 1).data;
-            const bottom = ctx.getImageData(x, y1, 1, 1).data;
-            const mid = ctx.getImageData(x, Math.floor(canvas.height * 0.50), 1, 1).data;
-            const redPigment = (p) => p[0] < 180 && p[1] < 90 && p[2] < 100;
-            return redPigment(top) && redPigment(bottom) && redPigment(mid);
+            for (let i = 7; i <= 20; i++) {
+              const y = Math.min(canvas.height - 1, Math.floor((1 - v(i)) * canvas.height));
+              const d = ctx.getImageData(x - 4, Math.max(0, y - 2), 8, 4).data;
+              let r = 0, g = 0;
+              for (let k = 0; k < d.length; k += 4) { r += d[k]; g += d[k + 1]; }
+              if (!(r > g * 1.8)) return false;
+            }
+            return true;
           })(),
           ringFeatheredGlowEdges: (() => {
+            // No horizontal glow band: the emissive map has no row that is lit across all sectors.
             const canvas = ring.emissiveMap && ring.emissiveMap.image;
             if (!canvas || !canvas.getContext) return false;
             const ctx = canvas.getContext('2d');
-            const x = Math.floor(canvas.width * (1.5 / 16));
-            const top = ctx.getImageData(x, Math.floor(canvas.height * 0.30), 1, 1).data;
-            const bottom = ctx.getImageData(x, Math.ceil(canvas.height * 0.70) - 1, 1, 1).data;
-            let peak = 0;
-            for (let y = Math.floor(canvas.height * 0.34); y < canvas.height * 0.66; y += 4) {
-              for (let dx = -8; dx <= 8; dx += 4) {
-                const p = ctx.getImageData(x + dx, y, 1, 1).data;
-                peak = Math.max(peak, p[0], p[1], p[2]);
+            const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            let lit = 0;
+            for (let y = 0; y < canvas.height; y += 2) {
+              let dark = false;
+              for (let x = 0; x < canvas.width && !dark; x += 8) {
+                const i = (y * canvas.width + x) * 4;
+                if (Math.max(data[i], data[i + 1], data[i + 2]) < 40) dark = true;
               }
+              if (!dark) lit++;
             }
-            const edgePeak = Math.max(top[0], top[1], top[2], bottom[0], bottom[1], bottom[2]);
-            return edgePeak <= 4 && peak > 8;
+            return lit === 0;
           })(),
           ringShaderHasNoHardcodedStreaks: (() => {
             const shaderSource = ring.onBeforeCompile.toString();
@@ -437,7 +448,7 @@ function serve() {
         applied.ringProfileUv, JSON.stringify({ ringProfileUv: applied.ringProfileUv }));
       check('골드와 크림슨 레진 안료의 실제 텍스처 픽셀 대비가 충분함',
         applied.ringPigmentContrast, String(applied.ringPigmentContrast));
-      check('은하수 링 안료가 앞·뒤로 자연스럽게 이어지고 경계 발광선 없이 마블링 구름이 유지됨',
+      check('은하수 링 크림슨 타일이 옆면 전 폭을 한 조각으로 덮고(옆면 선 없음) 가로 발광선 없이 은하 구름이 유지됨',
         applied.ringContinuousPigmentEdges && applied.ringFeatheredGlowEdges && applied.ringNebulaMarbling,
         JSON.stringify({ pigment: applied.ringContinuousPigmentEdges, featheredGlow: applied.ringFeatheredGlowEdges, marbling: applied.ringNebulaMarbling }));
       check('본체 Color·Emissive·Roughness 맵은 기존 PBR 구성 유지',
@@ -488,11 +499,10 @@ function serve() {
             && next.ring.userData.galaxyStripeColors[0] === '#1BA3E8'
             && next.ring.userData.galaxyStripeColors[1] === '#F5D22E'
             && maneRing.geometry.userData.galaxyProfileUV === true
-            && Math.abs(maneRing.geometry.attributes.uv.getY(13) - 0.30) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(14) - 0.70) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(20) - 0.30) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(21) - 0.70) < 1e-5
-            && Math.abs(maneRing.geometry.attributes.uv.getY(27) - 0.30) < 1e-5,
+            // Theme swap keeps the arc-length profile UV (vertex 6 = front face inner edge = V 0).
+            && Math.abs(maneRing.geometry.attributes.uv.getY(6)) < 1e-5
+            && Math.abs(maneRing.geometry.attributes.uv.getY(28) - maneRing.geometry.attributes.uv.getY(0) - 1) < 1e-5
+            && Array.isArray(next.ring.userData.galaxyRingJewelBand),
           forelockReplaced: next.forelock !== old.forelock
             && next.forelock.userData.galaxyBaseColor === '#0C78B8'
             && bangsMesh.material === next.forelock,
