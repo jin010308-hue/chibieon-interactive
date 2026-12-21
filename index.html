@@ -13292,6 +13292,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             strap.castShadow = true;
             geta.add(strap);
 
+            // Rounded leather tips soften the visible cut ends of each thong branch.
+            const endCap = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 16, 12), thongMat);
+            endCap.scale.set(1.0, 0.82, 0.72);
+            endCap.position.copy(points[points.length - 1]);
+            endCap.name = 'mens_yukata_geta_hanao_end_cap';
+            endCap.userData.yukataPart = 'geta-hanao-end-cap';
+            geta.add(endCap);
+
             // A hairline raised stitch follows the centre of the flat hanao ribbon.
             const seamPoints = strapCurve.getPoints(24).map((p) => p.clone().add(V3(0, 0.002, 0.002)));
             const seamCurve = new THREE.CatmullRomCurve3(seamPoints, false, 'centripetal');
