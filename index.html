@@ -1239,7 +1239,7 @@
           <div>매치 전적<b id="rbj-result-exp">0승 0무 0패</b></div>
         </div>
         <p class="rbj-reward-note">매치 칩은 블랙잭 전용 가상 칩이며, 실제 앱 재화와 분리됩니다.</p>
-        <div id="rbj-ranking" class="rbj-series-rank" style="display:none"></div>
+        <div id="rbj-ranking" class="rk rbj-series-rank" style="display:none"></div>
         <button type="button" id="rbj-next-round" class="rbj-dialog-primary" data-rbj-action="next-round">다음 판 베팅</button>
         <button type="button" id="rbj-new-match" class="rbj-dialog-primary" data-rbj-action="new-match" style="display:none">새 5판 매치 도전</button>
         <button type="button" data-rbj-action="exit">나가기</button>
@@ -17334,6 +17334,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function rankFmt(game, v) {
       v = Number(v);
       if (game === 'blackjack5') return `${Math.max(0, v - 1).toLocaleString()}칩`;
+
+  // The blackjack five-round board stores final stack + 1 to make zero-chip matches rankable.
+  if (game === 'blackjack5') return `${Math.max(0, v - 1).toLocaleString()}칩`;
       if (game === 'cup2') return `${Math.floor(v / 100000)}라운드 · ${(v % 100000).toLocaleString()}칩`;
       if (/^card\d+t$/.test(game)) {
         if (v < 100000000) return `${v.toLocaleString()}점 · 시간 초과`;
