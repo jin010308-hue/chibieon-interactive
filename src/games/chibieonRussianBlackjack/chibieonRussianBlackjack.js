@@ -45,11 +45,15 @@
   }
 
   function cardHtml(card, hidden, side, index, isSelectable) {
+    // Tiny per-card variations keep the hand from looking like a row of floating UI buttons.
+    const tilt = ((index % 3) - 1) * (side === 'dealer' ? 1.15 : 1.55);
+    const lift = (index % 2) * 0.8;
+    const physicalStyle = '--card-tilt:' + tilt.toFixed(2) + 'deg;--card-lift:' + lift.toFixed(2) + 'px';
     if (hidden) {
       const p = squeeze && squeeze.side === side ? squeeze.progress : 0;
-      const progressStyle = '--peel:' + p.toFixed(3);
+      const progressStyle = '--peel:' + p.toFixed(3) + ';' + physicalStyle;
       return '<div class="rbj-card rbj-hole ' + (side === 'player' ? 'rbj-hole-player' : 'rbj-hole-dealer') +
-        '" data-rbj-hole="' + side + '" style="' + progressStyle + '" role="button" tabindex="' +
+        '" data-rbj-hole="' + side + '" data-rbj-card-index="' + index + '" style="' + progressStyle + '" role="button" tabindex="' +
         (side === 'player' ? '0' : '-1') + '" aria-label="' + (side === 'player' ? '내 비공개 카드 쪼기' : '딜러 비공개 카드') + '">' +
         '<div class="rbj-card-front">' + makeCardFace(card) + '</div>' +
         '<div class="rbj-card-cover"><span class="rbj-card-logo">CHIBION</span><b>♛</b><small>LUCKY TABLE</small></div>' +
@@ -59,6 +63,7 @@
     const clickAttr = isSelectable ? ' data-rbj-player-card="' + index + '" role="button" tabindex="0"' : '';
     return '<div class="rbj-card rbj-face-card' + (card.color === 'red' ? ' is-red' : '') +
       (selected ? ' is-selected' : '') + (isSelectable ? ' can-swap' : '') + '"' + clickAttr +
+      ' data-rbj-card-index="' + index + '" style="' + physicalStyle + '"' +
       ' aria-label="' + card.rank + card.suit + '">' + makeCardFace(card) + '</div>';
   }
 
