@@ -18,6 +18,9 @@ const srv = http.createServer((req, res) => {
   try {
     const page = await (await browser.newContext({ viewport: { width: 700, height: 700 }, deviceScaleFactor: 1 })).newPage();
     const errors = [];
+  const src = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const collarArtworkValid = src.includes('const leftEri =') && src.includes('const rightEri =')
+    && !src.includes('c.body(collarPath') && !src.includes('const collarPath =');
     page.on('pageerror', e => errors.push(e.message));
     await page.route('**/three.min.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
     await page.route(/tailwindcss|cdn\\.tailwind|fonts\\.googleapis/, r => r.fulfill({ body: '', contentType: 'text/plain' }));
@@ -37,6 +40,17 @@ const srv = http.createServer((req, res) => {
         const items = [];
         geta.traverse(o => { if (o.isMesh) items.push(o); });
         const decks = items.filter(o => o.userData.yukataPart === 'geta-deck');
+        const boards = items.filter(o => o.userData.yukataPart === 'geta-board');
+        const haMeshes = items.filter(o => o.userData.yukataPart === 'geta-tooth');
+        const boardThickness = boards.map(o => {
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+          return +o.geometry.boundingBox.getSize(new THREE.Vector3()).y.toFixed(4);
+        });
+        const haHeights = haMeshes.map(o => {
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+          return +o.geometry.boundingBox.getSize(new THREE.Vector3()).y.toFixed(4);
+        });
+        const deckHeights = decks.map(o => +o.position.y.toFixed(4));
         const fitPoints = items.filter(o => o.userData.yukataPart === 'geta-hanao')
           .flatMap(o => o.userData.yukataFitPoints || []);
         const inverseRoot = new THREE.Matrix4().copy(characterRoot.matrixWorld).invert();
@@ -59,6 +73,9 @@ const srv = http.createServer((req, res) => {
           toePosts: items.filter(o=>o.userData.yukataPart==='geta-toe-post').length,
           minStrapClearance: Number.isFinite(minStrapClearance) ? +minStrapClearance.toFixed(4) : null,
           deckNormals,
+          boardThickness,
+          haHeights,
+          deckHeights,
           bounds: { minY:+getaBox.min.y.toFixed(4), maxY:+getaBox.max.y.toFixed(4) }
         };
       }
@@ -97,12 +114,15 @@ const srv = http.createServer((req, res) => {
         return renderer.domElement.toDataURL('image/jpeg',0.94);
       };
       return { report:out, shots:[
+        {name:'collar-front.jpg',url:render(0,0.76,1.75)},
+        {name:'collar-side.jpg',url:render(Math.PI/2,0.76,1.75)},
         {name:'feet-front.jpg',url:render(0,0.10,1.05)},
         {name:'feet-q34.jpg',url:render(0.65,0.10,1.1)},
         {name:'feet-side.jpg',url:render(Math.PI/2,0.10,1.05)},
         {name:'feet-back.jpg',url:render(Math.PI,0.10,1.05)}
       ]};
     });
+    data.report.collarArtworkValid = collarArtworkValid;
     fs.writeFileSync(path.join(OUT,'geometry.json'),JSON.stringify(data.report,null,2));
     for(const shot of data.shots) fs.writeFileSync(path.join(OUT,shot.name),Buffer.from(shot.url.split(',')[1],'base64'));
     console.log('YUKATA_FOOT_DIAGNOSTIC=' + JSON.stringify(data.report));
@@ -112,9 +132,13 @@ const srv = http.createServer((req, res) => {
       && fit.hanaoStraps === 4 && fit.toePosts === 2
       && fit.deckNormals.every(y => y > 0.98)
       && fit.bounds.minY >= -0.006 && fit.bounds.minY <= 0.006
-      && fit.minStrapClearance !== null && fit.minStrapClearance > 0.001;
+      && fit.minStrapClearance !== null && fit.minStrapClearance > 0.001
+      && fit.boardThickness.every(h => h >= 0.039)
+      && fit.haHeights.every(h => h >= 0.025)
+      && fit.deckHeights.every(y => y >= 0.066)
+      && data.report.collarArtworkValid;
     console.log('GETA_FIT_ASSERTION=' + JSON.stringify({valid,fit}));
-    if (!valid) { console.error('Geta geometry, deck normal, support contact or thong clearance failed'); process.exitCode=1; }
+    if (!valid) { console.error('Collar artwork, raised geta platform, deck normal, support contact or thong clearance failed'); process.exitCode=1; }
   } catch(e) { console.error(e.stack||e); process.exitCode=1; }
   finally { await browser.close(); srv.close(); }
 });
