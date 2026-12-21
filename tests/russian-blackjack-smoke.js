@@ -29,9 +29,22 @@ function serve() {
     const page = await context.newPage();
     const errors = [];
     const consoleErrors = [];
+    const rankPosts = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()); });
     await page.route('**/three.min.js', (route) => route.fulfill({ body:fs.readFileSync(THREE_LOCAL), contentType:'application/javascript' }));
+    await page.route('**/api/rank*', async (route) => {
+      if (route.request().method() === 'POST') {
+        const payload = route.request().postDataJSON();
+        rankPosts.push(payload);
+        return route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({
+          ok:true, top:[{name:payload.name,score:payload.score,me:true}], rank:1, best:payload.score
+        })});
+      }
+      return route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({
+        ok:true, top:[], rank:null, best:null
+      })});
+    });
     const url = 'http://127.0.0.1:' + server.address().port + '/?test=1';
     await page.goto(url, { waitUntil:'load' });
     await page.waitForFunction(() => typeof state !== 'undefined' && typeof renderer !== 'undefined' && renderer.info.render.frame > 5, null, { timeout:20000 });
@@ -77,7 +90,7 @@ function serve() {
         fullBleed:Math.abs(host.width-table.width)<=5 && Math.abs(host.height-table.height)<=5
       };
     });
-    check('1인칭 블랙잭 화면과 딜러 3D 캔버스 마운트', mounted.canvas && mounted.active && mounted.phase === 'squeeze', JSON.stringify(mounted));
+    check('1인칭 블랙잭 화면과 딜러 3D 캔버스 마운트', mounted.canvas && mounted.active && mounted.phase === 'betting', JSON.stringify(mounted));
     check('시점 카메라 FOV 및 풀블리드 테이블 프레이밍', mounted.scene && mounted.scene.cameraFov === 36 && mounted.fullBleed, JSON.stringify({fov:mounted.scene && mounted.scene.cameraFov,fullBleed:mounted.fullBleed}));
     check('3D 펠트·패딩 레일·목재 프레임·카드 슈·딜러 칩 랙·플레이어 베팅 칩 구성',
       mounted.scene && mounted.scene.tableMeshCount > 35 && mounted.scene.hasFelt && mounted.scene.hasLeatherRail
@@ -87,6 +100,19 @@ function serve() {
     check('딜러 외형은 기본 질감 + Dealer 코스튬으로 고정',
       mounted.dealerAppearance && mounted.dealerAppearance.costume === 'dealer'
         && mounted.dealerAppearance.texture === 'clay', JSON.stringify(mounted.dealerAppearance));
+    const initialMatch = await page.evaluate(() => window.ChibieonRussianBlackjack.debug().match);
+    check('매치 시작 시 1,000칩·최대 5판 초기화',
+      initialMatch && initialMatch.round === 0 && initialMatch.maxRounds === 5 && initialMatch.bankroll === 1000,
+      JSON.stringify(initialMatch));
+    await page.locator('[data-rbj-action="bet-plus"]').click();
+    check('베팅 금액을 50칩 단위로 조절', await page.locator('#rbj-bet-value').textContent() === '150');
+    await page.locator('[data-rbj-action="bet-confirm"]').click();
+    const firstBet = await page.evaluate(() => window.ChibieonRussianBlackjack.debug());
+    check('베팅 확정 시 판돈 차감 후 첫 라운드 시작',
+      firstBet.phase === 'squeeze' && firstBet.bet === 150 && firstBet.match.round === 1
+        && firstBet.match.bankroll === 850 && firstBet.match.totalWagered === 150,
+      JSON.stringify({phase:firstBet.phase,bet:firstBet.bet,match:firstBet.match}));
+
     const cardSurface = await page.evaluate(() => {
       const card = document.querySelector('#rbj-player-cards .rbj-card');
       const hand = document.getElementById('rbj-player-cards');
@@ -124,14 +150,17 @@ function serve() {
     check('Stand 후 더블 업/강제 교환 최종 선택 단계', await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase === 'final-choice'));
     await page.locator('[data-rbj-action="double"]').click();
     const afterDouble = await page.evaluate(() => window.ChibieonRussianBlackjack.debug());
-    check('더블 업을 선택하면 판돈 2배 + 카드 한 장 (딜러가 이미 쇼다운을 마친 상태 포함)',
-      afterDouble.bet===200 && afterDouble.player.length===3 && afterDouble.doubleUsed
+    check('더블 업을 선택하면 추가 베팅 차감 + 판돈 2배 + 카드 한 장',
+      afterDouble.bet===300 && afterDouble.player.length===3 && afterDouble.doubleUsed
+        && afterDouble.match.totalWagered===300 && afterDouble.match.bankroll===700
         && (afterDouble.phase==='dealer' || (afterDouble.phase==='result' && afterDouble.dealerHoleRevealed)),
       JSON.stringify(afterDouble));
     await page.waitForFunction(() => document.getElementById('rbj-result').classList.contains('open'), null, { timeout:12000 });
     const showdown = await page.evaluate(() => ({ phase:window.ChibieonRussianBlackjack.debug().phase, dealerHoleRevealed:window.ChibieonRussianBlackjack.debug().dealerHoleRevealed }));
     check('딜러 17+ 자동 진행 후 쇼다운·비공개 카드 공개', showdown.phase==='result' && showdown.dealerHoleRevealed, JSON.stringify(showdown));
-    await page.locator('[data-rbj-action="replay"]').click();
+    await page.locator('[data-rbj-action="next-round"]').click();
+    await page.locator('[data-rbj-action="set-bet"][data-rbj-bet="100"]').click();
+    await page.locator('[data-rbj-action="bet-confirm"]').click();
     await page.locator('[data-rbj-action="quick-reveal"]').click();
     const secondPhase = await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase);
     if (secondPhase === 'player') await page.locator('[data-rbj-action="stand"]').click();
@@ -151,6 +180,49 @@ function serve() {
       console.error('Russian Blackjack swap showdown diagnostic: ' + JSON.stringify({ swapDiagnostic, pageErrors: errors, consoleErrors }));
       throw new Error('Russian Blackjack did not finish the forced-swap showdown.');
     }
+    check('두 번째 라운드 종료 후 매치가 2/5로 유지', await page.evaluate(() => {
+      const d = window.ChibieonRussianBlackjack.debug();
+      return d.match.round === 2 && !d.match.finished;
+    }));
+    // Play rounds 3–5 with minimum 50-chip bets to verify the hard five-round cap.
+    for (let round = 3; round <= 5; round++) {
+      await page.locator('#rbj-next-round').click();
+      await page.locator('[data-rbj-action="set-bet"][data-rbj-bet="50"]').click();
+      await page.locator('[data-rbj-action="bet-confirm"]').click();
+      await page.locator('[data-rbj-action="quick-reveal"]').click();
+      let phase = await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase);
+      if (phase === 'player') {
+        await page.locator('[data-rbj-action="stand"]').click();
+        phase = await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase);
+      }
+      if (phase !== 'final-choice') {
+        await page.waitForFunction(() => ['final-choice','dealer','result','match-result'].includes(window.ChibieonRussianBlackjack.debug().phase), null, {timeout:5000});
+        phase = await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase);
+      }
+      if (phase === 'final-choice') {
+        await page.locator('[data-rbj-action="swap"]').click();
+        await page.locator('[data-rbj-player-card="0"]').click();
+      }
+      await page.waitForFunction(() => document.getElementById('rbj-result').classList.contains('open'), null, {timeout:25000});
+    }
+    await page.waitForFunction(() => {
+      const d = window.ChibieonRussianBlackjack.debug();
+      return d && d.phase === 'match-result' && d.match.finished && d.match.round === 5
+        && document.querySelector('#rbj-ranking .rk-form');
+    }, null, {timeout:10000});
+    const finalMatch = await page.evaluate(() => window.ChibieonRussianBlackjack.debug().match);
+    check('5판 종료 시 매치 확정 및 최종 칩 기반 랭킹 입력창 표시',
+      finalMatch.round === 5 && finalMatch.finished && finalMatch.rankingScore === finalMatch.bankroll + 1,
+      JSON.stringify(finalMatch));
+    await page.locator('#rbj-ranking .rk-form input').fill('LuckyTest');
+    await page.locator('#rbj-ranking .rk-form button').click();
+    await page.waitForFunction(() => document.querySelector('#rbj-ranking .rk-form') === null
+      && document.querySelector('#rbj-ranking .rk-msg')?.textContent.includes('등록 완료'));
+    check('블랙잭 전용 랭킹 API에 최종 보유 칩과 test namespace 전송',
+      rankPosts.length === 1 && rankPosts[0].game === 'blackjack5'
+        && rankPosts[0].ns === 'test' && rankPosts[0].score === finalMatch.bankroll + 1
+        && rankPosts[0].name === 'LuckyTest',
+      JSON.stringify(rankPosts));
     await page.locator('#rbj-result [data-rbj-action="exit"]').click();
     await page.waitForFunction(() => !document.getElementById('rbj-game').classList.contains('open'));
     const cleaned = await page.evaluate(() => ({ active:window.ChibieonRussianBlackjack.isActive(), bodyLocked:document.body.classList.contains('lp-on'), canvas:!!document.querySelector('#rbj-dealer-view canvas') }));
