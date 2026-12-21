@@ -180,6 +180,16 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     await page.waitForFunction(() => document.getElementById('timerDisplay').textContent !== '01:00', null, { timeout: 3000 });
     const pangStarted = await page.evaluate(() => window.__CHIBION_PANG_TEST__.state());
     check('Pang: 시작하기를 누른 뒤에만 60초 카운트다운 작동', pangStarted.started && pangStarted.timerRunning && pangStarted.timeLeft < 60, pangStarted);
+    // Tiles are 8 Chibion faces (Color Studio color + material presets), not the old 7 SVG chips.
+    await page.waitForFunction(() => [...document.querySelectorAll('#boardGrid .chip-face')].every((i) => i.complete), null, { timeout: 10000 }).catch(() => {});
+    const pangTiles = await page.evaluate(() => {
+      const imgs = [...document.querySelectorAll('#boardGrid .chip-face')];
+      return { svg: document.querySelectorAll('#boardGrid svg.chip-svg').length, imgs: imgs.length,
+        kinds: [...new Set(imgs.map((i) => i.dataset.kind))].sort().join(''), broken: imgs.filter((i) => !i.naturalWidth).length,
+        files: [...new Set(imgs.map((i) => i.getAttribute('src')))].length };
+    });
+    check('Pang: 타일 = 치비언 얼굴 8종(색+재질 프리셋) 이미지, 깨진 이미지 0', pangTiles.svg === 0 && pangTiles.kinds === '01234567' &&
+      pangTiles.files === 8 && pangTiles.broken === 0 && pangTiles.imgs >= 70, pangTiles);
     const pangFinished = await page.evaluate(() => window.__CHIBION_PANG_TEST__.finish(20000000, 4));
     await page.waitForSelector('[data-rk="pang"] .rk-form input', { timeout: 10000 });
     const pangBeforeSubmit = await page.evaluate(() => {

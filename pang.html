@@ -36,6 +36,7 @@
     .special-heart{filter:drop-shadow(0 0 9px rgba(244,63,94,.68)) drop-shadow(0 2px 4px rgba(0,0,0,.25))}
     .dir-badge{position:absolute;bottom:-2px;right:-2px;background:#4a2e1f;color:#fff7eb;font-size:9px;font-weight:900;padding:0 3px;border-radius:6px;line-height:1.25;border:1.5px solid #fffdf9;box-shadow:0 1px 2px rgba(0,0,0,.25)}
     .chip-svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2.5px 3px rgba(64,38,18,.24))}
+    .chip-face{border-radius:50%;-webkit-user-drag:none;pointer-events:none;object-fit:cover}
     .float-popup{position:absolute;pointer-events:none;z-index:40;font-family:'Jua','Noto Sans KR',sans-serif;font-weight:700;white-space:nowrap;text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff,0 4px 10px rgba(74,46,31,.25);animation:floatUp .95s cubic-bezier(.22,1,.36,1) forwards}
     @keyframes floatUp{0%{transform:translate(-50%,0) scale(.7);opacity:0}20%{transform:translate(-50%,-14px) scale(1.15);opacity:1}100%{transform:translate(-50%,-56px) scale(.95);opacity:0}}
     .timer-danger{color:#dc2626!important;animation:pulseWarn .7s ease-in-out infinite}
@@ -141,15 +142,21 @@
       const pangHomeLink = document.getElementById('pang-home-link');
       if (pangHomeLink) pangHomeLink.href = TEST_MODE ? './?test=1' : './';
       const STREAK_WINDOW_MS = 2000, STREAK_BASE = 1.25;
+      // Tiles = 8 Chibion faces rendered from the real Color Studio presets (color theme + material), user request 12-21.
+      // Old approach: 7 flat SVG poker chips with a symbol (★♣▲…). Images: assets/pang/*.jpg, made with the app renderer
+      // (front view, chip ring cropped to a circle; JPEG + CSS circle clip, no alpha). Re-render them if the head/chip changes.
       const CHIP_TYPES = [
-        {id:0,name:'오리지널',sub:'오렌지 · 레드',ringA:'#F59E0B',ringB:'#E11D48',border:'#B91C1C',center:'#FEF08A',centerEdge:'#F59E0B',mark:'★',markColor:'#B45309'},
-        {id:1,name:'클로버 그린',sub:'연두 · 에메랄드',ringA:'#84CC16',ringB:'#15803D',border:'#14532D',center:'#ECFCCB',centerEdge:'#65A30D',mark:'♣',markColor:'#166534'},
-        {id:2,name:'스카이 옐로우',sub:'스카이 · 옐로우',ringA:'#0EA5E9',ringB:'#FACC15',border:'#0369A1',center:'#FEF9C3',centerEdge:'#38BDF8',mark:'▲',markColor:'#0284C7'},
-        {id:3,name:'스노우 화이트',sub:'화이트 · 아이스',ringA:'#FFFFFF',ringB:'#94A3B8',border:'#475569',center:'#E0F2FE',centerEdge:'#64748B',mark:'❄',markColor:'#334155'},
-        {id:4,name:'라벤더 화이트',sub:'라벤더 · 화이트',ringA:'#8B5CF6',ringB:'#F5F3FF',border:'#5B21B6',center:'#EDE9FE',centerEdge:'#7C3AED',mark:'◆',markColor:'#5B21B6'},
-        {id:5,name:'블라썸 핑크',sub:'피치 · 핫핑크',ringA:'#F9A8D4',ringB:'#DB2777',border:'#9D174D',center:'#FCE7F3',centerEdge:'#EC4899',mark:'●',markColor:'#BE185D'},
-        {id:6,name:'VIP 블랙',sub:'블랙 · 골드',ringA:'#1F2937',ringB:'#FBBF24',border:'#111827',center:'#FDE68A',centerEdge:'#B45309',mark:'♛',markColor:'#111827'}
+        {id:0,name:'오리지널',theme:'original',tex:'clay',img:'tile-1-original-clay.jpg'},
+        {id:1,name:'클로버 그린 레고',theme:'clover',tex:'brick',img:'tile-2-clover-brick.jpg'},
+        {id:2,name:'스카이 옐로우 코바늘',theme:'sky',tex:'crochet',img:'tile-3-sky-crochet.jpg'},
+        {id:3,name:'스노우 화이트 크롬',theme:'snow',tex:'chrome',img:'tile-4-snow-chrome.jpg'},
+        {id:4,name:'코발트 라임 테라조',theme:'cobalt',tex:'terrazzo',img:'tile-5-cobalt-terrazzo.jpg'},
+        {id:5,name:'라벤더 화이트 갤럭시',theme:'lavender',tex:'galaxy',img:'tile-6-lavender-galaxy.jpg'},
+        {id:6,name:'블라썸 핑크 홀로그램',theme:'blossom',tex:'holo',img:'tile-7-blossom-holo.jpg'},
+        {id:7,name:'VIP 블랙 젤리',theme:'vip',tex:'jelly',img:'tile-8-vip-jelly.jpg'}
       ];
+      const TILE_IMG_DIR='./assets/pang/';
+      CHIP_TYPES.forEach(t=>{const im=new Image();im.src=TILE_IMG_DIR+t.img}); // preload so the first board has no blank tiles
       let audioCtx=null, soundEnabled=true, hapticEnabled=true, gameStarted=false;
       const triggerHaptic=(pattern)=>{if(hapticEnabled&&typeof navigator!=='undefined'&&typeof navigator.vibrate==='function'){try{navigator.vibrate(pattern)}catch(_){}}};
       function ensureAudio(){if(!soundEnabled)return null;if(!audioCtx){const Ctx=window.AudioContext||window.webkitAudioContext;if(Ctx)audioCtx=new Ctx()}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});return audioCtx}
@@ -163,9 +170,8 @@
         gameOver:()=>{playTone(440,.15,'triangle',.07);setTimeout(()=>playTone(349,.15,'triangle',.07),130);setTimeout(()=>playTone(293,.28,'triangle',.08),260)}
       };
       function buildChipSVG(typeId){
-        const c=CHIP_TYPES[typeId],segments=12,rOuter=46,rInner=31;let wedges='';
-        for(let i=0;i<segments;i++){const a0=i*2*Math.PI/segments,a1=(i+1)*2*Math.PI/segments,x0=50+rOuter*Math.cos(a0),y0=50+rOuter*Math.sin(a0),x1=50+rOuter*Math.cos(a1),y1=50+rOuter*Math.sin(a1),x2=50+rInner*Math.cos(a1),y2=50+rInner*Math.sin(a1),x3=50+rInner*Math.cos(a0),y3=50+rInner*Math.sin(a0),fill=i%2===0?c.ringA:c.ringB;wedges+='<path d="M '+x0+' '+y0+' A '+rOuter+' '+rOuter+' 0 0 1 '+x1+' '+y1+' L '+x2+' '+y2+' A '+rInner+' '+rInner+' 0 0 0 '+x3+' '+y3+' Z" fill="'+fill+'" />'}
-        return '<svg class="chip-svg" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47.5" fill="'+c.border+'"/>'+wedges+'<circle cx="50" cy="50" r="46" fill="none" stroke="'+c.border+'" stroke-width="2.6"/><circle cx="50" cy="50" r="31.5" fill="'+c.center+'" stroke="'+c.centerEdge+'" stroke-width="2.5"/><circle cx="50" cy="50" r="25" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="1.4" stroke-dasharray="3 3"/><text x="50" y="57.5" text-anchor="middle" font-size="24" font-weight="900" fill="'+c.markColor+'" font-family="sans-serif">'+c.mark+'</text><ellipse cx="38" cy="24" rx="18" ry="8" fill="rgba(255,255,255,.34)" transform="rotate(-18 38 24)"/></svg>';
+        const c=CHIP_TYPES[typeId];
+        return '<img class="chip-svg chip-face" src="'+TILE_IMG_DIR+c.img+'" alt="'+c.name+'" draggable="false" data-kind="'+c.id+'">';
       }
       let board=[],score=0,bestScore=Number(localStorage.getItem(STORAGE_KEY_BEST)||0),timeLeft=INITIAL_TIME,timerInterval=null,isLocked=false,isGameOver=false,selected=null,pointerStart=null,hintCells=[],tileUid=1,activeCombo=0,comboResetTimer=null,lastPopTime=0,speedStreak=0,maxSpeedStreak=0,streakRafId=null;
       const boardGrid=document.getElementById('boardGrid'),fxLayer=document.getElementById('fxLayer'),timerDisplay=document.getElementById('timerDisplay'),timerBar=document.getElementById('timerBar'),scoreDisplay=document.getElementById('scoreDisplay'),bestScoreDisplay=document.getElementById('bestScoreDisplay'),comboBadge=document.getElementById('comboBadge'),streakCard=document.getElementById('streakCard'),streakMultiplierDisplay=document.getElementById('streakMultiplierDisplay'),streakBar=document.getElementById('streakBar'),shuffleToast=document.getElementById('shuffleToast'),gameOverModal=document.getElementById('gameOverModal');
