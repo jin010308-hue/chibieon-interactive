@@ -80,6 +80,12 @@
     $('rbj-dealer-total').textContent = (game.dealerHoleRevealed ? dealerScore + '점' : dealerScore + '점 + ?');
     $('rbj-bet-value').textContent = game.bet.toLocaleString('ko-KR');
     $('rbj-pot-value').textContent = game.bet.toLocaleString('ko-KR');
+    if (tableWorld && tableWorld.userData.betStacks) {
+      const lift = clamp((game.bet - 100) / 300, 0, 1) * 0.7;
+      tableWorld.userData.betStacks.forEach((stack, index) => {
+        stack.scale.y = 1 + lift * (index === 2 ? 1.0 : 0.72);
+      });
+    }
   }
 
   function setMessage(text, tone) {
@@ -94,6 +100,7 @@
     if (dealer && dealer.setFace) {
       const faces = {
         idle: ['normal', 'w', 'normal'],
+        peek: ['normal', 'w', 'sad'],
         deal: ['normal', 'w', 'normal'],
         watch: ['normal', 'w', 'normal'],
         tease: ['happy', 'smile', 'angry'],
@@ -108,6 +115,7 @@
     const reaction = $('rbj-dealer-reaction');
     const texts = {
       idle: '당신의 눈빛을 읽고 있어요.',
+      peek: '카드를 살짝 들여다보는 중이에요…',
       deal: '카드를 나눠 드릴게요.',
       watch: '흠… 좋은 패인가요?',
       tease: '과감하네요. 감당할 수 있겠어요?',
@@ -261,24 +269,26 @@
     const r = radius || 0.115;
     const chipMat = new THREE.MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.12 });
     const edgeMat = new THREE.MeshStandardMaterial({ color: '#f8e7c2', roughness: 0.48, metalness: 0.08 });
+    const chipInstances = new THREE.InstancedMesh(new THREE.CylinderGeometry(r, r, 0.046, 24), chipMat, count);
+    const bandInstances = new THREE.InstancedMesh(new THREE.TorusGeometry(r * 0.84, 0.009, 4, 20), edgeMat, count);
+    const dummy = new THREE.Object3D();
     for (let i = 0; i < count; i++) {
       const y = i * 0.055;
-      const chip = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.046, 32), chipMat);
-      chip.position.y = y;
-      chip.castShadow = true; chip.receiveShadow = true;
-      group.add(chip);
-      const band = new THREE.Mesh(new THREE.TorusGeometry(r * 0.84, 0.009, 5, 28), edgeMat);
-      band.rotation.x = Math.PI / 2;
-      band.position.y = y + 0.024;
-      group.add(band);
-      for (let k = 0; k < 8; k++) {
-        const tick = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.012, 0.012), edgeMat);
-        const a = k * Math.PI / 4;
-        tick.position.set(Math.cos(a) * r * 0.86, y, Math.sin(a) * r * 0.86);
-        tick.rotation.y = -a;
-        group.add(tick);
-      }
+      dummy.position.set(0, y, 0);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      chipInstances.setMatrixAt(i, dummy.matrix);
+      dummy.position.set(0, y + 0.024, 0);
+      dummy.rotation.set(Math.PI / 2, 0, 0);
+      dummy.updateMatrix();
+      bandInstances.setMatrixAt(i, dummy.matrix);
     }
+    chipInstances.instanceMatrix.needsUpdate = true;
+    bandInstances.instanceMatrix.needsUpdate = true;
+    chipInstances.frustumCulled = false;
+    bandInstances.frustumCulled = false;
+    chipInstances.castShadow = true;
+    group.add(chipInstances, bandInstances);
     group.userData.chipCount = count;
     parent.add(group);
     return group;
@@ -398,6 +408,7 @@
     const betStacks = [
       createChipStack(THREE, group, -0.78, 2.12, 3, '#b83242', 0.105),
       createChipStack(THREE, group, -0.50, 2.18, 2, '#e7e2d5', 0.105),
+      createChipStack(THREE, group, 0.00, 2.52, 2, '#d8ad52', 0.108),
       createChipStack(THREE, group, 0.78, 2.12, 3, '#316ac2', 0.105)
     ];
     group.userData = { tableMeshCount: 0, hasFelt: true, hasLeatherRail: true, hasWoodApron: true, hasCardShoe: true, hasDiscardTray: true, hasDealerChipRack: true, betStacks };
@@ -521,7 +532,8 @@
     squeeze = null;
     $('rbj-result').classList.remove('open');
     $('rbj-dealer-total').textContent = Engine.scoreHand([game.dealer[0]]).total + '점 + ?';
-    mood('deal', 1.25);
+    mood('peek', 1.05);
+    dealerMotion.dealPulse = 0.55;
     focus('player');
     heartbeat.setIntensity(0.26);
     heartbeat.start();
@@ -820,8 +832,10 @@
     rootGroup.rotation.y = Math.sin(t * 0.64) * 0.035;
     rootGroup.rotation.z = Math.sin(t * 1.3) * 0.012;
     if (dealer.head) {
-      dealer.head.rotation.x = Math.sin(t * 1.8) * 0.022 + (dealerMotion.focus === 'chips' ? 0.035 : -0.008);
-      dealer.head.rotation.y = Math.sin(t * 0.75) * 0.045 + (dealerMotion.focus === 'player' ? -0.02 : 0.025);
+      const peekPulse = dealerMotion.mood === 'peek' && dealerMotion.moodTime > 0
+        ? Math.sin((1 - dealerMotion.moodTime / 1.05) * Math.PI) : 0;
+      dealer.head.rotation.x = Math.sin(t * 1.8) * 0.022 + (dealerMotion.focus === 'chips' ? 0.035 : -0.008) + peekPulse * 0.085;
+      dealer.head.rotation.y = Math.sin(t * 0.75) * 0.045 + (dealerMotion.focus === 'player' ? -0.02 : 0.025) + peekPulse * 0.035;
     }
     if (dealerMotion.moodTime > 0) dealerMotion.moodTime = Math.max(0, dealerMotion.moodTime - dt);
     if (dealerMotion.focusTime > 0) dealerMotion.focusTime = Math.max(0, dealerMotion.focusTime - dt);
@@ -842,7 +856,7 @@
     }
     if (sweatDrop) {
       const tense = dealerMotion.mood === 'fluster' || dealerMotion.mood === 'tease' || dealerMotion.mood === 'thinking';
-      sweatDrop.visible = tense;
+      sweatDrop.visible = tense && dealerMotion.moodTime > 0;
       sweatDrop.position.y = 0.34 + Math.sin(t * 5.4) * 0.035;
       sweatDrop.position.x = 0.48 + Math.sin(t * 3.1) * 0.025;
     }
@@ -922,6 +936,32 @@
       try { dealerRenderer.dispose(); } catch (error) { /* renderer teardown is best effort */ }
       const canvas = dealerRenderer.domElement;
       if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
+    }
+    if (tableWorld) {
+      const disposedGeometries = new Set();
+      const disposedMaterials = new Set();
+      const disposedTextures = new Set();
+      tableWorld.traverse((object) => {
+        if (object.geometry && !disposedGeometries.has(object.geometry)) {
+          disposedGeometries.add(object.geometry);
+          object.geometry.dispose();
+        }
+        const materials = Array.isArray(object.material) ? object.material : (object.material ? [object.material] : []);
+        materials.forEach((material) => {
+          if (disposedMaterials.has(material)) return;
+          disposedMaterials.add(material);
+          ['map','alphaMap','roughnessMap','normalMap','metalnessMap','emissiveMap'].forEach((key) => {
+            const texture = material[key];
+            if (texture && !disposedTextures.has(texture)) { disposedTextures.add(texture); texture.dispose(); }
+          });
+          material.dispose();
+        });
+      });
+    }
+    if (sweatDrop) {
+      if (sweatDrop.geometry) sweatDrop.geometry.dispose();
+      const materials = Array.isArray(sweatDrop.material) ? sweatDrop.material : [sweatDrop.material];
+      materials.forEach((material) => material && material.dispose());
     }
     if (dealerScene) dealerScene.clear();
     dealerRenderer = null;
