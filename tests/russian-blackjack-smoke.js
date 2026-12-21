@@ -87,6 +87,30 @@ function serve() {
     check('딜러 외형은 기본 질감 + Dealer 코스튬으로 고정',
       mounted.dealerAppearance && mounted.dealerAppearance.costume === 'dealer'
         && mounted.dealerAppearance.texture === 'clay', JSON.stringify(mounted.dealerAppearance));
+    const cardSurface = await page.evaluate(() => {
+      const card = document.querySelector('#rbj-player-cards .rbj-card');
+      const hand = document.getElementById('rbj-player-cards');
+      const zone = document.querySelector('.rbj-player-zone');
+      if (!card || !hand || !zone) return null;
+      const style = getComputedStyle(card);
+      const zoneStyle = getComputedStyle(zone);
+      const rect = card.getBoundingClientRect();
+      return {
+        transform: style.transform,
+        boxShadow: style.boxShadow,
+        edgeBorder: style.border,
+        handPerspective: getComputedStyle(hand).transform,
+        playerZoneBackground: zoneStyle.backgroundColor,
+        width: rect.width,
+        height: rect.height,
+        hasPhysicalTilt: style.transform !== 'none' && style.transform.includes('matrix'),
+        hasContactShadows: style.boxShadow.split(',').length >= 4,
+        hasTableTransparency: zoneStyle.backgroundColor === 'rgba(0, 0, 0, 0)'
+      };
+    });
+    check('카드가 펠트 위에 놓인 듯한 원근·두께·접촉 그림자 적용',
+      !!cardSurface && cardSurface.hasPhysicalTilt && cardSurface.hasContactShadows
+        && cardSurface.hasTableTransparency, JSON.stringify(cardSurface));
     check('정식 게임 타이틀 표시', await page.locator('.rbj-header h1').textContent() === '치비언 러시안 블랙잭');
     await page.locator('[data-rbj-action="rules"]').click();
     check('룰 모달 열기', await page.locator('#rbj-rules-modal').evaluate((el) => el.classList.contains('open')));
