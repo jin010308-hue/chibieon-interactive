@@ -74,17 +74,33 @@ const srv = http.createServer((req, res) => {
           let meanY = 0; for(let i=0;i<n.count;i++) meanY += n.getY(i);
           return meanY / n.count;
         });
+        const deckUvRanges = decks.map(o => {
+          const uv = o.geometry.attributes.uv;
+          const us = [], vs = [];
+          for (let i = 0; i < uv.count; i++) { us.push(uv.getX(i)); vs.push(uv.getY(i)); }
+          return { minU:+Math.min(...us).toFixed(3), maxU:+Math.max(...us).toFixed(3),
+            minV:+Math.min(...vs).toFixed(3), maxV:+Math.max(...vs).toFixed(3),
+            hasWoodMap:!!(o.material && o.material.map) };
+        });
+        const boardFootprints = boards.map(o => {
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+          const size = o.geometry.boundingBox.getSize(new THREE.Vector3());
+          return { width:+size.x.toFixed(4), thickness:+size.y.toFixed(4), length:+size.z.toFixed(4) };
+        });
         const getaBox = new THREE.Box3().setFromObject(geta);
         out.geta = {
           boards: items.filter(o=>o.userData.yukataPart==='geta-board').length,
           ha: items.filter(o=>o.userData.yukataPart==='geta-tooth').length,
           decks: decks.length,
           hanaoStraps: items.filter(o=>o.userData.yukataPart==='geta-hanao').length,
+          hanaoAnchors: items.filter(o=>o.userData.yukataPart==='geta-hanao-anchor').length,
           toePosts: items.filter(o=>o.userData.yukataPart==='geta-toe-post').length,
           minStrapClearance: Number.isFinite(minStrapClearance) ? +minStrapClearance.toFixed(4) : null,
           maxStrapUpNormal: +maxStrapUpNormal.toFixed(3),
           maxStrapSideNormal: +maxStrapSideNormal.toFixed(3),
           deckNormals,
+          deckUvRanges,
+          boardFootprints,
           boardThickness,
           haHeights,
           deckHeights,
@@ -141,13 +157,15 @@ const srv = http.createServer((req, res) => {
     if(errors.length) { console.error(errors.join('\\n')); process.exitCode=1; }
     const fit = data.report.geta;
     const valid = fit && fit.boards === 2 && fit.ha === 4 && fit.decks === 2
-      && fit.hanaoStraps === 4 && fit.toePosts === 2
+      && fit.hanaoStraps === 4 && fit.hanaoAnchors === 4 && fit.toePosts === 2
       && fit.deckNormals.every(y => y > 0.98)
+      && fit.deckUvRanges.every(uv => uv.hasWoodMap && uv.minU >= -0.01 && uv.maxU <= 1.01 && uv.minV >= -0.01 && uv.maxV <= 1.01)
+      && fit.boardFootprints.every(box => box.width >= 0.30 && box.length >= 0.33 && box.thickness >= 0.057)
       && fit.bounds.minY >= -0.006 && fit.bounds.minY <= 0.006
       && fit.minStrapClearance !== null && fit.minStrapClearance > 0.001
       && fit.boardThickness.every(h => h >= 0.054)
       && fit.haHeights.every(h => h >= 0.054)
-      && fit.deckHeights.every(y => y >= 0.100)
+      && fit.deckHeights.every(y => y >= 0.104)
       && data.report.collarArtworkValid;
     console.log('GETA_FIT_ASSERTION=' + JSON.stringify({valid,fit}));
     if (!valid) { console.error('Collar artwork, raised geta platform, deck normal, support contact or thong clearance failed'); process.exitCode=1; }
