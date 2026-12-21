@@ -12096,55 +12096,442 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     });
 
     // ---------- 🎭 가면 · 경극 (Peking opera masks, user request 2026-12-21) ----------
-    // 8 masks cut out of the user's reference photos (mask + headdress + beard; ring, body and background removed)
-    // and mapped onto a gently curved sheet in front of the face, so the front view matches the photo.
-    // Old approach (rejected by the user 12-21 as "모델링이 너무 별로"): procedural face-paint shells with crowns and
-    // beards built from primitives; recognisable but far from the photos. Thin from the side is accepted.
-    // rect = cut-out bounds in head units [x0, x1, y0, y1], scaled from each photo's chip ring (outer edge = CHIP_RING.outer)
-    // and centred on the ring, so size and position follow the photo (assets/peking/<id>.webp, alpha WebP).
+    // 8 masks modelled in 3D after the user's reference photos (see buildPekingMask below for how and why).
     // While a mask is worn, head (hats), eyes and face props cannot be worn (MASK_BLOCKED_SLOTS): equipping a
     // mask takes them off, and tapping them while masked only shows a notice.
     const MASK_BLOCKED_SLOTS = ['head', 'eyes', 'face'];
     const PEKING_MASKS = [
-      { id: 'guanyu', name: '관우', hanja: '关羽', colorLabel: '적색', meaning: '충의와 용맹', rect: [-0.7682, 0.7576, -1.0772, 1.0368] },
-      { id: 'baozheng', name: '포증', hanja: '包拯', colorLabel: '흑색', meaning: '공평무사와 강직', rect: [-0.8843, 0.8843, -0.7693, 1.2256] },
-      { id: 'caocao', name: '조조', hanja: '曹操', colorLabel: '백색', meaning: '지략과 야심', rect: [-0.6624, 0.6567, -0.8263, 1.3172] },
-      { id: 'zhangfei', name: '장비', hanja: '张飞', colorLabel: '흑색 나비형', meaning: '호방함과 무용', rect: [-0.7626, 0.7162, -0.9089, 1.0483] },
-      { id: 'sunwukong', name: '손오공', hanja: '孙悟空', colorLabel: '원숭이형', meaning: '영민함과 신통력', rect: [-1.3833, 1.4199, -1.2546, 1.4089] },
-      { id: 'xiangyu', name: '항우', hanja: '项羽', colorLabel: '흑백 비극형', meaning: '비장함과 무용', rect: [-0.7469, 0.7528, -0.7932, 0.9041] },
-      { id: 'douerdun', name: '두이돈', hanja: '窦尔敦', colorLabel: '청색', meaning: '강인함과 호걸', rect: [-0.683, 0.6851, -0.8812, 0.763] },
-      { id: 'dianwei', name: '전위', hanja: '典韦', colorLabel: '황색', meaning: '용맹함과 사나움', rect: [-0.5904, 0.5306, -0.7742, 1.1357] }
+      { id: 'guanyu', name: '관우', hanja: '关羽', colorLabel: '적색', meaning: '충의와 용맹' },
+      { id: 'baozheng', name: '포증', hanja: '包拯', colorLabel: '흑색', meaning: '공평무사와 강직' },
+      { id: 'caocao', name: '조조', hanja: '曹操', colorLabel: '백색', meaning: '지략과 야심' },
+      { id: 'zhangfei', name: '장비', hanja: '张飞', colorLabel: '흑색 나비형', meaning: '호방함과 무용' },
+      { id: 'sunwukong', name: '손오공', hanja: '孙悟空', colorLabel: '원숭이형', meaning: '영민함과 신통력' },
+      { id: 'xiangyu', name: '항우', hanja: '项羽', colorLabel: '흑백 비극형', meaning: '비장함과 무용' },
+      { id: 'douerdun', name: '두이돈', hanja: '窦尔敦', colorLabel: '청색', meaning: '강인함과 호걸' },
+      { id: 'dianwei', name: '전위', hanja: '典韦', colorLabel: '황색', meaning: '용맹함과 사나움' }
     ];
-    const PK_ASSET = (id, thumb) => `assets/peking/${id}${thumb ? '-thumb' : ''}.webp`;
-    // Sheet depth: just in front of the face dome in the middle, never behind z 0.38 around it (the ears reach
-    // z ≈ 0.36 and must stay behind the headdress), and leaning forward below the chin so long beards clear the chest.
-    function pkSheetZ(x, y) {
+    const PK_ASSET = (id, thumb) => `assets/peking/${id}${thumb ? '-thumb' : ''}.webp`; // thumbs = renders of the 3D model
+    // Each mask is real 3D geometry built from assets/peking/<id>.json (vector data measured from the user's photos,
+    // scaled by each photo's chip ring): a sculpted face shell with the face paint drawn as vector paths on a canvas,
+    // extruded headdress plates (layered contours, vector-painted + embossed), 3D pom-poms with fuzz shells, pearls on
+    // pins, medallions, tassels and beards made of strands / locks / curls over a traced backing.
+    // Old approaches: procedural primitives (too far from the photos, rejected) → photo cut-outs on a curved sheet
+    // (clipped the fine ornament edges and had no depth, rejected 2026-12-21). Do not go back to either.
+    const PK_DATA = {};
+    const pkJSON = (id) => PK_DATA[id] || (PK_DATA[id] = fetch(`assets/peking/${id}.json`).then((r) => r.json()));
+    const PKU = 0.001; // JSON coordinates are head units × 1000
+    // depth of the assembly: just in front of the face dome, never behind z 0.38 (ears reach z ≈ 0.36), leaning
+    // forward below the chin so long beards clear the chest
+    function pkSurfZ(x, y) {
       const r = Math.hypot(x, y);
       const dome = FACE_CZ + 0.42 * Math.sqrt(Math.max(0, 1 - (r / 0.62) ** 2)) + 0.035;
       const chest = y < -0.5 ? 0.38 + 0.25 * Math.min(1, (-0.5 - y) / 0.6) : 0;
       return Math.max(0.38, dome, chest);
     }
-    function buildPekingMask(spec) {
-      const [x0, x1, y0, y1] = spec.rect;
-      const geo = new THREE.PlaneGeometry(x1 - x0, y1 - y0, 72, 72);
-      const p = geo.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i) + (x0 + x1) / 2, y = p.getY(i) + (y0 + y1) / 2;
-        p.setXYZ(i, x, y, pkSheetZ(x, y));
+    const pkG2 = (x, y, cx, cy, rx, ry) => Math.exp(-(((x - cx) / rx) ** 2) - (((y - cy) / ry) ** 2));
+    // sculpted face relief (brow ridge, eye sockets, nose, cheeks, lips, chin) from measured eye / nose / mouth heights
+    function pkRelief(x, y, R) {
+      const ax = Math.abs(x);
+      let z = 0;
+      z += 0.028 * pkG2(ax, y, R.ex, R.ey + 0.1, 0.14, 0.05);                    // brow ridge
+      z -= 0.022 * pkG2(ax, y, R.ex, R.ey, 0.09, 0.05);                          // eye sockets
+      const ridge = Math.min(1, Math.max(0, (R.ey + 0.06 - y) / (R.ey + 0.06 - R.ny)));
+      z += 0.05 * ridge * pkG2(x, 0, 0, 0, 0.055, 1) * (y > R.ny - 0.04 ? 1 : 0);  // nose bridge
+      z += 0.06 * pkG2(x, y, 0, R.ny + 0.02, 0.06, 0.05);                         // nose tip
+      z += 0.025 * pkG2(ax, y, 0.065, R.ny + 0.01, 0.04, 0.035);                   // nostril wings
+      z += 0.03 * pkG2(ax, y, R.ex + 0.03, R.ey - 0.17, 0.12, 0.1);                // cheeks
+      z += 0.02 * pkG2(x, y, 0, R.my + 0.015, 0.1, 0.03);                         // lips
+      z += 0.025 * pkG2(x, y, 0, R.my - 0.12, 0.13, 0.07);                        // chin
+      return z;
+    }
+    function pkOvalPt(o, t) {
+      const [cy, a, top, bot, e, taper = 0] = o;
+      const c = Math.cos(t), s = Math.sin(t);
+      const y = cy + (s > 0 ? top - cy : cy - bot) * Math.sign(s) * Math.abs(s) ** (2 / e);
+      const w = a * (1 - taper * Math.max(0, (cy - y) / (cy - bot)) ** 2);
+      return [w * Math.sign(c) * Math.abs(c) ** (2 / e), y];
+    }
+    // vector paint → canvas. bbox [x0, y0, x1, y1] in head units; returns { tex, bump }
+    function pkPaint(bbox, base, layers, size, withBump, blush) {
+      const [x0, y0, x1, y1] = bbox;
+      const W = size, Hh = Math.max(16, Math.round(size * (y1 - y0) / (x1 - x0)));
+      const mk = (k = 1) => { const c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(Hh * k); return c; };
+      let sx = W / (x1 - x0), sy = Hh / (y1 - y0);
+      const draw = (ctx, col) => {
+        ctx.fillStyle = col(base); ctx.fillRect(0, 0, W, Hh);
+        (blush || []).forEach(([x, y, r, hex, a]) => {   // soft rouge (eye shadow / cheeks), under the paint lines
+          const px = (x - x0) * sx, py = (y1 - y) * sy, gr = ctx.createRadialGradient(px, py, 0, px, py, r * sx);
+          const c = new THREE.Color(hex); const rgb = `${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}`;
+          gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+          ctx.fillStyle = gr; ctx.fillRect(0, 0, W, Hh);
+        });
+        layers.forEach(([hex, rings]) => {
+          ctx.beginPath();
+          rings.forEach((r) => {
+            for (let k = 0; k < r.length; k += 2) {
+              const px = (r[k] * PKU - x0) * sx, py = (y1 - r[k + 1] * PKU) * sy;
+              if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+            }
+            ctx.closePath();
+          });
+          ctx.fillStyle = ctx.strokeStyle = col(hex); ctx.lineWidth = 0.8;
+          ctx.fill('evenodd'); ctx.stroke();
+        });
+      };
+      const c = mk(); draw(c.getContext('2d'), (h) => h);
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+      let bump = null;
+      if (withBump) {
+        // half-size height map: the upscale softens the emboss (no canvas blur filter: slow on phones)
+        const b = mk(0.5), bx = b.getContext('2d');
+        bx.scale(0.5, 0.5);
+        draw(bx, (h) => { const v = new THREE.Color(h); const l = Math.round(255 * Math.min(1, (0.3 * v.r + 0.59 * v.g + 0.11 * v.b) * 1.2)); return `rgb(${l},${l},${l})`; });
+        bump = new THREE.CanvasTexture(b);
       }
+      return { tex, bump };
+    }
+    const pkBBox = (rings) => {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      rings.forEach((r) => { for (let k = 0; k < r.length; k += 2) { x0 = Math.min(x0, r[k]); x1 = Math.max(x1, r[k]); y0 = Math.min(y0, r[k + 1]); y1 = Math.max(y1, r[k + 1]); } });
+      return [x0 * PKU - 0.01, y0 * PKU - 0.01, x1 * PKU + 0.01, y1 * PKU + 0.01];
+    };
+    // rings (outer contours and holes, any order) → THREE.Shapes with their holes
+    function pkShapes(rings) {
+      const polys = rings.map((r) => { const p = []; for (let k = 0; k < r.length; k += 2) p.push(new THREE.Vector2(r[k] * PKU, r[k + 1] * PKU)); return p; })
+        .filter((p) => p.length >= 3);
+      const area = (p) => Math.abs(THREE.ShapeUtils.area(p));
+      const inside = (pt, poly) => {
+        let c = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const a = poly[i], b = poly[j];
+          if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) c = !c;
+        }
+        return c;
+      };
+      // nesting depth decides outer (even) vs hole (odd)
+      const depth = polys.map((p, i) => polys.reduce((n, q, j) => n + (j !== i && area(q) > area(p) && inside(p[0], q) ? 1 : 0), 0));
+      const shapes = [];
+      polys.forEach((p, i) => {
+        if (depth[i] % 2) return;
+        const s = new THREE.Shape(THREE.ShapeUtils.isClockWise(p) ? p.slice().reverse() : p);
+        polys.forEach((h, j) => {
+          if (depth[j] === depth[i] + 1 && inside(h[0], p)) s.holes.push(new THREE.Path(THREE.ShapeUtils.isClockWise(h) ? h : h.slice().reverse()));
+        });
+        shapes.push(s);
+      });
+      return shapes;
+    }
+    // split long triangle edges so a flat geometry can be bent onto the curved assembly surface
+    function pkTessellate(geo, maxEdge) {
+      geo = geo.index ? geo.toNonIndexed() : geo;
+      const m2 = maxEdge * maxEdge, src = geo.attributes.position.array, out = [];
+      const d2 = (a, i, b, j) => (a[i] - b[j]) ** 2 + (a[i + 1] - b[j + 1]) ** 2 + (a[i + 2] - b[j + 2]) ** 2;
+      // recursive longest-edge bisection on a small stack per source triangle
+      for (let t = 0; t < src.length; t += 9) {
+        const stack = [Array.prototype.slice.call(src, t, t + 9)];
+        while (stack.length) {
+          const v = stack.pop();
+          const e0 = d2(v, 0, v, 3), e1 = d2(v, 3, v, 6), e2 = d2(v, 6, v, 0), e = Math.max(e0, e1, e2);
+          if (e <= m2) { for (let k = 0; k < 9; k++) out.push(v[k]); continue; }
+          const k = e === e0 ? 0 : e === e1 ? 1 : 2, A = k * 3, B = ((k + 1) % 3) * 3, C = ((k + 2) % 3) * 3;
+          const mx = (v[A] + v[B]) / 2, my = (v[A + 1] + v[B + 1]) / 2, mz = (v[A + 2] + v[B + 2]) / 2;
+          stack.push([v[A], v[A + 1], v[A + 2], mx, my, mz, v[C], v[C + 1], v[C + 2]], [mx, my, mz, v[B], v[B + 1], v[B + 2], v[C], v[C + 1], v[C + 2]]);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+      return g;
+    }
+    // weld equal positions so the bent plate gets smooth normals
+    function pkWeld(geo) {
+      const p = geo.attributes.position, map = new Map(), idx = [], pos = [];
+      for (let i = 0; i < p.count; i++) {
+        const key = (Math.round(p.getX(i) * 1e4) + 40000) * 1e10 + (Math.round(p.getY(i) * 1e4) + 40000) * 1e5 + Math.round(p.getZ(i) * 1e4) + 40000;
+        let k = map.get(key);
+        if (k === undefined) { k = pos.length / 3; map.set(key, k); pos.push(p.getX(i), p.getY(i), p.getZ(i)); }
+        idx.push(k);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      return g;
+    }
+    function pkPlanarUV(geo, bbox) {
+      const p = geo.attributes.position, uv = new Float32Array(p.count * 2);
+      for (let i = 0; i < p.count; i++) { uv[i * 2] = (p.getX(i) - bbox[0]) / (bbox[2] - bbox[0]); uv[i * 2 + 1] = (p.getY(i) - bbox[1]) / (bbox[3] - bbox[1]); }
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    }
+    function pkMerge(geos) {
+      const parts = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+      const n = parts.reduce((s, g) => s + g.attributes.position.count, 0);
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+      let o = 0;
+      parts.forEach((g) => {
+        if (!g.attributes.normal) g.computeVertexNormals();
+        pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count;
+        g.dispose();
+      });
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      return g;
+    }
+    // sculpted face shell: polar grid inside the measured oval, relief + rolled rim + a thin back wall
+    function pkFace(F) {
+      const NR = 36, NS = 144, o = F.oval, R = F.relief, cy = o[0];
+      const pts = [];
+      for (let s = 0; s < NS; s++) pts.push(pkOvalPt(o, (s / NS) * Math.PI * 2));
+      const pos = [], idx = [];
+      for (let r = 0; r <= NR; r++) {
+        const t = r / NR;
+        for (let s = 0; s < NS; s++) {
+          const x = pts[s][0] * t, y = cy + (pts[s][1] - cy) * t;
+          const roll = t > 0.82 ? 0.035 * ((t - 0.82) / 0.18) ** 2 : 0;
+          pos.push(x, y, pkSurfZ(x, y) + pkRelief(x, y, R) * (1 - roll * 12) + 0.012 - roll);
+        }
+      }
+      for (let s = 0; s < NS; s++) { const x = pts[s][0], y = pts[s][1]; pos.push(x * 0.985, cy + (y - cy) * 0.985, pkSurfZ(x, y) - 0.035); }
+      for (let r = 0; r <= NR; r++) {
+        for (let s = 0; s < NS; s++) {
+          const a = r * NS + s, b = r * NS + (s + 1) % NS, c = a + NS, d = b + NS;
+          idx.push(a, d, b, a, c, d);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx);
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      const bbox = [Math.min(...xs) - 0.01, Math.min(...ys) - 0.01, Math.max(...xs) + 0.01, Math.max(...ys) + 0.01];
+      pkPlanarUV(geo, bbox);
       geo.computeVertexNormals();
-      const tex = new THREE.TextureLoader().load(PK_ASSET(spec.id));
-      tex.encoding = THREE.sRGBEncoding;
-      tex.anisotropy = 4;
-      // The photo already carries its own lighting: unlit so it looks exactly like the picture.
-      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide, toneMapped: false });
-      const mesh = new THREE.Mesh(geo, mat);
-      // shadow follows the cut-out's outline, not the whole sheet
-      mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.5 });
-      mesh.renderOrder = 2;
+      const { tex } = pkPaint(bbox, F.base, F.layers, 1024, false, F.blush);
+      return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, color: 0xd2d2d2, roughness: 0.38, metalness: 0.02, envMapIntensity: 0.5 }));
+    }
+    // headdress plate: extruded traced silhouette, tessellated and bent onto the surface, vector-painted and embossed
+    function pkPlate(Pd) {
+      const shapes = pkShapes(Pd.rings);
+      if (!shapes.length) return null;
+      const bev = Math.min(0.008, Pd.depth * 0.3);
+      let geo = new THREE.ExtrudeGeometry(shapes, { depth: Pd.depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev * 0.7, bevelSegments: 2, curveSegments: 2 });
+      geo = pkWeld(pkTessellate(geo, 0.035));
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, p.getZ(i) + pkSurfZ(x, y) + 0.03 + (Pd.z || 0) - Pd.depth); }
+      const bbox = pkBBox(Pd.rings);
+      pkPlanarUV(geo, bbox);
+      geo.computeVertexNormals();
+      const big = Math.max(bbox[2] - bbox[0], bbox[3] - bbox[1]);
+      const { tex, bump } = pkPaint(bbox, Pd.base, Pd.layers, Math.min(2048, Math.round(big * 900)), Pd.bump !== 0);
+      const mat = new THREE.MeshStandardMaterial({ map: tex, bumpMap: bump, bumpScale: 0.012, roughness: Pd.rough, metalness: Pd.metal, envMapIntensity: 0.9 });
+      return new THREE.Mesh(geo, mat);
+    }
+    let PK_FUZZ = null;
+    function pkFuzzTex() {
+      if (PK_FUZZ) return PK_FUZZ;
+      const c = document.createElement('canvas'); c.width = c.height = 256;
+      const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 5200; i++) { const v = 90 + Math.random() * 165; x.fillStyle = `rgb(${v},${v},${v})`; x.beginPath(); x.arc(Math.random() * 256, Math.random() * 256, 0.6 + Math.random() * 1.1, 0, 7); x.fill(); }
+      PK_FUZZ = new THREE.CanvasTexture(c); PK_FUZZ.wrapS = PK_FUZZ.wrapT = THREE.RepeatWrapping; PK_FUZZ.repeat.set(6, 4);
+      return PK_FUZZ;
+    }
+    // pom-pom: lumpy core + 4 alpha-tested fuzz shells
+    function pkPom(r, hex) {
       const g = new THREE.Group();
-      g.add(mesh);
+      // (geometries are small; poms are few per mask)
+      const core = new THREE.SphereGeometry(r * 0.94, 28, 20), p = core.attributes.position;
+      for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i); const n = 1 + 0.03 * Math.sin(v.x * 90) * Math.sin(v.y * 80 + v.z * 60); p.setXYZ(i, v.x * n, v.y * n, v.z * n); }
+      core.computeVertexNormals();
+      const col = srgbColor(hex);
+      g.add(new THREE.Mesh(core, new THREE.MeshStandardMaterial({ color: col, roughness: 1, metalness: 0 })));
+      for (let k = 1; k <= 5; k++) {
+        const m = new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.9 + k * 0.06), roughness: 1, alphaMap: pkFuzzTex(), alphaTest: 0.3 + k * 0.11 });
+        g.add(new THREE.Mesh(new THREE.SphereGeometry(r * (0.94 + k * 0.03), 28, 18), m));
+      }
+      return g;
+    }
+    function pkTassel(x, y, len, hex, z, gold) {
+      const g = new THREE.Group(), col = accMat(hex, 0.7, 0);
+      const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.024, 18, 12), PK_PEARL());
+      pearl.position.set(x, y, z); g.add(pearl);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.05, 20), gold);
+      cap.position.set(x, y - 0.06, z); g.add(cap);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.016, 20), col);
+      band.position.set(x, y - 0.1, z); g.add(band);
+      const L = len - 0.11, N = 70;
+      const inst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0032, 0.0032, 1, 5), col, N);
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2 * 3.7, rr = 0.022 * Math.sqrt(((i * 37) % N) / N);
+        const l = L * (0.92 + 0.08 * ((i * 13) % 7) / 7);
+        q.setFromAxisAngle(V3(Math.cos(a), 0, Math.sin(a)).cross(V3(0, 1, 0)).normalize(), -rr * 1.6);
+        s.set(1, l, 1);
+        m.compose(V3(x + Math.cos(a) * rr * 1.2, y - 0.11 - l / 2, z + Math.sin(a) * rr * 1.2), q, s);
+        inst.setMatrixAt(i, m);
+      }
+      g.add(inst);
+      return g;
+    }
+    let PK_PEARL_MAT = null;
+    const PK_PEARL = () => PK_PEARL_MAT || (PK_PEARL_MAT = new THREE.MeshStandardMaterial({ color: srgbColor('#f3eee6'), roughness: 0.22, metalness: 0.08, envMapIntensity: 1.1 }));
+    function pkMedallion(x, y, r, hex, z, gold) {
+      const g = new THREE.Group();
+      const s = new THREE.Shape(), N = 18;
+      for (let i = 0; i <= N * 2; i++) {
+        const a = Math.PI / 2 + (i / (N * 2)) * Math.PI * 2, rr = i % 2 ? r * 1.35 : r * 2.15;
+        const px = Math.cos(a) * rr, py = Math.sin(a) * rr;
+        if (i) s.lineTo(px, py); else s.moveTo(px, py);
+      }
+      const rays = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.003, bevelSegments: 1 }), gold);
+      rays.position.set(x, y, z); g.add(rays);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.12, r * 0.12, 10, 40), gold);
+      ring.position.set(x, y, z + 0.02); g.add(ring);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), accMat(hex, 0.22, 0.85));
+      dome.rotation.x = Math.PI / 2; dome.scale.set(1, 0.7, 1); dome.position.set(x, y, z + 0.018); g.add(dome);
+      return g;
+    }
+    // beard / hair: traced backing + strands (straight), locks (wavy tufts) or curls (spirals)
+    function pkBeard(B) {
+      const g = new THREE.Group(), mat = accMat(B.color, 0.42, 0.02, { envMapIntensity: 0.7 });
+      const baseZ = (x, y) => pkSurfZ(x, y) + 0.012 + Math.max(0, pkRelief(x, y, PK_CUR_RELIEF));
+      const back = pkTessellate(new THREE.ShapeGeometry(pkShapes(B.rings)), 0.04), p = back.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setZ(i, baseZ(p.getX(i), p.getY(i)) + 0.004);
+      back.computeVertexNormals();
+      g.add(new THREE.Mesh(back, accMat('#0e0d0f', 0.6, 0, { side: THREE.DoubleSide })));
+      const tubes = [];
+      (B.strands || []).forEach((s, n) => {
+        const pts = [];
+        for (let k = 0; k < s.length; k += 3) { const x = s[k] * PKU, y = s[k + 1] * PKU; pts.push(V3(x, y, baseZ(x, y) + s[k + 2] * PKU)); }
+        if (pts.length < 2) return;
+        const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+        const seg = Math.max(6, pts.length * 3), rad = 7, geo = new THREE.TubeGeometry(curve, seg, 1, rad, false), pos = geo.attributes.position, c = new THREE.Vector3();
+        const r0 = B.r * (0.8 + 0.4 * ((n * 7919) % 13) / 13);
+        for (let i = 0; i <= seg; i++) {
+          curve.getPointAt(i / seg, c);
+          const t = i / seg, r = r0 * (B.style === 'strand' ? (1 - 0.75 * t ** 2) * Math.min(1, 0.4 + t * 4) : Math.sin(Math.PI * Math.min(1, 0.25 + t * 0.85)) * (1 - 0.6 * t));
+          for (let j = 0; j <= rad; j++) { const k = i * (rad + 1) + j; pos.setXYZ(k, c.x + (pos.getX(k) - c.x) * r, c.y + (pos.getY(k) - c.y) * r * 1, c.z + (pos.getZ(k) - c.z) * r * 0.75); }
+        }
+        geo.computeVertexNormals(); tubes.push(geo);
+      });
+      (B.curls || []).forEach(([cx, cy, dz, a0, sc]) => {
+        const x0 = cx * PKU, y0 = cy * PKU, rr = 0.034 * sc, pts = [];
+        for (let k = 0; k <= 14; k++) {
+          const t = k / 14, a = a0 + t * Math.PI * 2.4, r = rr * (1 - 0.65 * t);
+          const x = x0 + Math.cos(a) * r, y = y0 + Math.sin(a) * r;
+          pts.push(V3(x, y, baseZ(x0, y0) + dz * PKU + 0.012 + 0.012 * t));
+        }
+        const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.012 * sc, 7, false);
+        tubes.push(geo);
+      });
+      if (tubes.length) g.add(new THREE.Mesh(pkMerge(tubes), mat));
+      return g;
+    }
+    let PK_CUR_RELIEF = null;
+    function pkFill(g, D, spec) {
+      PK_CUR_RELIEF = D.face.relief;
+      const gold = accMat('#d4a64a', 0.3, 0.85, { envMapIntensity: 1.0 });
+      g.add(pkFace(D.face));
+      D.plates.forEach((Pd) => { const m = pkPlate(Pd); if (m) g.add(m); });
+      D.beards.forEach((B) => g.add(pkBeard(B)));
+      const zf = (x, y, lift) => pkSurfZ(x, y) + 0.03 + lift;
+      (D.medallions || []).forEach(([x, y, r, hex]) => g.add(pkMedallion(x, y, r, hex, zf(x, y, 0.005), gold)));
+      (D.arcs || []).forEach(([cx, cy, R, yMin, pr]) => {
+        const a0 = Math.asin(Math.max(-1, Math.min(1, (yMin - cy) / R))), n = Math.round(((Math.PI - 2 * a0) * R) / (pr * 2.1));
+        const inst = new THREE.InstancedMesh(new THREE.SphereGeometry(pr, 10, 8), PK_PEARL(), n + 1), m = new THREE.Matrix4();
+        for (let i = 0; i <= n; i++) { const a = a0 + (i / n) * (Math.PI - 2 * a0), x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R; m.makeTranslation(x, y, zf(x, y, 0.004)); inst.setMatrixAt(i, m); }
+        g.add(inst);
+      });
+      const pin = accMat(spec.pinColor || '#c8202a', 0.5, 0.1);
+      (D.pearls || []).forEach(([x, y, r]) => {
+        const z = zf(x, y, 0.035), dir = V3(x, y - 0.1, 0).normalize();
+        const s = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), PK_PEARL()); s.position.set(x, y, z); g.add(s);
+        const top = new THREE.Mesh(new THREE.SphereGeometry(r * 0.4, 12, 8), PK_PEARL()); top.position.set(x + dir.x * r * 1.7, y + dir.y * r * 1.7, z); g.add(top);
+        g.add(accRod(V3(x + dir.x * r * 2.3, y + dir.y * r * 2.3, z), V3(x - dir.x * 0.12, y - dir.y * 0.12, z - 0.02), 0.0055, pin, 6));
+      });
+      (D.poms || []).forEach(([x, y, r, hex]) => { const m = pkPom(r, hex); m.position.set(x, y, zf(x, y, 0.02 + r * 0.55)); g.add(m); });
+      (D.tassels || []).forEach(([x, y, len, hex]) => g.add(pkTassel(x, y, len, hex, zf(x, y, 0.01), gold)));
+      if (PK_EXTRA[spec.id]) PK_EXTRA[spec.id](g, D, gold);
+      g.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+      g.userData.pkReady = true;
+    }
+    const PK_EXTRA = {};
+    const pkBoth = (fn) => [1, -1].forEach(fn);
+    let PK_FEATHER = null;
+    function pkFeatherTex() {
+      if (PK_FEATHER) return PK_FEATHER;
+      const c = document.createElement('canvas'); c.width = 64; c.height = 1024;
+      const x = c.getContext('2d');
+      x.fillStyle = '#c7ab84'; x.fillRect(0, 0, 64, 1024);
+      for (let y = 10; y < 1024; y += 26) {           // dark chevrons pointing down the shaft, light rims
+        x.fillStyle = '#2b1e15';
+        x.beginPath(); x.moveTo(2, y); x.lineTo(32, y + 10); x.lineTo(62, y); x.lineTo(62, y + 9); x.lineTo(32, y + 19); x.lineTo(2, y + 9); x.fill();
+      }
+      x.globalCompositeOperation = 'destination-out';  // ragged barb tips at both edges
+      for (let y = 0; y < 1024; y += 5) { x.fillRect(0, y, 2 + Math.random() * 4, 3); x.fillRect(60 - Math.random() * 4, y, 6, 3); }
+      x.globalCompositeOperation = 'source-over'; x.fillStyle = '#efe6d4'; x.fillRect(30, 0, 4, 1024);
+      PK_FEATHER = new THREE.CanvasTexture(c); PK_FEATHER.encoding = THREE.sRGBEncoding;
+      return PK_FEATHER;
+    }
+    // 손오공: two banded pheasant feathers, colour tufts at their roots, gold antennae, red chin ribbon
+    PK_EXTRA.sunwukong = (g, D, gold) => {
+      const X = D.extra, tan = accMat('#b89a72', 0.65, 0), dark = accMat('#2a1d14', 0.6, 0);
+      pkBoth((sx) => {
+        X.feathers.forEach((line) => {
+          const pts = line.map(([x, y], k) => V3(sx * x, y, 0.34 - 0.03 * k));
+          const curve = new THREE.CatmullRomCurve3(pts), N = 120, pos = [], uv = [], idx = [];
+          // vane: a twisted ribbon along the shaft, painted with the pheasant's dark chevron bands
+          for (let i = 0; i <= N; i++) {
+            const t = i / N, c = curve.getPointAt(t), tg = curve.getTangentAt(t);
+            const w = 0.06 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.95)) + 0.006, n = V3(-tg.y, tg.x, 0).normalize();
+            const tilt = 0.35 * Math.sin(t * 9);
+            [-1, 1].forEach((sd) => { pos.push(c.x + n.x * sd * w, c.y + n.y * sd * w, c.z + sd * w * tilt); uv.push((sd + 1) / 2, t); });
+            if (i) { const k = i * 2; idx.push(k - 2, k - 1, k + 1, k - 2, k + 1, k); }
+          }
+          const vg = new THREE.BufferGeometry();
+          vg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); vg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+          vg.setIndex(idx); vg.computeVertexNormals();
+          g.add(new THREE.Mesh(vg, new THREE.MeshStandardMaterial({ map: pkFeatherTex(), roughness: 0.75, side: THREE.DoubleSide, alphaTest: 0.5 })));
+          g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 0.005, 5, false), accMat('#e8dcc4', 0.5, 0)));
+        });
+        X.tufts.forEach(([x, y, hex]) => { const t = pkPom(0.06, hex); t.scale.set(1.55, 0.95, 1); t.rotation.z = sx * 0.4; t.position.set(sx * x, y, 0.4); g.add(t); });
+        X.antennae.forEach(([x, y, r]) => {
+          const b = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), gold); b.position.set(sx * x, y, 0.44); g.add(b);
+          g.add(taperTube([[sx * x, y - r, 0.44], [sx * (x - 0.04), y - 0.12, 0.45], [sx * (x - 0.12), y - 0.22, 0.46]], () => 0.012, gold, { seg: 16, rad: 8 }));
+        });
+      });
+      const [bx, by] = X.ribbon, red = accMat('#c4161e', 0.55, 0);
+      const z = pkSurfZ(bx, by) + 0.03;
+      pkBoth((sx) => {
+        g.add(taperTube([[bx, by, z], [sx * 0.08, by + 0.05, z + 0.01], [sx * 0.17, by + 0.02, z], [sx * 0.11, by - 0.04, z], [bx, by, z]], () => 0.014, red, { seg: 30, rad: 8 }));
+        g.add(taperTube([[bx, by, z], [sx * 0.05, by - 0.12, z + 0.01], [sx * 0.08, by - 0.28, z + 0.02]], () => 0.013, red, { seg: 20, rad: 8 }));
+        g.add(taperTube([[sx * 0.44, -0.35, pkSurfZ(0.44, -0.35) + 0.01], [sx * 0.3, -0.7, pkSurfZ(0.3, -0.7) + 0.02], [bx, by, z]], () => 0.01, red, { seg: 20, rad: 6 }));
+      });
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.025, 14, 10), red); knot.position.set(bx, by, z + 0.01); g.add(knot);
+    };
+    // 전위: gold knob on the helmet with a red horsehair plume
+    PK_EXTRA.dianwei = (g, D, gold) => {
+      const [x, y] = D.extra.plume, z = pkSurfZ(x, y) + 0.06;
+      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.1, 24), gold); knob.position.set(x, y, z); g.add(knob);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.05, 20, 14), gold); ball.position.set(x, y + 0.06, z); g.add(ball);
+      const hair = [];
+      for (let i = 0; i < 160; i++) {
+        const u = Math.sin(i * 12.9898) * 0.5, v = Math.sin(i * 78.233) * 0.5, h = 0.2 + 0.16 * (0.5 + Math.sin(i * 3.1) * 0.5) * (1 - Math.abs(u));
+        const lean = u * 0.55 + (Math.abs(u) > 0.35 ? Math.sign(u) * 0.1 : 0);
+        const p0 = V3(x + u * 0.05, y + 0.08, z + v * 0.04);
+        const p1 = V3(x + lean * 0.35, y + 0.08 + h * 0.85, z + v * 0.08 - 0.02);
+        const p2 = V3(x + lean * 0.75, y + 0.08 + h * (0.95 - Math.abs(u) * 0.5), z + v * 0.12 - 0.06);
+        hair.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([p0, p1, p2]), 10, 0.009, 4, false));
+      }
+      g.add(new THREE.Mesh(pkMerge(hair), accMat('#c8141c', 0.75, 0)));
+    };
+    // 조조: gold hairpin through the hat with knobbed ends
+    PK_EXTRA.caocao = (g, D, gold) => {
+      const z = 0.5;
+      g.add(accRod(V3(-0.62, 0.925, z), V3(0.66, 0.925, z), 0.011, gold, 12));
+      [[-0.62, 0.035], [-0.52, 0.022], [0.66, 0.016]].forEach(([x, r]) => { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), gold); b.position.set(x, 0.925, z); g.add(b); });
+    };
+    function buildPekingMask(spec) {
+      const g = new THREE.Group();
       g.userData.pekingMask = spec.id;
+      pkJSON(spec.id).then((D) => { if (g.parent) pkFill(g, D, spec); }).catch((e) => console.warn('peking mask', spec.id, e));
       return g;
     }
     PEKING_MASKS.forEach((spec) => {

@@ -855,16 +855,23 @@ function serve() {
         for (const m of PEKING_MASKS) {
           if (accEquipped.mask !== 'pk_' + m.id) equipAccessory('pk_' + m.id);
           const g = ACC_BY_ID['pk_' + m.id].group;
-          let tris = 0; g.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
-          out.built.push(tris > 2000 && accEquipped.mask === 'pk_' + m.id);
+          // the model fills in once assets/peking/<id>.json has loaded
+          const ready = () => { let ok = false; g.traverse((o) => { if (o.userData.pkReady) ok = true; }); return ok; };
+          for (let i = 0; i < 150 && !ready(); i++) await new Promise((res) => setTimeout(res, 100));
+          let tris = 0, photo = false;
+          g.traverse((o) => {
+            if (!o.isMesh) return;
+            tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+            // real 3D model: no photo image textures (canvas paint only)
+            [].concat(o.material).forEach((mt) => { if (mt.map && mt.map.image && !(mt.map.image instanceof HTMLCanvasElement)) photo = true; });
+          });
+          out.built.push(ready() && tris > 20000 && !photo && accEquipped.mask === 'pk_' + m.id);
         }
         // headless runs at a few fps: wait for the pop to finish instead of a fixed sleep
         for (let i = 0; i < 60 && MASK_POP.def; i++) await new Promise((res) => setTimeout(res, 100));
         out.bangsHidden = !bangsMesh.visible;
-        // the photo cut-out (assets/peking/*.webp) actually loads
-        let img = null; ACC_BY_ID.pk_dianwei.group.traverse((o) => { if (o.isMesh && o.material.map) img = o.material.map.image; });
-        for (let i = 0; i < 50 && !(img && img.complete && img.naturalWidth); i++) await new Promise((res) => setTimeout(res, 100));
-        out.photoW = img ? img.naturalWidth : 0;
+        // depth: a sculpted model, not a flat sheet (front-to-back extent of the worn mask)
+        { const b = new THREE.Box3(); ACC_BY_ID.pk_dianwei.group.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) b.expandByObject(o); }); const sz = b.getSize(new THREE.Vector3()); out.depth = sz.z / Math.max(sz.x, 1e-6); }
         out.scale = ACC_BY_ID.pk_dianwei.group.scale.x;
         let same = 0; for (let i = 0; i < 20; i++) if (pickRandomPekingMask() === accEquipped.mask) same++;
         out.randomSame = same;
@@ -875,9 +882,9 @@ function serve() {
       });
       check('가면을 쓰면 모자·안경·KF-94가 벗겨짐', r.cleared, JSON.stringify(r));
       check('가면을 쓴 동안 모자(십이지 포함)·눈·얼굴 소품은 착용 안 됨', r.blocked, JSON.stringify(r));
-      check('8종 모두 모델이 만들어져 착용됨', r.built.length === 8 && r.built.every(Boolean), JSON.stringify(r.built));
+      check('8종 모두 3D 모델(사진 텍스처 없음)로 만들어져 착용됨', r.built.length === 8 && r.built.every(Boolean), JSON.stringify(r.built));
       check('가면 착용 중 앞머리 숨김 · 변검 튀어나오기 끝나면 배율 1', r.bangsHidden && Math.abs(r.scale - 1) < 1e-6, JSON.stringify(r));
-      check('가면 사진(WebP) 텍스처가 로드됨', r.photoW > 500, JSON.stringify(r));
+      check('가면이 납작한 판이 아니라 입체 (앞뒤 깊이 > 폭의 15%)', r.depth > 0.15, JSON.stringify(r));
       check('변검 랜덤은 지금 가면과 다른 가면', r.randomSame === 0, JSON.stringify(r));
       check('가면을 벗으면 모델 해제 · 모자 다시 착용 가능', r.off && r.hatAfter, JSON.stringify(r));
     }
