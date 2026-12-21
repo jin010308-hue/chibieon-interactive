@@ -12922,6 +12922,44 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       def.hasTail = parts.tail.children.length > 0;
     }
 
+    // The yukata opts into explicit disposal when it is unequipped. Geometry,
+    // materials and generated canvas textures are deduplicated before release.
+    // Older catalogue entries keep their existing cached-model behavior.
+    function disposeCostumeDefinition(def) {
+      if (!def || !def.disposeOnUnequip || !def.parts) return;
+      const geometries = new Set();
+      const materials = new Set();
+      const textures = new Set();
+      Object.values(def.parts).forEach((group) => {
+        group.traverse((obj) => {
+          if (!obj.isMesh) return;
+          if (obj.geometry && !geometries.has(obj.geometry)) {
+            geometries.add(obj.geometry);
+            obj.geometry.dispose();
+          }
+          const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+          list.forEach((material) => {
+            if (!material || materials.has(material)) return;
+            materials.add(material);
+            Object.values(material).forEach((value) => {
+              if (value && value.isTexture && !textures.has(value)) {
+                textures.add(value);
+                value.dispose();
+              }
+            });
+            material.dispose();
+          });
+        });
+        group.parent && group.parent.remove(group);
+      });
+      def.parts = null;
+      def.slotGroups = [];
+      def.updates = [];
+      def.equips = [];
+      def.slots = new Set();
+      def.hasTail = false;
+    }
+
     function costumeUnlocked(def) {
       const grp = COS_GROUPS.find((g) => g.key === def.group);
       return state.level >= grp.level;
@@ -12939,7 +12977,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         COS.active = null;
         applyTailVisibility();
         renderCostumeGrid();
-        if (prev) { SoundFX.pop(); showToast(prev.icon, `${prev.name} 코스튬을 벗었어요`); }
+        if (prev) {
+          SoundFX.pop();
+          showToast(prev.icon, `${prev.name} 코스튬을 벗었어요`);
+          disposeCostumeDefinition(prev);
+        }
         saveProgress();
         return;
       }
@@ -12947,6 +12989,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       buildCostume(def);
       Object.values(def.parts).forEach((g) => { g.visible = true; });
       COS.active = def;
+      if (prev && prev !== def) disposeCostumeDefinition(prev);
       COS.time = ++COS.seq;
       if (ITEM_ACT.id) resetItemAction();
       applyTailVisibility();
