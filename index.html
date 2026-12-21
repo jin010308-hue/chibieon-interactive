@@ -12831,13 +12831,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           loop.rotation.z = s * -0.30;
           bow.add(loop);
           const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.078, 0.008), bowGold);
-          stripe.position.set(s * 0.082, 0.018, -0.024);
+          stripe.position.set(s * 0.082, 0.018, -0.031);
           stripe.rotation.z = s * -0.30;
           bow.add(stripe);
         });
         const knot = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), bowGold);
         knot.scale.set(0.042, 0.036, 0.026);
-        knot.position.set(0, 0.015, -0.008);
+        knot.position.set(0, 0.015, -0.031);
         bow.add(knot);
         [-1, 1].forEach((s) => {
           const tail = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.16, 0.018), bowCloth);
@@ -12845,12 +12845,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           tail.rotation.z = s * 0.13;
           bow.add(tail);
           const trim = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.145, 0.006), bowGold);
-          trim.position.set(s * 0.04 + 0.021, -0.102, -0.014);
+          trim.position.set(s * 0.04 + 0.021, -0.102, -0.025);
           trim.rotation.z = s * 0.13;
           bow.add(trim);
         });
-        bow.position.set(0, 0.552, -0.334);
-        bow.rotation.y = Math.PI;
+        bow.position.set(0, 0.552, -0.255);
         c.body(bow);
 
         // Wooden geta platforms and dark navy hanao thong straps. Each sandal follows
