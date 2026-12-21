@@ -12838,7 +12838,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         }
 
         const robe = partTop(NAVY, {
-          yb: 0.165,
+          yb: 0.225,
           yTop: 0.93,
           th: 0.052,
           flare: { y0: 0.56, r0: 0.342, k: 0.075 },
@@ -12856,26 +12856,24 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             }
             ctx.restore();
 
-            // The yukata eri are two overlapping cloth flaps, not two drawn
-            // strokes. Each flap has its own width and tapered end; the right flap
-            // crosses over the left one and leaves a single clean V at the chest.
+            // A neat V-shaped yukata eri: the left and right folded bands
+            // meet at one low centre point. They do not cross into an X or form
+            // a bib; the slightly lighter right band sits over the left at the tip.
             if (side === 'front') {
               PT.poly(ctx, [
-                [-0.155, 0.94], [-0.12, 0.87], [-0.08, 0.795], [-0.035, 0.72],
-                [0.025, 0.665], [0.056, 0.684], [0.005, 0.745],
-                [-0.045, 0.82], [-0.09, 0.89], [-0.13, 0.94]
+                [-0.16, 0.94], [-0.125, 0.86], [-0.08, 0.77], [-0.035, 0.69],
+                [-0.008, 0.707], [-0.055, 0.79], [-0.10, 0.875], [-0.135, 0.94]
               ], NAVY_DARK);
               PT.poly(ctx, [
-                [0.155, 0.94], [0.12, 0.87], [0.08, 0.795], [0.04, 0.73],
-                [-0.018, 0.69], [-0.046, 0.712], [0.006, 0.77],
-                [0.052, 0.835], [0.095, 0.895], [0.13, 0.94]
+                [0.16, 0.94], [0.125, 0.86], [0.08, 0.77], [0.035, 0.69],
+                [0.008, 0.707], [0.055, 0.79], [0.10, 0.875], [0.135, 0.94]
               ], NAVY_FOLD);
             }
             // Larger two-row cream wave border, uninterrupted around the front,
             // flanks and back of the robe.
-            drawSeigaiha(ctx, T.x0 + 0.03, T.x1 - 0.03, 0.175, 2, 0.15, 0.062);
-            PT.hem(ctx, 0.165, 0.006, '#c3ad80');
-            PT.hem(ctx, 0.175, 0.004, NAVY_FOLD);
+            drawSeigaiha(ctx, T.x0 + 0.03, T.x1 - 0.03, 0.235, 2, 0.15, 0.062);
+            PT.hem(ctx, 0.225, 0.006, '#c3ad80');
+            PT.hem(ctx, 0.235, 0.004, NAVY_FOLD);
           }
         });
         robe.name = 'mens_yukata_robe';
@@ -13106,13 +13104,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           // and caused the top deck to disappear from normal viewing angles.
           const outline = roundedSoleShape(0.312, 0.346, 0.060);
           const boardGeo = new THREE.ExtrudeGeometry(outline, {
-            depth: 0.045, steps: 1, bevelEnabled: true,
+            depth: 0.050, steps: 1, bevelEnabled: true,
             bevelSegments: 3, bevelSize: 0.004, bevelThickness: 0.003, curveSegments: 12
           });
           boardGeo.rotateX(-Math.PI / 2);
           boardGeo.computeVertexNormals();
           const board = new THREE.Mesh(boardGeo, woodSide);
-          board.position.set(x, 0.040, zc);
+          board.position.set(x, 0.050, zc);
           board.name = 'mens_yukata_geta_wooden_board';
           board.userData.yukataPart = 'geta-board';
           board.castShadow = true;
@@ -13124,7 +13122,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           deckGeo.rotateX(-Math.PI / 2);
           deckGeo.computeVertexNormals();
           const deck = new THREE.Mesh(deckGeo, woodDeck);
-          deck.position.set(x, 0.086, zc);
+          deck.position.set(x, 0.101, zc);
           deck.name = 'mens_yukata_geta_deck';
           deck.userData.yukataPart = 'geta-deck';
           deck.receiveShadow = true;
@@ -13135,7 +13133,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           inlayGeo.rotateX(-Math.PI / 2);
           inlayGeo.computeVertexNormals();
           const inlay = new THREE.Mesh(inlayGeo, woodInset);
-          inlay.position.set(x, 0.0875, zc);
+          inlay.position.set(x, 0.1025, zc);
           inlay.name = 'mens_yukata_geta_inset';
           inlay.userData.yukataPart = 'geta-inset';
           geta.add(inlay);
@@ -13143,8 +13141,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           // Two low traditional ha under each board. They meet the pedestal at y=0
           // and overlap the board slightly, so neither floats nor clips through it.
           [-1, 1].forEach((frontBack) => {
-            const haGeo = new THREE.ExtrudeGeometry(roundedSoleShape(0.176, 0.058, 0.016), {
-              depth: 0.040, steps: 1, bevelEnabled: true,
+            const haGeo = new THREE.ExtrudeGeometry(roundedSoleShape(0.255, 0.058, 0.016), {
+              depth: 0.050, steps: 1, bevelEnabled: true,
               bevelSegments: 2, bevelSize: 0.002, bevelThickness: 0.002, curveSegments: 8
             });
             haGeo.rotateX(-Math.PI / 2);
@@ -13163,10 +13161,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           [-1, 1].forEach((frontBack) => {
             const z = zc + frontBack * 0.155;
             const grain = curveTube([
-              [x - 0.095, 0.063, z],
-              [x - 0.045, 0.065, z + frontBack * 0.002],
-              [x + 0.045, 0.065, z + frontBack * 0.002],
-              [x + 0.095, 0.063, z]
+              [x - 0.095, 0.075, z],
+              [x - 0.045, 0.077, z + frontBack * 0.002],
+              [x + 0.045, 0.077, z + frontBack * 0.002],
+              [x + 0.095, 0.075, z]
             ], 0.0018, woodGrain, 24);
             grain.name = 'mens_yukata_geta_wood_grain';
             grain.userData.yukataPart = 'geta-grain';
@@ -13177,10 +13175,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           // Each point is sampled from the actual foot SDF and lifted 1.2 cm outward,
           // so the navy straps remain visible on the front, side and three-quarter views.
           const toeX = x;
-          const toeY = 0.098;
+          const toeY = 0.122;
           const toeZ = footFront(toeX, toeY, zc + 0.15);
           const junction = V3(toeX, toeY, toeZ + 0.006);
-          const postBase = V3(toeX, 0.092, footFront(toeX, 0.092, zc + 0.145));
+          const postBase = V3(toeX, 0.112, footFront(toeX, 0.112, zc + 0.145));
           const post = new THREE.Mesh(
             new THREE.CylinderGeometry(0.006, 0.007, Math.max(0.006, junction.y - postBase.y), 12),
             thongMat
@@ -13194,9 +13192,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           [-1, 1].forEach((branch) => {
             const points = [
               junction.clone(),
-              V3(toeX + branch * 0.030, 0.112, footFront(toeX + branch * 0.030, 0.112, zc + 0.118)),
-              V3(toeX + branch * 0.062, 0.128, footFront(toeX + branch * 0.062, 0.128, zc + 0.065)),
-              V3(toeX + branch * 0.092, 0.119, footFront(toeX + branch * 0.092, 0.119, zc + 0.018))
+              V3(toeX + branch * 0.030, 0.136, footFront(toeX + branch * 0.030, 0.136, zc + 0.118)),
+              V3(toeX + branch * 0.062, 0.152, footFront(toeX + branch * 0.062, 0.152, zc + 0.065)),
+              V3(toeX + branch * 0.092, 0.143, footFront(toeX + branch * 0.092, 0.143, zc + 0.018))
             ];
             const strapCurve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
             const strapSamples = strapCurve.getPoints(24);
