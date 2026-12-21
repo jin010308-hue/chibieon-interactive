@@ -582,6 +582,7 @@
       finishMatch();
       return;
     }
+    $('rbj-result').classList.remove('open');
     squeeze = null;
     game = {
       deck: [], player: [], dealer: [],
