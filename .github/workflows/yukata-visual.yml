@@ -1,0 +1,51 @@
+name: Yukata and geta visual regression
+
+on:
+  push:
+    branches:
+      - claude/seoul-cap-fit
+    paths:
+      - "index.html"
+      - "tests/visual/render.js"
+      - ".github/workflows/yukata-visual.yml"
+  workflow_dispatch:
+
+jobs:
+  yukata-visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out work branch
+        uses: actions/checkout@v4
+        with:
+          ref: claude/seoul-cap-fit
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install project dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Render yukata from front, three-quarter, side and back
+        run: |
+          mkdir -p test-results/yukata
+          node tests/visual/render.js angles test-results/yukata/yukata --costume mens_yukata --views front,q34,side,back --target full --dist 4.8
+
+      - name: Render geta close-ups from front, side and back
+        run: |
+          node tests/visual/render.js angles test-results/yukata/geta --costume mens_yukata --views front,side,back --target torso --dist 1.8
+
+      - name: Upload yukata and geta visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yukata-geta-reference-angles
+          path: test-results/yukata/*.jpg
+          if-no-files-found: warn
+          retention-days: 7
