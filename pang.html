@@ -14,13 +14,13 @@
     body { margin:0; font-family:'Noto Sans KR',sans-serif; background:radial-gradient(circle at top,#fffcf6 0%,var(--bg-cream) 55%,#f9ebd4 100%); color:var(--text-brown); min-height:100vh; }
     .font-jua { font-family:'Jua','Noto Sans KR',sans-serif; }
     .board-frame { background:linear-gradient(145deg,#f7e9d5,#ebd3b4); box-shadow:0 14px 32px rgba(96,56,22,.14),inset 0 2px 4px rgba(255,255,255,.8),inset 0 -3px 8px rgba(133,82,36,.12); }
-    .board-grid { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); grid-template-rows:repeat(9,minmax(0,1fr)); gap:3px; touch-action:none; }
+    .board-grid { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); grid-template-rows:repeat(9,minmax(0,1fr)); gap:2px; touch-action:none; }
     @media(min-width:640px){.board-grid{gap:4px;}}
-    .cell { position:relative; background:rgba(255,250,242,.78); border-radius:10px; aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; overflow:visible; box-shadow:inset 0 1px 2px rgba(120,74,34,.08); transition:background-color .15s ease; }
+    .cell { position:relative; background:#d8b98f; border-radius:10px; aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; overflow:visible; box-shadow:inset 0 1px 3px rgba(96,56,22,.28); transition:background-color .15s ease; }
     .cell.selected { background:#ffe8b6; box-shadow:0 0 0 2.5px #f59e0b,inset 0 0 8px rgba(245,158,11,.25); z-index:10; }
     .cell.hint-pulse { animation:hintGlow 1.1s ease-in-out infinite; }
     @keyframes hintGlow{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,0)}50%{box-shadow:0 0 0 3px rgba(245,158,11,.75)}}
-    .tile { width:88%; height:88%; display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative; transition:transform .16s cubic-bezier(.22,1,.36,1),opacity .16s ease; will-change:transform,opacity; }
+    .tile { width:100%; height:100%; display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative; transition:transform .16s cubic-bezier(.22,1,.36,1),opacity .16s ease; will-change:transform,opacity; }
     .tile:active{transform:scale(.92)} .tile.selected-tile{transform:scale(1.1)}
     .tile.anim-drop{animation:dropIn .26s cubic-bezier(.22,1,.36,1)}
     @keyframes dropIn{0%{transform:translateY(-28%) scale(.92);opacity:.65}75%{transform:translateY(4%) scale(1.03);opacity:1}100%{transform:translateY(0) scale(1);opacity:1}}
@@ -36,8 +36,6 @@
     .special-heart{filter:drop-shadow(0 0 9px rgba(244,63,94,.68)) drop-shadow(0 2px 4px rgba(0,0,0,.25))}
     .dir-badge{position:absolute;bottom:-2px;right:-2px;background:#4a2e1f;color:#fff7eb;font-size:9px;font-weight:900;padding:0 3px;border-radius:6px;line-height:1.25;border:1.5px solid #fffdf9;box-shadow:0 1px 2px rgba(0,0,0,.25)}
     .chip-svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2.5px 3px rgba(64,38,18,.24))}
-    /* Snow white is the palest tile on the cream board: add a slate outline so it reads at a glance (user asked 12-21). */
-    .chip-face[data-kind="3"]{box-shadow:0 0 0 2px #64748b}
     .chip-face{border-radius:50%;-webkit-user-drag:none;pointer-events:none;object-fit:cover}
     .float-popup{position:absolute;pointer-events:none;z-index:40;font-family:'Jua','Noto Sans KR',sans-serif;font-weight:700;white-space:nowrap;text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff,0 4px 10px rgba(74,46,31,.25);animation:floatUp .95s cubic-bezier(.22,1,.36,1) forwards}
     @keyframes floatUp{0%{transform:translate(-50%,0) scale(.7);opacity:0}20%{transform:translate(-50%,-14px) scale(1.15);opacity:1}100%{transform:translate(-50%,-56px) scale(.95);opacity:0}}
