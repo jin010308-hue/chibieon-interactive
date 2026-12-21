@@ -36,6 +36,8 @@
     .special-heart{filter:drop-shadow(0 0 9px rgba(244,63,94,.68)) drop-shadow(0 2px 4px rgba(0,0,0,.25))}
     .dir-badge{position:absolute;bottom:-2px;right:-2px;background:#4a2e1f;color:#fff7eb;font-size:9px;font-weight:900;padding:0 3px;border-radius:6px;line-height:1.25;border:1.5px solid #fffdf9;box-shadow:0 1px 2px rgba(0,0,0,.25)}
     .chip-svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2.5px 3px rgba(64,38,18,.24))}
+    /* Snow white is the palest tile on the cream board: add a slate outline so it reads at a glance (user asked 12-21). */
+    .chip-face[data-kind="3"]{box-shadow:0 0 0 2px #64748b}
     .chip-face{border-radius:50%;-webkit-user-drag:none;pointer-events:none;object-fit:cover}
     .float-popup{position:absolute;pointer-events:none;z-index:40;font-family:'Jua','Noto Sans KR',sans-serif;font-weight:700;white-space:nowrap;text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff,0 4px 10px rgba(74,46,31,.25);animation:floatUp .95s cubic-bezier(.22,1,.36,1) forwards}
     @keyframes floatUp{0%{transform:translate(-50%,0) scale(.7);opacity:0}20%{transform:translate(-50%,-14px) scale(1.15);opacity:1}100%{transform:translate(-50%,-56px) scale(.95);opacity:0}}
