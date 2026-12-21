@@ -13155,7 +13155,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             );
           }
           uvs.needsUpdate = true;
-          geometry.computeVertexNormals();
+          // The deck is a mathematically flat X/Z plane; force one consistent
+          // upward normal across the triangulated shape to prevent lighting seams.
+          const normals = geometry.attributes.normal;
+          for (let i = 0; i < normals.count; i++) normals.setXYZ(i, 0, 1, 0);
+          normals.needsUpdate = true;
           return geometry;
         }
 
