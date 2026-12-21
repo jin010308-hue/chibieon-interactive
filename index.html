@@ -12856,19 +12856,20 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             }
             ctx.restore();
 
-            // A compact, crossed Japanese yukata eri. The old broad polygon
-            // panels made the neckline look like a large angular bib. Two narrow
-            // cloth bands now run from beneath the chip ring into a neat offset V.
-            // The second band is drawn last to establish a clear left-over-right wrap.
+            // The yukata eri are two overlapping cloth flaps, not two drawn
+            // strokes. Each flap has its own width and tapered end; the right flap
+            // crosses over the left one and leaves a single clean V at the chest.
             if (side === 'front') {
-              const leftEri = [[-0.17, 0.93], [-0.135, 0.865], [-0.09, 0.79], [-0.045, 0.725], [0.025, 0.675]];
-              const rightEri = [[0.17, 0.93], [0.135, 0.865], [0.085, 0.79], [0.035, 0.725], [-0.012, 0.69]];
-              PT.line(ctx, leftEri, 0.046, NAVY_DARK, 'round');
-              PT.line(ctx, rightEri, 0.046, NAVY_FOLD, 'round');
-              // Fine stitched edges sit inside the bands rather than projecting
-              // as raised piping over the chest.
-              PT.line(ctx, [[-0.17, 0.93], [-0.135, 0.865], [-0.09, 0.79], [-0.045, 0.725], [0.025, 0.675]], 0.0035, '#46536b', 'round');
-              PT.line(ctx, [[0.17, 0.93], [0.135, 0.865], [0.085, 0.79], [0.035, 0.725], [-0.012, 0.69]], 0.003, '#18243a', 'round');
+              PT.poly(ctx, [
+                [-0.155, 0.94], [-0.12, 0.87], [-0.08, 0.795], [-0.035, 0.72],
+                [0.025, 0.665], [0.056, 0.684], [0.005, 0.745],
+                [-0.045, 0.82], [-0.09, 0.89], [-0.13, 0.94]
+              ], NAVY_DARK);
+              PT.poly(ctx, [
+                [0.155, 0.94], [0.12, 0.87], [0.08, 0.795], [0.04, 0.73],
+                [-0.018, 0.69], [-0.046, 0.712], [0.006, 0.77],
+                [0.052, 0.835], [0.095, 0.895], [0.13, 0.94]
+              ], NAVY_FOLD);
             }
             // Larger two-row cream wave border, uninterrupted around the front,
             // flanks and back of the robe.
@@ -13105,13 +13106,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           // and caused the top deck to disappear from normal viewing angles.
           const outline = roundedSoleShape(0.312, 0.346, 0.060);
           const boardGeo = new THREE.ExtrudeGeometry(outline, {
-            depth: 0.040, steps: 1, bevelEnabled: true,
+            depth: 0.045, steps: 1, bevelEnabled: true,
             bevelSegments: 3, bevelSize: 0.004, bevelThickness: 0.003, curveSegments: 12
           });
           boardGeo.rotateX(-Math.PI / 2);
           boardGeo.computeVertexNormals();
           const board = new THREE.Mesh(boardGeo, woodSide);
-          board.position.set(x, 0.026, zc);
+          board.position.set(x, 0.040, zc);
           board.name = 'mens_yukata_geta_wooden_board';
           board.userData.yukataPart = 'geta-board';
           board.castShadow = true;
@@ -13123,7 +13124,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           deckGeo.rotateX(-Math.PI / 2);
           deckGeo.computeVertexNormals();
           const deck = new THREE.Mesh(deckGeo, woodDeck);
-          deck.position.set(x, 0.067, zc);
+          deck.position.set(x, 0.086, zc);
           deck.name = 'mens_yukata_geta_deck';
           deck.userData.yukataPart = 'geta-deck';
           deck.receiveShadow = true;
@@ -13134,7 +13135,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           inlayGeo.rotateX(-Math.PI / 2);
           inlayGeo.computeVertexNormals();
           const inlay = new THREE.Mesh(inlayGeo, woodInset);
-          inlay.position.set(x, 0.0685, zc);
+          inlay.position.set(x, 0.0875, zc);
           inlay.name = 'mens_yukata_geta_inset';
           inlay.userData.yukataPart = 'geta-inset';
           geta.add(inlay);
@@ -13142,8 +13143,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           // Two low traditional ha under each board. They meet the pedestal at y=0
           // and overlap the board slightly, so neither floats nor clips through it.
           [-1, 1].forEach((frontBack) => {
-            const haGeo = new THREE.ExtrudeGeometry(roundedSoleShape(0.202, 0.056, 0.016), {
-              depth: 0.026, steps: 1, bevelEnabled: true,
+            const haGeo = new THREE.ExtrudeGeometry(roundedSoleShape(0.176, 0.058, 0.016), {
+              depth: 0.040, steps: 1, bevelEnabled: true,
               bevelSegments: 2, bevelSize: 0.002, bevelThickness: 0.002, curveSegments: 8
             });
             haGeo.rotateX(-Math.PI / 2);
@@ -13162,10 +13163,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           [-1, 1].forEach((frontBack) => {
             const z = zc + frontBack * 0.155;
             const grain = curveTube([
-              [x - 0.095, 0.047, z],
-              [x - 0.045, 0.049, z + frontBack * 0.002],
-              [x + 0.045, 0.049, z + frontBack * 0.002],
-              [x + 0.095, 0.047, z]
+              [x - 0.095, 0.063, z],
+              [x - 0.045, 0.065, z + frontBack * 0.002],
+              [x + 0.045, 0.065, z + frontBack * 0.002],
+              [x + 0.095, 0.063, z]
             ], 0.0018, woodGrain, 24);
             grain.name = 'mens_yukata_geta_wood_grain';
             grain.userData.yukataPart = 'geta-grain';
