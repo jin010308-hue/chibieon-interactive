@@ -12848,26 +12848,26 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             // Matte navy cotton with very restrained woven grain; the photograph
             // has a smooth, softly lit surface rather than a glossy satin finish.
             ctx.save();
-            ctx.globalAlpha = 0.045;
+            ctx.globalAlpha = 0.022;
             ctx.strokeStyle = '#aeb5c2';
-            ctx.lineWidth = 0.0018;
-            for (let y = 0.24; y < 0.91; y += 0.026) {
+            ctx.lineWidth = 0.0012;
+            for (let y = 0.24; y < 0.91; y += 0.042) {
               ctx.beginPath(); ctx.moveTo(T.x0, y); ctx.lineTo(T.x1, y); ctx.stroke();
             }
             ctx.restore();
 
-            // A neat V-shaped yukata eri: the left and right folded bands
-            // meet at one low centre point. They do not cross into an X or form
-            // a bib; the slightly lighter right band sits over the left at the tip.
+            // A broader, continuous-looking V-shaped yukata eri. The folded
+            // bands are cloth panels rather than hairline strokes; their tips
+            // overlap slightly so the neckline reads as one tidy wrapped collar.
             if (side === 'front') {
               PT.poly(ctx, [
-                [-0.16, 0.94], [-0.125, 0.86], [-0.08, 0.77], [-0.035, 0.69],
-                [-0.008, 0.707], [-0.055, 0.79], [-0.10, 0.875], [-0.135, 0.94]
-              ], NAVY_DARK);
+                [-0.17, 0.94], [-0.135, 0.86], [-0.078, 0.76], [-0.025, 0.68],
+                [0.020, 0.69], [-0.030, 0.78], [-0.085, 0.87], [-0.135, 0.94]
+              ], '#253451');
               PT.poly(ctx, [
-                [0.16, 0.94], [0.125, 0.86], [0.08, 0.77], [0.035, 0.69],
-                [0.008, 0.707], [0.055, 0.79], [0.10, 0.875], [0.135, 0.94]
-              ], NAVY_FOLD);
+                [0.17, 0.94], [0.135, 0.86], [0.078, 0.76], [0.025, 0.68],
+                [-0.020, 0.69], [0.030, 0.78], [0.085, 0.87], [0.135, 0.94]
+              ], '#2b3d5a');
             }
             // Larger two-row cream wave border, uninterrupted around the front,
             // flanks and back of the robe.
@@ -12961,16 +12961,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           [64, 24, 52],
           (ctx, side, T) => {
             PT.fill(ctx, T, BURGUNDY);
-            // The reference obi is a compact wine-red wrap with restrained,
-            // parallel gold piping—not a broad multicolour striped sash.
-            PT.hem(ctx, 0.486, 0.006, GOLD);
-            PT.hem(ctx, 0.499, 0.0035, '#e0c68e');
-            PT.hem(ctx, 0.522, 0.005, CRIMSON);
-            PT.hem(ctx, 0.538, 0.0035, GOLD);
-            PT.hem(ctx, 0.561, 0.005, '#a85a50');
-            PT.hem(ctx, 0.578, 0.0035, GOLD);
-            PT.hem(ctx, 0.596, 0.0045, '#e0c68e');
-            PT.hem(ctx, 0.603, 0.004, GOLD);
+            // A compact wine-red obi with four restrained inner pinstripes
+            // and fine top/bottom binding; the waist stays visually calm.
+            PT.hem(ctx, 0.488, 0.0045, GOLD);
+            PT.hem(ctx, 0.508, 0.0028, '#d5b77d');
+            PT.hem(ctx, 0.533, 0.0030, '#a85a50');
+            PT.hem(ctx, 0.562, 0.0028, GOLD);
+            PT.hem(ctx, 0.588, 0.0030, '#d5b77d');
+            PT.hem(ctx, 0.601, 0.0040, GOLD);
           },
           { zc: 0.04, rough: 0.86, px: 900 }
         );
@@ -13051,11 +13049,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const woodGrain = new THREE.MeshStandardMaterial({
           color: '#a17b54', roughness: 0.9, metalness: 0.0
         });
+        const woodGrainTop = new THREE.MeshStandardMaterial({
+          color: '#654a34', roughness: 0.96, metalness: 0.0
+        });
         const thongMat = new THREE.MeshStandardMaterial({
           color: '#050a14', roughness: 0.94, metalness: 0.0, side: THREE.DoubleSide
         });
         const thongEdge = new THREE.MeshStandardMaterial({
-          color: '#17243b', roughness: 0.90, metalness: 0.0, side: THREE.DoubleSide
+          color: '#0d1729', roughness: 0.94, metalness: 0.0, side: THREE.DoubleSide
         });
 
         function roundedSoleShape(width, length, radius) {
@@ -13138,6 +13139,21 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           inlay.userData.yukataPart = 'geta-inset';
           geta.add(inlay);
 
+          // Two very fine grain lines sit on the sealed top board. Their low
+          // contrast adds a wood cue without making the geta look striped.
+          [-0.058, 0.058].forEach((offset) => {
+            const grain = curveTube([
+              [x + offset, 0.104, zc - 0.118],
+              [x + offset + 0.004, 0.104, zc - 0.060],
+              [x + offset - 0.003, 0.104, zc + 0.012],
+              [x + offset + 0.003, 0.104, zc + 0.080],
+              [x + offset, 0.104, zc + 0.122]
+            ], 0.00115, woodGrainTop, 20);
+            grain.name = 'mens_yukata_geta_top_grain';
+            grain.userData.yukataPart = 'geta-top-grain';
+            geta.add(grain);
+          });
+
           // Two low traditional ha under each board. They meet the pedestal at y=0
           // and overlap the board slightly, so neither floats nor clips through it.
           [-1, 1].forEach((frontBack) => {
@@ -13180,7 +13196,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           const junction = V3(toeX, toeY, toeZ + 0.006);
           const postBase = V3(toeX, 0.112, footFront(toeX, 0.112, zc + 0.145));
           const post = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.006, 0.007, Math.max(0.006, junction.y - postBase.y), 12),
+            new THREE.CylinderGeometry(0.005, 0.006, Math.max(0.006, junction.y - postBase.y), 12),
             thongMat
           );
           post.name = 'mens_yukata_geta_toe_post';
@@ -13198,7 +13214,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             ];
             const strapCurve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
             const strapSamples = strapCurve.getPoints(24);
-            const strap = ribbonStrip(strapSamples, 0.024, thongMat, () => V3(0, 0, 1));
+            const strap = ribbonStrip(strapSamples, 0.019, thongMat, () => V3(0, 0, 1));
             strap.name = 'mens_yukata_geta_hanao_strap';
             strap.userData.yukataPart = 'geta-hanao';
             strap.userData.yukataFitPoints = points.map((p) => p.toArray());
@@ -13208,13 +13224,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             // A hairline raised stitch follows the centre of the flat hanao ribbon.
             const seamPoints = strapCurve.getPoints(24).map((p) => p.clone().add(V3(0, 0.002, 0.002)));
             const seamCurve = new THREE.CatmullRomCurve3(seamPoints, false, 'centripetal');
-            const edge = new THREE.Mesh(new THREE.TubeGeometry(seamCurve, 24, 0.0011, 6, false), thongEdge);
+            const edge = new THREE.Mesh(new THREE.TubeGeometry(seamCurve, 24, 0.0008, 6, false), thongEdge);
             edge.name = 'mens_yukata_geta_hanao_edge';
             edge.userData.yukataPart = 'geta-hanao-edge';
             geta.add(edge);
           });
 
-          const knot = new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 12), thongMat);
+          const knot = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 16, 12), thongMat);
           knot.name = 'mens_yukata_geta_hanao_junction';
           knot.userData.yukataPart = 'geta-hanao-junction';
           knot.position.copy(junction);
