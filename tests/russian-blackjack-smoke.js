@@ -7,7 +7,9 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
 const THREE_LOCAL = path.join(ROOT, 'node_modules/three/build/three.min.js');
 const failures = [];
+const rankApi = require(path.join(ROOT, 'api/rank.js'));
 function check(name, ok, detail = '') { console.log((ok ? '✅ ' : '❌ ') + name + (detail ? ' — ' + detail : '')); if (!ok) failures.push(name); }
+check('러시안 블랙잭 5판 매치의 랭킹 API 허용 및 최종칩 점수 범위', rankApi.GAMES.blackjack5 === 100000001, JSON.stringify(rankApi.GAMES.blackjack5));
 const mime = { '.html':'text/html; charset=utf-8', '.js':'application/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json; charset=utf-8' };
 function serve() {
   return new Promise((resolve) => {
