@@ -15135,6 +15135,28 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       applyTailVisibility(); renderCostumeGrid(); renderAccessoryGrid(); updateItemActionButton();
       if (sv.tex !== 'clay' && TEXTURE.mode === 'clay') setTexture(sv.tex, { silent: true });
     }
+    // 딜러 유니폼 (사용자 요청 2026-12-21): 포인트 배틀·러시안 블랙잭에서는 치비언이 딜러이므로 질감 = 기본(clay),
+    // 코스튬 = 딜러로 고정한다. 소품(모자·안경·경극 가면 등)도 잠깐 벗긴다 — 가면은 눈·표정을 가려 딜러 리액션이 안 보이고,
+    // 다른 코스튬 부위와 섞이면 유니폼이 깨진다. 뽁뽁이 모드의 벗기기/다시 입히기(state.bubbleOutfit)를 그대로 써서
+    // saveProgress()는 게임 중에도 원래 옷차림을 저장하고, 게임을 나가면 순서·우선순위 시간까지 그대로 돌아온다.
+    const MINI_DEALER = { on: false };
+    function dressMiniDealer() {
+      if (MINI_DEALER.on || state.bubbleOutfit) return;
+      MINI_DEALER.on = true;
+      stripForBubble();
+      const def = COS_BY_ID.dealer;
+      buildCostume(def);
+      Object.values(def.parts).forEach((g) => { g.visible = true; });
+      COS.active = def; // no COS.time bump, no equips/speech/sound: the user's own priority times stay untouched
+      applyTailVisibility();
+    }
+    function undressMiniDealer() {
+      if (!MINI_DEALER.on) return;
+      MINI_DEALER.on = false;
+      if (COS.active) { Object.values(COS.active.parts).forEach((g) => { g.visible = false; }); COS.active = null; }
+      dressAfterBubble();
+      saveProgress();
+    }
     function popBubble(set, i) {
       set.popped[i] = 1; BUBBLE.popped++;
       set.inst.setMatrixAt(i, bubbleMatrix(set, i, true)); set.inst.setColorAt(i, BUBBLE_FLAT);
@@ -16432,6 +16454,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (LL.on) llExit();
       if (!BC.on) BC.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
       state.turntableActive = false; turntableGroup.rotation.y = 0;
+      dressMiniDealer();
       try { stopEmote(); } catch (e) { /* none */ }
       Object.assign(BC, { on: true, phase: 'wait', round: 1, score: 0, streak: 0, maxStreak: 0, wins: 0, hits: 0, cur: null, shown: 0, t: 0, affection: 0 });
       document.body.classList.add('lp-on');
@@ -16449,6 +16472,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       Object.assign(BC, { on: false, phase: 'off' });
       try { stopEmote(); } catch (e) { /* none */ }
       if (BC.saved) { state.turntableActive = BC.saved.turntable; turntableGroup.rotation.y = BC.saved.rotY; }
+      undressMiniDealer();
       document.body.classList.remove('lp-on');
       bcEl('baccarat').classList.remove('open'); bcEl('bc-result').classList.remove('open');
     }
@@ -17385,6 +17409,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       state.turntableActive = false;
       turntableGroup.rotation.y = 0;
       try { stopEmote(); } catch (error) { /* idle already */ }
+      // The dealer clone is copied from characterRoot, so dress it before mount() clones it.
+      dressMiniDealer();
       try {
         window.ChibieonRussianBlackjack.mount({
           THREE,
@@ -17411,6 +17437,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
               turntableGroup.rotation.y = RBJ_SAVED.rotY;
             }
             RBJ_SAVED = null;
+            undressMiniDealer();
             try { stopEmote(); } catch (error) { /* no active emote */ }
           }
         });
@@ -17422,6 +17449,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           turntableGroup.rotation.y = RBJ_SAVED.rotY;
         }
         RBJ_SAVED = null;
+        undressMiniDealer();
       }
     }
 

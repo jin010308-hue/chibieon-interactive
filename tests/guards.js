@@ -882,6 +882,42 @@ function serve() {
       check('가면을 벗으면 모델 해제 · 모자 다시 착용 가능', r.off && r.hatAfter, JSON.stringify(r));
     }
 
+    // ---- 딜러 유니폼 (사용자 결정 2026-12-21): 포인트 배틀·러시안 블랙잭 = 기본 질감 + 딜러 코스튬, 나가면 원래대로 ----
+    console.log('\n[실행 가드] 딜러 유니폼: 포인트 배틀·러시안 블랙잭 중 기본 질감 + 딜러 코스튬 · 소품 벗김 · 저장값은 원래 옷차림 · 나가면 복원');
+    {
+      const r = await page.evaluate(async () => {
+        state.unlockedAccessories = true;
+        stopEmote(); setCostume(null);
+        Object.keys(accEquipped).forEach((s) => { if (accEquipped[s]) equipAccessory(accEquipped[s]); });
+        setTexture('crochet', { silent: true });
+        setCostume('hanbok_songpyeon' in COS_BY_ID ? 'hanbok_songpyeon' : COSTUMES.find((d) => d.id !== 'dealer').id);
+        equipAccessory('pk_guanyu');
+        const before = JSON.stringify({ tex: TEXTURE.mode, cos: COS.active.id, cosTime: COS.time, acc: accEquipped });
+        const look = () => ({
+          tex: TEXTURE.mode, cos: COS.active && COS.active.id,
+          props: Object.values(accEquipped).filter(Boolean).length,
+          vest: Object.values(COS_BY_ID.dealer.parts).every((g) => g.visible),
+          saved: state.bubbleOutfit && JSON.stringify({ tex: state.bubbleOutfit.tex, cos: state.bubbleOutfit.cos, cosTime: state.bubbleOutfit.cosTime, acc: state.bubbleOutfit.acc })
+        });
+        const now = () => JSON.stringify({ tex: TEXTURE.mode, cos: COS.active && COS.active.id, cosTime: COS.time, acc: accEquipped });
+        const out = { before };
+        bcStart(); out.duel = look(); bcStart(); out.duelReplay = look(); bcExit(); out.afterDuel = now();
+        rbjStart(); out.rbj = look();
+        // the 3D dealer is a clone of characterRoot taken at mount: it must wear the dealer costume
+        out.rbjActive = window.ChibieonRussianBlackjack.isActive();
+        window.ChibieonRussianBlackjack.exit(); out.afterRbj = now();
+        return out;
+      });
+      for (const k of ['duel', 'duelReplay', 'rbj']) {
+        check(`${k}: 질감 기본(clay) + 딜러 코스튬 · 소품 0개`, r[k].tex === 'clay' && r[k].cos === 'dealer' && r[k].vest && r[k].props === 0, JSON.stringify(r[k]));
+        check(`${k}: 저장용 옷차림(state.bubbleOutfit) = 들어가기 전 그대로`, r[k].saved === r.before, r[k].saved + ' vs ' + r.before);
+      }
+      check('러시안 블랙잭이 실행됨', r.rbjActive);
+      check('포인트 배틀을 나가면 질감·코스튬·소품·우선순위 시간 복원', r.afterDuel === r.before, r.afterDuel);
+      check('러시안 블랙잭을 나가면 질감·코스튬·소품·우선순위 시간 복원', r.afterRbj === r.before, r.afterRbj);
+      await page.evaluate(() => { setTexture('clay', { silent: true }); setCostume(null); if (accEquipped.mask) equipAccessory(accEquipped.mask); });
+    }
+
     // ---- 손에 든 소품은 얼굴을 가리지 않는다 (사용자 결정 2026-12-12) ----
     console.log('\n[실행 가드] 손에 든 소품(일반 소품 + 코스튬 소품)이 얼굴을 가리지 않음 — 정면 · 좌우 30°');
     {
