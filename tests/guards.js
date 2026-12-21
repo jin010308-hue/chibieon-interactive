@@ -1514,6 +1514,58 @@ function serve() {
       check('아무것도 안 입으면 사원증은 원래 자리 (들림 0)', bare.bad.length === 0 && bare.lift < 0.002, `lift=${bare.lift.toFixed(3)}`);
       await page.evaluate(() => { setCostume(null); if (accEquipped.neck) equipAccessory(accEquipped.neck); badgeGroup.visible = false; });
     }
+
+    console.log('\n[실행 가드] 남성용 유카타 — 사진 실루엣 · 오비 · 후면 매듭 · 나막신');
+    {
+      const fit = await page.evaluate(async () => {
+        stopEmote();
+        if (COS.active) setCostume(null);
+        state.level = 40;
+        setCostume('mens_yukata');
+        await new Promise((r) => setTimeout(r, 500));
+        scene.updateMatrixWorld(true);
+        const d = COS.active;
+        const body = d && d.parts.body;
+        const robe = body && body.getObjectByName('mens_yukata_robe');
+        const obi = body && body.getObjectByName('mens_yukata_obi');
+        const bow = body && body.getObjectByName('mens_yukata_rear_obi_knot');
+        const geta = body && body.getObjectByName('mens_yukata_geta_pair');
+        const all = [];
+        Object.values(d.parts).forEach((g) => g.traverse((o) => { if (o.isMesh) all.push(o); }));
+        const count = (part) => all.filter((o) => o.userData.yukataPart === part).length;
+        const box = geta ? new THREE.Box3().setFromObject(geta) : new THREE.Box3();
+        const map = robe && robe.material && robe.material.map;
+        return {
+          active: !!d && d.id === 'mens_yukata',
+          robe: !!robe && !!robe.userData.sdf && !!map && !!map.image && map.image.width >= 2000,
+          obi: !!obi && !!obi.userData.sdf,
+          bow: !!bow && bow.position.z < -0.2,
+          waveCuffs: count('wave-cuff') === 2,
+          getaBoards: count('geta-board') === 2,
+          getaTeeth: count('geta-tooth') === 4,
+          getaDecks: count('geta-deck') === 2,
+          getaBounds: { minY: +box.min.y.toFixed(3), maxY: +box.max.y.toFixed(3) },
+          getaSitsAtFloor: !!geta && box.min.y >= -0.006 && box.min.y <= 0.025
+        };
+      });
+      check('남성 유카타: 실제 SDF 의상·고해상도 물결 텍스처·오비·후면 매듭', fit.active && fit.robe && fit.obi && fit.bow,
+        JSON.stringify({ active: fit.active, robe: fit.robe, obi: fit.obi, bow: fit.bow }));
+      check('소매 끝 세이가이하 장식이 좌우 모두 별도 메시로 생성', fit.waveCuffs);
+      check('나막신: 좌우 나무 판 2개·이빨 4개·상판 2개, 바닥 높이 정상',
+        fit.getaBoards && fit.getaTeeth && fit.getaDecks && fit.getaSitsAtFloor, JSON.stringify(fit));
+      if (fit.active) {
+        fs.mkdirSync(path.join(ROOT, 'test-results'), { recursive: true });
+        await page.screenshot({ path: path.join(ROOT, 'test-results/yukata-reference-fit-front.png') });
+        await page.evaluate(async () => {
+          state.targetTheta = Math.PI;
+          state.camTheta = Math.PI;
+          await new Promise((r) => setTimeout(r, 500));
+          scene.updateMatrixWorld(true);
+        });
+        await page.screenshot({ path: path.join(ROOT, 'test-results/yukata-reference-fit-rear.png') });
+        await page.evaluate(() => { setCostume(null); });
+      }
+    }
     await ctx.close();
 
     console.log('\n[실행 가드] 유리 질감 = 목 없음 (다른 질감은 목 그대로)');
