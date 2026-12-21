@@ -890,7 +890,83 @@
       .rbj-action { min-height:40px; }
     }
 
-  </style>
+  
+    /* Russian Blackjack: seated first-person composition with a full 3D casino-table canvas. */
+    #rbj-game { background:radial-gradient(ellipse at 50% 24%,#233e3b 0%,#122a29 48%,#071416 100%); }
+    .rbj-shell { max-width:1040px; padding-left:clamp(7px,2.2vw,18px); padding-right:clamp(7px,2.2vw,18px); }
+    .rbj-table {
+      position:relative; display:block; flex:1; min-height:0; overflow:hidden;
+      padding:0; border:1px solid rgba(224,190,116,.76); border-radius:30px;
+      background:linear-gradient(155deg,rgba(19,47,41,.34),rgba(4,19,18,.28));
+      box-shadow:inset 0 0 0 4px rgba(234,202,132,.08),inset 0 18px 38px rgba(0,0,0,.16),0 16px 44px rgba(0,0,0,.38);
+      isolation:isolate;
+    }
+    .rbj-table::before {
+      content:""; position:absolute; inset:0; z-index:0; pointer-events:none;
+      background:linear-gradient(180deg,rgba(5,18,18,.08) 0%,transparent 46%,rgba(4,18,16,.34) 100%);
+    }
+    .rbj-dealer-zone { position:absolute; inset:0; z-index:1; display:block; pointer-events:none; }
+    #rbj-dealer-view {
+      position:absolute; inset:0; z-index:0; width:auto; height:auto; max-width:none;
+      margin:0; pointer-events:none;
+    }
+    #rbj-dealer-view canvas { display:block; width:100%; height:100%; }
+    .rbj-dealer-title {
+      position:absolute; z-index:2; top:10px; left:12px; right:12px; width:auto;
+      padding:5px 8px; border-radius:9px; color:#f6dfad;
+      background:linear-gradient(90deg,rgba(6,21,20,.66),rgba(6,21,20,.1));
+      text-shadow:0 1px 4px rgba(0,0,0,.75);
+    }
+    .rbj-dealer-title span:last-child { color:#fff1c9; }
+    #rbj-dealer-reaction {
+      position:absolute; z-index:2; top:35%; left:12px; right:12px;
+      min-height:19px; margin:0; padding:4px 9px; border-radius:99px;
+      color:#fff0cd; background:rgba(4,22,18,.44);
+      text-shadow:0 1px 3px rgba(0,0,0,.75); backdrop-filter:blur(4px);
+    }
+    #rbj-dealer-cards {
+      position:absolute; z-index:3; top:43%; left:6px; right:6px;
+      min-height:clamp(78px,12vh,102px); align-content:center;
+      filter:drop-shadow(0 5px 7px rgba(0,0,0,.42));
+    }
+    .rbj-card { border:1px solid rgba(231,213,174,.95); box-shadow:0 7px 14px rgba(0,0,0,.38); }
+    .rbj-middle-zone {
+      position:absolute; z-index:3; top:61%; left:12%; right:12%;
+      min-height:42px; margin:0; padding:3px 8px; border-radius:999px;
+      background:rgba(4,27,21,.42); border:1px solid rgba(241,211,150,.26);
+      backdrop-filter:blur(3px); box-shadow:0 5px 15px rgba(0,0,0,.17);
+    }
+    .rbj-player-zone {
+      position:absolute; z-index:4; left:7px; right:7px; bottom:7px;
+      padding:7px 8px 8px; border:1px solid rgba(236,203,124,.38); border-radius:19px;
+      background:linear-gradient(180deg,rgba(5,37,29,.28),rgba(3,22,19,.84));
+      box-shadow:0 8px 24px rgba(0,0,0,.26); backdrop-filter:blur(5px);
+    }
+    .rbj-player-caption { margin-bottom:2px; }
+    #rbj-player-cards { min-height:clamp(80px,13vh,105px); gap:clamp(5px,1.8vw,11px); }
+    #rbj-squeeze-meter-wrap { margin-top:3px; margin-bottom:4px; }
+    #rbj-actions { margin-top:4px; gap:6px; }
+    .rbj-action { min-height:43px; border-radius:12px; box-shadow:0 4px 9px rgba(0,0,0,.3); }
+    .rbj-action-note { text-shadow:0 1px 4px #00110c; }
+    .rbj-final-title { text-shadow:0 1px 4px #00110c; }
+    @media (min-width:600px) {
+      .rbj-table { border-radius:34px; }
+      .rbj-dealer-title { top:15px; left:18px; right:18px; font-size:11px; }
+      #rbj-dealer-reaction { top:37%; font-size:12px; }
+      #rbj-dealer-cards { top:45%; }
+      .rbj-middle-zone { top:62%; }
+      .rbj-player-zone { left:16px; right:16px; bottom:13px; padding:10px 13px 12px; }
+      #rbj-player-cards { min-height:105px; }
+    }
+    @media (max-height:700px) {
+      #rbj-dealer-reaction { top:33%; }
+      #rbj-dealer-cards { top:42%; min-height:70px; }
+      .rbj-middle-zone { top:59%; min-height:34px; }
+      .rbj-player-zone { bottom:4px; padding:4px 7px 6px; }
+      #rbj-player-cards { min-height:66px; }
+      .rbj-action { min-height:37px; }
+    }
+</style>
 </head>
 <body>
   <!-- AR fallback (B): live rear-camera feed behind the transparent 3D canvas -->
@@ -17385,7 +17461,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         Object.entries(BROW_SETS).forEach(([name, group]) => { const target = map.get(group); if (target) target.visible = name === brows; });
       };
       setFace('normal', 'w', 'normal');
-      return { root: clone, head: map.get(headPivot), setFace };
+      return { root: clone, head: map.get(headPivot), leftArm: map.get(leftArmPivot), rightArm: map.get(rightArmPivot), setFace, costumeId: COS.active ? COS.active.id : null, textureMode: TEXTURE.mode };
     }
 
     function rbjPrepare() {
