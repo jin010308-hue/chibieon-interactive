@@ -966,6 +966,107 @@
       #rbj-player-cards { min-height:66px; }
       .rbj-action { min-height:37px; }
     }
+
+    /* Cards are rendered as physical objects resting on the felt, not floating UI tiles. */
+    .rbj-dealer-zone, .rbj-player-zone { perspective:1100px; perspective-origin:50% 58%; }
+    #rbj-dealer-cards, #rbj-player-cards {
+      position:relative;
+      transform-style:preserve-3d;
+      gap:clamp(0px,1.1vw,5px);
+      filter:drop-shadow(0 7px 8px rgba(0,0,0,.20));
+      isolation:isolate;
+    }
+    #rbj-dealer-cards { transform:perspective(900px) rotateX(13deg); transform-origin:50% 50%; }
+    #rbj-player-cards { transform:perspective(1050px) rotateX(8deg); transform-origin:50% 42%; }
+    .rbj-card {
+      width:clamp(56px,15vw,76px);
+      height:clamp(82px,21.5vw,106px);
+      overflow:visible;
+      border:1px solid rgba(246,239,220,.98);
+      border-radius:8px;
+      transform-style:preserve-3d;
+      transform:perspective(760px) rotateX(7deg) rotateZ(var(--card-tilt,0deg)) translateY(var(--card-lift,0px));
+      transform-origin:50% 72%;
+      background:
+        linear-gradient(135deg,rgba(255,255,255,.96),rgba(250,247,236,.98) 46%,rgba(225,220,204,.98)),
+        repeating-linear-gradient(0deg,rgba(104,91,61,.025) 0 1px,transparent 1px 3px);
+      box-shadow:
+        0 1px 0 rgba(255,255,255,.95),
+        0 2px 0 #d3cbb6,
+        0 3px 0 #b7ad95,
+        0 4px 1px rgba(18,20,17,.30),
+        0 7px 9px rgba(0,0,0,.27),
+        0 12px 18px rgba(0,0,0,.14);
+      color:#17231e;
+      backface-visibility:hidden;
+      transition:transform .22s cubic-bezier(.2,.75,.25,1),box-shadow .22s ease;
+    }
+    .rbj-card::before {
+      content:"";
+      position:absolute;
+      inset:2px 2px 1px;
+      border-radius:6px;
+      pointer-events:none;
+      border:1px solid rgba(255,255,255,.68);
+      box-shadow:inset 0 0 0 1px rgba(112,96,61,.08),inset 0 1px 5px rgba(255,255,255,.55);
+      z-index:4;
+    }
+    .rbj-card::after {
+      content:"";
+      position:absolute;
+      inset:0;
+      border-radius:7px;
+      pointer-events:none;
+      z-index:3;
+      background:linear-gradient(122deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.08) 18%,transparent 39%,transparent 72%,rgba(91,75,46,.06) 100%);
+      mix-blend-mode:screen;
+    }
+    .rbj-card-corner { z-index:1; text-shadow:0 1px 0 rgba(255,255,255,.65); }
+    .rbj-card-center { z-index:1; text-shadow:0 1px 0 rgba(255,255,255,.45); }
+    .rbj-card-cover {
+      z-index:2;
+      border:4px solid #d9b96c;
+      box-shadow:inset 0 0 0 1px rgba(255,244,204,.55),inset 0 0 12px rgba(0,0,0,.24),0 1px 1px rgba(0,0,0,.16);
+      backface-visibility:hidden;
+    }
+    .rbj-hole { overflow:visible; }
+    .rbj-hole .rbj-card-front {
+      position:absolute; inset:0;
+      border-radius:8px;
+      overflow:hidden;
+      background:linear-gradient(145deg,#fffef8,#ece7d9);
+    }
+    .rbj-hole .rbj-card-cover { overflow:hidden; }
+    .rbj-peel-hint { z-index:5; box-shadow:0 1px 3px rgba(0,0,0,.28); }
+    .rbj-face-card.is-selected {
+      transform:perspective(760px) rotateX(7deg) rotateZ(var(--card-tilt,0deg)) translateY(-7px);
+      box-shadow:0 1px 0 #fff,0 2px 0 #d3cbb6,0 3px 0 #b7ad95,0 5px 3px rgba(0,0,0,.32),0 12px 18px rgba(0,0,0,.3),0 0 18px rgba(255,218,118,.82);
+    }
+    .rbj-face-card.can-swap { outline:2px dashed #ffdf7e; outline-offset:3px; }
+    /* The player hand now rests directly on the green tabletop; only its action controls use panels. */
+    .rbj-player-zone {
+      background:transparent !important;
+      border:0 !important;
+      box-shadow:none !important;
+      backdrop-filter:none !important;
+      -webkit-backdrop-filter:none !important;
+      padding-top:5px;
+    }
+    .rbj-player-caption, .rbj-hand-label {
+      text-shadow:0 1px 3px rgba(0,0,0,.62),0 0 7px rgba(0,0,0,.3);
+    }
+    #rbj-player-cards { min-height:clamp(92px,13vh,112px); margin:0 auto 3px; }
+    #rbj-actions { padding:5px; border-radius:16px; background:rgba(3,22,18,.60); border:1px solid rgba(237,204,130,.22); backdrop-filter:blur(7px); }
+    .rbj-middle-zone { filter:drop-shadow(0 3px 4px rgba(0,0,0,.24)); }
+    @media (min-width:600px) {
+      .rbj-card { width:76px; height:108px; }
+      #rbj-dealer-cards { transform:perspective(1150px) rotateX(15deg); }
+      #rbj-player-cards { transform:perspective(1250px) rotateX(9deg); min-height:116px; }
+    }
+    @media (max-height:700px) {
+      .rbj-card { height:clamp(70px,17vh,92px); }
+      #rbj-player-cards { min-height:clamp(72px,12vh,88px); }
+    }
 </style>
 </head>
 <body>
