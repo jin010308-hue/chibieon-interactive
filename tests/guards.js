@@ -681,6 +681,31 @@ function serve() {
           && crochetStudio.forelockStitch && crochetStudio.backMapChanged
           && crochetStudio.ringStillCrochet && crochetStudio.tailStillCrochet,
         JSON.stringify(crochetStudio));
+      // Reference-photo stitch pass (2026-12-21): object-space projections, no UV seam on the rear mane,
+      // no sewn seam line between ring blocks, and every crochet shader compiles.
+      const stitchLayout = await page.evaluate(() => {
+        const m = CROCHET_TEXTURE.materials;
+        const ringCanvas = CROCHET_TEXTURE.ringMap.image, ctx = ringCanvas.getContext('2d');
+        // A sector boundary (x = 192) must not be darker than the groove colour next to it: the old map
+        // drew an 8 px dark seam line there.
+        const lum = (x, y) => { const d = ctx.getImageData(x, y, 1, 1).data; return d[0] + d[1] + d[2]; };
+        let seamDark = 0;
+        for (let y = 2; y < 384; y += 6) if (lum(192, y) + 30 < Math.min(lum(186, y), lum(198, y))) seamDark++;
+        renderer.render(scene, camera);
+        const programs = renderer.info.programs || [];
+        const broken = programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).length;
+        return {
+          triplanar: ['torso', 'face', 'limbs', 'ears', 'mane', 'forelock', 'tail'].every((k) => m[k].userData.crochetProjection === 'triplanar'),
+          rounds: m.backMane.userData.crochetProjection === 'rounds' && backManeMesh.material === m.backMane,
+          ringUv: m.ring.userData.crochetProjection === 'uv',
+          forelockLarger: m.forelock.userData.crochetStitchesPerUnit < m.face.userData.crochetStitchesPerUnit,
+          seamDark, broken
+        };
+      });
+      check('코바늘 코가 오브젝트 공간 투영(트라이플래너·동심원 라운드)으로 그려져 뒷머리 UV 이음선이 없음',
+        stitchLayout.triplanar && stitchLayout.rounds && stitchLayout.ringUv && stitchLayout.forelockLarger && stitchLayout.broken === 0,
+        JSON.stringify(stitchLayout));
+      check('링 색 블록 사이에 바느질 선(어두운 세로줄)이 없음', stitchLayout.seamDark <= 3, JSON.stringify(stitchLayout));
       await page.evaluate(() => { applyColorTheme('original', true); setTexture('clay', { silent: true }); });
       check('칩 갈기 링 전체 폭의 분할 색상·코바늘 범프·거칠기 맵', !!crochet.ring && crochet.ringFullBandMap, JSON.stringify({ ring: !!crochet.ring, fullBand: !!crochet.ringFullBandMap }));
       check('코바늘 V 스티치가 링 앞면·바깥 측면·뒷면·안쪽 단면에 끊김 없이 이어지고 원본 복원',
@@ -773,6 +798,47 @@ function serve() {
       });
       for (const id of ['hammer', 'sword', 'fan']) check(`${id}: 보이고 오른손에 붙어 움직임`, r[id].vis && r[id].inArm && r[id].d < 0.01, JSON.stringify(r[id]));
       check('오토바이: 올라타는 높이 = 자전거와 같음, 내리면 0', r.moto.vis && r.moto.lift === 0.34 && r.after === 0, JSON.stringify(r));
+    }
+
+    // ---- KF-94 + 안경/선글라스: 안경테가 마스크 앞에 놓인다 (사용자 요청 2026-12-21) ----
+    console.log('\n[실행 가드] KF-94 마스크와 안경·선글라스를 함께 쓰면 안경이 마스크 앞에 위치(겹침 없음)');
+    {
+      const r = await page.evaluate(async () => {
+        state.unlockedAccessories = true;
+        const out = {};
+        if (accEquipped.face !== 'kf94Mask') equipAccessory('kf94Mask');
+        for (const id of ['glasses', 'sunglasses']) {
+          if (accEquipped.eyes !== id) equipAccessory(id);
+          await new Promise((res) => setTimeout(res, 300));
+          scene.updateMatrixWorld(true);
+          const mask = ACC_BY_ID.kf94Mask.group, gl = ACC_BY_ID[id].group, rc = new THREE.Raycaster();
+          let behind = 0, n = 0, worst = 0;
+          gl.traverse((m) => {
+            if (!m.isMesh) return;
+            const pos = m.geometry.attributes.position, v = new THREE.Vector3();
+            for (let i = 0; i < pos.count; i += 2) {
+              v.fromBufferAttribute(pos, i); m.localToWorld(v);
+              const local = headModelGroup.worldToLocal(v.clone());
+              if (local.z < 0.35) continue; // temple arms legitimately run back past the ear loops
+              const o = headModelGroup.localToWorld(new THREE.Vector3(local.x, local.y, 3));
+              rc.set(o, v.clone().sub(o).normalize());
+              const hit = rc.intersectObject(mask, true)[0];
+              if (!hit) continue;
+              n++;
+              const gap = o.distanceTo(v) - hit.distance;
+              if (gap > 0.002) { behind++; worst = Math.max(worst, gap); }
+            }
+          });
+          out[id] = { n, behind, worst: +worst.toFixed(3) };
+        }
+        equipAccessory('kf94Mask'); // off: the frame returns to its bare-face depth
+        out.bareZ = +ACC_BY_ID.sunglasses.group.position.z.toFixed(3);
+        out.bareTilt = ACC_BY_ID.sunglasses.group.rotation.x;
+        equipAccessory('sunglasses');
+        return out;
+      });
+      for (const id of ['glasses', 'sunglasses']) check(`${id}: 마스크 껍데기 뒤로 들어간 안경 정점 0개`, r[id].n > 50 && r[id].behind === 0, JSON.stringify(r[id]));
+      check('마스크를 벗으면 안경 위치·기울기가 원래대로', r.bareZ === 0.465 && r.bareTilt === 0, JSON.stringify(r));
     }
 
     // ---- 손에 든 소품은 얼굴을 가리지 않는다 (사용자 결정 2026-12-12) ----
