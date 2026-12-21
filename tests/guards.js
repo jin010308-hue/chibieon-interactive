@@ -841,6 +841,42 @@ function serve() {
       check('마스크를 벗으면 안경 위치·기울기가 원래대로', r.bareZ === 0.465 && r.bareTilt === 0, JSON.stringify(r));
     }
 
+    // ---- 경극 가면 (사용자 결정 2026-12-21): 가면을 쓰면 머리·눈·얼굴 소품은 못 쓴다 ----
+    console.log('\n[실행 가드] 경극 가면: 8종 착용 · 착용 시 모자·눈·얼굴 소품 벗김 · 쓰는 동안 차단 · 변검 랜덤은 다른 가면');
+    {
+      const r = await page.evaluate(async () => {
+        state.unlockedAccessories = true;
+        const out = { built: [] };
+        ['hat', 'glasses', 'kf94Mask'].forEach((id) => { if (!Object.values(accEquipped).includes(id)) equipAccessory(id); });
+        equipAccessory('pk_guanyu');
+        out.cleared = !accEquipped.head && !accEquipped.eyes && !accEquipped.face && accEquipped.mask === 'pk_guanyu';
+        ['hat', 'sunglasses', 'kf94Mask', 'zh_tiger'].forEach((id) => equipAccessory(id));
+        out.blocked = !accEquipped.head && !accEquipped.eyes && !accEquipped.face;
+        for (const m of PEKING_MASKS) {
+          if (accEquipped.mask !== 'pk_' + m.id) equipAccessory('pk_' + m.id);
+          const g = ACC_BY_ID['pk_' + m.id].group;
+          let tris = 0; g.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+          out.built.push(tris > 2000 && accEquipped.mask === 'pk_' + m.id);
+        }
+        // headless runs at a few fps: wait for the pop to finish instead of a fixed sleep
+        for (let i = 0; i < 60 && MASK_POP.def; i++) await new Promise((res) => setTimeout(res, 100));
+        out.bangsHidden = !bangsMesh.visible;
+        out.scale = ACC_BY_ID.pk_dianwei.group.scale.x;
+        let same = 0; for (let i = 0; i < 20; i++) if (pickRandomPekingMask() === accEquipped.mask) same++;
+        out.randomSame = same;
+        equipAccessory(accEquipped.mask);
+        out.off = !accEquipped.mask && ACC_BY_ID.pk_dianwei.group.children.length === 0;
+        equipAccessory('hat'); out.hatAfter = accEquipped.head === 'hat'; equipAccessory('hat');
+        return out;
+      });
+      check('가면을 쓰면 모자·안경·KF-94가 벗겨짐', r.cleared, JSON.stringify(r));
+      check('가면을 쓴 동안 모자(십이지 포함)·눈·얼굴 소품은 착용 안 됨', r.blocked, JSON.stringify(r));
+      check('8종 모두 모델이 만들어져 착용됨', r.built.length === 8 && r.built.every(Boolean), JSON.stringify(r.built));
+      check('가면 착용 중 앞머리 숨김 · 변검 튀어나오기 끝나면 배율 1', r.bangsHidden && Math.abs(r.scale - 1) < 1e-6, JSON.stringify(r));
+      check('변검 랜덤은 지금 가면과 다른 가면', r.randomSame === 0, JSON.stringify(r));
+      check('가면을 벗으면 모델 해제 · 모자 다시 착용 가능', r.off && r.hatAfter, JSON.stringify(r));
+    }
+
     // ---- 손에 든 소품은 얼굴을 가리지 않는다 (사용자 결정 2026-12-12) ----
     console.log('\n[실행 가드] 손에 든 소품(일반 소품 + 코스튬 소품)이 얼굴을 가리지 않음 — 정면 · 좌우 30°');
     {
