@@ -13048,16 +13048,16 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         geta.userData.yukataPart = 'geta-pair';
 
         const woodSide = new THREE.MeshStandardMaterial({
-          color: '#2b1b12', roughness: 0.90, metalness: 0.0, side: THREE.DoubleSide
+          color: '#24170f', roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide
         });
         const woodDeck = new THREE.MeshStandardMaterial({
-          color: '#4c3425', roughness: 0.88, metalness: 0.0, side: THREE.DoubleSide
+          color: '#3c281b', roughness: 0.90, metalness: 0.0, side: THREE.DoubleSide
         });
         const woodInset = new THREE.MeshStandardMaterial({
-          color: '#684a32', roughness: 0.89, metalness: 0.0, side: THREE.DoubleSide
+          color: '#503723', roughness: 0.90, metalness: 0.0, side: THREE.DoubleSide
         });
         const woodHa = new THREE.MeshStandardMaterial({
-          color: '#3b281c', roughness: 0.90, metalness: 0.0, side: THREE.DoubleSide
+          color: '#2f1e13', roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide
         });
         const woodGrain = new THREE.MeshStandardMaterial({
           color: '#a17b54', roughness: 0.9, metalness: 0.0
@@ -13186,10 +13186,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           // Each point is sampled from the actual foot SDF and lifted 1.2 cm outward,
           // so the navy straps remain visible on the front, side and three-quarter views.
           const toeX = x;
-          const toeY = 0.115;
+          const toeY = 0.098;
           const toeZ = footFront(toeX, toeY, zc + 0.15);
           const junction = V3(toeX, toeY, toeZ + 0.006);
-          const postBase = V3(toeX, 0.095, footFront(toeX, 0.095, zc + 0.145));
+          const postBase = V3(toeX, 0.078, footFront(toeX, 0.078, zc + 0.145));
           const post = new THREE.Mesh(
             new THREE.CylinderGeometry(0.007, 0.008, Math.max(0.012, junction.y - postBase.y), 12),
             thongMat
@@ -13203,14 +13203,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           [-1, 1].forEach((branch) => {
             const points = [
               junction.clone(),
-              V3(toeX + branch * 0.030, 0.129, footFront(toeX + branch * 0.030, 0.129, zc + 0.118)),
-              V3(toeX + branch * 0.062, 0.146, footFront(toeX + branch * 0.062, 0.146, zc + 0.065)),
-              V3(toeX + branch * 0.092, 0.137, footFront(toeX + branch * 0.092, 0.137, zc + 0.018))
+              V3(toeX + branch * 0.030, 0.112, footFront(toeX + branch * 0.030, 0.112, zc + 0.118)),
+              V3(toeX + branch * 0.062, 0.128, footFront(toeX + branch * 0.062, 0.128, zc + 0.065)),
+              V3(toeX + branch * 0.092, 0.119, footFront(toeX + branch * 0.092, 0.119, zc + 0.018))
             ];
             const strapCurve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
             const strapSamples = strapCurve.getPoints(24);
             const strap = ribbonStrip(strapSamples, 0.024, thongMat, () => V3(0, 0, 1));
-            strap.name = 'mens_yukaya_geta_hanao_strap';
+            strap.name = 'mens_yukata_geta_hanao_strap';
             strap.userData.yukataPart = 'geta-hanao';
             strap.userData.yukataFitPoints = points.map((p) => p.toArray());
             strap.castShadow = true;
