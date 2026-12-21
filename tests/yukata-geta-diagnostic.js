@@ -30,7 +30,38 @@ const srv = http.createServer((req, res) => {
     const data = await page.evaluate(() => {
       scene.updateMatrixWorld(true);
       const inv = new THREE.Matrix4().copy(characterRoot.matrixWorld).invert();
-      const out = { rootWorld: characterRoot.getWorldPosition(new THREE.Vector3()).toArray(), meshes: [], footSamples: [] };
+      const out = { rootWorld: characterRoot.getWorldPosition(new THREE.Vector3()).toArray(), meshes: [], footSamples: [], geta: null };
+      const active = COS.active, body = active && active.parts && active.parts.body;
+      const geta = body && body.getObjectByName('mens_yukata_geta_pair');
+      if (geta) {
+        const items = [];
+        geta.traverse(o => { if (o.isMesh) items.push(o); });
+        const decks = items.filter(o => o.userData.yukataPart === 'geta-deck');
+        const fitPoints = items.filter(o => o.userData.yukataPart === 'geta-hanao')
+          .flatMap(o => o.userData.yukataFitPoints || []);
+        const inverseRoot = new THREE.Matrix4().copy(characterRoot.matrixWorld).invert();
+        let minStrapClearance = Infinity;
+        fitPoints.forEach(p => {
+          const v = new THREE.Vector3(...p).applyMatrix4(geta.matrixWorld).applyMatrix4(inverseRoot);
+          minStrapClearance = Math.min(minStrapClearance, torsoSdf(v.x,v.y,v.z));
+        });
+        const deckNormals = decks.map(o => {
+          const n = o.geometry.attributes.normal;
+          let meanY = 0; for(let i=0;i<n.count;i++) meanY += n.getY(i);
+          return meanY / n.count;
+        });
+        const getaBox = new THREE.Box3().setFromObject(geta);
+        out.geta = {
+          boards: items.filter(o=>o.userData.yukataPart==='geta-board').length,
+          ha: items.filter(o=>o.userData.yukataPart==='geta-tooth').length,
+          decks: decks.length,
+          hanaoStraps: items.filter(o=>o.userData.yukataPart==='geta-hanao').length,
+          toePosts: items.filter(o=>o.userData.yukataPart==='geta-toe-post').length,
+          minStrapClearance: Number.isFinite(minStrapClearance) ? +minStrapClearance.toFixed(4) : null,
+          deckNormals,
+          bounds: { minY:+getaBox.min.y.toFixed(4), maxY:+getaBox.max.y.toFixed(4) }
+        };
+      }
       for (const side of [-1, 1]) {
         for (const dz of [-0.12, -0.06, 0, 0.06, 0.12, 0.16]) {
           const x = side * 0.17, z = 0.04 + dz, inside = [];
@@ -76,6 +107,14 @@ const srv = http.createServer((req, res) => {
     for(const shot of data.shots) fs.writeFileSync(path.join(OUT,shot.name),Buffer.from(shot.url.split(',')[1],'base64'));
     console.log('YUKATA_FOOT_DIAGNOSTIC=' + JSON.stringify(data.report));
     if(errors.length) { console.error(errors.join('\\n')); process.exitCode=1; }
+    const fit = data.report.geta;
+    const valid = fit && fit.boards === 2 && fit.ha === 4 && fit.decks === 2
+      && fit.hanaoStraps === 4 && fit.toePosts === 2
+      && fit.deckNormals.every(y => y > 0.98)
+      && fit.bounds.minY >= -0.006 && fit.bounds.minY <= 0.006
+      && fit.minStrapClearance !== null && fit.minStrapClearance > 0.001;
+    console.log('GETA_FIT_ASSERTION=' + JSON.stringify({valid,fit}));
+    if (!valid) { console.error('Geta geometry, deck normal, support contact or thong clearance failed'); process.exitCode=1; }
   } catch(e) { console.error(e.stack||e); process.exitCode=1; }
   finally { await browser.close(); srv.close(); }
 });
