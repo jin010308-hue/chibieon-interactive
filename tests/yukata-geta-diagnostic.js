@@ -19,8 +19,9 @@ const srv = http.createServer((req, res) => {
     const page = await (await browser.newContext({ viewport: { width: 700, height: 700 }, deviceScaleFactor: 1 })).newPage();
     const errors = [];
   const src = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const collarArtworkValid = src.includes('A neat V-shaped yukata eri')
-    && src.includes('[-0.16, 0.94]') && src.includes('[0.16, 0.94]')
+  const collarArtworkValid = src.includes('A broader, continuous-looking V-shaped yukata eri')
+    && src.includes('[-0.17, 0.94]') && src.includes('[0.17, 0.94]')
+    && src.includes('geta-top-grain')
     && !src.includes('c.body(collarPath') && !src.includes('const collarPath =');
     page.on('pageerror', e => errors.push(e.message));
     await page.route('**/three.min.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
@@ -79,6 +80,7 @@ const srv = http.createServer((req, res) => {
           ha: items.filter(o=>o.userData.yukataPart==='geta-tooth').length,
           decks: decks.length,
           hanaoStraps: items.filter(o=>o.userData.yukataPart==='geta-hanao').length,
+          topGrainLines: items.filter(o=>o.userData.yukataPart==='geta-top-grain').length,
           toePosts: items.filter(o=>o.userData.yukataPart==='geta-toe-post').length,
           minStrapClearance: Number.isFinite(minStrapClearance) ? +minStrapClearance.toFixed(4) : null,
           maxStrapUpNormal: +maxStrapUpNormal.toFixed(3),
@@ -140,7 +142,7 @@ const srv = http.createServer((req, res) => {
     if(errors.length) { console.error(errors.join('\\n')); process.exitCode=1; }
     const fit = data.report.geta;
     const valid = fit && fit.boards === 2 && fit.ha === 4 && fit.decks === 2
-      && fit.hanaoStraps === 4 && fit.toePosts === 2
+      && fit.hanaoStraps === 4 && fit.topGrainLines === 4 && fit.toePosts === 2
       && fit.deckNormals.every(y => y > 0.98)
       && fit.bounds.minY >= -0.006 && fit.bounds.minY <= 0.006
       && fit.minStrapClearance !== null && fit.minStrapClearance > 0.001
