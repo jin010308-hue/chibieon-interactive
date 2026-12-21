@@ -96,6 +96,7 @@ const srv = http.createServer((req, res) => {
           decks: decks.length,
           hanaoStraps: items.filter(o=>o.userData.yukataPart==='geta-hanao').length,
           hanaoAnchors: items.filter(o=>o.userData.yukataPart==='geta-hanao-anchor').length,
+          hanaoEndCaps: items.filter(o=>o.userData.yukataPart==='geta-hanao-end-cap').length,
           toePosts: items.filter(o=>o.userData.yukataPart==='geta-toe-post').length,
           minStrapClearance: Number.isFinite(minStrapClearance) ? +minStrapClearance.toFixed(4) : null,
           maxStrapUpNormal: +maxStrapUpNormal.toFixed(3),
@@ -159,7 +160,7 @@ const srv = http.createServer((req, res) => {
     if(errors.length) { console.error(errors.join('\\n')); process.exitCode=1; }
     const fit = data.report.geta;
     const valid = fit && fit.boards === 2 && fit.ha === 4 && fit.decks === 2
-      && fit.hanaoStraps === 4 && fit.hanaoAnchors === 4 && fit.toePosts === 2
+      && fit.hanaoStraps === 4 && fit.hanaoAnchors === 4 && fit.hanaoEndCaps === 4 && fit.toePosts === 2
       && fit.deckNormals.every(n => n.meanY > 0.999 && n.minY > 0.999 && n.maxY > 0.999)
       && fit.deckUvRanges.every(uv => uv.hasWoodMap && uv.minU >= -0.01 && uv.maxU <= 1.01 && uv.minV >= -0.01 && uv.maxV <= 1.01)
       && fit.boardFootprints.every(box => box.width >= 0.30 && box.length >= 0.33 && box.thickness >= 0.057)
