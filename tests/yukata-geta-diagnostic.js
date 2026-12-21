@@ -19,7 +19,8 @@ const srv = http.createServer((req, res) => {
     const page = await (await browser.newContext({ viewport: { width: 700, height: 700 }, deviceScaleFactor: 1 })).newPage();
     const errors = [];
   const src = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const collarArtworkValid = src.includes('const leftEri =') && src.includes('const rightEri =')
+  const collarArtworkValid = src.includes('two overlapping cloth flaps')
+    && src.includes('[-0.155, 0.94]') && src.includes('[0.155, 0.94]')
     && !src.includes('c.body(collarPath') && !src.includes('const collarPath =');
     page.on('pageerror', e => errors.push(e.message));
     await page.route('**/three.min.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
@@ -133,9 +134,9 @@ const srv = http.createServer((req, res) => {
       && fit.deckNormals.every(y => y > 0.98)
       && fit.bounds.minY >= -0.006 && fit.bounds.minY <= 0.006
       && fit.minStrapClearance !== null && fit.minStrapClearance > 0.001
-      && fit.boardThickness.every(h => h >= 0.039)
-      && fit.haHeights.every(h => h >= 0.025)
-      && fit.deckHeights.every(y => y >= 0.066)
+      && fit.boardThickness.every(h => h >= 0.049)
+      && fit.haHeights.every(h => h >= 0.039)
+      && fit.deckHeights.every(y => y >= 0.085)
       && data.report.collarArtworkValid;
     console.log('GETA_FIT_ASSERTION=' + JSON.stringify({valid,fit}));
     if (!valid) { console.error('Collar artwork, raised geta platform, deck normal, support contact or thong clearance failed'); process.exitCode=1; }
