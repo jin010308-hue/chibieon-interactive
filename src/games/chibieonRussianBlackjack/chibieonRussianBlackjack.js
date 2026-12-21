@@ -339,7 +339,7 @@
     );
     lettering.name = 'rbj-felt-markings';
     lettering.rotation.x = -Math.PI / 2;
-    lettering.position.set(0, 0.712, -0.05);
+    lettering.position.set(0, 0.736, -0.05);
     group.add(lettering);
 
     // Leather armrest bumper: thin raised perimeter bands, with a warm brass pinstripe.
@@ -959,7 +959,7 @@
       swapUsed: game.swapUsed,
       playerHoleRevealed: game.playerHoleRevealed,
       dealerHoleRevealed: game.dealerHoleRevealed,
-      scene: tableSceneReport ? Object.assign({}, tableSceneReport) : null
+      dealerAppearance: dealer ? { costume: dealer.costumeId || null, texture: dealer.textureMode || null } : null,\n      scene: tableSceneReport ? Object.assign({}, tableSceneReport) : null
     } : null; }
   });
 })(window);
