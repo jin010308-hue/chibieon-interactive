@@ -13040,17 +13040,34 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         bow.position.set(0, 0.548, (bowAnchor === null ? -0.30 : bowAnchor) - 0.014);
         c.body(bow);
 
-        // Photo-matched low geta: rounded wooden boards, two understated support
-        // teeth beneath each sole, a darker edge layer, and a navy Y-shaped hanao.
+        // Photo-matched Japanese geta: the board is a true upward-facing wooden
+        // deck, seated on two low ha supports at floor level. The thong is fitted
+        // to the *actual front surface* of each yellow foot, not buried inside it.
         const geta = new THREE.Group();
         geta.name = 'mens_yukata_geta_pair';
         geta.userData.yukataPart = 'geta-pair';
-        const woodDark = new THREE.MeshStandardMaterial({ color: '#39271f', roughness: 0.88 });
-        const wood = new THREE.MeshStandardMaterial({ color: '#65452f', roughness: 0.80 });
-        const woodTop = new THREE.MeshStandardMaterial({ color: '#816044', roughness: 0.82 });
-        const woodGrain = new THREE.MeshStandardMaterial({ color: '#a17b54', roughness: 0.9 });
-        const thongMat = new THREE.MeshStandardMaterial({ color: '#17243f', roughness: 0.83 });
-        const thongEdge = new THREE.MeshStandardMaterial({ color: '#293957', roughness: 0.86 });
+
+        const woodSide = new THREE.MeshStandardMaterial({
+          color: '#39271e', roughness: 0.88, metalness: 0.0, side: THREE.DoubleSide
+        });
+        const woodDeck = new THREE.MeshStandardMaterial({
+          color: '#735239', roughness: 0.84, metalness: 0.0, side: THREE.DoubleSide
+        });
+        const woodInset = new THREE.MeshStandardMaterial({
+          color: '#876548', roughness: 0.86, metalness: 0.0, side: THREE.DoubleSide
+        });
+        const woodHa = new THREE.MeshStandardMaterial({
+          color: '#513725', roughness: 0.88, metalness: 0.0, side: THREE.DoubleSide
+        });
+        const woodGrain = new THREE.MeshStandardMaterial({
+          color: '#a17b54', roughness: 0.9, metalness: 0.0
+        });
+        const thongMat = new THREE.MeshStandardMaterial({
+          color: '#17243f', roughness: 0.86, metalness: 0.0, side: THREE.DoubleSide
+        });
+        const thongEdge = new THREE.MeshStandardMaterial({
+          color: '#344664', roughness: 0.82, metalness: 0.0, side: THREE.DoubleSide
+        });
 
         function roundedSoleShape(width, length, radius) {
           const halfW = width * 0.5, halfL = length * 0.5;
@@ -13067,72 +13084,134 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           return shape;
         }
 
+        // Surface fit: the thong lies just outside the visible yellow foot shell.
+        // This avoids the old failure where its entire Y was occluded by the foot.
+        const footFront = (x, y, fallbackZ = 0.20) => {
+          const z = frontZ(torsoSdf, x, y, 0.8, -0.4);
+          return (z === null ? fallbackZ : z) + 0.012;
+        };
+
         [-1, 1].forEach((side) => {
           const x = side * 0.18;
           const zc = 0.075;
-          const footprint = roundedSoleShape(0.302, 0.318, 0.052);
-          const boardGeo = new THREE.ExtrudeGeometry(footprint, {
+
+          // The rounded geta board is shaped in the X/Z plane. Rotating by -PI/2
+          // makes the top cap normal point upward (+Y); +PI/2 made it face down
+          // and caused the top deck to disappear from normal viewing angles.
+          const outline = roundedSoleShape(0.302, 0.326, 0.056);
+          const boardGeo = new THREE.ExtrudeGeometry(outline, {
             depth: 0.029, steps: 1, bevelEnabled: true,
-            bevelSegments: 2, bevelSize: 0.003, bevelThickness: 0.003, curveSegments: 8
+            bevelSegments: 3, bevelSize: 0.004, bevelThickness: 0.003, curveSegments: 12
           });
-          boardGeo.rotateX(Math.PI / 2);
-          const board = new THREE.Mesh(boardGeo, woodDark);
+          boardGeo.rotateX(-Math.PI / 2);
+          boardGeo.computeVertexNormals();
+          const board = new THREE.Mesh(boardGeo, woodSide);
           board.position.set(x, 0.047, zc);
           board.name = 'mens_yukata_geta_wooden_board';
           board.userData.yukataPart = 'geta-board';
           board.castShadow = true;
+          board.receiveShadow = true;
           geta.add(board);
 
-          // Thin warm wooden deck, inset from the dark perimeter to reveal the edge.
-          const deckGeo = new THREE.ShapeGeometry(roundedSoleShape(0.282, 0.298, 0.048), 8);
-          deckGeo.rotateX(Math.PI / 2);
-          const deck = new THREE.Mesh(deckGeo, woodTop);
+          // A real, visible wood-grain deck sits over the dark walnut side wall.
+          const deckGeo = new THREE.ShapeGeometry(roundedSoleShape(0.282, 0.306, 0.050), 12);
+          deckGeo.rotateX(-Math.PI / 2);
+          deckGeo.computeVertexNormals();
+          const deck = new THREE.Mesh(deckGeo, woodDeck);
           deck.position.set(x, 0.049, zc);
           deck.name = 'mens_yukata_geta_deck';
           deck.userData.yukataPart = 'geta-deck';
+          deck.receiveShadow = true;
           geta.add(deck);
 
-          // Traditional two-ha support blocks, deliberately low like the reference.
+          // Fine, restrained inlay near the outer edge; kept inside the board outline.
+          const inlayGeo = new THREE.ShapeGeometry(roundedSoleShape(0.268, 0.292, 0.047), 12);
+          inlayGeo.rotateX(-Math.PI / 2);
+          inlayGeo.computeVertexNormals();
+          const inlay = new THREE.Mesh(inlayGeo, woodInset);
+          inlay.position.set(x, 0.0505, zc);
+          inlay.name = 'mens_yukata_geta_inset';
+          inlay.userData.yukataPart = 'geta-inset';
+          geta.add(inlay);
+
+          // Two low traditional ha under each board. They meet the pedestal at y=0
+          // and overlap the board slightly, so neither floats nor clips through it.
           [-1, 1].forEach((frontBack) => {
-            const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.218, 0.018, 0.052), wood);
-            tooth.position.set(x, 0.009, zc + frontBack * 0.092);
-            tooth.name = 'mens_yukata_geta_ha';
-            tooth.userData.yukataPart = 'geta-tooth';
-            geta.add(tooth);
+            const haGeo = new THREE.ExtrudeGeometry(roundedSoleShape(0.192, 0.050, 0.014), {
+              depth: 0.018, steps: 1, bevelEnabled: true,
+              bevelSegments: 2, bevelSize: 0.002, bevelThickness: 0.002, curveSegments: 8
+            });
+            haGeo.rotateX(-Math.PI / 2);
+            haGeo.computeVertexNormals();
+            const ha = new THREE.Mesh(haGeo, woodHa);
+            ha.position.set(x, 0.018, zc + frontBack * 0.092);
+            ha.name = 'mens_yukata_geta_ha';
+            ha.userData.yukataPart = 'geta-tooth';
+            ha.castShadow = true;
+            ha.receiveShadow = true;
+            geta.add(ha);
           });
 
-          // Subtle side grain and a fine edge highlight around the wooden platform.
+          // Subtle grain marks on the exposed toe and heel edge. They follow the
+          // rounded end rather than floating as straight lines across the foot.
           [-1, 1].forEach((frontBack) => {
-            const z = zc + frontBack * 0.143;
-            geta.add(curveTube([
-              [x - 0.105, 0.034, z],
-              [x - 0.045, 0.035, z + frontBack * 0.002],
-              [x + 0.045, 0.035, z + frontBack * 0.002],
-              [x + 0.105, 0.034, z]
-            ], 0.0018, woodGrain, 18));
+            const z = zc + frontBack * 0.145;
+            const grain = curveTube([
+              [x - 0.095, 0.034, z],
+              [x - 0.045, 0.036, z + frontBack * 0.002],
+              [x + 0.045, 0.036, z + frontBack * 0.002],
+              [x + 0.095, 0.034, z]
+            ], 0.0018, woodGrain, 24);
+            grain.name = 'mens_yukata_geta_wood_grain';
+            grain.userData.yukataPart = 'geta-grain';
+            geta.add(grain);
           });
 
-          // Hanao is a single toe post splitting into two raised straps. Yellow
-          // toes remain visible on either side, exactly as in the reference.
-          geta.add(accRod(V3(x, 0.078, zc + 0.145), V3(x, 0.112, zc + 0.12), 0.009, thongMat, 10));
-          [-1, 1].forEach((s) => {
-            const pts = [
-              V3(x, 0.112, zc + 0.12),
-              V3(x + s * 0.045, 0.118, zc + 0.085),
-              V3(x + s * 0.085, 0.104, zc + 0.035),
-              V3(x + s * 0.118, 0.079, zc - 0.012)
+          // Hanao thong: one rounded toe post splitting into two wider branches.
+          // Each point is sampled from the actual foot SDF and lifted 1.2 cm outward,
+          // so the navy straps remain visible on the front, side and three-quarter views.
+          const toeX = x;
+          const toeY = 0.082;
+          const toeZ = footFront(toeX, toeY, zc + 0.15);
+          const junction = V3(toeX, toeY, toeZ + 0.006);
+          const postBase = V3(toeX, 0.058, footFront(toeX, 0.058, zc + 0.145));
+          const post = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.012, 0.014, Math.max(0.018, junction.y - postBase.y), 12),
+            thongMat
+          );
+          post.name = 'mens_yukata_geta_toe_post';
+          post.userData.yukataPart = 'geta-toe-post';
+          post.position.set(toeX, (junction.y + postBase.y) * 0.5, (junction.z + postBase.z) * 0.5);
+          post.quaternion.setFromUnitVectors(V3(0, 1, 0), junction.clone().sub(postBase).normalize());
+          geta.add(post);
+
+          [-1, 1].forEach((branch) => {
+            const points = [
+              junction.clone(),
+              V3(toeX + branch * 0.038, 0.104, footFront(toeX + branch * 0.038, 0.104, zc + 0.118)),
+              V3(toeX + branch * 0.080, 0.121, footFront(toeX + branch * 0.080, 0.121, zc + 0.065)),
+              V3(toeX + branch * 0.119, 0.112, footFront(toeX + branch * 0.119, 0.112, zc + 0.018))
             ];
-            geta.add(new THREE.Mesh(
-              new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 20, 0.012, 8, false),
-              thongMat
-            ));
-            // Narrow upper edge creates the soft, rounded woven thong highlight.
-            const edgePts = pts.map((p) => p.clone().add(V3(0, 0.004, 0)));
-            geta.add(new THREE.Mesh(
-              new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edgePts, false, 'centripetal'), 20, 0.0025, 6, false),
-              thongEdge
-            ));
+            const strapCurve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+            const strap = new THREE.Mesh(new THREE.TubeGeometry(strapCurve, 28, 0.014, 10, false), thongMat);
+            strap.name = 'mens_yukata_geta_hanao_strap';
+            strap.userData.yukataPart = 'geta-hanao';
+            strap.castShadow = true;
+            geta.add(strap);
+
+            const edgePoints = points.map((p) => p.clone().add(V3(0, 0.004, 0.002)));
+            const edgeCurve = new THREE.CatmullRomCurve3(edgePoints, false, 'centripetal');
+            const edge = new THREE.Mesh(new THREE.TubeGeometry(edgeCurve, 28, 0.0025, 8, false), thongEdge);
+            edge.name = 'mens_yukata_geta_hanao_edge';
+            edge.userData.yukataPart = 'geta-hanao-edge';
+            geta.add(edge);
           });
+
+          const knot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 16, 12), thongMat);
+          knot.name = 'mens_yukata_geta_hanao_junction';
+          knot.userData.yukataPart = 'geta-hanao-junction';
+          knot.position.copy(junction);
+          geta.add(knot);
         });
         c.body(geta);
       }
