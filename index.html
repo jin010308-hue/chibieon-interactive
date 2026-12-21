@@ -570,17 +570,16 @@
     /* Mini-game picker (🎮). */
     #game-picker { position: fixed; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center; background: rgba(10, 4, 18, 0.5); }
     #game-picker.open { display: flex; }
-    /* Mobile-first 3×3 square picker: large touch targets, no narrow stacked buttons. */
+    /* Mobile-first 3×3 square picker: large touch targets, no narrow stacked buttons.
+       Tiles show only icon + name (user 12-21: short descriptions removed; old: 2-line <small> blurbs crowded the tiles). */
     .gp-card { width: min(96vw, 460px); max-height: 91dvh; overflow-y: auto; padding: 14px !important; }
     .gp-card h2 { margin: 0 0 10px; text-align: center; }
     .gp-card .gp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .gp-card .gp-item, .gp-card .gp-soon { width: 100%; aspect-ratio: 1 / 1; min-width: 0; margin: 0; padding: 7px 4px;
       border-radius: 16px; border: 2px solid #e8b730; background: #fff1c9; color: #4a2410; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 5px; text-align: center; overflow: hidden; }
-    .gp-card .gp-item span, .gp-card .gp-soon span { display: block; font-size: clamp(25px, 7vw, 36px); line-height: 1; }
+    .gp-card .gp-item span, .gp-card .gp-soon span { display: block; font-size: clamp(30px, 9vw, 44px); line-height: 1; }
     .gp-card .gp-item b, .gp-card .gp-soon b { font-size: clamp(11px, 3.2vw, 15px); font-weight: 900; line-height: 1.2; }
-    .gp-card .gp-item small { font-size: clamp(9px, 2.45vw, 11px); font-weight: 700; line-height: 1.25; color: #8a5a2a;
-      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .gp-card .gp-soon { border-style: dashed; border-color: #d8c3a5; background: #f7f0e5; color: #9c8971; }
     #gp-close { width: 100%; margin-top: 10px; padding: 10px 0; border-radius: 16px; border: 0; background: #4a2a5e; color: #fff; font-size: 15px; font-weight: 900; }
 
@@ -929,15 +928,15 @@
     <div class="lp-card gp-card">
       <h2>🎮 미니 게임</h2>
       <div class="gp-grid">
-        <button type="button" class="gp-item" data-game="pop"><span>🎯</span><b>럭키 팝</b><small>튀어나오는 치비언을 톡!</small></button>
-        <button type="button" class="gp-item" data-game="cup"><span>🏆</span><b>골든 컵 셔플</b><small>황금 칩이 든 컵 따라가기</small></button>
-        <button type="button" class="gp-item" data-game="card"><span>🃏</span><b>럭키 카드 플립</b><small>같은 랭크 카드 짝 맞추기</small></button>
-        <button type="button" class="gp-item" data-game="duel"><span>🎴</span><b>포인트 배틀</b><small>치비언과 카드 승부</small></button>
-        <button type="button" class="gp-item" data-game="hoop"><span>🏀</span><b>골든 볼 농구</b><small>금색 공을 골대에!</small></button>
-        <button type="button" class="gp-item" data-game="link"><span>🀄</span><b>치비언 럭키 링크</b><small>같은 패를 찾아 연결</small></button>
-        <button type="button" class="gp-item" data-game="pang"><span>💥</span><b>치비언 팡!</b><small>9×9 칩 매치-3 퍼즐</small></button>
-        <button type="button" class="gp-item" data-game="russian-blackjack"><span>🂡</span><b>러시안 블랙잭</b><small>내 치비언 딜러와 1:1 심리전</small></button>
-        <div class="gp-soon" aria-label="준비 중"><span>✨</span><b>COMING SOON</b><small>새로운 게임 준비 중</small></div>
+        <button type="button" class="gp-item" data-game="pop"><span>🎯</span><b>럭키 팝</b></button>
+        <button type="button" class="gp-item" data-game="cup"><span>🏆</span><b>골든 컵 셔플</b></button>
+        <button type="button" class="gp-item" data-game="card"><span>🃏</span><b>럭키 카드 플립</b></button>
+        <button type="button" class="gp-item" data-game="duel"><span>🎴</span><b>포인트 배틀</b></button>
+        <button type="button" class="gp-item" data-game="hoop"><span>🏀</span><b>골든 볼 농구</b></button>
+        <button type="button" class="gp-item" data-game="link"><span>🀄</span><b>치비언 럭키 링크</b></button>
+        <button type="button" class="gp-item" data-game="pang"><span>💥</span><b>치비언 팡!</b></button>
+        <button type="button" class="gp-item" data-game="russian-blackjack"><span>🂡</span><b>러시안 블랙잭</b></button>
+        <div class="gp-soon" aria-label="준비 중"><span>✨</span><b>COMING SOON</b></div>
       </div>
       <button type="button" id="gp-close">닫기</button>
     </div>
