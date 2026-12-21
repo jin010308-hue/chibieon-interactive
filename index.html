@@ -13095,29 +13095,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           return hi + 0.010;
         };
 
-        // Project arbitrary strap control points onto the real foot SDF. Unlike
-        // a front-only Z lookup, this follows the foot crown and outside cheek so
-        // each hanao branch remains visible from front, three-quarter and side.
-        const footNormal = (p) => {
-          const e = 0.0015;
-          return V3(
-            torsoSdf(p.x + e, p.y, p.z) - torsoSdf(p.x - e, p.y, p.z),
-            torsoSdf(p.x, p.y + e, p.z) - torsoSdf(p.x, p.y - e, p.z),
-            torsoSdf(p.x, p.y, p.z + e) - torsoSdf(p.x, p.y, p.z - e)
-          ).normalize();
-        };
-        const footSurface = (guess) => {
-          const p = guess.clone();
-          for (let i = 0; i < 20; i++) {
-            const d = torsoSdf(p.x, p.y, p.z);
-            if (Math.abs(d) < 0.0002) break;
-            const n = footNormal(p);
-            p.addScaledVector(n, -d);
-          }
-          p.addScaledVector(footNormal(p), 0.012);
-          return p;
-        };
-
         [-1, 1].forEach((side) => {
           const x = side * 0.18;
           const zc = 0.075;
@@ -13213,28 +13190,25 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           geta.add(post);
 
           [-1, 1].forEach((branch) => {
-            // The thong leaves the toe post, crosses the upper foot and turns
-            // down toward the outside/inside rim. Every control point is projected
-            // onto the SDF and its local normal orients the flat ribbon to the skin.
             const points = [
               junction.clone(),
-              footSurface(V3(toeX + branch * 0.030, 0.205, zc + 0.135)),
-              footSurface(V3(toeX + branch * 0.075, 0.232, zc + 0.075)),
-              footSurface(V3(toeX + branch * 0.115, 0.185, zc + 0.010))
+              V3(toeX + branch * 0.030, 0.136, footFront(toeX + branch * 0.030, 0.136, zc + 0.118)),
+              V3(toeX + branch * 0.062, 0.152, footFront(toeX + branch * 0.062, 0.152, zc + 0.065)),
+              V3(toeX + branch * 0.092, 0.143, footFront(toeX + branch * 0.092, 0.143, zc + 0.018))
             ];
             const strapCurve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
-            const strapSamples = strapCurve.getPoints(28);
-            const strap = ribbonStrip(strapSamples, 0.021, thongMat, footNormal);
+            const strapSamples = strapCurve.getPoints(24);
+            const strap = ribbonStrip(strapSamples, 0.024, thongMat, () => V3(0, 0, 1));
             strap.name = 'mens_yukata_geta_hanao_strap';
             strap.userData.yukataPart = 'geta-hanao';
             strap.userData.yukataFitPoints = points.map((p) => p.toArray());
             strap.castShadow = true;
             geta.add(strap);
 
-            // A fine edge follows the same changing surface normal as the ribbon.
-            const seamPoints = strapCurve.getPoints(28).map((p) => p.clone().add(footNormal(p).multiplyScalar(0.003)));
+            // A hairline raised stitch follows the centre of the flat hanao ribbon.
+            const seamPoints = strapCurve.getPoints(24).map((p) => p.clone().add(V3(0, 0.002, 0.002)));
             const seamCurve = new THREE.CatmullRomCurve3(seamPoints, false, 'centripetal');
-            const edge = new THREE.Mesh(new THREE.TubeGeometry(seamCurve, 28, 0.0011, 6, false), thongEdge);
+            const edge = new THREE.Mesh(new THREE.TubeGeometry(seamCurve, 24, 0.0011, 6, false), thongEdge);
             edge.name = 'mens_yukata_geta_hanao_edge';
             edge.userData.yukataPart = 'geta-hanao-edge';
             geta.add(edge);
