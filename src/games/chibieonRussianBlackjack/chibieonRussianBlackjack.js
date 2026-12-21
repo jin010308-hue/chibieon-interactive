@@ -21,6 +21,11 @@
   let elapsed = 0;
   let lastRender = 0;
   let dealerMotion = { mood: 'idle', moodTime: 0, focus: 'player', focusTime: 0, dealPulse: 0 };
+  let tableWorld = null;
+  let sweatDrop = null;
+  let dealerArmBase = null;
+  let tableSceneReport = null;
+
 
   function on(target, type, handler, options) {
     target.addEventListener(type, handler, options);
@@ -172,16 +177,245 @@
     renderStatus();
   }
 
+  function tableOutline(THREE, scale) {
+    const s = scale || 1;
+    const shape = new THREE.Shape();
+    shape.moveTo(-3.18 * s, 1.62 * s);
+    shape.lineTo(3.18 * s, 1.62 * s);
+    shape.quadraticCurveTo(4.05 * s, 0.18 * s, 3.76 * s, -1.38 * s);
+    shape.quadraticCurveTo(3.25 * s, -3.38 * s, 0, -3.78 * s);
+    shape.quadraticCurveTo(-3.25 * s, -3.38 * s, -3.76 * s, -1.38 * s);
+    shape.quadraticCurveTo(-4.05 * s, 0.18 * s, -3.18 * s, 1.62 * s);
+    return shape;
+  }
+
+  function shapeSurface(THREE, scale, y, material, name) {
+    const geometry = new THREE.ShapeGeometry(tableOutline(THREE, scale), 48);
+    geometry.rotateX(-Math.PI / 2);
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = name;
+    mesh.position.y = y;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  function shapeApron(THREE, scale, y, material) {
+    const geometry = new THREE.ExtrudeGeometry(tableOutline(THREE, scale), {
+      depth: 0.28, bevelEnabled: true, bevelSegments: 3,
+      steps: 1, bevelSize: 0.075, bevelThickness: 0.065, curveSegments: 32
+    });
+    geometry.rotateX(-Math.PI / 2);
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = 'rbj-wood-apron';
+    mesh.position.y = y;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  function makeFeltTexture(THREE) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024; canvas.height = 1024;
+    const ctx = canvas.getContext('2d');
+    const gradient = ctx.createRadialGradient(500, 420, 80, 512, 512, 690);
+    gradient.addColorStop(0, '#176347');
+    gradient.addColorStop(0.62, '#0d5038');
+    gradient.addColorStop(1, '#073626');
+    ctx.fillStyle = gradient; ctx.fillRect(0, 0, 1024, 1024);
+    let seed = 918273;
+    const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 26000; i++) {
+      const x = rand() * 1024, y = rand() * 1024;
+      const alpha = 0.018 + rand() * 0.035;
+      ctx.fillStyle = rand() > 0.48 ? 'rgba(255,255,255,' + alpha + ')' : 'rgba(0,8,4,' + alpha + ')';
+      ctx.fillRect(x, y, 1 + rand() * 1.2, 1 + rand() * 1.2);
+    }
+    ctx.strokeStyle = 'rgba(235,202,123,.66)';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.ellipse(512, 690, 355, 152, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    ctx.strokeStyle = 'rgba(244,220,164,.23)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(512, 690, 380, 177, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    ctx.fillStyle = 'rgba(240,218,168,.74)';
+    ctx.textAlign = 'center';
+    ctx.font = '900 28px Arial';
+    ctx.fillText('BLACKJACK PAYS 3 TO 2', 512, 154);
+    ctx.font = '800 16px Arial';
+    ctx.fillText('INSURANCE  ·  DEALER MUST STAND ON 17', 512, 188);
+    ctx.font = '900 17px Arial';
+    ctx.fillText('DEALER', 512, 318);
+    ctx.fillText('PLAYER', 512, 910);
+    ctx.font = '700 13px Arial';
+    ctx.fillText('SEVEN LUCK  ·  CHIBION PRIVATE TABLE', 512, 965);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.encoding = THREE.sRGBEncoding;
+    texture.anisotropy = 4;
+    texture.needsUpdate = true;
+    return texture;
+  }
+
+  function createChipStack(THREE, parent, x, z, count, color, radius) {
+    const group = new THREE.Group();
+    group.position.set(x, 0.79, z);
+    const r = radius || 0.115;
+    const chipMat = new THREE.MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.12 });
+    const edgeMat = new THREE.MeshStandardMaterial({ color: '#f8e7c2', roughness: 0.48, metalness: 0.08 });
+    for (let i = 0; i < count; i++) {
+      const y = i * 0.055;
+      const chip = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.046, 32), chipMat);
+      chip.position.y = y;
+      chip.castShadow = true; chip.receiveShadow = true;
+      group.add(chip);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(r * 0.84, 0.009, 5, 28), edgeMat);
+      band.rotation.x = Math.PI / 2;
+      band.position.y = y + 0.024;
+      group.add(band);
+      for (let k = 0; k < 8; k++) {
+        const tick = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.012, 0.012), edgeMat);
+        const a = k * Math.PI / 4;
+        tick.position.set(Math.cos(a) * r * 0.86, y, Math.sin(a) * r * 0.86);
+        tick.rotation.y = -a;
+        group.add(tick);
+      }
+    }
+    group.userData.chipCount = count;
+    parent.add(group);
+    return group;
+  }
+
+  function addBox(THREE, parent, name, position, size, material, bevel) {
+    const geometry = new THREE.BoxGeometry(size[0], size[1], size[2]);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = name;
+    mesh.position.set(position[0], position[1], position[2]);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+
+  function makeTableLettering(THREE) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024; canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 1024, 512);
+    ctx.strokeStyle = 'rgba(242,211,145,.68)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(512, 260, 355, 145, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(320, 175, 384, 132, 22) : ctx.rect(320, 175, 384, 132); ctx.stroke();
+    ctx.fillStyle = 'rgba(246,224,175,.70)';
+    ctx.textAlign = 'center';
+    ctx.font = '900 24px Arial';
+    ctx.fillText('DEALER CARDS', 512, 124);
+    ctx.font = '900 20px Arial';
+    ctx.fillText('INSURANCE', 512, 356);
+    ctx.font = '800 18px Arial';
+    ctx.fillText('PLAYER BETTING AREA', 512, 430);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.encoding = THREE.sRGBEncoding;
+    texture.needsUpdate = true;
+    return texture;
+  }
+
+  function createCasinoTable(THREE) {
+    const group = new THREE.Group();
+    group.name = 'rbj-table-world';
+    const wood = new THREE.MeshStandardMaterial({ color: '#432319', roughness: 0.28, metalness: 0.12 });
+    const woodLight = new THREE.MeshStandardMaterial({ color: '#a8753d', roughness: 0.32, metalness: 0.24 });
+    const leather = new THREE.MeshStandardMaterial({ color: '#171b1a', roughness: 0.43, metalness: 0.04 });
+    const felt = new THREE.MeshStandardMaterial({ color: '#ffffff', map: makeFeltTexture(THREE), roughness: 0.94, metalness: 0.0 });
+    const brass = new THREE.MeshStandardMaterial({ color: '#d9b56a', roughness: 0.28, metalness: 0.72 });
+    const darkMetal = new THREE.MeshStandardMaterial({ color: '#252c2c', roughness: 0.24, metalness: 0.62 });
+
+    group.add(shapeApron(THREE, 1.105, 0.37, wood));
+    group.add(shapeSurface(THREE, 1.075, 0.665, woodLight, 'rbj-wood-inlay'));
+    group.add(shapeSurface(THREE, 1.045, 0.682, leather, 'rbj-padded-rail'));
+    group.add(shapeSurface(THREE, 0.942, 0.704, felt, 'rbj-felt-tabletop'));
+
+    // A transparent printed layer keeps betting arcs and table rules crisp at every scale.
+    const lettering = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.8, 3.15),
+      new THREE.MeshBasicMaterial({ map: makeTableLettering(THREE), transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    );
+    lettering.name = 'rbj-felt-markings';
+    lettering.rotation.x = -Math.PI / 2;
+    lettering.position.set(0, 0.712, -0.05);
+    group.add(lettering);
+
+    // Leather armrest bumper: thin raised perimeter bands, with a warm brass pinstripe.
+    const railBand = shapeSurface(THREE, 1.018, 0.716, leather, 'rbj-rail-crown');
+    group.add(railBand);
+    const brassLine = shapeSurface(THREE, 1.002, 0.724, brass, 'rbj-brass-rail');
+    group.add(brassLine);
+    const innerFeltCover = shapeSurface(THREE, 0.948, 0.731, felt, 'rbj-felt-inset');
+    group.add(innerFeltCover);
+
+    // Decorative rear wall and soft casino lighting.
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(11, 5.4), new THREE.MeshStandardMaterial({ color: '#101d2a', roughness: 0.92 }));
+    wall.name = 'rbj-casino-backdrop';
+    wall.position.set(0, 2.55, -4.1);
+    group.add(wall);
+    [-3.35, 3.35].forEach((x) => {
+      addBox(THREE, group, 'rbj-backdrop-column', [x, 2.18, -3.96], [0.12, 3.4, 0.22], brass);
+    });
+    for (let i = 0; i < 8; i++) {
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10),
+        new THREE.MeshBasicMaterial({ color: i % 2 ? '#efcb82' : '#9ad2b6' }));
+      bulb.position.set(-2.6 + i * 0.74, 3.75 + Math.sin(i * 0.9) * 0.10, -3.92);
+      group.add(bulb);
+    }
+
+    // Dealer's card shoe, discard tray and stacked chip rack.
+    const shoe = new THREE.Group();
+    shoe.name = 'rbj-card-shoe';
+    shoe.position.set(-1.9, 0.75, -0.65);
+    group.add(shoe);
+    addBox(THREE, shoe, 'rbj-shoe-base', [0, 0.17, 0], [0.62, 0.28, 0.78], darkMetal);
+    addBox(THREE, shoe, 'rbj-shoe-face', [0, 0.29, 0.18], [0.55, 0.035, 0.42], brass);
+    addBox(THREE, shoe, 'rbj-shoe-card-slot', [0, 0.325, 0.16], [0.42, 0.015, 0.28], new THREE.MeshBasicMaterial({ color: '#f1e8d4' }));
+
+    const discard = new THREE.Group();
+    discard.name = 'rbj-discard-tray';
+    discard.position.set(1.85, 0.75, -0.62);
+    group.add(discard);
+    addBox(THREE, discard, 'rbj-discard-base', [0, 0.09, 0], [0.72, 0.18, 0.65], wood);
+    addBox(THREE, discard, 'rbj-discard-slot', [0, 0.19, 0], [0.57, 0.02, 0.49], darkMetal);
+    const discardCard = addBox(THREE, discard, 'rbj-discard-card', [0, 0.207, 0], [0.41, 0.012, 0.28],
+      new THREE.MeshStandardMaterial({ color: '#f9eedb', roughness: 0.64 }));
+    discardCard.rotation.y = -0.12;
+
+    const rack = new THREE.Group();
+    rack.name = 'rbj-dealer-chip-rack';
+    rack.position.set(2.78, 0.75, -0.46);
+    group.add(rack);
+    addBox(THREE, rack, 'rbj-chip-rack-base', [0, 0.08, 0], [0.42, 0.16, 0.88], woodLight);
+    createChipStack(THREE, rack, -0.10, -0.23, 5, '#b83242', 0.09);
+    createChipStack(THREE, rack, 0.10, -0.23, 5, '#316ac2', 0.09);
+    createChipStack(THREE, rack, -0.10, 0.22, 5, '#e6e6df', 0.09);
+    createChipStack(THREE, rack, 0.10, 0.22, 5, '#25282e', 0.09);
+
+    // Player's active bet is visually anchored near the camera edge.
+    const betStacks = [
+      createChipStack(THREE, group, -0.78, 2.12, 3, '#b83242', 0.105),
+      createChipStack(THREE, group, -0.50, 2.18, 2, '#e7e2d5', 0.105),
+      createChipStack(THREE, group, 0.78, 2.12, 3, '#316ac2', 0.105)
+    ];
+    group.userData = { tableMeshCount: 0, hasFelt: true, hasLeatherRail: true, hasWoodApron: true, hasCardShoe: true, hasDiscardTray: true, hasDealerChipRack: true, betStacks };
+    group.traverse((object) => { if (object.isMesh) { group.userData.tableMeshCount++; object.frustumCulled = false; } });
+    return group;
+  }
+
   function createDealerRenderer(THREE) {
     const host = $('rbj-dealer-view');
     if (!host) return;
-    const width = Math.max(1, host.clientWidth);
-    const height = Math.max(1, host.clientHeight);
+    const width = Math.max(1, host.clientWidth || host.parentElement.clientWidth);
+    const height = Math.max(1, host.clientHeight || host.parentElement.clientHeight);
     dealerScene = new THREE.Scene();
     dealerScene.environment = bridge.environment || null;
-    dealerCamera = new THREE.PerspectiveCamera(29, width / height, 0.1, 30);
-    dealerCamera.position.set(0, 1.53, 4.45);
-    dealerCamera.lookAt(0, 1.12, 0);
+    dealerCamera = new THREE.PerspectiveCamera(36, width / height, 0.1, 45);
+    // Seated player POV: dealer occupies the upper third, the felt table fills the foreground.
+    dealerCamera.position.set(0, 4.15, 8.65);
+    dealerCamera.lookAt(0, 1.58, -0.35);
     dealerRenderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
@@ -191,43 +425,76 @@
     dealerRenderer.setSize(width, height, false);
     dealerRenderer.outputEncoding = THREE.sRGBEncoding;
     dealerRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-    dealerRenderer.toneMappingExposure = 0.95;
+    dealerRenderer.toneMappingExposure = 0.98;
     dealerRenderer.setClearColor(0x000000, 0);
     host.replaceChildren(dealerRenderer.domElement);
 
-    dealerScene.add(new THREE.HemisphereLight(0xfff1d2, 0x1b2c25, 1.4));
-    const key = new THREE.DirectionalLight(0xffedc3, 2.0);
-    key.position.set(-2.5, 4, 3.5);
+    dealerScene.add(new THREE.HemisphereLight(0xfff1d2, 0x10261e, 1.35));
+    const key = new THREE.DirectionalLight(0xffedc3, 2.25);
+    key.position.set(-2.5, 5.2, 4.5);
     dealerScene.add(key);
-    const fill = new THREE.DirectionalLight(0x9fcaff, 0.65);
-    fill.position.set(3, 2, -2);
+    const fill = new THREE.DirectionalLight(0x9fcaff, 0.72);
+    fill.position.set(3.4, 2.8, 0.2);
     dealerScene.add(fill);
-    const rim = new THREE.PointLight(0xffc85a, 0.85, 8);
-    rim.position.set(0, 2.6, -1.5);
+    const rim = new THREE.PointLight(0xffc85a, 1.05, 10);
+    rim.position.set(0, 3.2, -3.4);
     dealerScene.add(rim);
+    const warm = new THREE.PointLight(0x42d7a1, 0.55, 9);
+    warm.position.set(-3.8, 2.8, 2.4);
+    dealerScene.add(warm);
+
+    tableWorld = createCasinoTable(THREE);
+    dealerScene.add(tableWorld);
 
     dealer = bridge.cloneDealer ? bridge.cloneDealer() : null;
     if (dealer && dealer.root) {
-      dealer.root.position.set(0, -0.06, 0);
-      dealer.root.scale.setScalar(0.91);
+      dealer.root.name = 'rbj-dealer-chibion';
+      dealer.root.position.set(0, 0.74, -2.52);
+      dealer.root.scale.setScalar(0.94);
       dealerScene.add(dealer.root);
+      const sweatMaterial = new THREE.MeshStandardMaterial({
+        color: '#83dcff', emissive: '#2b89c4', emissiveIntensity: 0.32, roughness: 0.22
+      });
+      sweatDrop = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 10), sweatMaterial);
+      sweatDrop.name = 'rbj-dealer-sweat';
+      sweatDrop.scale.set(0.68, 1.35, 0.42);
+      sweatDrop.position.set(0.48, 0.34, 0.17);
+      sweatDrop.visible = false;
+      if (dealer.head) dealer.head.add(sweatDrop);
+      dealerArmBase = {
+        left: dealer.leftArm ? dealer.leftArm.rotation.clone() : null,
+        right: dealer.rightArm ? dealer.rightArm.rotation.clone() : null
+      };
     }
 
     const resize = () => {
       if (!dealerRenderer || !host.isConnected) return;
-      const w = Math.max(1, host.clientWidth);
-      const h = Math.max(1, host.clientHeight);
+      const w = Math.max(1, host.clientWidth || host.parentElement.clientWidth);
+      const h = Math.max(1, host.clientHeight || host.parentElement.clientHeight);
       dealerCamera.aspect = w / h;
       dealerCamera.updateProjectionMatrix();
       dealerRenderer.setSize(w, h, false);
     };
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(resize);
-      resizeObserver.observe(host);
+      resizeObserver.observe(host.parentElement || host);
     } else {
       on(root, 'resize', resize);
     }
     resize();
+    tableSceneReport = {
+      cameraFov: dealerCamera.fov,
+      cameraPosition: dealerCamera.position.toArray(),
+      cameraTarget: [0, 1.58, -0.35],
+      tableMeshCount: tableWorld.userData.tableMeshCount,
+      hasFelt: tableWorld.userData.hasFelt,
+      hasLeatherRail: tableWorld.userData.hasLeatherRail,
+      hasWoodApron: tableWorld.userData.hasWoodApron,
+      hasCardShoe: tableWorld.userData.hasCardShoe,
+      hasDiscardTray: tableWorld.userData.hasDiscardTray,
+      hasDealerChipRack: tableWorld.userData.hasDealerChipRack,
+      hasPlayerBetStacks: tableWorld.userData.betStacks.length === 3
+    };
   }
 
   function startRound() {
@@ -549,7 +816,7 @@
     const rootGroup = dealer.root;
     const t = elapsed;
     const breath = Math.sin(t * 2.0) * 0.018;
-    rootGroup.position.y = -0.06 + breath;
+    rootGroup.position.y = 0.74 + breath;
     rootGroup.rotation.y = Math.sin(t * 0.64) * 0.035;
     rootGroup.rotation.z = Math.sin(t * 1.3) * 0.012;
     if (dealer.head) {
@@ -562,6 +829,23 @@
       dealerMotion.dealPulse = Math.max(0, dealerMotion.dealPulse - dt);
       rootGroup.rotation.x = Math.sin(dealerMotion.dealPulse * 18) * 0.045;
     } else rootGroup.rotation.x = 0;
+
+    // A small forward reach on each deal, then relaxed hands resting behind the rail.
+    const deal = dealerMotion.dealPulse > 0 ? Math.sin(Math.min(1, dealerMotion.dealPulse / 0.7) * Math.PI) : 0;
+    if (dealer.leftArm && dealerArmBase && dealerArmBase.left) {
+      dealer.leftArm.rotation.x = dealerArmBase.left.x - deal * 0.42;
+      dealer.leftArm.rotation.z = dealerArmBase.left.z + deal * 0.08;
+    }
+    if (dealer.rightArm && dealerArmBase && dealerArmBase.right) {
+      dealer.rightArm.rotation.x = dealerArmBase.right.x - deal * 0.42;
+      dealer.rightArm.rotation.z = dealerArmBase.right.z - deal * 0.08;
+    }
+    if (sweatDrop) {
+      const tense = dealerMotion.mood === 'fluster' || dealerMotion.mood === 'tease' || dealerMotion.mood === 'thinking';
+      sweatDrop.visible = tense;
+      sweatDrop.position.y = 0.34 + Math.sin(t * 5.4) * 0.035;
+      sweatDrop.position.x = 0.48 + Math.sin(t * 3.1) * 0.025;
+    }
     if (dealerRenderer && dealerScene && dealerCamera) dealerRenderer.render(dealerScene, dealerCamera);
   }
 
@@ -644,6 +928,10 @@
     dealerScene = null;
     dealerCamera = null;
     dealer = null;
+    tableWorld = null;
+    sweatDrop = null;
+    dealerArmBase = null;
+    tableSceneReport = null;
     game = null;
     bridge = null;
     $('rbj-game').classList.remove('open');
@@ -670,7 +958,8 @@
       doubleUsed: game.doubleUsed,
       swapUsed: game.swapUsed,
       playerHoleRevealed: game.playerHoleRevealed,
-      dealerHoleRevealed: game.dealerHoleRevealed
+      dealerHoleRevealed: game.dealerHoleRevealed,
+      scene: tableSceneReport ? Object.assign({}, tableSceneReport) : null
     } : null; }
   });
 })(window);
