@@ -12661,6 +12661,223 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           c.hand('R', { z: 0.55, x: -0.15 }, propBucket('부산'), V3(0, 1, 0), V3(0, 0, 1));
         } }
     );
+
+    // ---------- Men's yukata (reference-matched front / side / back) ----------
+    COSTUMES.push({
+      id: 'mens_yukata', name: '남성용 유카타', icon: '👘', group: 'season',
+      speech: '시원한 유카타로 갈아입었어요~ 🌊',
+      disposeOnUnequip: true,
+      build(c) {
+        const NAVY = '#1d2b49';
+        const NAVY_FOLD = '#263653';
+        const NAVY_DARK = '#17233d';
+        const CREAM = '#e8e1cd';
+        const GOLD = '#bda16a';
+        const BURGUNDY = '#7e2935';
+        const CRIMSON = '#a33a42';
+
+        // Seigaiha: small nested wave crests, repeated as a continuous woven border.
+        function drawSeigaiha(ctx, x0, x1, y0, rows, step, radius) {
+          for (let row = 0; row < rows; row++) {
+            const y = y0 + row * radius * 1.06;
+            const offset = row % 2 ? step * 0.5 : 0;
+            for (let x = x0 + offset; x <= x1; x += step) {
+              [radius, radius * 0.70, radius * 0.40].forEach((r, i) => {
+                ctx.beginPath();
+                ctx.arc(x, y, r, Math.PI, Math.PI * 2, false);
+                ctx.strokeStyle = i === 1 ? GOLD : CREAM;
+                ctx.lineWidth = i === 1 ? 0.0045 : 0.006;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+              });
+            }
+          }
+        }
+
+        const robe = partTop(NAVY, {
+          yb: 0.135,
+          yTop: 0.93,
+          th: 0.052,
+          flare: { y0: 0.56, r0: 0.335, k: 0.15 },
+          paint(ctx, side, T) {
+            PT.fill(ctx, T, NAVY);
+
+            // A subtle woven grain gives the matte-clay robe a cotton finish without
+            // introducing external image assets or changing the base character material.
+            if (side !== 'side') {
+              ctx.save();
+              ctx.globalAlpha = 0.075;
+              ctx.strokeStyle = '#aeb5c2';
+              ctx.lineWidth = 0.002;
+              for (let y = 0.22; y < 0.92; y += 0.035) {
+                ctx.beginPath(); ctx.moveTo(-0.44, y); ctx.lineTo(0.44, y); ctx.stroke();
+              }
+              ctx.restore();
+            }
+
+            // Traditional right-over-left closure: the wearer's LEFT front panel
+            // is on top (viewer-right at the top, crossing down toward viewer-left).
+            // No white undershirt / inner collar is painted.
+            if (side === 'front') {
+              PT.poly(ctx, [
+                [-0.18, 0.93], [0.18, 0.93], [0.105, 0.81],
+                [0.035, 0.69], [-0.015, 0.57], [-0.19, 0.53],
+                [-0.12, 0.69], [-0.08, 0.81]
+              ], NAVY_DARK);
+              PT.poly(ctx, [
+                [-0.18, 0.93], [0.18, 0.93], [0.105, 0.81],
+                [0.035, 0.69], [-0.015, 0.57], [-0.19, 0.53],
+                [-0.15, 0.67], [-0.10, 0.80]
+              ], NAVY_FOLD);
+              PT.line(ctx, [[0.16, 0.925], [0.105, 0.81], [0.035, 0.69], [-0.015, 0.57]], 0.009, GOLD, 'round');
+              PT.line(ctx, [[-0.16, 0.925], [-0.105, 0.81], [-0.035, 0.69], [0.015, 0.57]], 0.006, CREAM, 'round');
+              // Keep the collar as one continuous navy yukata neckline.
+              PT.line(ctx, [[-0.17, 0.925], [0, 0.945], [0.17, 0.925]], 0.008, NAVY_DARK);
+            }
+
+            // Continuous double-row wave border on the lower robe, visible from every angle.
+            drawSeigaiha(ctx, T.x0 + 0.035, T.x1 - 0.025, 0.185, 2, 0.083, 0.041);
+            PT.hem(ctx, 0.137, 0.007, GOLD);
+            PT.hem(ctx, 0.148, 0.004, CREAM);
+            PT.hem(ctx, 0.157, 0.003, NAVY_FOLD);
+          }
+        });
+        c.body(robe);
+        const robeSdf = robe.userData.sdf;
+
+        // Wide woven sleeves. The decorative cuffs are real lathed meshes with a
+        // seamless procedural seigaiha canvas texture (not flat UI decals).
+        const sleeves = partSleeves([[0.08, -0.31, NAVY]], 0.16);
+        function makeCuffTexture() {
+          const canvas = document.createElement('canvas');
+          canvas.width = 768;
+          canvas.height = 192;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = NAVY;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = NAVY_FOLD;
+          ctx.fillRect(0, 0, canvas.width, 7);
+          ctx.fillStyle = GOLD;
+          ctx.fillRect(0, 9, canvas.width, 5);
+          ctx.fillRect(0, canvas.height - 15, canvas.width, 5);
+          ctx.fillStyle = CREAM;
+          ctx.fillRect(0, canvas.height - 7, canvas.width, 4);
+          for (let row = 0; row < 2; row++) {
+            const y = 80 + row * 48;
+            const offset = row ? 36 : 0;
+            for (let x = -36 + offset; x < canvas.width + 36; x += 72) {
+              [29, 20, 11].forEach((r, i) => {
+                ctx.beginPath();
+                ctx.arc(x, y, r, Math.PI, Math.PI * 2);
+                ctx.strokeStyle = i === 1 ? GOLD : CREAM;
+                ctx.lineWidth = i === 1 ? 3 : 4;
+                ctx.stroke();
+              });
+            }
+          }
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.encoding = THREE.sRGBEncoding;
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.ClampToEdgeWrapping;
+          tex.anisotropy = 8;
+          return tex;
+        }
+        const cuffMap = makeCuffTexture();
+        const cuffMat = new THREE.MeshStandardMaterial({ map: cuffMap, color: 0xffffff, roughness: 0.92, metalness: 0.0 });
+        function addCuff(armGroup) {
+          const points = [
+            new THREE.Vector2(sleeveR(-0.31, 0.16, false) + 0.002, -0.31),
+            new THREE.Vector2(sleeveR(-0.29, 0.16, false) + 0.003, -0.29),
+            new THREE.Vector2(sleeveR(-0.225, 0.16, false) + 0.003, -0.225),
+            new THREE.Vector2(sleeveR(-0.205, 0.16, false) + 0.002, -0.205)
+          ];
+          const cuff = new THREE.Mesh(new THREE.LatheGeometry(points, 48), cuffMat);
+          cuff.scale.set(1, 1, 0.9);
+          cuff.castShadow = true;
+          armGroup.add(cuff);
+        }
+        // One texture/material is intentionally shared by the two matching sleeve cuffs.
+        addCuff(sleeves.L);
+        addCuff(sleeves.R);
+        c.sleeves(sleeves);
+
+        // The obi is a broad, fitted cloth wrap rather than a thin belt ring.
+        const obiSdf = (x, y, z) => Math.max(robeSdf(x, y, z) - 0.022, 0.485 - y, y - 0.605);
+        const obi = paintedSDF(
+          obiSdf,
+          { min: [-0.55, 0.465, -0.43], max: [0.55, 0.625, 0.52] },
+          [56, 20, 48],
+          (ctx, side, T) => {
+            PT.fill(ctx, T, BURGUNDY);
+            PT.hem(ctx, 0.487, 0.012, GOLD);
+            PT.hem(ctx, 0.505, 0.006, CREAM);
+            PT.hem(ctx, 0.535, 0.014, CRIMSON);
+            PT.hem(ctx, 0.558, 0.008, NAVY_DARK);
+            PT.hem(ctx, 0.578, 0.012, GOLD);
+            PT.hem(ctx, 0.598, 0.005, CREAM);
+          },
+          { zc: 0.04, rough: 0.78, px: 760 }
+        );
+        c.body(obi);
+
+        // The rear otaiko-style bow is built as layered cloth volumes, not a decal.
+        const bow = new THREE.Group();
+        const bowCloth = new THREE.MeshStandardMaterial({ color: BURGUNDY, roughness: 0.82, side: THREE.DoubleSide });
+        const bowGold = new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.62, metalness: 0.12, side: THREE.DoubleSide });
+        [-1, 1].forEach((s) => {
+          const loop = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), bowCloth);
+          loop.scale.set(0.092, 0.052, 0.025);
+          loop.position.set(s * 0.082, 0.018, 0);
+          loop.rotation.z = s * -0.30;
+          bow.add(loop);
+          const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.078, 0.008), bowGold);
+          stripe.position.set(s * 0.082, 0.018, -0.024);
+          stripe.rotation.z = s * -0.30;
+          bow.add(stripe);
+        });
+        const knot = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), bowGold);
+        knot.scale.set(0.042, 0.036, 0.026);
+        knot.position.set(0, 0.015, -0.008);
+        bow.add(knot);
+        [-1, 1].forEach((s) => {
+          const tail = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.16, 0.018), bowCloth);
+          tail.position.set(s * 0.04, -0.102, -0.002);
+          tail.rotation.z = s * 0.13;
+          bow.add(tail);
+          const trim = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.145, 0.006), bowGold);
+          trim.position.set(s * 0.04 + 0.021, -0.102, -0.014);
+          trim.rotation.z = s * 0.13;
+          bow.add(trim);
+        });
+        bow.position.set(0, 0.552, -0.334);
+        bow.rotation.y = Math.PI;
+        c.body(bow);
+
+        // Wooden geta platforms and dark navy hanao thong straps. Each sandal follows
+        // the existing foot centers and stays below the character's body silhouette.
+        const geta = new THREE.Group();
+        const woodDark = new THREE.MeshStandardMaterial({ color: '#3f2b22', roughness: 0.84 });
+        const wood = new THREE.MeshStandardMaterial({ color: '#65452d', roughness: 0.76 });
+        const woodEdge = new THREE.MeshStandardMaterial({ color: '#8a6240', roughness: 0.72 });
+        [-1, 1].forEach((s) => {
+          const x = s * 0.18;
+          const sole = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.038, 0.315), woodDark);
+          sole.position.set(x, 0.018, 0.075);
+          geta.add(sole);
+          const top = new THREE.Mesh(new THREE.BoxGeometry(0.286, 0.012, 0.298), wood);
+          top.position.set(x, 0.043, 0.075);
+          geta.add(top);
+          const toe = new THREE.Mesh(new THREE.BoxGeometry(0.278, 0.008, 0.09), woodEdge);
+          toe.position.set(x, 0.053, 0.178);
+          geta.add(toe);
+          const thongMat = new THREE.MeshStandardMaterial({ color: '#17243f', roughness: 0.7 });
+          geta.add(curveTube([[x, 0.075, 0.205], [x - 0.035, 0.105, 0.14], [x - 0.078, 0.11, 0.035]], 0.012, thongMat));
+          geta.add(curveTube([[x, 0.075, 0.205], [x + 0.035, 0.105, 0.14], [x + 0.078, 0.11, 0.035]], 0.012, thongMat));
+        });
+        c.body(geta);
+      }
+    });
+
     COSTUMES.forEach((d) => { COS_BY_ID[d.id] = d; });
 
     function buildCostume(def) {
