@@ -62,8 +62,29 @@ function serve() {
       console.error('Russian Blackjack entry diagnostic: ' + JSON.stringify({ diagnostic, pageErrors: errors, consoleErrors }));
       throw new Error('Russian Blackjack did not enter the game screen.');
     }
-    const mounted = await page.evaluate(() => ({ canvas:!!document.querySelector('#rbj-dealer-view canvas'), active:window.ChibieonRussianBlackjack.isActive(), phase:window.ChibieonRussianBlackjack.debug().phase }));
+    const mounted = await page.evaluate(() => {
+      const debug = window.ChibieonRussianBlackjack.debug();
+      const host = document.getElementById('rbj-dealer-view').getBoundingClientRect();
+      const table = document.querySelector('.rbj-table').getBoundingClientRect();
+      return {
+        canvas:!!document.querySelector('#rbj-dealer-view canvas'),
+        active:window.ChibieonRussianBlackjack.isActive(),
+        phase:debug.phase,
+        scene:debug.scene,
+        dealerAppearance:debug.dealerAppearance,
+        fullBleed:Math.abs(host.width-table.width)<2 && Math.abs(host.height-table.height)<2
+      };
+    });
     check('1인칭 블랙잭 화면과 딜러 3D 캔버스 마운트', mounted.canvas && mounted.active && mounted.phase === 'squeeze', JSON.stringify(mounted));
+    check('시점 카메라 FOV 및 풀블리드 테이블 프레이밍', mounted.scene && mounted.scene.cameraFov === 36 && mounted.fullBleed, JSON.stringify({fov:mounted.scene && mounted.scene.cameraFov,fullBleed:mounted.fullBleed}));
+    check('3D 펠트·패딩 레일·목재 프레임·카드 슈·딜러 칩 랙·플레이어 베팅 칩 구성',
+      mounted.scene && mounted.scene.tableMeshCount > 80 && mounted.scene.hasFelt && mounted.scene.hasLeatherRail
+        && mounted.scene.hasWoodApron && mounted.scene.hasCardShoe && mounted.scene.hasDiscardTray
+        && mounted.scene.hasDealerChipRack && mounted.scene.hasPlayerBetStacks,
+      JSON.stringify(mounted.scene));
+    check('딜러 외형은 기본 질감 + Dealer 코스튬으로 고정',
+      mounted.dealerAppearance && mounted.dealerAppearance.costume === 'dealer'
+        && mounted.dealerAppearance.texture === 'clay', JSON.stringify(mounted.dealerAppearance));
     check('정식 게임 타이틀 표시', await page.locator('.rbj-header h1').textContent() === '치비언 러시안 블랙잭');
     await page.locator('[data-rbj-action="rules"]').click();
     check('룰 모달 열기', await page.locator('#rbj-rules-modal').evaluate((el) => el.classList.contains('open')));
