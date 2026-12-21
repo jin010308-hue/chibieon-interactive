@@ -959,7 +959,8 @@
       swapUsed: game.swapUsed,
       playerHoleRevealed: game.playerHoleRevealed,
       dealerHoleRevealed: game.dealerHoleRevealed,
-      dealerAppearance: dealer ? { costume: dealer.costumeId || null, texture: dealer.textureMode || null } : null,\n      scene: tableSceneReport ? Object.assign({}, tableSceneReport) : null
+      dealerAppearance: dealer ? { costume: dealer.costumeId || null, texture: dealer.textureMode || null } : null,
+      scene: tableSceneReport ? Object.assign({}, tableSceneReport) : null
     } : null; }
   });
 })(window);
