@@ -12818,23 +12818,29 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const BURGUNDY = '#7e2935';
         const CRIMSON = '#a33a42';
 
-        // Large, open seigaiha crests: match the reference's six-to-seven waves
-        // across the front panel instead of a dense miniature all-over print.
+        // A continuous four-arc seigaiha weave. Each wave crest is built from
+        // four concentric, progressively finer arcs; neighbouring rows are
+        // half-cell staggered so the scallops interlock instead of floating apart.
         function drawSeigaiha(ctx, x0, x1, y0, rows, step, radius) {
+          const rings = [1, 0.78, 0.56, 0.34];
+          const weights = [0.082, 0.068, 0.055, 0.043];
+          ctx.save();
+          ctx.strokeStyle = CREAM;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
           for (let row = 0; row < rows; row++) {
-            const y = y0 + row * radius * 0.96;
+            const y = y0 + row * radius * 0.92;
             const offset = row % 2 ? step * 0.5 : 0;
             for (let x = x0 - step + offset; x <= x1 + step; x += step) {
-              [radius, radius * 0.70, radius * 0.42].forEach((r, i) => {
+              rings.forEach((scale, i) => {
                 ctx.beginPath();
-                ctx.arc(x, y, r, Math.PI, Math.PI * 2, false);
-                ctx.strokeStyle = CREAM;
-                ctx.lineWidth = i === 0 ? 0.008 : (i === 1 ? 0.0065 : 0.005);
-                ctx.lineCap = 'round';
+                ctx.arc(x, y, radius * scale, Math.PI, Math.PI * 2, false);
+                ctx.lineWidth = radius * weights[i];
                 ctx.stroke();
               });
             }
           }
+          ctx.restore();
         }
 
         const robe = partTop(NAVY, {
@@ -12869,11 +12875,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
                 [-0.020, 0.69], [0.030, 0.78], [0.085, 0.87], [0.135, 0.94]
               ], '#2b3d5a');
             }
-            // Larger two-row cream wave border, uninterrupted around the front,
-            // flanks and back of the robe.
-            drawSeigaiha(ctx, T.x0 + 0.03, T.x1 - 0.03, 0.235, 2, 0.15, 0.062);
+            // Three linked rows form a continuous wave band around the lower robe.
+            // Restrained upper piping frames the motif without competing with it.
+            drawSeigaiha(ctx, T.x0 + 0.025, T.x1 - 0.025, 0.258, 3, 0.100, 0.054);
             PT.hem(ctx, 0.225, 0.006, '#c3ad80');
             PT.hem(ctx, 0.235, 0.004, NAVY_FOLD);
+            PT.hem(ctx, 0.418, 0.0032, GOLD);
+            PT.hem(ctx, 0.429, 0.0018, '#d8c79e');
           }
         });
         robe.name = 'mens_yukata_robe';
@@ -12896,27 +12904,22 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           const ctx = canvas.getContext('2d');
           ctx.fillStyle = NAVY;
           ctx.fillRect(0, 0, canvas.width, canvas.height);
+          // Double woven piping at both cuff edges matches the lower robe border.
           ctx.fillStyle = NAVY_FOLD;
-          ctx.fillRect(0, 0, canvas.width, 7);
+          ctx.fillRect(0, 0, canvas.width, 6);
           ctx.fillStyle = GOLD;
-          ctx.fillRect(0, 9, canvas.width, 5);
-          ctx.fillRect(0, canvas.height - 15, canvas.width, 5);
+          ctx.fillRect(0, 8, canvas.width, 3);
           ctx.fillStyle = CREAM;
-          ctx.fillRect(0, canvas.height - 7, canvas.width, 4);
-          for (let row = 0; row < 2; row++) {
-            const y = 58 + row * 76;
-            const offset = row ? 72 : 0;
-            for (let x = -72 + offset; x < canvas.width + 72; x += 144) {
-              [56, 39, 23].forEach((r, i) => {
-                ctx.beginPath();
-                ctx.arc(x, y, r, Math.PI, Math.PI * 2);
-                ctx.strokeStyle = CREAM;
-                ctx.lineWidth = i === 0 ? 6 : (i === 1 ? 5 : 4);
-                ctx.lineCap = 'round';
-                ctx.stroke();
-              });
-            }
-          }
+          ctx.fillRect(0, 13, canvas.width, 2);
+          ctx.fillStyle = GOLD;
+          ctx.fillRect(0, canvas.height - 13, canvas.width, 3);
+          ctx.fillStyle = CREAM;
+          ctx.fillRect(0, canvas.height - 8, canvas.width, 2);
+          // Match the body motif's four nested arcs and half-cell stagger,
+          // scaled to the narrow cylindrical cuff.
+          drawSeigaiha(ctx, 0, canvas.width, 45, 3, 84, 43);
+          ctx.fillStyle = NAVY_FOLD;
+          ctx.fillRect(0, canvas.height - 4, canvas.width, 4);
           const tex = new THREE.CanvasTexture(canvas);
           tex.encoding = THREE.sRGBEncoding;
           tex.wrapS = THREE.RepeatWrapping;
