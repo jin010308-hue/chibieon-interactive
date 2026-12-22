@@ -1625,6 +1625,42 @@ function serve() {
       check('팔을 들어도 늘어진 소매는 아래로 처짐', r.armUp > 1.2 && r.dropUp > 0.9, `팔 ${r.armUp} · 위쪽 성분 ${r.dropUp}`);
       check('유카타 ↔ 기모노 갈아입기 반복해도 텍스처가 쌓이지 않음', r.mem[r.mem.length - 1] <= r.mem[0], r.mem.join(' → '));
     }
+    console.log('\n[실행 가드] 사진 의상 8종 — 부위 구성 · 바닥 높이 · 꼬리 관통 0 · 갈아입기 누수');
+    {
+      const r = await page.evaluate(async () => {
+        stopEmote(); if (COS.active) setCostume(null); state.level = 40;
+        const want = {
+          ref_qipao: [], ref_hanfu: [], ref_lion: ['lion_suit', 'lion_medal'], ref_pan: ['pan_fairy'], ref_panda: [],
+          ref_pinocchio: ['pino_nose', 'pino_hat', 'pino_bow', 'pino_collar', 'pino_legs', 'pino_arm_L', 'pino_arm_R'],
+          ref_mummy: ['mummy_body', 'mummy_scarab', 'mummy_wraps', 'mummy_hood', 'mummy_tail', 'mummy_hang'],
+          ref_nutcracker: ['nut_shako', 'nut_moustache', 'nut_hair', 'nut_coat', 'nut_sabre', 'nut_walnuts', 'nut_legs']
+        };
+        const out = { missing: [], tail: {}, floor: {}, mem: [] }, rc = new THREE.Raycaster(), dir = new THREE.Vector3(0.013, 0.011, -1).normalize(), v = new THREE.Vector3();
+        for (const id of Object.keys(want)) {
+          setCostume(id); await new Promise((res) => requestAnimationFrame(res));
+          const P = COS.active.parts, find = (n) => Object.values(P).some((g) => g.getObjectByName(n));
+          if (!document.querySelector(`[data-cos="${id}"]`)) out.missing.push(`${id}:button`);
+          want[id].forEach((n) => { if (!find(n)) out.missing.push(n); });
+          const keep = [tailPivot.rotation.clone(), characterRoot.rotation.clone()], cloth = [], tails = []; let n = 0;
+          P.body.traverse((o) => { if (o.isMesh) cloth.push(o); });
+          if (COS.active.hasTail) P.tail.traverse((o) => { if (o.isMesh) tails.push(o); }); else tails.push(tailStem, tailTip);
+          characterRoot.rotation.set(0, 0, 0); const inv = new THREE.Matrix4();
+          // cloth behind a tail point that is already outside the body = the garment cuts the tail
+          [[0, 0], [0.08, 0.14], [-0.08, -0.14], [0.08, 0.5], [0.08, -0.5]].forEach(([x, y]) => {
+            tailPivot.rotation.set(x, y, 0); scene.updateMatrixWorld(true); inv.copy(characterRoot.matrixWorld).invert(); dir.set(0.013, 0.011, -1).transformDirection(characterRoot.matrixWorld);
+            tails.forEach((m) => { const Q = m.geometry.attributes.position, step = Math.max(1, Math.floor(Q.count / 45)); for (let i = 0; i < Q.count; i += step) { v.fromBufferAttribute(Q, i).applyMatrix4(m.matrixWorld); if (v.clone().applyMatrix4(inv).z > -0.36) continue; rc.set(v, dir); if (rc.intersectObjects(cloth, false).length) n++; } });
+          });
+          out.tail[id] = n; const box = new THREE.Box3().setFromObject(P.body).applyMatrix4(new THREE.Matrix4().copy(turntableGroup.matrixWorld).invert()); out.floor[id] = +(box.min.y - characterRoot.position.y + getAccessoryLift()).toFixed(3);
+          tailPivot.rotation.copy(keep[0]); characterRoot.rotation.copy(keep[1]);
+        }
+        for (let k = 0; k < 2; k++) { for (const id of Object.keys(want)) { setCostume(id); renderer.render(scene, camera); } out.mem.push(renderer.info.memory.textures); }
+        setCostume(null); return out;
+      });
+      check('사진 의상 8종 부위·선택창 버튼 있음', r.missing.length === 0, r.missing.join(' '));
+      check('꼬리가 의상을 뚫지 않음 (흔들림 5자세)', Object.values(r.tail).every((n) => n === 0), JSON.stringify(r.tail));
+      check('신발·옷자락이 받침대에 묻히거나 뜨지 않음', Object.values(r.floor).every((y) => y > -0.02 && y < 0.03), JSON.stringify(r.floor));
+      check('8종을 돌려 입어도 텍스처가 쌓이지 않음', r.mem[1] <= r.mem[0], r.mem.join(' → '));
+    }
     await ctx.close();
 
     console.log('\n[실행 가드] 유리 질감 = 목 없음 (다른 질감은 목 그대로)');

@@ -405,9 +405,9 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     m.geometry.computeVertexNormals(); weldSeam(m, nu); return m;
   }
   // limb through [x, y, z, radius] keys with round ends
-  function limb(keys, mat, { seg = 24, rad = 18, flat = 1, caps = true } = {}) {
+  function limb(keys, mat, { seg = 24, rad = 18, flat = 1, caps = true, lin = false } = {}) {
     const c = new THREE.CatmullRomCurve3(keys.map((k) => V3(k[0], k[1], k[2])), false, 'centripetal'), n = keys.length - 1;
-    const R = (t) => { const i = Math.min(n - 1, Math.floor(t * n)), f = t * n - i; return mix(keys[i][3], keys[i + 1][3], sm01(f)); };
+    const R = (t) => { const i = Math.min(n - 1, Math.floor(t * n)), f = t * n - i; return mix(keys[i][3], keys[i + 1][3], lin ? f : sm01(f)); };
     const up = V3(), T = V3(), A = V3(), B = V3(), C = caps ? 4 : 0, rows = seg + C * 2; let prev = null; const fr = [];
     for (let j = 0; j <= seg; j++) { c.getTangent(j / seg, T).normalize(); if (!prev) { up.set(0, 0, 1); if (Math.abs(T.z) > 0.9) up.set(1, 0, 0); prev = up.clone(); } A.copy(prev).addScaledVector(T, -prev.dot(T)).normalize(); prev = A.clone(); B.crossVectors(T, A); fr.push([c.getPoint(j / seg), A.clone(), B.clone(), T.clone(), R(j / seg)]); }
     const m = mesh(gridGeo(rad, rows, (u, v) => {
@@ -1320,7 +1320,8 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         [[1097, 335, 0.020], [1128, 376, 0.022], [1118, 410, 0.022], [1071, 452, 0.020], [972, 491, 0.040], [988, 503, 0.024], [940, 530, 0.018], [939, 551, 0.018], [1055, 441, 0.014], [954, 549, 0.014], [1132, 318, 0.016], [1090, 256, 0.014], [1080, 178, 0.014], [1093, 150, 0.016], [1128, 285, 0.016]].forEach(([x, y, s]) => it.push([...W(x, y, 0.05), s * 1.1, 0, rnd() * 6]));
         [[977, 350, 0.050], [992, 461, 0.052], [1045, 492, 0.046], [1100, 467, 0.044], [1126, 437, 0.038], [938, 267, 0.044], [1148, 261, 0.052], [1147, 378, 0.040]].forEach(([x, y, s]) => it.push([...W(x, y, 0.02), s, 1, rnd() * 6]));
         const gl = glitter(it, '#e3bb62'); sky.add(gl);
-        c.onUpdate((t) => { gl.userData.time.value = t; fy.position.y = home[1] + Math.sin(t * 1.7) * 0.022; fy.rotation.z = Math.sin(t * 1.3) * 0.03; const f = Math.sin(t * 9) * 0.10; fy.userData.wings[0].rotation.set(0, 0.10 + f, 0); fy.userData.wings[1].rotation.set(0, -1.05 + f, -0.55); });
+        // a phone held upright cuts the fairy off at the photo's distance: bring her closer there
+        c.onUpdate((t) => { gl.userData.time.value = t; const near = camera.aspect < 0.7 ? 1 : 0; sky.position.set(-0.13 * near, 0, 0.16 * near); fy.position.y = home[1] + Math.sin(t * 1.7) * 0.022; fy.rotation.z = Math.sin(t * 1.3) * 0.03; const f = Math.sin(t * 9) * 0.10; fy.userData.wings[0].rotation.set(0, 0.10 + f, 0); fy.userData.wings[1].rotation.set(0, -1.05 + f, -0.55); });
       }
       c.floor(sky);
     }
@@ -1641,6 +1642,145 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         const tf = (x, y, z) => { let d = 9; for (let i = 0; i <= 24; i++) d = Math.min(d, Math.hypot(x, y - TP[i].y, z - TP[i].z)); return d - 0.043; }, TP = Array.from({ length: 25 }, (_, i) => tailCurve.getPointAt(i / 24));
         [[0.20, 0.030], [0.38, 0.026], [0.56, 0.027], [0.74, 0.026]].forEach(([t, w], i) => { const p = tailCurve.getPointAt(t), d = tailCurve.getTangentAt(t), a = V3(1, 0, 0), b = d.clone().cross(a); tl.add(bandage(tf, Array.from({ length: 10 }, (_, j) => { const q = j / 10 * PI * 2; return p.clone().addScaledVector(a, Math.cos(q) * 0.05).addScaledVector(b, Math.sin(q) * 0.05).addScaledVector(d, Math.sin(q + i) * 0.008).toArray(); }), linen, { closed: true, w, lift: 0.007, nv: 26, threads: 1, seed: 120 + i, ragged: 0.002 })); }); }
       fuse(tl); c.tail(tl);
+    }
+  });
+
+  // ==================== 8. Nutcracker ====================
+  // two-ply gold rope through 3D points
+  function rope(pts, r, mat, { pitch = 5.2, seg = 160, rad = 7 } = {}) {
+    const g = new THREE.Group(), c = new THREE.CatmullRomCurve3(pts.map((p) => (p.isVector3 ? p : V3(...p))), false, 'centripetal'), turns = c.getLength() / (r * pitch * 2);
+    [0, 1, 2].forEach((h) => { const P = []; for (let i = 0; i <= seg; i++) { const t = i / seg, T = c.getTangentAt(t), a = V3(0.1, 0.3, 1).cross(T).normalize(), b = T.clone().cross(a), f = t * turns * PI * 2 + h * PI * 2 / 3; P.push(c.getPointAt(t).addScaledVector(a, Math.cos(f) * r * 0.52).addScaledVector(b, Math.sin(f) * r * 0.52)); } g.add(tube(P, r * 0.56, mat, seg, rad)); });
+    return g;
+  }
+  // white hair: long fine strands drawn along v
+  function hairMat() {
+    const r = seeded(19), draw = (c, base, lo, hi) => { c.fillStyle = base; c.fillRect(0, 0, 256, 512); for (let i = 0; i < 620; i++) { const x = r() * 256, a = (r() - 0.5) * 16, y = r() * 300 - 120, l = 200 + r() * 420; c.strokeStyle = r() < 0.5 ? lo : hi; c.globalAlpha = 0.10 + r() * 0.30; c.lineWidth = 0.7 + r() * 1.7; c.beginPath(); c.moveTo(x, y); c.bezierCurveTo(x + a, y + l * 0.33, x - a, y + l * 0.66, x + a * 0.6, y + l); c.stroke(); } c.globalAlpha = 1; };
+    const map = wafukuTexture(256, 512, (c) => draw(c, '#e2e0df', '#b4b2b4', '#ffffff'), true), bump = wafukuTexture(256, 512, (c) => draw(c, '#808080', '#303030', '#e0e0e0'), true); bump.encoding = THREE.LinearEncoding;
+    return new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.006, color: 0xffffff, roughness: 0.8, metalness: 0, envMapIntensity: 0.32, side: THREE.DoubleSide });
+  }
+  // lock of hair: a bundle of tapering strands that meet in one point, with a few loose hair cards on top
+  function hairLock(keys, mat, n, seed, cards) {
+    const g = new THREE.Group(), rnd = seeded(seed * 57 + 11), K = 7, c = new THREE.CatmullRomCurve3(keys.map((k) => V3(k[0], k[1], k[2])), false, 'centripetal'), m = keys.length - 1, R = (t) => { const i = Math.min(m - 1, Math.floor(t * m)); return mix(keys[i][3], keys[i + 1][3], t * m - i) * 1.30; }, L = c.getLength();
+    const frame = (t) => { const T = c.getTangent(t), x = V3(0, 0, 1).addScaledVector(T, -T.z).normalize(); return [T, x, T.clone().cross(x)]; };
+    const strand = (q, k, w, end) => { const o = limb(Array.from({ length: 9 }, (_, i) => { const t = i / 8 * end, [, x, y] = frame(t), r = R(t), a = q + t * 0.7; return [...c.getPoint(t).addScaledVector(x, Math.cos(a) * r * k * 0.8).addScaledVector(y, Math.sin(a) * r * k).toArray(), Math.max(0.0025, r * w * (1 - 0.90 * Math.pow(i / 8, 5)))]; }), mat, { seg: 18, rad: 9, lin: true }), U = o.geometry.attributes.uv, u0 = rnd(); for (let i = 0; i < U.count; i++) U.setXY(i, u0 + U.getX(i) * 0.5, U.getY(i) * L * 1.1); return o; };
+    g.add(strand(0, 0, 0.80, 0.97)); for (let i = 0; i < K; i++) g.add(strand((i + rnd() * 0.5) / K * PI * 2, 0.56, 0.56 + rnd() * 0.10, 0.90 + rnd() * 0.10));
+    for (let i = 0; i < n; i++) { const t = (i + rnd()) / n * 0.7, [T, x, y] = frame(t), a = (rnd() - 0.5) * PI * 1.2, N = x.multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)); cards.push({ p: c.getPoint(t).addScaledVector(N, R(t) * 1.02), n: N, d: T, len: Math.min(L * (0.96 - t), 0.10 + rnd() * 0.08), w: 0.012 + rnd() * 0.012, rise: -R(t) * 0.5, arch: 0.12, curl: (rnd() - 0.5) * 0.02, c0: '#cfced0', c1: '#f6f5f4', tone: 1 }); }
+    return g;
+  }
+  const walnutTex = (hex, dark, light, seed) => leather(hex, { dark, light, k: 0.24, rough: 0.72, bump: 0.03, grain: 1900, seed });
+  // whole walnut: seam round the long axis, wandering ridges
+  function walnut(mat, seed = 1) {
+    const w = (a, b) => Math.sin(a * 8 + seed + 1.3 * Math.sin(b * 4 + seed)) * 0.5 + Math.sin(a * 17 + 1.5 * Math.sin(b * 6 - seed) + seed * 2) * 0.45 + Math.sin(b * 9 + 3 * Math.sin(a * 5)) * 0.25;
+    return blob((x, y, z) => { const l = Math.hypot(x, y, z) || 1, a = Math.atan2(z, y), b = Math.asin(Math.max(-1, Math.min(1, x / l))); return l - (0.092 + 0.012 * Math.pow(Math.abs(x) / l, 4)) - 0.0034 * w(a, b) * Math.cos(b) - 0.0055 * Math.exp(-Math.pow(z / 0.0065, 2)); }, [0, 0, 0], mat, { nu: 104, nv: 40, max: 0.16, uvOf: (u, v) => [u * 1.6, v] });
+  }
+  function kernel(mat, seed = 1, s = 1) { // two lobed, brain-like half of a nut
+    return blob((x, y, z) => { x /= s; y /= s; z /= s; const l = Math.hypot(x / 0.074, y / 0.042, z / 0.054), a = Math.atan2(z, x), w = Math.sin(a * 6 + seed + y * 60) * 0.5 + Math.sin(a * 11 + x * 70 - seed) * 0.4 + Math.sin(z * 120 + x * 60 + seed) * 0.4; return ((l - 1) * 0.046 - 0.0062 * w + 0.016 * Math.exp(-Math.pow(x / 0.007, 2)) * (y > 0 ? 1 : 0)) * s; }, [0, 0, 0], mat, { nu: 72, nv: 34, max: 0.14, uvOf: (u, v) => [u, v] });
+  }
+  LIST.push({
+    id: 'ref_nutcracker', name: '호두까기 인형', icon: '🥜', group: 'story', speech: '차렷! 호두는 제가 깨 드리겠습니다! 🥜',
+    disposeOnUnequip: true, standLift: 0.012, arms: restArms({ z: -0.50, x: 0.0 }, { z: 0.50, x: 0.0 }),
+    build(c) {
+      // a1 = head close-up (533.7 px per unit, ring centre 594, 863); a2 = body close-up (591 px per unit, axis at X 593.5; its body is
+      // taller than ours, so heights are fitted between the ring rim and the floor)
+      const H = (X, Q) => [(X - 594) / 533.7, (863 - Q) / 533.7], X2 = (X) => (X - 593.5) / 591, Y2 = (Q) => 0.9457 - Q / 835;
+      const lea = (hex, dark, light, seed, o = {}) => leather(hex, Object.assign({ dark, light, k: 0.12, rough: 0.46, bump: 0.004, seed }, o));
+      const red = lea('#a5141f', '#5f0710', '#cb3540', 3, { bump: 0.0012 }), black = lea('#232628', '#0c0e0f', '#484d50', 4, { rough: 0.42, bump: 0.003 }), boot = lea('#141516', '#050505', '#34373a', 5, { rough: 0.28, bump: 0.0005 }), white = lea('#e9e7e5', '#c4c0bc', '#ffffff', 6, { rough: 0.6 }), plume = lea('#b81e2b', '#7c0d17', '#dc4a55', 7, { rough: 0.55 }), brown = lea('#5a3524', '#2f190f', '#7f5139', 8);
+      const gold = lea('#b48f50', '#7a5a26', '#e8cf96', 9, { k: 0.3, rough: 0.36, bump: 0.004, extra: { metalness: 0.55, envMapIntensity: 0.85 } }), goldS = metal('#b8934f', 0.30);
+      const uvT = (g, ku, kv) => { const T = g.geometry.attributes.uv; for (let i = 0; i < T.count; i++) T.setXY(i, T.getX(i) * ku, T.getY(i) * kv); return g; };
+      const S = surfaceOf(columnSdf({ pad: 0.010, k: 0.03, n: 2.3, a: profile([[0.32, 0.385], [0.47, 0.362], [0.55, 0.350], [0.80, 0.346], [0.96, 0.26]]), b: profile([[0.32, 0.300], [0.47, 0.276], [0.60, 0.260], [0.80, 0.215], [0.96, 0.15]]) }), 0.28, 1.0, 144, 44);
+      // ---- trousers, boots ----
+      const legs = new THREE.Group(); legs.name = 'nut_legs';
+      { const g = plushGeo((x, y, z) => Math.max(torsoSdf(x, y, z, false) - 0.0055, 0.196 - 0.085 * sm01((0.030 - Math.abs(x)) / 0.012) - y, y - 0.54), { min: [-0.37, 0.09, -0.22], max: [0.37, 0.56, 0.31] }, [44, 30, 34]), P = g.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[i * 2] = P.getX(i) * 0.7 + P.getZ(i) * 0.4 + 0.5; uv[i * 2 + 1] = P.getY(i); } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.deleteAttribute('color'); legs.add(mesh(g, white)); }
+      [-1, 1].forEach((s) => { const g = new THREE.Group(); g.position.x = s * 0.176;
+        g.add(lathe([[0.162, 0.02], [0.162, 0.10], [0.163, 0.20], [0.160, 0.206]], boot, 48)); g.children[0].position.z = 0.041;
+        const b = lathe([[0.158, 0.186], [0.168, 0.186], [0.1725, 0.192], [0.1725, 0.221], [0.168, 0.227], [0.150, 0.227]], gold, 56); uvT(b, 5, 0.3); b.position.z = 0.041; g.add(b);
+        const foot = (x, y, z) => Math.max((Math.pow(Math.pow(Math.abs(x / 0.160), 2.4) + Math.pow(Math.abs(Math.max(0, y) / 0.142), 2.4) + Math.pow(Math.abs((z - 0.078) / 0.212), 2.4), 1 / 2.4) - 1) * 0.12, -y); g.add(blob(foot, [0, 0.05, 0.07], boot, { nu: 60, nv: 34, max: 0.42 }));
+        const so = mesh(slab(0.166, 0.220, 0.026, 2.4), boot); so.position.set(0, -0.012, 0.078); g.add(so);
+        const st = tube([[s * 0.170, 0.222, 0.046], [s * 0.171, 0.30, 0.046], [s * 0.162, 0.38, 0.046]], 0.0095, gold, 12, 8); g.add(st); legs.add(g); });
+      fuse(legs); c.body(legs);
+      // ---- coat: two halves with a front and a back vent, gold braid along every edge ----
+      const coat = new THREE.Group(); coat.name = 'nut_coat';
+      const HEM = Y2(497), AP = Y2(402), fw = (y) => 0.004 + 0.092 * Math.pow(clamp01((AP - y) / (AP - HEM)), 0.9), bw = (y) => 0.001 + 0.092 * Math.pow(clamp01((0.468 - y) / (0.468 - HEM)), 0.62);
+      const sweep = (y) => S.at(fw(y), y), rear = (y) => PI - (PI - Math.abs(S.at(bw(y), y, true)));
+      [-1, 1].forEach((s) => coat.add(uvT(drape(S, { aL: (y) => (s > 0 ? sweep(y) : -rear(y)), aR: (y) => (s > 0 ? rear(y) : -sweep(y)), y0: HEM, y1: 0.93, lift: (a, y) => 0.006 + 0.006 * sm01((0.46 - y) / 0.1), nu: 72, nv: 34, mat: red, ty0: 0.2, ty1: 1.1, hem: 0.016 }), 3, 1.6)));
+      const off = 0.012, edge = []; for (let i = 0; i <= 12; i++) { const y = mix(AP + 0.004, HEM + 0.006, i / 12); edge.push([sweep(y), y]); } for (let i = 1; i <= 30; i++) edge.push([mix(sweep(HEM), rear(HEM), i / 31), HEM + 0.004]); for (let i = 0; i <= 12; i++) { const y = mix(HEM + 0.006, 0.470, i / 12); edge.push([rear(y), y]); }
+      [-1, 1].forEach((s) => coat.add(uvT(tube(edge.map(([a, y]) => S.p(s * a, y, off)), 0.0115, gold, 150, 8), 24, 0.3)));
+      // belt and buckle
+      { const y0 = Y2(383), y1 = Y2(317); coat.add(uvT(weldSeam(drape(S, { aL: -PI, aR: PI, y0, y1, lift: 0.019, nu: 110, nv: 5, mat: black, ty0: 0, ty1: 1, hem: 0.018 }), 110), 6, 2), tube(Array.from({ length: 48 }, (_, i) => S.p(i / 48 * PI * 2, y1, 0.016)), 0.0055, black, 120, 6, true), tube(Array.from({ length: 48 }, (_, i) => S.p(i / 48 * PI * 2, y0 + 0.004, 0.016)), 0.0055, black, 120, 6, true));
+        const b = new THREE.Group(); b.add(plate(roundRect(0.087, 0.054, 0.016), goldS, { depth: 0.012, bevel: 0.006, hole: roundRect(0.062, 0.030, 0.010) }), limb([[-0.072, 0, 0.004, 0.007], [-0.03, 0, 0.012, 0.007], [-0.004, 0, 0.010, 0.006]], goldS, { seg: 10, rad: 10 })); pinTo(b, S, S.at(X2(593), (y0 + y1) / 2), (y0 + y1) / 2, 0.030); coat.add(b); }
+      // placket and three rows of frogging
+      [-1, 1].forEach((s) => coat.add(uvT(tube(Array.from({ length: 10 }, (_, i) => { const y = mix(Y2(318), 0.86, i / 9); return S.p(S.at(s * 0.0165, y), y, 0.010); }), 0.0125, gold, 30, 8), 5, 0.3)));
+      [[Y2(178), 0.232], [Y2(233), 0.222], [Y2(287), 0.208]].forEach(([y, w]) => {
+        [-1, 1].forEach((k) => coat.add(uvT(tube(Array.from({ length: 21 }, (_, i) => { const x = mix(-w + 0.012, w - 0.012, i / 20), Y = y + k * 0.0085 - 0.006 * Math.cos(x / w * PI / 2); return S.p(S.at(x, Y), Y, 0.013 + 0.009 * Math.exp(-Math.pow(x / 0.05, 2))); }), 0.0072, gold, 50, 7), 10, 0.3)));
+        [-1, 1].forEach((s) => { const g = new THREE.Group(); [[0, 1], [s, 0], [0, -1]].forEach(([a, b]) => { const t = mesh(new THREE.TorusGeometry(0.0135, 0.0058, 7, 18), gold); t.position.set(a * 0.020, b * 0.023, 0); g.add(t); }); g.add(sphere(0.0125, goldS, [0, 0, 0.006], [1, 1, 0.8], 14, 10)); pinTo(g, S, S.at(s * w, y), y, 0.014); coat.add(g); });
+      });
+      fuse(coat); c.body(coat);
+      // ---- sabre on the left hip, in front of the hand ----
+      { const g = new THREE.Group(), P = (X, Q, z) => V3(X2(X), Y2(Q), z); g.name = 'nut_sabre';
+        g.add(limb([[...P(826, 440, 0.315).toArray(), 0.026], [...P(848, 520, 0.262).toArray(), 0.027], [...P(880, 605, 0.170).toArray(), 0.025], [...P(900, 640, 0.115).toArray(), 0.021]], boot, { seg: 26, rad: 16, flat: 0.7 }));
+        g.add(limb([[...P(870, 582, 0.198).toArray(), 0.0275], [...P(890, 622, 0.145).toArray(), 0.0265], [...P(909, 655, 0.090).toArray(), 0.010]], goldS, { seg: 16, rad: 16, flat: 0.75 }));
+        g.add(limb([[...P(814, 415, 0.322).toArray(), 0.030], [...P(828, 456, 0.308).toArray(), 0.031]], goldS, { seg: 6, rad: 18, flat: 0.8, caps: false }));
+        const a = P(772, 302, 0.318), b = P(806, 402, 0.324), n = 9; for (let i = 0; i < n; i++) { const p = a.clone().lerp(b, 0.10 + 0.86 * i / (n - 1)), t = mesh(new THREE.TorusGeometry(0.0125, 0.0085, 8, 18), brown); t.position.copy(p); t.quaternion.setFromUnitVectors(V3(0, 0, 1), b.clone().sub(a).normalize()); g.add(t); }
+        g.add(sphere(0.030, goldS, a.toArray(), [1, 1, 1], 24, 18), tube([a.clone(), P(752, 330, 0.330), P(748, 375, 0.338), P(768, 415, 0.338), P(800, 420, 0.330)], 0.0085, goldS, 40, 10));
+        const gd = plate(Array.from({ length: 30 }, (_, i) => { const q = i / 30 * PI * 2; return [Math.cos(q) * 0.062, Math.sin(q) * 0.030]; }), goldS, { depth: 0.006, bevel: 0.005 }); gd.position.copy(P(808, 410, 0.324)); gd.quaternion.setFromUnitVectors(V3(0, 0, 1), b.clone().sub(a).normalize()); g.add(gd);
+        fuse(g); c.body(g, 'hand'); }
+      // ---- arms: sleeve with braided cuff, epaulette, white glove ----
+      const arms = armGroups();
+      ['L', 'R'].forEach((k) => { const s = k === 'L' ? -1 : 1, g = arms[k], inn = -s;
+        g.add(uvT(lathe([[0.140, -0.296], [0.154, -0.302], [0.159, -0.296], [0.156, -0.22], [0.146, -0.12], [0.130, -0.03], [0.116, 0.045], [0.07, 0.088], [0.001, 0.098]], red, 44), 2.4, 1));
+        const tr = mesh(new THREE.TorusGeometry(0.1535, 0.0105, 8, 48), gold); at(tr, 0, -0.205, 0, PI / 2); uvT(tr, 8, 0.4); g.add(tr); g.add(sphere(0.0165, goldS, [s * 0.158, -0.254, 0], [0.7, 1, 1], 16, 12));
+        const fist = (x, y, z) => { let d = Math.pow(Math.pow(Math.abs(x / 0.140), 2.3) + Math.pow(Math.abs((y + 0.355) / 0.098), 2.3) + Math.pow(Math.abs(z / 0.146), 2.3), 1 / 2.3) * 0.13 - 0.13; d = smin(d, sdRoundCone(x, y, z, inn * 0.040, -0.325, 0.110, inn * 0.088, -0.400, 0.138, 0.048, 0.044), 0.010); if (s * x > 0) d += 0.007 * [-0.05, 0, 0.05].reduce((q, Z) => q + Math.exp(-Math.pow((z - Z) / 0.0055, 2)), 0) * Math.exp(-Math.pow((y + 0.350) / 0.030, 4)); return d; };
+        g.add(blob(fist, [0, -0.355, 0], white, { nu: 96, nv: 48, max: 0.35, uvOf: (u, v) => [u * 1.5, v] }));
+        const e = new THREE.Group(), pad = (q) => [Math.sign(Math.cos(q)) * Math.pow(Math.abs(Math.cos(q)), 0.8) * 0.108, Math.sign(Math.sin(q)) * Math.pow(Math.abs(Math.sin(q)), 0.8) * 0.142];
+        e.add(blob((x, y, z) => (Math.pow(Math.pow(Math.abs(x / 0.112), 2.6) + Math.pow(Math.abs(y / 0.026), 2.4) + Math.pow(Math.abs(z / 0.146), 2.6), 1 / 2.5) - 1) * 0.024, [0, 0, 0], goldS, { nu: 52, nv: 26, max: 0.25 }), tube(Array.from({ length: 40 }, (_, i) => { const [x, z] = pad(i / 40 * PI * 2); return [x * 1.01, -0.010, z * 1.01]; }), 0.0105, gold, 90, 8, true));
+        for (let i = 0; i < 34; i++) { const q = i / 34 * PI * 2, [x, z] = pad(q); if (s * x < -0.085) continue; e.add(limb([[x * 0.95, -0.012, z * 0.95, 0.0105], [x * 1.00, -0.045, z * 1.00, 0.0108], [x * 1.06, -0.086, z * 1.04, 0.0125]], gold, { seg: 5, rad: 8 })); }
+        const f = new THREE.Group(); f.rotation.z = -s * 0.50; e.position.set(s * 0.112, 0.050, 0.0); f.add(e); g.add(f); fuse(g); g.name = `nut_arm_${k}`; });
+      c.sleeves(arms);
+      // ---- white side whiskers and beard ----
+      const hair = new THREE.Group(), fur = furMaterial(0.86), core = hairMat(), cards = []; hair.name = 'nut_hair';
+      { const L = (list, n, seed) => hair.add(hairLock(list, core, furCount(Math.round(n / 5)), seed, cards));
+        [-1, 1].forEach((s) => { const q = (X, Q, z, r) => { const [x, y] = H(X, Q); return [s * x, y, z, r]; };
+          L([q(862, 756, 0.235, 0.030), q(884, 800, 0.262, 0.056), q(918, 842, 0.266, 0.052), q(956, 862, 0.250, 0.028), q(988, 855, 0.240, 0.006)], 46, 3 + s);
+          L([q(866, 820, 0.262, 0.040), q(880, 890, 0.285, 0.062), q(912, 950, 0.280, 0.056), q(945, 992, 0.262, 0.034), q(955, 1042, 0.245, 0.006)], 56, 5 + s);
+          L([q(872, 930, 0.275, 0.045), q(890, 985, 0.285, 0.052), q(925, 1000, 0.268, 0.034), q(968, 985, 0.245, 0.006)], 34, 13 + s);
+          L([q(855, 930, 0.285, 0.040), q(846, 1000, 0.300, 0.060), q(862, 1056, 0.285, 0.052), q(884, 1092, 0.262, 0.030), q(872, 1126, 0.245, 0.006)], 52, 7 + s);
+          L([q(826, 1010, 0.295, 0.036), q(812, 1052, 0.300, 0.044), q(826, 1092, 0.275, 0.028), q(842, 1120, 0.250, 0.006)], 30, 9 + s); });
+        const B = (x0, x1, y1, r, seed, n = 46) => L([[x0 * 0.80, -0.455, 0.300, r * 0.7], [x0, -0.54, 0.370, r * 1.25], [mix(x0, x1, 0.5), mix(-0.54, y1, 0.5), 0.425, r * 1.2], [mix(x0, x1, 0.85), mix(-0.54, y1, 0.8), 0.425, r * 0.75], [x1, y1, 0.400, 0.006]], n, seed);
+        B(-0.150, -0.228, -0.690, 0.046, 31); B(0.150, 0.224, -0.680, 0.046, 32); B(-0.085, -0.118, -0.850, 0.056, 33, 54); B(0.085, 0.108, -0.850, 0.056, 34, 54); B(0, 0.002, -0.925, 0.066, 35, 70); B(-0.115, -0.180, -0.775, 0.046, 36); B(0.115, 0.170, -0.785, 0.046, 37); }
+      fuse(hair); hair.add(furMesh(cards, fur, { nu: 2, nv: 5 })); c.head(hair, 'face');
+      // ---- moustache ----
+      { const g = new THREE.Group(); g.name = 'nut_moustache'; const fz = (x, y) => 0.10 + 0.36 * Math.sqrt(Math.max(0, 1 - (x * x + y * y) / 0.3025));
+        [-1, 1].forEach((s) => g.add(limb([[594, 948, 15], [606, 951, 23], [622, 956, 29], [642, 964, 32], [664, 972, 31], [686, 979, 28], [706, 981, 23], [724, 977, 18], [738, 966, 14], [743, 952, 11], [737, 942, 9], [727, 944, 7], [724, 952, 5]].map(([X, Q, r]) => { const [x, y] = H(X, Q + 6); return [s * x, y, fz(x, y) + 0.020 + r / 1500, r / 533.7]; }), black, { seg: 70, rad: 20, flat: 0.85, lin: true }))); [-1, 1].forEach((s) => g.add(tube([[594, 1006], [600, 1020], [612, 1024], [626, 1018], [632, 1004]].map(([X, Q]) => { const [x, y] = H(X, Q); return [s * x, y, fz(x, y) + 0.004]; }), 0.0082, black, 24, 8))); fuse(g); c.head(g, 'face'); }
+      // ---- shako ----
+      const hat = new THREE.Group(); hat.name = 'nut_shako';
+      { const TOP = 1.235, BOT = 0.50, R = (y) => mix(0.337, 0.397, Math.pow(clamp01((y - BOT) / (TOP - BOT)), 1.15)), CZ = (y) => mix(0.176, 0.132, clamp01((y - BOT) / (TOP - BOT))), C = (a, y, o = 0) => V3(Math.sin(a) * (R(y) + o), y + 0.022 * Math.cos(a) * -1 * clamp01((y - 0.9) / 0.3), CZ(y) + Math.cos(a) * (R(y) + o));
+        const rows = []; for (let i = 0; i <= 14; i++) rows.push([mix(BOT, TOP - 0.022, i / 14), 0]); rows.push([TOP - 0.008, -0.005], [TOP, -0.020]);
+        hat.add(uvT(weldSeam(mesh(gridGeo(96, rows.length - 1, (u, v) => { const [y, o] = rows[Math.round(v * (rows.length - 1))]; return C(u * PI * 2, y, o); }), black), 96), 3, 1.6));
+        hat.add(mesh(gridGeo(72, 6, (u, v) => { const a = u * PI * 2, k = 1 - v; const p = C(a, TOP, -0.020), o = V3(0, TOP + 0.012, CZ(TOP)); return p.lerp(o, 1 - Math.max(0.001, k)); }), black));
+        // visor
+        hat.add(uvT(mesh(gridGeo(48, 8, (u, v) => { const a = (u * 2 - 1) * 1.16, i = Math.round(v * 8), t = [0, 0.3, 0.6, 0.85, 1, 1, 0.85, 0.5, 0][i], under = i > 4 ? -0.016 : 0, w = 0.155 * Math.pow(Math.cos(a / 1.16 * PI / 2), 0.55) * t, y = 0.556 - 0.085 * Math.pow(t, 1.3) * Math.pow(Math.cos(a / 1.16 * PI / 2), 0.7); return V3(Math.sin(a) * (0.335 + w * 0.9), y + under + (i === 4 || i === 5 ? (i === 4 ? -0.005 : 0.005) : 0), 0.176 + Math.cos(a) * (0.335 + w)); }, (u, v) => [u, v * 0.4]), black), 1, 1));
+        const band = [[0.566, 0.004], [0.568, 0.013], [0.650, 0.013], [0.654, 0.004]]; hat.add(uvT(mesh(gridGeo(72, 3, (u, v) => { const a = (u * 2 - 1) * 1.42, [y, o] = band[Math.round(v * 3)]; return C(a, y, o); }), gold), 3, 0.2));
+        [-1, 1].forEach((s) => { const p = C(s * 1.36, 0.608, 0.018); hat.add(sphere(0.032, goldS, p.toArray(), [0.8, 1, 1], 22, 16));
+          const q = C(s * 1.56, 1.085, 0.026); hat.add(sphere(0.036, goldS, q.toArray(), [0.85, 1, 1], 22, 16));
+          const t = tassel(0.150, 0.042, gold, goldS, { cap: 0.10 }); t.position.set(q.x + s * 0.012, q.y - 0.110, q.z); hat.add(t, sphere(0.022, goldS, [q.x + s * 0.012, q.y - 0.105, q.z], [1, 1, 1], 18, 12), tube([[q.x, q.y - 0.02, q.z], [q.x + s * 0.012, q.y - 0.10, q.z]], 0.006, goldS, 6, 6)); });
+        hat.add(rope(Array.from({ length: 21 }, (_, i) => { const k = i / 10 - 1, a = k * 1.50; return C(a, 0.715 + 0.355 * Math.pow(Math.abs(k), 2.1), 0.017); }), 0.0205, gold, { seg: 200 }));
+        // eight-pointed star, ridged points
+        { const pos = [], idx = [], N = 16; pos.push(0, 0, 0.034); for (let i = 0; i < N; i++) { const a = i / N * PI * 2, r = i % 2 ? 0.066 : i % 4 ? 0.118 : 0.140; pos.push(Math.sin(a) * r, Math.cos(a) * r, i % 2 ? 0.002 : 0.006); } for (let i = 0; i < N; i++) idx.push(0, 1 + (i + 1) % N, 1 + i); const n0 = pos.length / 3; for (let i = 0; i < N; i++) pos.push(pos[(1 + i) * 3], pos[(1 + i) * 3 + 1], -0.02); for (let i = 0; i < N; i++) { const a = 1 + i, b = 1 + (i + 1) % N, d = n0 + i, e = n0 + (i + 1) % N; idx.push(a, b, d, b, e, d); }
+          let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g = g.toNonIndexed(); g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2).map((_, i) => g.attributes.position.array[Math.floor(i / 2) * 3 + i % 2] * 2 + 0.5), 2));
+          const st = new THREE.Group(); st.add(mesh(g, gold), lathe([[0.052, 0.018], [0.053, 0.030], [0.048, 0.034], [0.044, 0.032], [0.040, 0.044], [0.024, 0.057], [0.001, 0.062]], goldS, 32)); st.children[1].rotation.x = PI / 2; const p = C(0, 0.893, 0.010); st.position.copy(p); st.rotation.x = 0.07; hat.add(st); }
+        const co = lathe([[0.058, 0], [0.060, 0.012], [0.054, 0.018], [0.047, 0.016], [0.043, 0.028], [0.026, 0.044], [0.001, 0.050]], goldS, 34); co.rotation.x = PI / 2 + 0.07; co.position.copy(C(0, 1.112, 0.004)); hat.add(co);
+        // plume: pairs of overlapping barbs on a curved quill
+        const A = (X, Q) => [(X - 537) / 802, 1.563 - Q / 802], Z = (y) => C(0, 1.112).z + 0.030 - 0.60 * Math.pow(Math.max(0, y - 1.17), 2), leaf = (x0, y0, x1, y1, w, dz) => { const m = blob((x, y, z) => { const t = clamp01(y), k = w * Math.pow(Math.max(0.001, Math.sin(Math.pow(t, 0.75) * PI)), 0.48); return Math.max((Math.hypot(x / Math.max(0.002, k), z / 0.015) - 1) * Math.min(k, 0.015), -y, y - 1); }, [0, 0.5, 0], plume, { nu: 28, nv: 30, max: 0.62 }); const L = Math.hypot(x1 - x0, y1 - y0), P = m.geometry.attributes.position, a = Math.atan2(x1 - x0, y1 - y0); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i) * L, z = P.getZ(i), X = x0 + x * Math.cos(a) + y * Math.sin(a), Yy = y0 - x * Math.sin(a) + y * Math.cos(a); P.setXYZ(i, X, Yy, Z(Yy) + z + dz); } m.geometry.computeVertexNormals(); return m; };
+        hat.add(leaf(...A(537, 250), ...A(537, 74), 0.047, 0));
+        [[262, 594, 116, 0.030, 0.004], [300, 607, 172, 0.034, 0.008], [326, 604, 240, 0.034, 0.012]].forEach(([y0, X, Q, w, dz]) => [-1, 1].forEach((s) => hat.add(leaf(...A(537 + s * 4, y0), ...A(537 + s * (X - 537), Q), w, dz))));
+        hat.add(limb([325, 270, 200, 130, 92].map((Q, i) => { const [x, y] = A(537, Q); return [x, y, Z(y) + 0.019 - i * 0.0005, 0.0066 - i * 0.0010]; }), plume, { seg: 20, rad: 8 })); }
+      fuse(hat); c.head(hat, 'head');
+      // ---- walnuts on the pedestal ----
+      { const f = new THREE.Group(), nut = walnutTex('#94643c', '#54321a', '#c08c5c', 21), dark = walnutTex('#7d5438', '#432919', '#a1744f', 22), ker = walnutTex('#a8733f', '#6d431f', '#d3a06a', 23); f.name = 'nut_walnuts';
+        [[0.50, 0.52, nut, 1, 0.9, 1.1], [0.64, 0.27, nut, 4, -0.5, 0.2], [-0.50, 0.16, dark, 7, 0.15, 0.1]].forEach(([x, z, m, seed, ry, rz]) => { const w = walnut(m, seed); at(w, x, 0.094, z, 0.3, ry, rz); f.add(w); });
+        const half = new THREE.Group(), O = (u, v, k) => { const a = u * PI * 2, b = v * PI / 2, w = 1 + 0.035 * Math.sin(a * 7 + 2 * Math.sin(b * 5)) * Math.sin(b); return V3(Math.cos(a) * Math.sin(b) * (0.112 + 0.012 * Math.pow(Math.abs(Math.cos(a)), 8)) * k * w, -Math.cos(b) * 0.082 * k, Math.sin(a) * Math.sin(b) * 0.090 * k * w); };
+        half.add(mesh(gridGeo(56, 16, (u, v) => O(u, v, 1), (u, v) => [u * 2, v]), nut), mesh(gridGeo(56, 12, (u, v) => O(u, v, 0.88), (u, v) => [u * 2, v]), ker), mesh(gridGeo(56, 1, (u, v) => O(u, 1, v ? 1 : 0.88), (u, v) => [u * 2, v * 0.1]), nut)); const kn = kernel(ker, 3, 1.15); kn.position.y = 0.010; half.add(kn); at(half, -0.62, 0.080, 0.42, 0.18, 0.35, -0.10); f.add(half);
+        const k2 = kernel(ker, 5, 0.86), k3 = kernel(ker, 8, 0.62); at(k2, -0.50, 0.036, 0.60, 0.1, 0.4, 0); at(k3, -0.405, 0.032, 0.56, 0.6, 1.4, 0.3); f.add(k2, k3); fuse(f); c.floor(f); }
     }
   });
 
