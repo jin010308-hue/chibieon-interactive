@@ -1506,5 +1506,143 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     }
   });
 
+  // ==================== 7. Mummy ====================
+  // Strips of linen laid on a distance field: every vertex of the strip is projected on the surface, so a band hugs
+  // the ring rim, the rear mane, the face or a leg without being fitted by hand.
+  const linenMat = () => {
+    const r = seeded(71), W = 256, H = 1024;
+    const wrap = (y, h, f) => { f(y); if (y + h > H) f(y - H); if (y < 0) f(y + H); };
+    const map = wafukuTexture(W, H, (c) => {
+      c.fillStyle = '#c4b59c'; c.fillRect(0, 0, W, H);
+      for (let y = 0; y < H; y += 7) for (let x = 0; x < W; x += 7) { const o = ((x + y) / 7) % 2; c.fillStyle = o ? `rgba(238,229,210,${0.18 + r() * 0.30})` : `rgba(112,94,70,${0.14 + r() * 0.24})`; if (o) c.fillRect(x, y + 1, 7, 5); else c.fillRect(x + 1, y, 5, 7); }
+      for (let i = 0; i < 1300; i++) { const x = r() * W, y = r() * H; c.fillStyle = r() < 0.5 ? 'rgba(236,228,210,0.30)' : 'rgba(104,88,66,0.24)'; if (r() < 0.5) c.fillRect(x, y, 2.4, 6 + r() * 14); else c.fillRect(x, y, 6 + r() * 16, 2.2); }
+      for (let i = 0; i < 34; i++) { const x = r() * W, y = r() * H, q = 30 + r() * 90, k = r() < 0.6 ? '118,98,70' : '236,228,212', a = 0.04 + r() * 0.08; wrap(y - q, q * 2, (Y) => { const g = c.createRadialGradient(x, Y + q, 0, x, Y + q, q); g.addColorStop(0, `rgba(${k},${a})`); g.addColorStop(1, `rgba(${k},0)`); c.fillStyle = g; c.fillRect(0, Y, W, q * 2); }); }
+      for (let i = 0; i < 9; i++) { const x = 30 + r() * 196; c.strokeStyle = 'rgba(96,80,58,0.09)'; c.lineWidth = 3 + r() * 7; c.beginPath(); c.moveTo(x, 0); c.bezierCurveTo(x + (r() - 0.5) * 50, H * 0.3, x + (r() - 0.5) * 50, H * 0.7, x, H); c.stroke(); }
+      [0, 1].forEach((s) => { const g = c.createLinearGradient(s ? W : 0, 0, s ? W - 26 : 26, 0); g.addColorStop(0, 'rgba(62,48,34,0.85)'); g.addColorStop(0.35, 'rgba(96,78,58,0.26)'); g.addColorStop(1, 'rgba(96,78,54,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); });
+    }, true);
+    const bump = wafukuTexture(256, 256, (c) => { c.fillStyle = '#808080'; c.fillRect(0, 0, 256, 256); for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) { const o = (i + j) % 2, v = 118 + r() * 60; c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(i * 4 + (o ? 0 : 0.8), j * 4 + (o ? 0.8 : 0), o ? 4 : 2.4, o ? 2.4 : 4); } }, true); bump.encoding = THREE.LinearEncoding;
+    return new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.004, color: 0xffffff, roughness: 0.92, metalness: 0, envMapIntensity: 0.28, side: THREE.DoubleSide });
+  };
+  // point on the iso surface `off` outside the field, and its normal
+  function onField(f, p, off, n) {
+    const e = 0.004;
+    for (let k = 0; k < 6; k++) {
+      const d = f(p.x, p.y, p.z); n.set(f(p.x + e, p.y, p.z) - d, f(p.x, p.y + e, p.z) - d, f(p.x, p.y, p.z + e) - d); const l = n.length() || 1; n.multiplyScalar(1 / l);
+      const s = (d - off) / Math.min(1.5, Math.max(0.6, l / e)); if (Math.abs(s) < 0.0004) break; p.addScaledVector(n, -s);
+    }
+    return p;
+  }
+  function bandage(f, pts, mat, { w = 0.055, lift = 0.008, closed = false, nv = 60, seed = 1, threads = 4, ends = false, ragged = 0.0011, tuck = 0, dive = 0 } = {}) {
+    const g = new THREE.Group(), rnd = seeded(seed * 131 + 7), c = new THREE.CatmullRomCurve3(pts.map((p) => V3(...p)), closed, 'centripetal');
+    const N = V3(), M = V3(), fr = [], ks = [-1, -1, -0.93, -0.5, 0, 0.5, 0.93, 1, 1], ph = rnd() * 9, LF = (j) => lift - tuck * sm01((j / nv - 0.90) / 0.10) - dive * sm01((0.08 - j / nv) / 0.08); let len = 0;
+    for (let j = 0; j <= nv; j++) { const p = onField(f, c.getPointAt(j / nv), LF(j), N); if (j) len += p.distanceTo(fr[j - 1].p); fr.push({ p, n: N.clone(), l: len }); }
+    fr.forEach((q, j) => { const a = fr[j ? j - 1 : closed ? nv - 1 : 0].p, b = fr[j < nv ? j + 1 : closed ? 1 : nv].p; q.t = b.clone().sub(a).normalize(); q.b = q.n.clone().cross(q.t).normalize(); });
+    const rep = Math.max(1, Math.round(len / (w * 8))), wob = (j, s) => ragged * (Math.sin(j * 1.7 + s * 2 + ph) + Math.sin(j * 0.53 - s + ph * 2)) * (closed ? Math.sin(j / nv * PI) : 1);
+    const edge = (j, k, o) => { const q = fr[j], p = q.p.clone().addScaledVector(q.b, k * w + Math.sign(k) * wob(j, k) * Math.min(1, Math.abs(k))); return onField(f, p, LF(j) + o, M); };
+    const m = mesh(gridGeo(8, nv, (u, v) => { const i = Math.round(u * 8), j = Math.round(v * nv), k = ks[i]; return edge(j, k, i === 0 || i === 8 ? -lift - 0.003 : i === 1 || i === 7 ? -0.004 : 0.0015 * Math.sin(k * 5 + j * 0.35 + ph)); }, (u, v) => [0.5 + ks[Math.round(u * 8)] * 0.5, fr[Math.round(v * nv)].l / len * rep]), mat);
+    if (closed) weldSeam2(m, nv, 9); g.add(m);
+    // loose threads along the edges
+    for (let i = 0; i < threads; i++) { const j = 2 + Math.floor(rnd() * (nv - 4)), s = rnd() < 0.5 ? -1 : 1, q = fr[j], p = edge(j, s, 0.001), L = 0.018 + rnd() * 0.030, t = (rnd() - 0.5) * 0.05; g.add(tube([p, p.clone().addScaledVector(q.b, s * L * 0.55).addScaledVector(q.t, t * 0.3).addScaledVector(q.n, 0.004), p.clone().addScaledVector(q.b, s * L * 0.8).addScaledVector(q.t, t).addScaledVector(q.n, 0.002 + rnd() * 0.010)], 0.0013, mat, 6, 4)); }
+    if (ends) [ends !== 'last' ? 0 : null, ends !== 'first' ? nv : null].forEach((j) => { if (j === null) return; const q = fr[j], d = q.t.clone().multiplyScalar(j ? 1 : -1); for (let i = 0; i < 13; i++) { const k = -0.95 + 1.9 * i / 12, a = edge(j, k, 0), L = 0.010 + rnd() * 0.028; g.add(tube([a.clone().addScaledVector(d, -0.004), a.clone().addScaledVector(d, L * 0.6).addScaledVector(q.b, (rnd() - 0.5) * 0.008), a.clone().addScaledVector(d, L).addScaledVector(q.b, (rnd() - 0.5) * 0.016)], 0.0028, mat, 4, 4)); } });
+    return g;
+  }
+  // smooth normals where a closed strip meets itself (rows 0 and nv)
+  function weldSeam2(m, nv, W) { const N = m.geometry.attributes.normal, v = V3(); for (let i = 0; i < W; i++) { const a = i, b = nv * W + i; v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize(); N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z); } }
+  // free hanging strip with a torn end. keys: [[x, y, z], [half width vector]]
+  function tatter(keys, mat, seed = 3) {
+    const g = new THREE.Group(), r = seeded(seed * 77 + 5), c = new THREE.CatmullRomCurve3(keys.map((k) => V3(...k[0])), false, 'centripetal'), w = new THREE.CatmullRomCurve3(keys.map((k) => V3(...k[1])), false, 'centripetal'), nv = 28, cut = Array.from({ length: 9 }, () => r() * 0.030), L = c.getLength();
+    const P = (k, v, o) => { const p = c.getPoint(v), h = w.getPoint(v), t = c.getTangent(v), n = V3().crossVectors(h, t).normalize(); return p.addScaledVector(h, k * (1 + 0.05 * Math.sin(v * 17 + k))).addScaledVector(n, o + 0.004 * Math.sin(k * 3 + v * 9)); };
+    [0.003, -0.003].forEach((o) => g.add(mesh(gridGeo(8, nv, (u, v) => { const i = Math.round(u * 8), j = Math.round(v * nv), p = P(u * 2 - 1, v, o); return j === nv ? p.addScaledVector(c.getTangent(1), cut[i]) : p; }, (u, v) => [u, v * L / (V3(...keys[0][1]).length() * 8)]), mat)));
+    for (let i = 0; i < 10; i++) { const k = -0.95 + 1.9 * i / 9, a = P(k, 1, 0).addScaledVector(c.getTangent(1), cut[Math.round((k + 1) * 4)] - 0.004), d = c.getTangent(1), q = 0.012 + r() * 0.022; g.add(tube([a, a.clone().addScaledVector(d, q * 0.6).add(V3((r() - 0.5) * 0.01, 0, (r() - 0.5) * 0.01)), a.clone().addScaledVector(d, q).add(V3((r() - 0.5) * 0.02, 0, (r() - 0.5) * 0.02))], 0.0022, mat, 4, 4)); }
+    return g;
+  }
+  // gold scarab holding the sun disc, centre of the body at the origin
+  function scarab(mat, dark) {
+    const g = new THREE.Group(), E = (a, b, d, y, k = 2.2) => (x, Y, z) => (Math.pow(Math.pow(Math.abs(x / a), k) + Math.pow(Math.abs((Y - y) / b), k) + Math.pow(Math.abs(z / d), 2), 1 / k) - 1) * 0.03;
+    const w = E(0.0465, 0.058, 0.036, -0.012), wing = (x, y, z) => w(x, y, z) + (z > 0 ? 0.0035 * Math.exp(-Math.pow(x / 0.003, 2)) : 0);
+    g.add(blob(wing, [0, -0.012, 0], mat, { nu: 56, nv: 30, max: 0.1 }), blob(E(0.043, 0.021, 0.033, 0.050, 2.6), [0, 0.050, 0], mat, { nu: 36, nv: 18, max: 0.1 }), blob(E(0.024, 0.014, 0.024, 0.076), [0, 0.076, 0], mat, { nu: 28, nv: 14, max: 0.1 }), sphere(0.027, mat, [0, 0.128, 0.004], [1, 1, 1], 28, 20));
+    [-1, 1].forEach((s) => { g.add(limb([[s * 0.026, 0.066, -0.002, 0.0085], [s * 0.056, 0.076, 0, 0.0085], [s * 0.066, 0.098, 0.002, 0.0080], [s * 0.054, 0.122, 0.004, 0.0072], [s * 0.034, 0.134, 0.006, 0.0055]], mat, { seg: 20, rad: 10 }), limb([[s * 0.042, 0.030, -0.004, 0.0075], [s * 0.066, 0.030, -0.002, 0.0072], [s * 0.076, 0.012, 0, 0.0068], [s * 0.074, -0.010, 0.002, 0.0050]], mat, { seg: 18, rad: 10 }), limb([[s * 0.036, -0.042, -0.004, 0.0078], [s * 0.056, -0.046, -0.002, 0.0074], [s * 0.060, -0.066, 0, 0.0068], [s * 0.046, -0.088, 0.002, 0.0048]], mat, { seg: 18, rad: 10 })); });
+    void dark; return fuse(g);
+  }
+  LIST.push({
+    id: 'ref_mummy', name: '미이라', icon: '🧻', group: 'story', speech: '으어어… 천 년 만에 일어났더니 배고파요… 🏺',
+    disposeOnUnequip: true, arms: restArms({ z: -0.42, x: -1.48 }, { z: 0.42, x: -1.48 }),
+    build(c) {
+      const linen = linenMat(), under = linen, gold = metal("#a47c2e", 0.30), Y = (p) => 1.0405 - p / 714.9;
+      const triUV = (g) => { const P = g.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[i * 2] = 0.5 + 0.35 * Math.sin(P.getX(i) * 3.1 + P.getZ(i) * 2.3); uv[i * 2 + 1] = P.getY(i) * 2.2 + P.getZ(i) * 0.5; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.deleteAttribute('color'); return g; };
+      // ---- torso and legs ----
+      const col = columnSdf({ a: () => 0.334, b: (y) => 0.232 - 0.130 * sm01((y - 0.52) / 0.36), pad: 0.004, k: 0.03, n: 2.2 }), bodyF = (x, y, z) => Math.min(col(x, Math.max(y, 0.30), z), torsoSdf(x, y, z) - 0.004), body = new THREE.Group(); body.name = 'mummy_body';
+      const hull = (x, y, z) => Math.max(smin(torsoSdf(x, y, z) - 0.004, Math.max(col(x, y, z), 0.285 + 0.10 * Math.min(1, Math.abs(x) / 0.4) - y), 0.03), 0.108 + 0.05 * sm01((0.06 - z) / 0.06) - y, y - 0.86);
+      body.add(mesh(triUV(plushGeo(hull, { min: [-0.37, 0.09, -0.23], max: [0.37, 0.88, 0.32] }, [44, 50, 34])), under));
+      const loop = (f, cx, y, tilt, r, o) => bandage(f, Array.from({ length: 16 }, (_, i) => { const a = i / 16 * PI * 2; return [cx + Math.sin(a) * r[0], y + tilt * Math.sin(a) + (o.nod || 0) * Math.cos(a), ZC + Math.cos(a) * r[1]]; }), linen, Object.assign({ closed: true }, o));
+      const T = [0.36, 0.27];
+      [[0.815, 0.01, 0.060, 0.003], [0.745, -0.075, 0.056, 0.006, 0.02], [0.655, -0.120, 0.060, 0.009], [0.650, 0.125, 0.060, 0.015], [0.550, -0.030, 0.050, 0.005], [0.425, -0.050, 0.056, 0.008, -0.02], [0.375, 0.050, 0.050, 0.012, 0.02], [0.478, 0.052, 0.062, 0.021]].forEach(([y, t, w, lift, nod], i) => body.add(loop(bodyF, 0, y, t, T, { w, lift: lift * 1.6, nod, seed: i + 3, nv: 84, threads: 6 })));
+      [-1, 1].forEach((s) => {
+        const legF = (x, y, z) => sdRoundCone(x, y, z, s * 0.170, 0.115, 0.040, s * 0.180, 0.37, 0.042, 0.150, 0.166), R = [0.17, 0.17];
+        [[0.300, s * -0.030, 0.040, 0.008], [0.262, 0.035 * s, 0.042, 0.012], [0.196, -0.012, 0.040, 0.009]].forEach(([y, t, w, lift], i) => body.add(loop(legF, s * 0.176, y, t, R, { w, lift: lift * 1.4, seed: i * 2 + s + 21, nv: 56, threads: 4 })));
+        // foot: wrapped mitten with two toe creases
+        const fx = s * 0.176, foot = (x, y, z) => { const X = x - fx, e = (Math.pow(Math.pow(Math.abs(X / 0.158), 2.3) + Math.pow(Math.abs((y - 0.078) / 0.082), 2.3) + Math.pow(Math.abs((z - 0.062) / 0.188), 2.3), 1 / 2.3) - 1) * 0.10; const toe = z > 0.10 ? 0.014 * sm01((z - 0.12) / 0.06) * (Math.exp(-Math.pow((X - 0.042) / 0.008, 2)) + Math.exp(-Math.pow((X + 0.042) / 0.008, 2))) : 0; return Math.max(e + toe, -y); };
+        const F = blob(foot, [fx, 0.07, 0.062], under, { nu: 84, nv: 40, max: 0.3, uvOf: (u, v) => [0.5 + 0.35 * Math.sin(u * 12), v * 1.2] }); body.add(F);
+        const FT = (pts, o) => body.add(bandage((x, y, z) => { const X = x - fx; return (Math.pow(Math.pow(Math.abs(X / 0.158), 2.3) + Math.pow(Math.abs((y - 0.078) / 0.082), 2.3) + Math.pow(Math.abs((z - 0.062) / 0.188), 2.3), 1 / 2.3) - 1) * 0.10; }, pts.map(([x, y, z]) => [fx + s * x, y, z]), linen, Object.assign({ w: 0.036, threads: 2, nv: 44 }, o)));
+        FT([[-0.17, 0.05, 0.06], [-0.13, 0.12, 0.14], [0, 0.155, 0.16], [0.10, 0.12, 0.18], [0.16, 0.05, 0.14]], { lift: 0.007, seed: 41 + s });
+        FT([[0.17, 0.05, 0.02], [0.13, 0.13, 0.08], [0, 0.165, 0.10], [-0.09, 0.13, 0.17], [-0.13, 0.04, 0.20]], { lift: 0.011, seed: 45 + s });
+        FT([[-0.16, 0.045, 0.10], [-0.14, 0.045, -0.06], [0, 0.045, -0.13], [0.14, 0.045, -0.06], [0.16, 0.045, 0.10]], { lift: 0.006, w: 0.034, seed: 48 + s });
+      });
+      // loose end trailing from the ankle over the pedestal
+      body.add(tatter([[[0.335, 0.215, 0.04], [0, 0.030, 0.012]], [[0.368, 0.170, 0.05], [0.006, 0.026, 0.018]], [[0.392, 0.090, 0.06], [0.012, 0.012, 0.028]], [[0.430, 0.028, 0.07], [0.008, 0.004, 0.032]], [[0.500, 0.008, 0.08], [0.002, 0.001, 0.032]], [[0.570, 0.010, 0.085], [0, 0.001, 0.032]]], linen, 9));
+      // cord and scarab
+      { const S = surfaceOf(bodyF, 0.35, 0.95, 72, 20), rope = accMat('#bda686', 0.9), q = [[-0.175, 0.83], [-0.140, 0.768], [-0.085, 0.712], [-0.030, 0.672], [0, 0.660], [0.030, 0.672], [0.085, 0.712], [0.140, 0.768], [0.175, 0.83]].map(([x, y]) => S.p(S.at(x, y), y, 0.030)), cv = new THREE.CatmullRomCurve3(q);
+        [0, PI].forEach((h) => { const P = []; for (let i = 0; i <= 90; i++) { const t = i / 90, p = cv.getPointAt(t), k = cv.getTangentAt(t), a = V3(0, 0, 1).cross(k).normalize(), b = k.clone().cross(a), f = t * 100 + h; P.push(p.addScaledVector(a, Math.cos(f) * 0.0062).addScaledVector(b, Math.sin(f) * 0.0062)); } body.add(tube(P, 0.0072, rope, 180, 6)); });
+        const sc = scarab(gold); pinTo(sc, S, 0, Y(335), 0.040); sc.name = 'mummy_scarab'; body.add(sc); }
+      fuse(body); c.body(body);
+      // ---- arms: wrapped forearm, mitten with finger creases, bare thumb ----
+      const arms = armGroups(), pose = new THREE.Quaternion(), hang = [];
+      ['L', 'R'].forEach((k) => { const s = k === 'L' ? -1 : 1, g = arms[k], armF = (x, y, z) => sdRoundCone(x, y, z / 0.95, 0, -0.27, 0, 0, 0.0, 0, 0.143, 0.118);
+        g.add(lathe([[0.146, -0.31], [0.1465, -0.24], [0.136, -0.13], [0.120, -0.03], [0.10, 0.045], [0.06, 0.085], [0.001, 0.095]], under, 36));
+        [[-0.010, 0.030, 0.040, 0.006], [-0.075, -0.020, 0.036, 0.009], [-0.130, 0.018, 0.034, 0.006], [-0.180, -0.014, 0.034, 0.010], [-0.232, 0.012, 0.036, 0.007], [-0.285, -0.008, 0.032, 0.012]].forEach(([y, t, w, lift], i) => g.add(bandage(armF, Array.from({ length: 12 }, (_, j) => { const a = j / 12 * PI * 2; return [Math.sin(a) * 0.15, y + t * Math.sin(a + i), Math.cos(a) * 0.15]; }), linen, { closed: true, w, lift, nv: 48, threads: 3, seed: 60 + i * 2 + s })));
+        // local -y = forward, +z = up at rest; creases run down the finger side
+        const base = (x, y, z) => (Math.pow(Math.pow(Math.abs(x / 0.153), 2.3) + Math.pow(Math.abs((y + 0.365) / 0.112), 2.3) + Math.pow(Math.abs(z / 0.140), 2.3), 1 / 2.3) - 1) * 0.10;
+        const fist = (x, y, z) => base(x, y, z) + (y < -0.36 ? 0.018 * sm01((0.045 - z) / 0.05) * sm01((-0.38 - y) / 0.04) * [-0.052, 0.0, 0.052].reduce((q, X) => q + Math.exp(-Math.pow((x + s * 0.012 - X) / 0.0095, 2)), 0) : 0);
+        g.add(blob(fist, [0, -0.36, 0], under, { nu: 84, nv: 48, max: 0.3, uvOf: (u, v) => [0.5 + 0.35 * Math.sin(u * 12), v * 1.6] }));
+        [[0.075, 0.010, 0.034, 0.010], [0.120, -0.02, 0.036, 0.006]].forEach(([z, t, w, lift], i) => g.add(bandage(base, [[-0.16, -0.29, z * 0.3 + t], [-0.13, -0.42, z * 0.8 + t], [0, -0.475, z], [0.13, -0.42, z * 0.8 - t], [0.16, -0.29, z * 0.3 - t]], linen, { w, lift, nv: 40, threads: 3, seed: 80 + i + s * 3 })));
+        const th = skinOf(mesh(new THREE.SphereGeometry(0.040, 24, 18), matYellow)); th.position.set(-s * 0.142, -0.425, -0.022); th.scale.set(0.8, 1.05, 0.9); th.userData.keep = true; th.name = 'mummy_thumb'; g.add(th);
+        g.add(bandage((x, y, z) => sdRoundCone(x, y, z, -s * 0.138, -0.395, -0.020, -s * 0.10, -0.31, -0.01, 0.041, 0.056), Array.from({ length: 8 }, (_, j) => { const a = j / 8 * PI * 2; return [-s * 0.132 + Math.cos(a) * 0.05, -0.375 + Math.cos(a) * 0.02 * s, -0.018 + Math.sin(a) * 0.05]; }), linen, { closed: true, w: 0.026, lift: 0.005, nv: 26, threads: 1, seed: 90 + s }));
+        fuse(g); g.name = `mummy_arm_${k}`;
+        pose.setFromEuler(new THREE.Euler(-1.48, 0, s * 0.42)).invert(); const L = (x, y, z) => V3(x, y, z).applyQuaternion(pose).toArray(), a0 = V3(0, -0.262, 0).add(V3(...L(0, -0.140, 0)));
+        const pt = (x, y, z) => a0.clone().add(V3(...L(x, y, z))).toArray(), hw = L(0.034, 0, 0.012);
+        const h = tatter([[pt(s * 0.02, 0.03, 0), hw], [pt(s * 0.026, -0.05, 0.004), hw], [pt(s * 0.020, -0.12, 0.010), hw], [pt(s * 0.034, -0.21, 0.002), hw]], linen, 12 + s); fuse(h); h.name = 'mummy_hang'; g.add(h); hang.push(h); });
+      c.sleeves(arms);
+      c.onUpdate(() => { [[leftArmPivot, -1], [rightArmPivot, 1]].forEach(([p, s], i) => { hang[i].visible = armAt(p, { z: s * 0.42, x: -1.48 }); }); });
+      // ---- ring and rear mane ----
+      const ringF = (x, y, z) => { const a = 0.05, Z = z + 0.02, yy = y * Math.cos(a) - Z * Math.sin(a), zz = y * Math.sin(a) + Z * Math.cos(a); return chipRingSdf(x, yy, zz); }, rearF = (x, y, z) => smin(ringF(x, y, z), backManeSdf(x, y, z), 0.05);
+      const wraps = new THREE.Group(); wraps.name = 'mummy_wraps';
+      const H = (X, Q) => [(X - 589) / 571, (572 - Q) / 571], B = (X, Q) => [(488 - X) / 499, (500 - Q) / 499];
+      const over = (inn, out, back) => { const a = H(...inn), b = H(...out), l = Math.hypot(...b), e = [b[0] / l, b[1] / l]; return [[...a, 0.22], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.22], [e[0] * 0.80, e[1] * 0.80, 0.22], [e[0] * 0.87, e[1] * 0.87, 0.14], [e[0] * 0.87, e[1] * 0.87, -0.02], [e[0] * 0.87, e[1] * 0.87, -0.18], [e[0] * 0.80, e[1] * 0.80, -0.27], ...back.map(([X, Q, z]) => [...B(X, Q), z])]; };
+      wraps.add(bandage(rearF, over([478, 275], [385, 125], [[610, 185, -0.27], [500, 205, -0.36], [400, 225, -0.40], [300, 290, -0.42], [215, 385, -0.36], [195, 420, -0.29]]), linen, { tuck: 0.03, w: 0.066, lift: 0.009, nv: 96, threads: 9, seed: 101 }));
+      wraps.add(bandage(rearF, over([890, 480], [1048, 405], [[200, 415, -0.27], [235, 475, -0.42], [320, 545, -0.56], [420, 600, -0.64], [530, 632, -0.64], [650, 652, -0.56], [745, 640, -0.42]]), linen, { w: 0.062, lift: 0.010, nv: 110, threads: 10, seed: 102 }));
+      wraps.add(bandage(rearF, over([885, 690], [1045, 765], [[215, 610, -0.27], [235, 660, -0.40], [330, 680, -0.55], [450, 672, -0.64], [560, 635, -0.66], [680, 560, -0.58], [770, 460, -0.40], [800, 405, -0.30]]), linen, { tuck: 0.045, w: 0.062, lift: 0.017, nv: 110, threads: 10, seed: 103 }));
+      wraps.add(bandage(rearF, over([290, 690], [133, 765], [[765, 640, -0.27], [735, 640, -0.36]]), linen, { w: 0.062, lift: 0.012, nv: 76, threads: 7, seed: 104 }));
+      { const y0 = -0.40, z0 = -0.575; wraps.add(tatter([[[-0.262, y0 + 0.05, z0 - 0.035], [0.056, 0, -0.006]], [[-0.268, y0 - 0.06, z0 - 0.028], [0.056, 0, -0.004]], [[-0.272, y0 - 0.20, z0 - 0.022], [0.055, 0.002, 0.004]], [[-0.284, y0 - 0.37, z0 - 0.02], [0.056, 0, 0]]], linen, 21)); }
+      fuse(wraps); c.head(wraps);
+      // ---- face: hood of strips with an oval opening ----
+      const hood = new THREE.Group(); hood.name = 'mummy_hood'; const F = (list, o) => hood.add(bandage((x, y, z) => smin(faceSdf(x, y, z), ringF(x, y, z), 0.05), list.map(([X, Q]) => { const [x, y] = H(X, Q), q = Math.max(0.02, 1 - (x * x + y * y) / 0.3025); return [x, y, Math.max(0.21, 0.10 + 0.36 * Math.sqrt(q))]; }), linen, Object.assign({ nv: 56, threads: 4 }, o)));
+      F([[325, 470], [385, 405], [445, 350], [500, 310]], { w: 0.052, lift: 0.006, seed: 111 });
+      F([[680, 330], [745, 375], [800, 425], [850, 500]], { w: 0.085, lift: 0.006, seed: 112 });
+      F([[304, 480], [298, 570], [314, 668], [364, 762], [452, 836], [540, 872], [640, 876]], { w: 0.048, lift: 0.004, seed: 113, nv: 70 });
+      F([[870, 480], [878, 570], [862, 668], [812, 762], [724, 836], [636, 868], [540, 862]], { w: 0.046, lift: 0.011, seed: 114, nv: 70 });
+      F([[318, 520], [326, 610], [350, 690], [400, 768], [500, 826], [600, 850], [700, 852]], { w: 0.040, lift: 0.017, seed: 118, nv: 60 });
+      F([[326, 540], [334, 650], [376, 748], [470, 806], [590, 830], [706, 806], [796, 748], [842, 650], [856, 540]], { w: 0.050, lift: 0.024, seed: 115, nv: 70 });
+      F([[296, 560], [350, 503], [440, 470], [590, 452], [740, 460], [828, 493], [884, 555]], { w: 0.062, lift: 0.019, seed: 116, nv: 70, threads: 8 });
+      hood.add(bandage((x, y, z) => smin(faceSdf(x, y, z), ringF(x, y, z), 0.05), [H(682, 815), H(706, 872), H(730, 925), H(750, 962)].map((p) => [...p, 0.22]), linen, { w: 0.058, lift: 0.007, nv: 20, threads: 4, seed: 117, ends: 'last' }));
+      fuse(hood); c.head(hood, 'face');
+      // ---- tail with separate turns of linen ----
+      const tl = new THREE.Group(); tl.name = 'mummy_tail';
+      { const st = skinOf(mesh(tailStem.geometry.clone(), matYellow)), tp = mesh(tailTip.geometry.clone(), matTailTip); tp.position.copy(tailTip.position); tp.rotation.copy(tailTip.rotation); tp.scale.copy(tailTip.scale); st.userData.keep = tp.userData.keep = true; tl.add(st, tp);
+        const tf = (x, y, z) => { let d = 9; for (let i = 0; i <= 24; i++) d = Math.min(d, Math.hypot(x, y - TP[i].y, z - TP[i].z)); return d - 0.043; }, TP = Array.from({ length: 25 }, (_, i) => tailCurve.getPointAt(i / 24));
+        [[0.20, 0.030], [0.38, 0.026], [0.56, 0.027], [0.74, 0.026]].forEach(([t, w], i) => { const p = tailCurve.getPointAt(t), d = tailCurve.getTangentAt(t), a = V3(1, 0, 0), b = d.clone().cross(a); tl.add(bandage(tf, Array.from({ length: 10 }, (_, j) => { const q = j / 10 * PI * 2; return p.clone().addScaledVector(a, Math.cos(q) * 0.05).addScaledVector(b, Math.sin(q) * 0.05).addScaledVector(d, Math.sin(q + i) * 0.008).toArray(); }), linen, { closed: true, w, lift: 0.007, nv: 26, threads: 1, seed: 120 + i, ragged: 0.002 })); }); }
+      fuse(tl); c.tail(tl);
+    }
+  });
+
   return LIST;
 })();
