@@ -1408,5 +1408,103 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     }
   });
 
+  // ==================== 6. Pinocchio ====================
+  // pale turned wood with long grain; `along` = grain runs along v
+  function grainMat(hex, line, { n = 70, rough = 0.62, w = 256, h = 512, alpha = 0.30, seed = 21 } = {}) {
+    const rnd = seeded(seed);
+    return clothMat(wafukuTexture(w, h, (ctx) => { ctx.fillStyle = hex; ctx.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const x = rnd() * w, a = (rnd() - 0.5) * 16; ctx.strokeStyle = line; ctx.globalAlpha = alpha * (0.25 + rnd() * 0.75); ctx.lineWidth = 0.7 + rnd() * 2.2; ctx.beginPath(); ctx.moveTo(x, -4); ctx.bezierCurveTo(x + a, h * 0.33, x - a, h * 0.66, x + a * 0.4, h + 4); ctx.stroke(); } }, true), rough);
+  }
+  // full rubbery bow: two solid cushions pinched at the knot, flat tails
+  function puffBow(mat, dark, { reach = 0.25, hh = 0.125, d = 0.058, knot = [0.052, 0.072, 0.066] } = {}) {
+    const g = new THREE.Group();
+    [-1, 1].forEach((s) => {
+      const sdf = (x, y, z) => { const t = clamp01(x / reach), h = mix(0.040, hh, sm01(t * 1.25)) * (1 + 0.05 * Math.sin(t * 5)), e = Math.pow(Math.pow(Math.abs((x - reach * 0.52) / (reach * 0.50)), 4.6) + Math.pow(Math.abs(y / h), 3.6) + Math.pow(Math.abs(z / (d * (0.55 + 0.45 * sm01(t * 1.8)))), 2.4), 1 / 2.8) - 1; const crease = 0.008 * Math.exp(-Math.pow((y - 0.35 * h) / 0.016, 2)) * Math.exp(-Math.pow((t - 0.25) / 0.28, 2)) + 0.008 * Math.exp(-Math.pow((y + 0.35 * h) / 0.016, 2)) * Math.exp(-Math.pow((t - 0.25) / 0.28, 2)); return e * 0.06 + (z > 0 ? crease : 0); };
+      const m = blob(sdf, [reach * 0.5, 0, 0], mat, { nu: 64, nv: 40, max: 0.32 }); if (s < 0) { const P = m.geometry.attributes.position, I = m.geometry.index.array; for (let i = 0; i < P.count; i++) P.setX(i, -P.getX(i)); for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 1]; I[i + 1] = t; } m.geometry.computeVertexNormals(); weldSeam(m, 64); } g.add(m);
+    });
+    const [kx, ky, kz] = knot; g.add(blob((x, y, z) => (Math.pow(Math.pow(Math.abs(x / kx), 3.4) + Math.pow(Math.abs(y / ky), 3.4) + Math.pow(Math.abs(z / kz), 3), 1 / 3.3) - 1) * 0.05 + (z > 0 ? 0.0016 * Math.cos(x / kx * 9) : 0), [0, 0, 0.006], mat, { nu: 40, nv: 24, max: 0.15 })); void dark;
+    return g;
+  }
+  LIST.push({
+    id: 'ref_pinocchio', name: '피노키오', icon: '🪵', group: 'story', speech: '저는 거짓말 안 해요! …어? 코가… 🪵',
+    disposeOnUnequip: true, standLift: 0.012, arms: restArms({ z: -0.51, x: 0.0 }, { z: 0.51, x: 0.0 }),
+    build(c) {
+      // a1 = head close-up (548.4 px per unit, ring centre 583, 781); a2 = body close-up (673.7 px per unit, axis at X 579.5)
+      const K = sheet({ r: 167, cy: 340, foot: 666 }), U = K.u, q1 = 1 / 2.7907 / U, q2 = 1 / 3.4286 / U, H = (X, Y) => [(X - 583) * q1, (781 - Y) * q1], X2 = (X) => (X - 579.5) * q2, Y2 = (Y) => K.y(470 + Y / 3.4286);
+      const rub = (hex, dark, light, seed, o = {}) => leather(hex, Object.assign({ dark, light, k: 0.10, rough: 0.50, bump: 0.003, seed }, o));
+      const yellow = rub('#dcb41f', '#a67c0c', '#f2d552', 3), red = rub('#bd2329', '#7c1015', '#d9484a', 4), white = rub('#ebe9e6', '#bdb8b2', '#ffffff', 5), black = rub('#24282a', '#0e1011', '#454b4d', 6, { rough: 0.45 }), blue = rub('#1e5bab', '#10386f', '#4484d2', 7, { rough: 0.42 }), brown = rub('#7d431f', '#43200d', '#a9683c', 8, { rough: 0.36, k: 0.2 }), brownD = rub('#4c2513', '#28110a', '#6d3b22', 9), wood = grainMat('#d3a970', '#8a5a2c'), woodD = accMat('#8d6135', 0.7), ink = accMat('#1b1614', 0.5);
+      const bodyS = columnSdf({ pad: 0.010, k: 0.04, n: 2.3, a: profile([[0.30, 0.330], [0.55, 0.330], [0.80, 0.325], [0.95, 0.27], [1.04, 0.18]]), b: profile([[0.30, 0.255], [0.45, 0.272], [0.60, 0.262], [0.80, 0.222], [0.95, 0.19], [1.04, 0.16]]) }), S = surfaceOf(bodyS, 0.25, 1.06, 144, 40);
+      const uvT = (g, ku, kv) => { const T = g.geometry.attributes.uv; for (let i = 0; i < T.count; i++) T.setXY(i, T.getX(i) * ku, T.getY(i) * kv); return g; };
+      // ---- shirt, shorts, braces, waistcoat ----
+      const top = new THREE.Group(); top.name = 'pino_clothes';
+      top.add(uvT(weldSeam(drape(S, { aL: -PI, aR: PI, y0: 0.565, y1: 1.02, nu: 100, nv: 18, lift: (a, y) => -0.022 + 0.024 * sm01((y - 0.590) / 0.014), mat: yellow, ty0: 0, ty1: 1 }), 100), 3, 1.4));
+      const HEM = Y2(516), WAIST = Y2(272), leg = (x, y, z) => { const X = Math.abs(x) - 0.178, r = 0.166 + 0.05 * clamp01((0.36 - y) / 0.4); return Math.max(Math.hypot(X, (z - 0.045) / 1.12) - r, y - 0.44); };
+      const shortsSdf = (x, y, z) => Math.max(smin(Math.max(Math.min(torsoSdf(x, y, z, false) - 0.022, bodyS(x, y, z) - 0.010 + 0.05 * (1 - sm01((y - 0.36) / 0.13))), 0.285 - y - 0.10 * clamp01((Math.abs(x) - 0.02) / 0.05)), leg(x, y, z), 0.035), 0.017 - Math.abs(x) - Math.max(0, y - 0.285) * 0.7, HEM - y, y - WAIST);
+      const sh = paintedSDF(shortsSdf, { min: [-0.40, HEM - 0.02, -0.26], max: [0.40, WAIST + 0.02, 0.38] }, [66, 38, 52], (ctx, side, G) => {
+        PT.fill(ctx, G, '#bd2329'); const L = (p, w = 0.0032, h = 'rgba(105,10,14,0.65)') => PT.curve(ctx, p, w, h);
+        if (side === 'front') { [-1, 1].forEach((s) => { L([[s * 0.330, 0.480], [s * 0.285, 0.505], [s * 0.255, 0.560], [s * 0.250, 0.600]]); }); L([[-0.17, 0.375], [-0.09, 0.352], [0, 0.336], [0.09, 0.352], [0.17, 0.375]], 0.006, 'rgba(120,14,18,0.35)'); }
+        if (side === 'side') [0.030, 0.062].forEach((z) => PT.line(ctx, [[z, HEM - 0.02], [z, 0.40]], 0.013, 'rgba(232,130,126,0.75)', 'butt'));
+      }, { zc: 0.045, px: 512, rough: 0.5, shade: () => 1 }); top.add(sh);
+      const onS = (x, y, o) => S.p(S.at(x, y), y, o), strap = (s) => { const xc = 0.171, w = 0.046, yB = Y2(333), zz = (y) => 0.010 + 0.014 * sm01((0.62 - y) / 0.05); const m = frontPiece(S, { xL: s * xc - w, xR: s * xc + w, y0: (u) => yB + 0.036 * (1 - Math.sqrt(Math.max(0, 1 - Math.pow(u * 2 - 1, 2)))), y1: 1.0, lift: (x, y) => zz(y), thick: 0.014, nu: 14, nv: 26, mat: red }); top.add(uvT(m, 0.3, 1.4)); const b = lathe([[0.001, 0.014], [0.020, 0.013], [0.033, 0.008], [0.037, 0.0], [0.035, -0.008]].reverse(), yellow, 28), h = new THREE.Group(); b.rotation.x = PI / 2; h.add(b); const y = Y2(293); pinTo(h, S, S.at(s * 0.182, y), y, 0.036); top.add(h); };
+      strap(-1); strap(1);
+      const VB = Y2(310), inner = (y) => mix(0.292, 0.196, sm01((y - VB) / 0.10)); // front edge of the waistcoat swings out at the bottom
+      { const e = (y) => S.at(inner(y), y), low = (u) => VB + 0.030 * Math.pow(1 - clamp01(Math.min(u, 1 - u) / 0.045), 2) - 0.012 * Math.sin(u * PI); top.add(uvT(drape(S, { aL: (y) => e(y), aR: (y) => 2 * PI - e(y), y0: low, y1: 1.0, lift: (a, y) => 0.024 + 0.008 * sm01((0.62 - y) / 0.1), nu: 110, nv: 26, mat: black, ty0: 0, ty1: 1, hem: 0.022 }), 3, 1.4));
+        [-1, 1].forEach((s) => top.add(tube(Array.from({ length: 12 }, (_, i) => { const y = mix(VB + 0.030, 0.98, i / 11); return S.p(s * S.at(inner(y) - 0.002, y), y, 0.021 + 0.008 * sm01((0.62 - y) / 0.1)); }), 0.0095, black, 36, 8))); }
+      c.body(top);
+      // ---- wooden legs with pin joints, brown shoes ----
+      const legs = new THREE.Group(); legs.name = 'pino_legs';
+      { const g = plushGeo((x, y, z) => Math.max(torsoSdf(x, y, z, false) - 0.006, 0.05 - y, y - 0.42), { min: [-0.36, 0.03, -0.22], max: [0.36, 0.44, 0.31] }, [44, 26, 32]), P = g.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { const x = P.getX(i), s = Math.sign(x) || 1; uv[i * 2] = Math.atan2(x - s * 0.177, P.getZ(i) - 0.04) * 0.45 + 0.02; uv[i * 2 + 1] = P.getY(i) * 1.6; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.deleteAttribute('color'); legs.add(mesh(g, wood)); }
+      [-1, 1].forEach((s) => { const g = new THREE.Group(); g.position.x = s * 0.177; const rL = 0.158; g.add((() => { const o = mesh(new THREE.TorusGeometry(rL - 0.003, 0.0028, 6, 50), woodD); at(o, 0, 0.225, 0.041, PI / 2); return o; })());
+        [-1, 1].forEach((k) => { const j = lathe([[0.001, 0.010], [0.016, 0.009], [0.020, 0.004], [0.021, -0.006]].reverse(), wood, 20); at(j, k * (rL - 0.002), 0.225, 0.04, 0, 0, -k * PI / 2); g.add(j); const r = mesh(new THREE.TorusGeometry(0.022, 0.0026, 6, 24), woodD); at(r, k * (rL + 0.001), 0.225, 0.04, 0, PI / 2); g.add(r); });
+        const foot = (x, y, z) => Math.max((Math.pow(Math.pow(Math.abs(x / 0.158), 2.5) + Math.pow(Math.abs(Math.max(0, y) / (0.176 - 0.18 * Math.max(0, z - 0.03))), 2.4) + Math.pow(Math.abs((z - 0.080) / 0.212), 2.5), 1 / 2.45) - 1) * 0.13, -y);
+        g.add(blob(foot, [0, 0.05, 0.06], brown, { nu: 56, nv: 34, max: 0.42, uvOf: (u, v) => [u * 1.5, v] }));
+        const sole = mesh(slab(0.163, 0.218, 0.026, 2.5), brownD); sole.position.set(0, -0.012, 0.080); g.add(sole);
+        const topY = (x, z) => { let y = 0.3; while (y > 0 && foot(x, y, z) > 0) y -= 0.002; return y; };
+        [[0.200, 0.066], [0.226, 0.074]].forEach(([z, w]) => g.add(limb([-1, -0.5, 0, 0.5, 1].map((k) => [k * w, topY(k * w, z - Math.abs(k) * 0.02) + (Math.abs(k) === 1 ? -0.004 : 0.004), z - Math.abs(k) * 0.02, 0.0072]), brown, { seg: 20, rad: 8 })));
+        legs.add(g); }); fuse(legs); c.body(legs);
+      // ---- arms: flared sleeve, wooden forearm, white three-finger glove ----
+      const arms = armGroups();
+      ['L', 'R'].forEach((k) => { const s = k === 'L' ? -1 : 1, g = arms[k];
+        g.add(lathe([[0.150, -0.118], [0.163, -0.126], [0.170, -0.120], [0.164, -0.095], [0.146, -0.02], [0.128, 0.040], [0.080, 0.082], [0.001, 0.092]], yellow, 40));
+        const w = lathe([[0.136, -0.265], [0.140, -0.20], [0.134, -0.13], [0.120, -0.06]], wood, 36); uvT(w, 3, 0.6); g.add(w);
+        const j = lathe([[0.001, 0.010], [0.020, 0.009], [0.025, 0.002]].reverse(), wood, 20); at(j, s * 0.137, -0.150, 0, 0, 0, -s * PI / 2); g.add(j);
+        const cuff = mesh(new THREE.TorusGeometry(0.139, 0.0235, 14, 44), white); at(cuff, 0, -0.262, 0, PI / 2); cuff.scale.z = 1.05; g.add(cuff);
+        const inn = -s, fist = (x, y, z) => { let d = Math.pow(Math.pow(Math.abs(x / 0.140), 2.3) + Math.pow(Math.abs((y + 0.350) / 0.108), 2.3) + Math.pow(Math.abs(z / 0.150), 2.3), 1 / 2.3) * 0.13 - 0.13; [-1, 0, 1].forEach((q) => { d = smin(d, sdRoundCone(x, y, z, -inn * 0.022, -0.385, q * 0.082, inn * 0.030, -0.425, q * 0.076, 0.060, 0.048), 0.009); }); return smin(d, sdRoundCone(x, y, z, inn * 0.050, -0.315, 0.120, inn * 0.098, -0.405, 0.142, 0.052, 0.050), 0.010); };
+        g.add(blob(fist, [0, -0.355, 0], white, { nu: 72, nv: 44, max: 0.35, uvOf: (u, v) => [u * 1.5, v] }));
+        [-0.056, 0, 0.056].forEach((z) => { const pts = [-0.300, -0.325, -0.355].map((y) => { let x = 0.3; while (x > 0 && fist(s * x, y, z) > 0) x -= 0.002; return [s * (x + 0.001), y, z, y === -0.325 ? 0.0085 : 0.004]; }); g.add(limb(pts, ink, { seg: 12, rad: 8 })); });
+        fuse(g); g.name = `pino_arm_${k}`; });
+      c.sleeves(arms);
+      // ---- collar on the ring, front and back, blue bow ----
+      const col = new THREE.Group(); col.name = 'pino_collar';
+      const flap = (s) => { const P = [[583, 1068], [545, 1062], [500, 1052], [455, 1040], [418, 1028], [380, 1080], [346, 1133], [396, 1190], [452, 1236], [505, 1254], [541, 1256], [572, 1225], [585, 1180]].map(([X, Y]) => H(X, Y)).map(([x, y]) => [s * x, y]); const m = plate(s > 0 ? P.map(([x, y]) => [-x, y]) : P.map(([x, y]) => [-x, y]), white, { depth: 0.010, bevel: 0.007 }); m.position.z = 0.222; return m; };
+      col.add(flap(1), flap(-1));
+      { const B = (X, Y) => [(490 - X) / 2.439 / U, (678 - Y) / 2.439 / U], b = plate([[385, 943], [440, 955], [490, 958], [545, 955], [605, 943], [640, 975], [671, 1003], [620, 1036], [560, 1054], [490, 1060], [420, 1054], [360, 1036], [309, 1003], [345, 975]].map(([X, Y]) => B(X, Y)), white, { depth: 0.012, bevel: 0.008 }); b.position.z = -0.264; col.add(b); }
+      const bow = puffBow(blue, null, { reach: 0.252, hh: 0.126, d: 0.060 });
+      [-1, 1].forEach((s) => { const P = [[560, 1172], [525, 1205], [464, 1243], [500, 1250], [522, 1262], [541, 1284], [562, 1235], [586, 1180]].map(([X, Y]) => [s * (X - 583) * q1, (1135 - Y) * q1]), m = plate(P, blue, { depth: 0.014, bevel: 0.012 }); m.position.z = -0.012; m.rotation.x = 0.10; bow.add(m); });
+      const tilt = new THREE.Group(); tilt.rotation.x = -0.05; while (col.children.length) tilt.add(col.children[0]); col.add(tilt); fuse(bow); at(bow, 0, (781 - 1135) * q1, 0.350, 0.04); bow.name = 'pino_bow'; col.add(bow); fuse(col); c.head(col, 'neck');
+      // ---- branch nose with twig and leaf, faint wood grain on the face ----
+      const nose = new THREE.Group(), bark = clothMat(wafukuTexture(512, 512, (x) => { const r = seeded(6); x.fillStyle = '#a97c4f'; x.fillRect(0, 0, 512, 512); x.lineCap = 'round'; const knots = [[150, 330], [380, 180], [400, 430]]; for (let i = 0; i < 64; i++) { const X = i * 8 + r() * 6; x.strokeStyle = r() < 0.6 ? 'rgba(92,58,30,0.55)' : 'rgba(206,164,116,0.5)'; x.lineWidth = 1.2 + r() * 3; x.beginPath(); for (let y = -8; y <= 520; y += 10) { let q = X + Math.sin(y * 0.02 + i) * 3; knots.forEach(([a, b]) => { const dy = (y - b) / 52; q += Math.sign(X - a) * 24 * Math.exp(-dy * dy) * Math.exp(-Math.abs(X - a) / 34); }); if (y < 0) x.moveTo(q, y); else x.lineTo(q, y); } x.stroke(); } knots.forEach(([a, b]) => [18, 11, 5].forEach((k) => { x.strokeStyle = 'rgba(92,58,30,0.7)'; x.lineWidth = 2; x.beginPath(); x.ellipse(a, b, k * 0.75, k * 2.1, 0, 0, 7); x.stroke(); })); }, true), 0.75); nose.name = 'pino_nose';
+      const RN = (v) => mix(0.086, 0.071, sm01(v * 3)) + 0.004 * Math.sin(v * 9 + 1) + 0.004 * sm01((v - 0.9) / 0.1), NP = (a, v, k = 1) => { const r = RN(v) * (1 + 0.030 * Math.sin(a * 5 + v * 2) + 0.018 * Math.sin(a * 11 - v * 5)) * k; return V3(Math.sin(a) * r, -0.074 + 0.050 * v + Math.cos(a) * r, 0.395 + 0.61 * v); };
+      nose.add(weldSeam(mesh(gridGeo(48, 28, (u, v) => { const t = Math.min(1, v / 0.965), e = v > 0.965 ? 0.93 : 1; return NP(-u * PI * 2, t, e).add(V3(0, 0, v > 0.965 ? 0.006 : 0)); }, (u, v) => [u, v]), bark), 48));
+      { const rings = clothMat(wafukuTexture(256, 256, (x) => { x.fillStyle = '#c69f70'; x.fillRect(0, 0, 256, 256); for (let k = 0; k < 7; k++) { x.strokeStyle = k > 5 ? '#7a5230' : 'rgba(128,86,48,0.75)'; x.lineWidth = k > 5 ? 9 : 4; x.beginPath(); for (let i = 0; i <= 60; i++) { const a = i / 60 * PI * 2, r = 12 + k * 18.4 + 2.4 * Math.sin(a * 5 + k); x.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); } x.stroke(); } }), 0.8);
+        nose.add(mesh(gridGeo(48, 4, (u, v) => { const a = u * PI * 2, p = NP(a, 1, 0.94 * Math.max(0.001, v)); p.z += 0.006; return p; }, (u, v) => [0.5 + Math.sin(u * PI * 2) * v * 0.5, 0.5 + Math.cos(u * PI * 2) * v * 0.5]), rings)); }
+      nose.add(limb([[0.012, 0.010, 0.835, 0.026], [0.026, 0.048, 0.862, 0.019], [0.038, 0.078, 0.888, 0.016]], bark, { seg: 12, rad: 14 }));
+      { const lf = leather('#3f8a37', { dark: '#205a20', light: '#74b95a', k: 0.2, rough: 0.4, bump: 0.002, seed: 12 }); nose.add(limb([[0.036, 0.074, 0.884, 0.005], [0.048, 0.092, 0.892, 0.004]], lf, { seg: 6, rad: 8 }), bambooLeaf([0.042, 0.086, 0.890], [0.128, 0.176, 0.955], 0.040, lf, { up: V3(-0.25, 0.1, 1), arch: 0.10 })); }
+      fuse(nose);
+      { const gm = new THREE.MeshStandardMaterial({ map: wafukuTexture(512, 512, (x) => { const r = seeded(15); for (let i = 0; i < 90; i++) { const X = r() * 512, a = (r() - 0.5) * 30; x.strokeStyle = `rgba(150,104,44,${0.05 + r() * 0.15})`; x.lineWidth = 0.8 + r() * 2.2; x.beginPath(); x.moveTo(X, 0); x.bezierCurveTo(X + a, 170, X - a, 340, X + a * 0.5, 512); x.stroke(); } }), transparent: true, depthWrite: false, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1 });
+        const f = mesh(gridGeo(40, 26, (u, v) => { const a = u * PI * 2, r = v * 0.985, q = Math.sqrt(Math.max(0, 1 - r * r)); return V3(Math.sin(a) * r * 0.551, Math.cos(a) * r * 0.551, 0.10 + 0.3615 * q); }, (u, v) => [0.5 + Math.sin(u * PI * 2) * v * 0.5, 0.5 + Math.cos(u * PI * 2) * v * 0.5]), gm); f.receiveShadow = false; f.name = 'pino_grain'; f.userData.keep = true; nose.add(f); }
+      c.head(nose, 'face');
+      // ---- yellow hat with red band and feather ----
+      const hat = new THREE.Group(); hat.name = 'pino_hat';
+      { const by = (a, r) => { const sx = Math.sin(a), cz = Math.cos(a); return 0.866 + 0.045 * r * r * sx * sx - (cz < 0 ? 0.120 : 0.035) * r * r * cz * cz; }, bz = (a) => (Math.cos(a) > 0 ? 0.415 + 0.030 * Math.pow(Math.cos(a), 6) : 0.415), rows = [[0.60, 0.012], [0.80, 0.012], [0.93, 0.018], [0.99, 0.030], [1.018, 0.022], [1.012, 0.002], [0.93, -0.012], [0.80, -0.014], [0.60, -0.010]];
+        const m = mesh(gridGeo(110, 8, (u, v) => { const a = u * PI * 2, [r, o] = rows[Math.round(v * 8)], up = 0.045 * sm01((r - 0.8) / 0.2) * sm01((0.1 - Math.cos(a)) / 0.8); return V3(Math.sin(a) * 0.352 * r, by(a, r) + o + up, 0.028 + Math.cos(a) * bz(a) * r); }, (u, v) => [u * 3, v * 0.5]), yellow); hat.add(weldSeam(m, 110));
+        const C = (a, h, o = 0) => { const t = clamp01((h - 0.865) / 0.345), k = Math.pow(Math.max(0, 1 - Math.pow(t, 2.0)), 0.74); return V3(Math.sin(a) * (0.258 * k + o), h, 0.005 - 0.085 * t + Math.cos(a) * (0.275 * k + o)); };
+        hat.add(uvT(weldSeam(mesh(gridGeo(72, 30, (u, v) => C(u * PI * 2, mix(0.79, 1.21, Math.sin(v * PI / 2)) + 0.075 * sm01((Math.cos(u * PI * 2) + 0.5) / 0.6) * (1 - Math.sin(v * PI / 2)))), yellow), 72), 2, 1));
+        const br = [[0, -0.004], [0.0, 0.006], [0.12, 0.011], [0.88, 0.011], [1, 0.006], [1, -0.004]]; hat.add(uvT(weldSeam(mesh(gridGeo(72, 5, (u, v) => { const a = u * PI * 2, [t, o] = br[Math.round(v * 5)]; return C(a, 0.918 + 0.030 * Math.cos(a) + t * 0.056, o); }), red), 72), 3, 0.2));
+        const F = [[710, 247], [694, 236], [685, 214], [683, 190], [700, 178], [690, 172], [704, 152], [720, 142], [734, 138], [738, 162], [727, 172], [739, 180], [738, 206], [728, 230], [718, 244]].map(([X, Y]) => [(X - 712) * q1, (246 - Y) * q1]), f = new THREE.Group(); f.add(plate(F, red, { depth: 0.012, bevel: 0.007 }), limb([[0, -0.02, 0.012, 0.007], [0.004, 0.07, 0.013, 0.005], [0.034, 0.18, 0.010, 0.003]], rub('#96191f', '#5c0c10', '#b93a3c', 13), { seg: 14, rad: 8 }));
+        at(f, 0.232, 0.972, -0.10, -0.42, 0.25, 0); hat.add(f); }
+      fuse(hat); at(hat, 0, -0.034, -0.045, 0.0); c.head(hat, 'head');
+    }
+  });
+
   return LIST;
 })();
