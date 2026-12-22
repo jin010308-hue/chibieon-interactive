@@ -1936,6 +1936,7 @@
   <script src="crochet-material.js"></script>
   <script src="terrazzo-material.js"></script>
   <script src="galaxy-material.js"></script>
+  <script src="reference-costumes.js"></script>
   <script src="src/games/chibieonRussianBlackjack/russianBlackjackEngine.js"></script>
   <script src="src/games/chibieonRussianBlackjack/heartbeatAudio.js"></script>
   <script src="src/games/chibieonRussianBlackjack/chibieonRussianBlackjack.js"></script>
@@ -10372,6 +10373,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const COS_GROUPS = [
       { level: 4, key: 'crew', title: '세븐럭 크루', icon: '🎰' },
       { level: 10, key: 'season', title: '전통·시즌', icon: '🎎' },
+      { level: 11, key: 'story', title: '동화·캐릭터', icon: '📖' },
       { level: 12, key: 'travel', title: '한국여행', icon: '🧳' }
     ];
     const cosHead = new THREE.Group(); headModelGroup.add(cosHead);
@@ -13496,6 +13498,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       }
     });
 
+    // costumes modelled from the user's reference sheets live in reference-costumes.js
+    COSTUMES.push(...REFERENCE_COSTUMES);
     COSTUMES.forEach((d) => { COS_BY_ID[d.id] = d; });
 
     function buildCostume(def) {
