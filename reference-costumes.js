@@ -1326,5 +1326,87 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     }
   });
 
+  // ==================== 5. Giant panda ====================
+  const plushGeo = (sdf, b, dims) => { const g = buildSDFMesh(sdf, b, dims, '#ffffff', '#ffffff', () => 1); if (!g.attributes.normal) g.computeVertexNormals(); return g; };
+  // front z of an SDF at (x, y)
+  const frontZ = (sdf, x, y, z0 = 0.6, z1 = -0.2) => { let z = z0; while (z > z1 && sdf(x, y, z) > 0) z -= 0.04; let lo = z, hi = z + 0.04; for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; if (sdf(x, y, m) > 0) hi = m; else lo = m; } return hi; };
+  // lay a flat piece (x, y in body space, z = height above the cloth) on an SDF front
+  function layOn(o, sdf, off = 0) { const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, P.getZ(i) + off + frontZ(sdf, P.getX(i), P.getY(i))); P.needsUpdate = true; o.geometry.computeVertexNormals(); return o; }
+  // pointed bamboo leaf from a to b, slightly folded along the middle and arched
+  function bambooLeaf(a, b, w, mat, { up = V3(0, 0, 1), arch = 0.18, fold = 0.22 } = {}) {
+    const A = V3(...a), B = V3(...b), d = B.clone().sub(A), L = d.length(); d.normalize(); const s = d.clone().cross(up).normalize(), n = s.clone().cross(d);
+    const shape = (v) => w * Math.pow(Math.sin(Math.pow(clamp01(v), 0.72) * PI), 0.85);
+    const g = new THREE.Group(), pt = (k, v, o) => A.clone().addScaledVector(d, v * L).addScaledVector(s, k * shape(v)).addScaledVector(n, o + arch * L * Math.sin(v * PI) - Math.abs(k) * shape(v) * -fold);
+    g.add(mesh(gridGeo(10, 22, (u, v) => { const i = Math.round(u * 10), k = [-1, -0.99, -0.5, -0.05, 0.05, 0.5, 0.99, 1, 0.5, -0.5, -1][i]; return pt(k, v, i > 7 ? -0.008 : i === 3 || i === 4 ? 0.0 : 0.005); }, (u, v) => [u, v]), mat));
+    return g;
+  }
+  LIST.push({
+    id: 'ref_panda', name: '자이언트 판다', icon: '🐼', group: 'story', speech: '아삭아삭~ 대나무 한 입 하실래요? 🎋',
+    disposeOnUnequip: true, hideEars: true, arms: restArms({ z: -0.60, x: 0.0 }, { z: 0.60, x: 0.0 }),
+    build(c) {
+      // a1 = head close-up (2.7907 px per sheet px, ring centre 603, 670), a2 = body close-up (3.4286, origin 130, 440)
+      const K = sheet({ r: 179, cy: 320, foot: 673 }), U = K.u, q1 = 1 / 2.7907 / U, q2 = 1 / 3.4286 / U, H = (X, Y) => [(X - 603) * q1, (670 - Y) * q1], X2 = (X) => (X - 603) * q2, Y2 = (Y) => K.y(440 + Y / 3.4286);
+      const BLK = ['#0b0909', '#2f2a2a'], WHT = ['#c4beb5', '#f1eee8'], green = leather('#5d9738', { dark: '#2f6420', light: '#9ccb60', k: 0.26, rough: 0.42, bump: 0.002, seed: 5 }), greenL = leather('#79b344', { dark: '#4a8a2c', light: '#a9d672', k: 0.22, rough: 0.42, bump: 0.002, seed: 6 }), pale = accMat('#d3d59a', 0.6), padM = accMat('#6a5650', 0.62);
+      // ---- suit: black shoulders and legs, white barrel, big paws ----
+      const foot = (x, y, z) => { const X = Math.abs(x) - 0.196; let d = Math.pow(Math.pow(Math.abs(X / 0.138), 2.4) + Math.pow(Math.abs((y - 0.03) / 0.125), 2.4) + Math.pow(Math.abs((z - 0.085) / 0.170), 2.4), 1 / 2.4) * 0.14 - 0.14; [-1, 0, 1].forEach((k) => { d = smin(d, Math.hypot((X - k * 0.090) / 0.060, (y - 0.045) / 0.085, (z - 0.215 + 0.022 * Math.abs(k)) / 0.080) * 0.07 - 0.07, 0.008); }); return d; };
+      const sdf = (x, y, z) => { const t = smin(torsoSdf(x, y, z) - 0.024, sdEllipsoid(x, y, z, 0, 0.47, 0.085, 0.350, 0.300, 0.255), 0.05); return smin(t, foot(x, y, z), 0.03); };
+      const geo = plushGeo((x, y, z) => Math.max(sdf(x, y, z), -y - 0.002, y - 0.985), { min: [-0.46, -0.03, -0.28], max: [0.46, 1.02, 0.42] }, [40, 44, 32]);
+      const white = (p) => p.y < 0.745 - 0.070 * Math.pow(p.x / 0.36, 2) && p.y > 0.222 + 0.135 * Math.pow(Math.abs(p.x) / 0.36, 1.3);
+      const body = new THREE.Group(); body.name = 'panda_suit'; body.add(pelt(geo, { len: (p) => (p.y < 0.03 ? 0.006 : p.y < 0.3 && Math.abs(p.x) < 0.10 ? 0.012 : 0.028), comb: (p) => V3(-p.x * 0.4, -1, 0), colour: (p) => (white(p) ? WHT : BLK) }));
+      const claws = [[365, 764], [423, 768], [490, 768], [711, 767], [781, 767], [838, 764]];
+      claws.forEach(([X, Y]) => { const x = X2(X), y = Math.max(0.042, Y2(Y)); body.add(sphere(0.0175, padM, [x, y, frontZ(sdf, x, y) + 0.018], [0.95, 1.2, 0.7], 14, 10)); }); c.body(body);
+      // ---- arms: sleeve, crease, mitten paw with pads on the palm ----
+      const arms = armGroups(), dark = pelt; void dark;
+      const pose = { L: { z: -0.60, x: 0 }, R: { z: 0.60, x: 0 } };
+      ['L', 'R'].forEach((k) => {
+        const g = arms[k], up = limb([[0, 0.045, 0, 0.112], [0, -0.06, 0, 0.126], [0, -0.17, 0, 0.141], [0, -0.215, 0, 0.140]], padM, { seg: 14, rad: 22 }).geometry, lo = limb([[0, -0.230, 0, 0.140], [0, -0.30, 0, 0.148], [0, -0.375, 0, 0.134]], padM, { seg: 14, rad: 22 }).geometry;
+        [up, lo].forEach((q) => g.add(pelt(q, { len: 0.028, colour: () => BLK })));
+        const inn = k === 'L' ? 1 : -1; // palm looks back and towards the body
+        [[0.055, -0.40, 0.034, 0.030], [-0.015, -0.470, 0.016, 0.014], [0.040, -0.492, 0.017, 0.015], [0.090, -0.478, 0.015, 0.014]].forEach(([x, y, rx, ry]) => { const p = V3(inn * x, y, 0), sd = (z) => Math.hypot(p.x / 0.156, (p.y + 0.34) / 0.178, z / 0.156) - 1; let z = -0.3; while (z < 0 && sd(z) > 0) z += 0.003; const s = sphere(1, padM, [p.x, p.y, z - 0.012], [rx, ry, 0.014], 16, 10); s.rotation.x = 0.5; g.add(s); });
+        g.name = `panda_arm_${k}`;
+      });
+      { // bamboo stalk in the viewer's-left paw, set in body space and carried by the arm
+        const g = new THREE.Group(), inv = new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.L.x, 0, pose.L.z)).invert(); g.quaternion.copy(inv);
+        const P = (X, Y, z) => V3(X2(X), Y2(Y), z).sub(leftArmPivot.position).toArray(), zz = (t) => mix(0.205, 0.395, t), S = (t, o = 0) => { const X = mix(198, 425, t), Y = mix(557, 320, t); return P(X, Y, zz(t) + o); };
+        g.add(limb([[...S(0), 0.031], [...S(0.05), 0.029], [...S(0.30), 0.0275], [...S(0.37), 0.030], [...S(0.44), 0.0275], [...S(0.58), 0.028], [...S(0.635), 0.031], [...S(0.70), 0.028], [...S(0.9), 0.030], [...S(1), 0.033]], green, { seg: 50, rad: 20, caps: false }));
+        const dir = V3(...S(1)).sub(V3(...S(0))).normalize(), Q = new THREE.Quaternion().setFromUnitVectors(V3(0, 0, 1), dir);
+        [[0.37, 0.030], [0.635, 0.031]].forEach(([t, r]) => { const o = mesh(new THREE.TorusGeometry(r, 0.0036, 8, 28), pale); o.position.set(...S(t)); o.quaternion.copy(Q); g.add(o); });
+        [[1, 1], [0, -1]].forEach(([t, s]) => { const o = lathe([[0.001, -0.004], [0.017, -0.004], [0.022, 0.002], [0.031, 0.003], [0.034, 0]].map(([r, h]) => [r * (s > 0 ? 1 : 0.95), h]), pale, 28); pale.side = THREE.DoubleSide; o.position.set(...S(t)); o.quaternion.setFromUnitVectors(V3(0, 1, 0), dir.clone().multiplyScalar(s)); g.add(o); });
+        g.add(limb([[...S(0.66), 0.007], [...P(362, 402, 0.36), 0.006], [...P(395, 396, 0.385), 0.005]], green, { seg: 10, rad: 8 }));
+        g.add(bambooLeaf(P(332, 384, 0.33), P(312, 268, 0.34), 0.026, green), bambooLeaf(P(388, 396, 0.385), P(542, 405, 0.43), 0.029, greenL), bambooLeaf(P(396, 402, 0.385), P(461, 503, 0.435), 0.027, green));
+        fuse(g); g.name = 'panda_bamboo'; arms.L.add(g);
+      }
+      c.sleeves(arms);
+      // ---- embroidered bamboo patch ----
+      const patch = new THREE.Group(); patch.name = 'panda_patch'; const B = (p) => p.map(([X, Y]) => [X2(X), Y2(Y)]), felt = accMat('#c9b183', 0.95), thread = clothMat(wafukuTexture(128, 128, (x) => { x.fillStyle = '#56852f'; x.fillRect(0, 0, 128, 128); for (let y = 0; y < 128; y += 5) { x.fillStyle = y % 10 ? 'rgba(40,80,24,0.35)' : 'rgba(180,214,120,0.40)'; x.fillRect(0, y, 128, 2.4); } }, true), 0.6);
+      const pc = (p, m, d, o, smooth = false) => patch.add(layOn(plate(B(p), m, { depth: d, bevel: 0.004, smooth }), sdf, o));
+      pc([[676, 238], [698, 244], [716, 276], [732, 240], [750, 230], [778, 240], [797, 256], [780, 304], [812, 304], [827, 318], [812, 340], [810, 368], [782, 372], [757, 352], [742, 396], [722, 404], [690, 392], [680, 376], [694, 336], [660, 328], [641, 312], [650, 298], [676, 292], [664, 262]], felt, 0.012, 0.030, true);
+      const T = (p, sm) => pc(p, thread, 0.008, 0.041, sm); T([[748, 244], [783, 256], [762, 316], [724, 303]]); T([[720, 314], [758, 326], [733, 388], [694, 374]]); T([[678, 250], [700, 268], [714, 300], [706, 316], [688, 298], [678, 274]], true); T([[658, 314], [676, 306], [704, 316], [706, 325], [680, 326]], true); T([[762, 322], [790, 310], [814, 312], [800, 328], [772, 336]], true); T([[760, 338], [782, 340], [800, 360], [778, 358]], true);
+      fuse(patch); c.body(patch);
+      // ---- black ears behind the ring, white fluffy trim around the face with ear covers ----
+      const head = new THREE.Group(); head.name = 'panda_hood';
+      [-1, 1].forEach((s) => {
+        const e = (x, y, z) => { const d = Math.hypot(x / 0.215, y / 0.215, z / 0.125) * 0.125 - 0.125, h = Math.hypot((x - s * -0.02) / 0.115, (y + 0.03) / 0.115, (z - 0.13) / 0.085) * 0.09 - 0.09; return Math.max(d, -smin(h, h, 0.001)); };
+        const g = blob(e, [0, 0, -0.04], padM, { nu: 48, nv: 32, max: 0.3 }).geometry, m = pelt(g, { len: (p) => (p.z > 0.02 && Math.hypot(p.x, p.y) < 0.10 ? 0.010 : 0.036), comb: (p) => V3(p.x, p.y, 0).normalize(), coord: (p) => [p.x, p.y * 2.6, p.z], colour: (p) => (p.z > 0.0 && Math.hypot(p.x, p.y) < 0.11 ? ['#060505', '#171414'] : BLK) });
+        m.position.set(s * 0.585, 0.700, -0.085); m.rotation.y = s * 0.10; head.add(m);
+      });
+      { // trim: a fur roll on the ring's face, closed under the chin with a small notch
+        const R = 0.588, NA = 160, NB = 18, gap = (a) => 1 - 0.55 * Math.exp(-Math.pow((Math.abs(a) - PI) / 0.035, 2));
+        const g = gridGeo(NA, NB, (u, v) => { const a = -PI + u * 2 * PI, b = -v * PI * 2, k = gap(a), rr = R + 0.004 * Math.sin(a * 9), x = Math.cos(b) * 0.052 * k, z = Math.sin(b) * 0.064 * k; return V3(Math.sin(a) * (rr + x), Math.cos(a) * (rr + x), 0.236 + z); });
+        const I = g.index.array, M = pelt(g, { len: 0.019, comb: (p) => V3(p.x, p.y - 0.25, 0).normalize(), coord: (p, i) => [(i % (NA + 1)) / NA * PI * 2 * R, ((i / (NA + 1)) | 0) / NB * 0.85, 0], colour: () => WHT }); void I; head.add(M);
+        [-1, 1].forEach((s) => {
+          const e = (x, y, z) => { const d = Math.hypot(x / 0.128, y / 0.140, z / 0.080) * 0.10 - 0.10, h = Math.hypot((x + s * 0.045) / 0.052, (y + 0.050) / 0.080, (z - 0.095) / 0.055) * 0.06 - 0.06; return Math.max(d, -h); };
+          const m = pelt(blob(e, [0, 0, -0.02], padM, { nu: 44, nv: 28, max: 0.25 }).geometry, { len: 0.026, comb: (p) => V3(p.x, p.y + 0.02, 0).normalize(), coord: (p) => [p.x, p.y * 2.6, p.z], colour: () => WHT });
+          m.position.set(s * 0.468, 0.392, 0.275); m.rotation.set(-0.05, s * 0.16, -s * 0.30); head.add(m);
+        }); }
+      c.head(head, 'mane');
+      // ---- bamboo sprig on the ring ----
+      { const g = new THREE.Group(), P = (X, Y, z) => [...H(X, Y), z]; g.add(limb([[...P(760, 258, 0.222), 0.011], [...P(778, 232, 0.235), 0.010], [...P(792, 206, 0.238), 0.008], [...P(800, 188, 0.236), 0.005]], greenL, { seg: 14, rad: 10 }));
+        g.add(bambooLeaf(P(788, 212, 0.240), P(754, 100, 0.262), 0.032, greenL), bambooLeaf(P(792, 222, 0.240), P(894, 170, 0.290), 0.030, greenL), bambooLeaf(P(780, 230, 0.236), P(870, 260, 0.268), 0.025, greenL)); fuse(g); g.name = 'panda_sprig'; c.head(g, 'head'); }
+      // ---- round tail above the lion tail ----
+      { const m = pelt(new THREE.SphereGeometry(0.082, 28, 20), { len: 0.026, colour: () => BLK }); m.position.set(0, 0.478, -0.252); m.name = 'panda_tail'; c.body(m); }
+    }
+  });
+
   return LIST;
 })();
