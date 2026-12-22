@@ -1575,6 +1575,56 @@ function serve() {
         await page.evaluate(() => { setCostume(null); });
       }
     }
+
+    console.log('\n[실행 가드] 벚꽃 기모노·유카타 — 부위 구성 · 바닥 높이 · 꼬리와 오비 간섭 0 · 늘어진 소매 · 갈아입기 누수');
+    {
+      const r = await page.evaluate(async () => {
+        stopEmote();
+        if (COS.active) setCostume(null);
+        state.level = 40;
+        setCostume('furisode_kimono');
+        await new Promise((res) => setTimeout(res, 1500));
+        scene.updateMatrixWorld(true);
+        const find = (n) => { let hit = null; Object.values(COS.active.parts).forEach((g) => { hit = hit || g.getObjectByName(`kimono_${n}`); }); return hit; };
+        const names = ['robe', 'collar_over', 'han_eri_over', 'ohashori', 'obi', 'obiage', 'obijime', 'charm', 'rear_bow', 'bow_flap', 'sleeve_drop', 'tabi', 'zori', 'kanzashi'];
+        const out = { missing: names.filter((n) => !find(n)), button: !!document.querySelector('[data-cos="furisode_kimono"]') };
+        // tail vertices inside the bow (odd number of surface crossings), over the idle and excited wag range
+        const inside = (parts) => {
+          const rc = new THREE.Raycaster(), dir = new THREE.Vector3(0.0123, 0.01, -1).normalize(), ms = [], v = new THREE.Vector3(); let n = 0;
+          parts.forEach((g) => g.traverse((o) => { if (o.isMesh) { o.material.side = THREE.DoubleSide; ms.push(o); } }));
+          const keep = tailPivot.rotation.clone();
+          [[0, 0], [0.08, 0.14], [-0.08, -0.14], [0.08, 0.5], [0.08, -0.5]].forEach(([x, y]) => {
+            tailPivot.rotation.set(x, y, 0); characterRoot.updateMatrixWorld(true);
+            [tailStem, tailTip].forEach((m) => { const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i += 2) {
+              v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld);
+              if (ms.some((q) => { rc.set(v, dir); return new Set(rc.intersectObject(q, false).map((h) => h.distance.toFixed(5))).size % 2; })) n++;
+            } });
+          });
+          tailPivot.rotation.copy(keep); characterRoot.updateMatrixWorld(true);
+          return n;
+        };
+        out.tailInKimono = inside([find('rear_bow'), find('bow_flap')]);
+        const floor = (o) => { const inv = new THREE.Matrix4().copy(characterRoot.parent.matrixWorld).invert(); return new THREE.Box3().setFromObject(o).applyMatrix4(inv).min.y; };
+        out.zoriFloor = +floor(find('zori')).toFixed(3);
+        // the furisode drop stays vertical when the arm goes up
+        state.jumpTimer = 9; await new Promise((res) => setTimeout(res, 1500));
+        const drop = COS.active.parts.armR.getObjectByName('kimono_sleeve_drop'); characterRoot.updateMatrixWorld(true);
+        const inv = new THREE.Matrix4().copy(characterRoot.matrixWorld).invert(), up = new THREE.Vector3(0, 1, 0).transformDirection(drop.matrixWorld).transformDirection(inv);
+        out.armUp = +rightArmPivot.rotation.z.toFixed(2); out.dropUp = +up.y.toFixed(3); state.jumpTimer = 0;
+        const mem = [];
+        for (let i = 0; i < 6; i++) { setCostume(i % 2 ? 'furisode_kimono' : 'mens_yukata'); renderer.render(scene, camera); if (i % 2) mem.push(renderer.info.memory.textures); }
+        out.mem = mem;
+        setCostume('mens_yukata');
+        out.tailInYukata = inside([COS.active.parts.body.getObjectByName('mens_yukata_rear_obi_knot')]);
+        setCostume(null);
+        return out;
+      });
+      check('기모노 부위 14종 생성 · 선택창 버튼 있음', r.missing.length === 0 && r.button, r.missing.join(' '));
+      check('꼬리가 기모노 오비·유카타 매듭을 뚫지 않음 (평소·신났을 때 흔들림 5자세)', r.tailInKimono === 0 && r.tailInYukata === 0, `기모노 ${r.tailInKimono} · 유카타 ${r.tailInYukata}`);
+      check('조리 바닥이 받침대 위에 닿음', Math.abs(r.zoriFloor) < 0.012, `y=${r.zoriFloor}`);
+      check('팔을 들어도 늘어진 소매는 아래로 처짐', r.armUp > 1.2 && r.dropUp > 0.9, `팔 ${r.armUp} · 위쪽 성분 ${r.dropUp}`);
+      check('유카타 ↔ 기모노 갈아입기 반복해도 텍스처가 쌓이지 않음', r.mem[r.mem.length - 1] <= r.mem[0], r.mem.join(' → '));
+    }
     await ctx.close();
 
     console.log('\n[실행 가드] 유리 질감 = 목 없음 (다른 질감은 목 그대로)');

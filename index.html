@@ -7691,7 +7691,7 @@
       const cl = costumeLift(COS.t);
       if (cl !== null) return cl;
       const ride = accEquipped.ride && accessoryWins('ride') && ACC_BY_ID[accEquipped.ride];
-      if (!ride) return 0;
+      if (!ride) return costumeStandLift();
       return ride.rideLift + (ride.id === 'bike' ? pedalBob() : 0);
     }
     function updatePedal(dt) {
@@ -12804,534 +12804,687 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         } }
     );
 
+    // ---------- Wafuku kit: shared by the men's yukata and the furisode kimono ----------
+    // Everything is measured from the user's 3-view reference sheets (ring radius 0.85 = 237 px there), so
+    // the numbers below are photo positions, not guesses.
+    // `wrapCloth` unrolls a garment around the body: one continuous (arc length, height) canvas. The older
+    // paintedSDF front/back/side projections cross-faded two different drawings on the flanks, which turned
+    // repeating motifs (seigaiha, sakura) into a smear there.
+    const WAFUKU = { ZC: 0.042, ARM_Z: 0.75, ARM_X: 0.06 };
+    // Arms sit further out than the default pose, as on both reference sheets; waves, aegyo and petting still win.
+    const wafukuArms = () => (state.jumpTimer > 0 || state.aegyoTimer > 0 || state.pettingStrength > 0.03 || Math.abs(state.bellySquish) > 0.03
+      ? null : { l: { z: -WAFUKU.ARM_Z, x: WAFUKU.ARM_X }, r: { z: WAFUKU.ARM_Z, x: WAFUKU.ARM_X } });
+    // straight robe column: torso offset + one ellipse that closes the gap between the legs (no skirt flare)
+    function wafukuRobeSdf(hem) {
+      const a = 0.352;
+      return (x, y, z) => {
+        // the back and chest stay boxy up to the chip ring, as in the side view (the bare torso thins out there)
+        const u = Math.min(1, Math.max(0, (y - 0.5) / 0.42)), b = 0.268 - 0.085 * u * u * (3 - 2 * u);
+        const k0 = Math.hypot(x / a, (z - WAFUKU.ZC) / b), k1 = Math.hypot(x / (a * a), (z - WAFUKU.ZC) / (b * b));
+        const col = k1 > 1e-6 ? k0 * (k0 - 1) / k1 : -b;
+        return Math.max(smin(torsoSdf(x, y, z) - 0.032, col, 0.03), hem - y, y - 0.93);
+      };
+    }
+    // surface radius from the vertical body axis in direction (sin a, cos a); 0.93/hem caps are ignored on purpose
+    function wafukuRadius(sdf, a, y) {
+      const sx = Math.sin(a), cz = Math.cos(a);
+      let lo = 0.02, hi = 0.75;
+      for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (sdf(sx * m, y, WAFUKU.ZC + cz * m) < 0) lo = m; else hi = m; }
+      return (lo + hi) / 2;
+    }
+    // arc length s (0 = front centre, + = character's x+) for every direction; half = half the girth
+    function wafukuGirth(sdf, y, n = 160) {
+      const s = [0]; let px = 0, pz = wafukuRadius(sdf, 0, y);
+      const xs = [0];
+      for (let i = 1; i <= n; i++) {
+        const a = i / n * Math.PI, r = wafukuRadius(sdf, a, y), x = Math.sin(a) * r, z = Math.cos(a) * r;
+        s.push(s[i - 1] + Math.hypot(x - px, z - pz)); xs.push(x); px = x; pz = z;
+      }
+      const half = s[n];
+      const angle = (v) => {
+        const t = Math.min(half, Math.abs(v)); let i = 1;
+        while (i < n && s[i] < t) i++;
+        return Math.sign(v) * (i - 1 + (t - s[i - 1]) / (s[i] - s[i - 1] || 1)) / n * Math.PI;
+      };
+      // photo x on the front / back view → arc length
+      const at = (x, back = false) => {
+        const v = Math.abs(x); let i = back ? n : 0; const d = back ? -1 : 1;
+        while (i + d >= 0 && i + d <= n && xs[i + d] < v && xs[i + d] > xs[i]) i += d;
+        return (Math.sign(x) || 1) * s[i];
+      };
+      return { half, angle, at };
+    }
+    function wafukuTexture(w, h, draw, repeat = false) {
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      draw(c.getContext('2d'), w, h);
+      const t = new THREE.CanvasTexture(c);
+      t.encoding = THREE.sRGBEncoding; t.anisotropy = 8;
+      if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+            return t;
+    }
+    const wafukuCloth = (map, rough = 0.86) => new THREE.MeshStandardMaterial({ map, color: 0xffffff, roughness: rough, metalness: 0, envMapIntensity: 0.25, side: THREE.DoubleSide });
+    // opts: y0/y1 (number or s => y), lift(s, y) extra thickness, roll = rounded edge radius, girth, paint(ctx, G), px = canvas width
+    function wrapCloth(sdf, { y0, y1, lift = 0, roll = 0.014, girth, paint, map = null, ns = 160, nv = 26, px = 2048, rough = 0.86 }) {
+      const fy0 = typeof y0 === 'function' ? y0 : () => y0, fy1 = typeof y1 === 'function' ? y1 : () => y1;
+      const fl = typeof lift === 'function' ? lift : () => lift, H = girth.half;
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i <= ns; i++) { const s = (i / ns * 2 - 1) * H; lo = Math.min(lo, fy0(s)); hi = Math.max(hi, fy1(s)); }
+      // rows: closed inner lip → quarter-round edge → face → quarter-round edge → inner lip
+      const rows = [{ e: 0, q: 1.25 }];
+      for (let i = 4; i >= 1; i--) rows.push({ e: 0, q: i / 4 });
+      for (let i = 0; i <= nv; i++) rows.push({ f: i / nv, q: 0 });
+      for (let i = 1; i <= 4; i++) rows.push({ e: 1, q: i / 4 });
+      rows.push({ e: 1, q: 1.25 });
+      const pos = [], uv = [], idx = [], W = ns + 1;
+      rows.forEach((row) => {
+        for (let i = 0; i <= ns; i++) {
+          const s = (i / ns * 2 - 1) * H, a = girth.angle(s), b0 = fy0(s), b1 = fy1(s);
+          let y, inn = 0;
+          if (row.q > 0) {
+            const t = Math.min(1, row.q) * Math.PI / 2, d = roll * (1 - Math.sin(t));
+            y = row.e ? b1 - d : b0 + d; inn = roll * (1 - Math.cos(t)) + (row.q > 1 ? 0.05 : 0);
+          } else y = b0 + roll + (b1 - b0 - 2 * roll) * row.f;
+          const r = wafukuRadius(sdf, a, y) + fl(s, y) - inn;
+          pos.push(Math.sin(a) * r, y, WAFUKU.ZC + Math.cos(a) * r);
+          uv.push(i / ns, (y - lo) / (hi - lo));
+        }
+      });
+      for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < ns; i++) {
+        const a = j * W + i, b = a + 1, c = a + W, d = c + 1; idx.push(a, b, c, b, d, c);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx); geo.computeVertexNormals();
+      const N = geo.attributes.normal, v = new THREE.Vector3(); // the back seam must not show as a crease
+      for (let j = 0; j < rows.length; j++) {
+        const a = j * W, b = a + ns;
+        v.set(N.getX(a) + N.getX(b), N.getY(a) + N.getY(b), N.getZ(a) + N.getZ(b)).normalize();
+        N.setXYZ(a, v.x, v.y, v.z); N.setXYZ(b, v.x, v.y, v.z);
+      }
+      const tex = map || wafukuTexture(px, Math.round(px * (hi - lo) / (2 * H)), (ctx, w, h) => {
+        ctx.setTransform(w / (2 * H), 0, 0, -h / (hi - lo), w / 2, h + lo * h / (hi - lo));
+        paint(ctx, { x0: -H, x1: H, y0: lo, y1: hi, half: H });
+      });
+      const m = new THREE.Mesh(geo, wafukuCloth(tex, rough));
+      m.castShadow = m.receiveShadow = true;
+      return m;
+    }
+    // folded cloth band (collar): follows the robe's front surface along pts [[x, y]…], rounded across its width
+    function wafukuBand(sdf, pts, w, thick, mat, base = 0.002, tuck = 0) { // tuck: flatten the last part so it slips under the obi
+      const curve = new THREE.CatmullRomCurve3(pts.map(([x, y]) => V3(x, y, 0)), false, 'centripetal');
+      const nu = 40, prof = [[-1, -0.6], [-1, 0.45], [-0.93, 0.85], [-0.8, 1], [0, 1.08], [0.8, 1], [0.93, 0.85], [1, 0.45], [1, -0.6]];
+      const pos = [], idx = [], n = prof.length;
+      for (let i = 0; i <= nu; i++) {
+        const p = curve.getPoint(i / nu), t = curve.getTangent(i / nu);
+        const flat = 1 - tuck * Math.min(1, Math.max(0, (i / nu - 0.6) / 0.25));
+        prof.forEach(([k, h]) => {
+          const x = p.x - t.y * k * w / 2, y = p.y + t.x * k * w / 2;
+          const z = WAFUKU.ZC + wafukuFrontZ(sdf, x, y);
+          pos.push(x, y, z + (base + thick * h) * flat);
+        });
+        if (i) for (let j = 0; j < n - 1; j++) { const a = (i - 1) * n + j, c = i * n + j; idx.push(a, a + 1, c, a + 1, c + 1, c); }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setIndex(idx); geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true;
+      return m;
+    }
+    function wafukuFrontZ(sdf, x, y) {
+      let lo = 0, hi = 0.6; y = Math.min(y, 0.925);
+      if (sdf(x, y, WAFUKU.ZC) > 0) return 0;
+      for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (sdf(x, y, WAFUKU.ZC + m) < 0) lo = m; else hi = m; }
+      return lo;
+    }
+    // One sleeve around the arm axis, unrolled canvas (u = around the arm, 0 = front, + = outward side).
+    // The left sleeve mirrors the right one. paint(ctx, { half, y0, y1 }) in world units.
+    const WAFUKU_SLEEVE = { y0: -0.322, y1: 0.075, r0: 0.176, r1: 0.128 };
+    function wafukuSleeves(paint, liningHex, px = 1024) {
+      const { y0, y1, r0, r1 } = WAFUKU_SLEEVE, half = Math.PI * 0.17;
+      const map = wafukuTexture(px, Math.round(px * (y1 - y0) / (2 * half)), (ctx, w, h) => {
+        ctx.setTransform(w / (2 * half), 0, 0, -h / (y1 - y0), w / 2, h + y0 * h / (y1 - y0));
+        paint(ctx, { x0: -half, x1: half, y0, y1, half });
+      });
+      const mat = wafukuCloth(map), lining = accMat(liningHex, 0.9, 0, { side: THREE.DoubleSide });
+      const rAt = (y) => r1 + (r0 - r1) * Math.min(1, Math.max(0, (y1 - y) / (y1 - y0)));
+      const make = (sign) => {
+        const g = new THREE.Group(), pts = [];
+        // soft rolled cuff, then the outside up to the shoulder, closed on top (hidden under the chip ring)
+        for (let i = 0; i <= 5; i++) { const t = i / 5 * Math.PI / 2; pts.push(new THREE.Vector2(rAt(y0) - 0.012 * (1 - Math.sin(t)), y0 + 0.012 * (1 - Math.cos(t)))); }
+        for (let i = 1; i <= 14; i++) { const y = y0 + 0.012 + (y1 - y0 - 0.012) * i / 14; pts.push(new THREE.Vector2(rAt(y), y)); }
+        for (let i = 1; i <= 4; i++) { const t = i / 4 * Math.PI / 2; pts.push(new THREE.Vector2(Math.max(0.001, r1 * Math.cos(t)), y1 + 0.03 * Math.sin(t))); }
+        const geo = new THREE.LatheGeometry(pts, 56, Math.PI); // start at the back so u = 0.5 is the front
+        const P = geo.attributes.position, U = geo.attributes.uv;
+        for (let i = 0; i < P.count; i++) U.setXY(i, sign > 0 ? U.getX(i) : 1 - U.getX(i), Math.min(1, Math.max(0, (P.getY(i) - y0) / (y1 - y0))));
+        const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m);
+        const lip = new THREE.Mesh(new THREE.LatheGeometry([[r0 - 0.030, y0 + 0.10], [r0 - 0.022, y0 + 0.01], [r0 - 0.014, y0 + 0.002]].map((p) => new THREE.Vector2(...p)), 48), lining);
+        g.add(lip);
+        g.scale.set(1, 1, 0.94);
+        return g;
+      };
+      return { L: make(-1), R: make(1), lining };
+    }
+    // Y-shaped thong (hanao) as a soft tube hugging the real foot surface: rises from the toe post over the
+    // instep and comes down on both sides of the foot.
+    function wafukuThong(x, mat, foot = torsoSdf, boardY = 0.012, tag = () => {}) {
+      const g = new THREE.Group(), r = 0.0125;
+      const hug = (deg, y, off = 0) => {
+        const a = deg * Math.PI / 180;
+        let lo = 0.02, hi = 0.32;
+        for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (foot(x + Math.sin(a) * m, y, 0.04 + Math.cos(a) * m) < 0) lo = m; else hi = m; }
+        const R = lo + r * 0.55 + off;
+        return V3(x + Math.sin(a) * R, y, 0.04 + Math.cos(a) * R);
+      };
+      const tube = (pts, rad) => {
+        const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 36, rad, 12, false), mat);
+        m.castShadow = true; return m;
+      };
+      const J = hug(0, 0.062, 0.004);
+      [-1, 1].forEach((s) => {
+        const pts = [J, hug(s * 14, 0.078), hug(s * 32, 0.088), hug(s * 52, 0.074), hug(s * 72, 0.044), hug(s * 88, boardY + 0.003)];
+        const strap = tube(pts, r); strap.userData.yukataFitPoints = pts.map((p) => p.toArray()); tag(strap, 'hanao'); g.add(strap);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 1.25, 14, 10), mat); cap.position.copy(pts[5]); cap.scale.y = 0.5; tag(cap, 'hanao-end-cap'); g.add(cap);
+      });
+      const post = tube([J, hug(0, 0.045, 0.003), hug(0, 0.028, 0.003), hug(0, boardY, 0.002)], r * 0.86); tag(post, 'toe-post'); g.add(post);
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(r * 1.25, 16, 12), mat); knot.position.copy(J); tag(knot, 'hanao-junction'); g.add(knot);
+      return g;
+    }
+    // sandal board outline: broad rounded toe, slightly narrower heel (local −Y = character +Z after rotateX)
+    function wafukuSoleGeo(width, length, depth, bevel, corner = 0.05) {
+      const w = width / 2 - bevel, l = length / 2 - bevel, h = w * 0.94, c = corner, sh = new THREE.Shape();
+      sh.moveTo(-w + c, -l); sh.lineTo(w - c, -l); sh.quadraticCurveTo(w, -l, w, -l + c);
+      sh.lineTo(h, l - c); sh.quadraticCurveTo(h, l, h - c, l); sh.lineTo(-h + c, l); sh.quadraticCurveTo(-h, l, -h, l - c);
+      sh.lineTo(-w, -l + c); sh.quadraticCurveTo(-w, -l, -w + c, -l);
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: depth - 2 * bevel, steps: 1, bevelEnabled: true, bevelSegments: 5, bevelSize: bevel, bevelThickness: bevel, curveSegments: 14 });
+      geo.rotateX(-Math.PI / 2); geo.translate(0, bevel, 0);
+      return geo; // y from 0 to depth
+    }
+    // seigaiha: y-up units. Upper rows first, each scale filled so the row below overlaps it, one colour per scale.
+    // (The first version drew the arcs in canvas direction, so after the y flip every wave hung upside down.)
+    function drawSeigaihaBand(ctx, x0, x1, base, { step, r, rise, rows = 3, fill, colors, skip = () => false }) {
+      const n = Math.round((x1 - x0) / step);
+      ctx.save(); ctx.lineCap = 'butt';
+      for (let row = rows - 1; row >= 0; row--) {
+        for (let i = -1; i <= n; i++) {
+          if (skip(row, ((i % n) + n) % n)) continue;
+          const x = x0 + (i + (row % 2 ? 1 : 0.5)) * step, y = base + row * rise;
+          ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(x, y, r * 1.04, 0, Math.PI); ctx.fill();
+          ctx.strokeStyle = colors[(((i % n) + n) % n * 2 + row * 3) % colors.length];
+          [0.93, 0.65, 0.37].forEach((k) => { ctx.lineWidth = r * 0.145; ctx.beginPath(); ctx.arc(x, y, r * k, 0, Math.PI); ctx.stroke(); });
+        }
+      }
+      ctx.restore();
+    }
+    // cotton / silk weave: faint crossed threads
+    function drawWeave(ctx, G, hex, alpha, step) {
+      ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = hex; ctx.lineWidth = step * 0.4;
+      for (let y = G.y0; y < G.y1; y += step) { ctx.beginPath(); ctx.moveTo(G.x0, y); ctx.lineTo(G.x1, y); ctx.stroke(); }
+      for (let x = G.x0; x < G.x1; x += step) { ctx.beginPath(); ctx.moveTo(x, G.y0); ctx.lineTo(x, G.y1); ctx.stroke(); }
+      ctx.restore();
+    }
+    // sakura with notched petals; squeeze < 1 narrows it like a flower turning around the edge
+    function drawSakura(ctx, x, y, r, { petal = '#fbe3d8', heart = '#e8a79c', stamen = '#c98f52', rot = 0 } = {}) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+      for (let i = 0; i < 5; i++) {
+        ctx.save(); ctx.rotate(i / 5 * Math.PI * 2);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.75); g.addColorStop(0, heart); g.addColorStop(0.7, petal); g.addColorStop(1, petal);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, r * 0.07);
+        ctx.bezierCurveTo(-r * 0.30, r * 0.26, -r * 0.44, r * 0.66, -r * 0.17, r);
+        ctx.lineTo(0, r * 0.84); ctx.lineTo(r * 0.17, r);
+        ctx.bezierCurveTo(r * 0.44, r * 0.66, r * 0.30, r * 0.26, 0, r * 0.07); ctx.fill();
+        ctx.restore();
+      }
+      ctx.strokeStyle = stamen; ctx.fillStyle = stamen; ctx.lineWidth = r * 0.028; ctx.lineCap = 'round';
+      for (let i = 0; i < 10; i++) {
+        const a = (i + 0.5) / 10 * Math.PI * 2, l = r * (i % 2 ? 0.40 : 0.30), cx = Math.cos(a) * l, cy = Math.sin(a) * l;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(cx, cy); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, r * 0.035, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    function drawPetal(ctx, x, y, r, rot, hex) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = hex; ctx.beginPath(); ctx.moveTo(0, -r);
+      ctx.bezierCurveTo(-r * 0.75, -r * 0.4, -r * 0.7, r * 0.6, -r * 0.2, r); ctx.lineTo(0, r * 0.7); ctx.lineTo(r * 0.2, r);
+      ctx.bezierCurveTo(r * 0.7, r * 0.6, r * 0.75, -r * 0.4, 0, -r); ctx.fill(); ctx.restore();
+    }
+    // stylised stream (ryusui): long level lines joined by U-turns that carry two nested echoes
+    // rows: [[xStart, y], [xTurn, y], [xTurn, y2], …] alternating level runs
+    function drawRyusui(ctx, y, h, runs, hex, w = 0.0042) {
+      ctx.save(); ctx.strokeStyle = hex; ctx.lineWidth = w; ctx.lineCap = 'round';
+      runs.forEach(([a, b], i) => {
+        const yy = y - i * h; ctx.beginPath(); ctx.moveTo(a, yy); ctx.lineTo(b, yy); ctx.stroke();
+        if (i === runs.length - 1) return;
+        const d = Math.sign(b - a);
+        for (let k = 0; k < 4; k++) {
+          ctx.beginPath(); ctx.ellipse(b - d * k * h * 0.42, yy - h / 2, h * 0.62, h / 2, 0, -Math.PI / 2, Math.PI / 2, d < 0); ctx.stroke();
+        }
+      });
+      ctx.restore();
+    }
+
     // ---------- Men's yukata (reference-matched front / side / back) ----------
     COSTUMES.push({
       id: 'mens_yukata', name: '남성용 유카타', icon: '👘', group: 'season',
       speech: '시원한 유카타로 갈아입었어요~ 🌊',
       disposeOnUnequip: true,
+      standLift: 0.08, // stands on the geta: the feet rest on the board instead of sinking through it
+      arms: wafukuArms,
       build(c) {
-        const NAVY = '#1d2b49';
-        const NAVY_FOLD = '#263653';
-        const NAVY_DARK = '#17233d';
-        const CREAM = '#e8e1cd';
-        const GOLD = '#bda16a';
-        const BURGUNDY = '#7e2935';
-        const CRIMSON = '#a33a42';
-
-        // A continuous four-arc seigaiha weave. Each wave crest is built from
-        // four concentric, progressively finer arcs; neighbouring rows are
-        // half-cell staggered so the scallops interlock instead of floating apart.
-        function drawSeigaiha(ctx, x0, x1, y0, rows, step, radius) {
-          const rings = [1, 0.78, 0.56, 0.34];
-          const weights = [0.082, 0.068, 0.055, 0.043];
-          ctx.save();
-          ctx.strokeStyle = CREAM;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          for (let row = 0; row < rows; row++) {
-            const y = y0 + row * radius * 0.92;
-            const offset = row % 2 ? step * 0.5 : 0;
-            for (let x = x0 - step + offset; x <= x1 + step; x += step) {
-              rings.forEach((scale, i) => {
-                ctx.beginPath();
-                ctx.arc(x, y, radius * scale, Math.PI, Math.PI * 2, false);
-                ctx.lineWidth = radius * weights[i];
-                ctx.stroke();
-              });
-            }
-          }
-          ctx.restore();
-        }
-
-        const robe = partTop(NAVY, {
-          yb: 0.225,
-          yTop: 0.93,
-          th: 0.052,
-          flare: { y0: 0.56, r0: 0.342, k: 0.075 },
-          paint(ctx, side, T) {
-            PT.fill(ctx, T, NAVY);
-
-            // Matte navy cotton with very restrained woven grain; the photograph
-            // has a smooth, softly lit surface rather than a glossy satin finish.
-            ctx.save();
-            ctx.globalAlpha = 0.022;
-            ctx.strokeStyle = '#aeb5c2';
-            ctx.lineWidth = 0.0012;
-            for (let y = 0.24; y < 0.91; y += 0.042) {
-              ctx.beginPath(); ctx.moveTo(T.x0, y); ctx.lineTo(T.x1, y); ctx.stroke();
-            }
+        const NAVY = '#29334f', NAVY_FOLD = '#303b5a', CREAM = '#d9cfba', TAN = '#b8945f', BURGUNDY = '#7d2636', GOLD = '#b08542';
+        const part = (o, name, tag) => { o.name = `mens_yukata_${name}`; o.userData.yukataPart = tag; return o; };
+        const HEM = 0.102, SEAM = -0.215;
+        const robeSdf = wafukuRobeSdf(HEM), girth = wafukuGirth(robeSdf, 0.35);
+        const step01 = (v) => Math.min(1, Math.max(0, v));
+        // left-over-right wrap: the upper panel is one cloth thicker, with the narrow okumi strip along its edge
+        const lift = (s, y) => (y > 0.5 ? 0 : 0.007 * step01((s - SEAM) / 0.009) * step01((0.62 - s) / 0.2) + 0.003 * step01((s - SEAM) / 0.009) * step01((SEAM + 0.09 - s) / 0.009));
+        const SCALE = { step: girth.half / 5, r: 0.089, rise: 0.058, rows: 3, fill: NAVY, colors: [CREAM, CREAM, TAN, CREAM, TAN] };
+        const robe = wrapCloth(robeSdf, {
+          y0: HEM, y1: 0.93, lift, girth, nv: 44, ns: 208, px: 2800,
+          paint(ctx, G) {
+            PT.fill(ctx, G, NAVY);
+            drawSeigaihaBand(ctx, -girth.half, girth.half, 0.092, SCALE);
+            // the pattern breaks at the wrap, like two separately dyed panels
+            ctx.save(); ctx.beginPath(); ctx.rect(-girth.half / 2, 0.05, girth.half / 2 + SEAM, 0.4); ctx.clip();
+            PT.fill(ctx, G, NAVY);
+            drawSeigaihaBand(ctx, -girth.half + 0.06, girth.half + 0.06, 0.092, SCALE);
             ctx.restore();
-
-            // A broader, continuous-looking V-shaped yukata eri. The folded
-            // bands are cloth panels rather than hairline strokes; their tips
-            // overlap slightly so the neckline reads as one tidy wrapped collar.
-            if (side === 'front') {
-              PT.poly(ctx, [
-                [-0.17, 0.94], [-0.135, 0.86], [-0.078, 0.76], [-0.025, 0.68],
-                [0.020, 0.69], [-0.030, 0.78], [-0.085, 0.87], [-0.135, 0.94]
-              ], '#253451');
-              PT.poly(ctx, [
-                [0.17, 0.94], [0.135, 0.86], [0.078, 0.76], [0.025, 0.68],
-                [-0.020, 0.69], [0.030, 0.78], [0.085, 0.87], [0.135, 0.94]
-              ], '#2b3d5a');
-            }
-            // Three linked rows form a continuous wave band around the lower robe.
-            // Restrained upper piping frames the motif without competing with it.
-            drawSeigaiha(ctx, T.x0 + 0.025, T.x1 - 0.025, 0.258, 3, 0.100, 0.054);
-            PT.hem(ctx, 0.225, 0.006, '#c3ad80');
-            PT.hem(ctx, 0.235, 0.004, NAVY_FOLD);
-            PT.hem(ctx, 0.418, 0.0032, GOLD);
-            PT.hem(ctx, 0.429, 0.0018, '#d8c79e');
+            PT.line(ctx, [[SEAM, 0.05], [SEAM, 0.5]], 0.006, 'rgba(16,22,40,0.55)', 'butt');
+            [-1, 1].forEach((k) => PT.line(ctx, [[k * girth.half / 2, 0.05], [k * girth.half / 2, 0.44]], 0.003, 'rgba(12,16,30,0.5)', 'butt'));
+            PT.line(ctx, [[SEAM + 0.09, 0.05], [SEAM + 0.09, 0.5]], 0.003, 'rgba(16,22,40,0.35)', 'butt');
+            PT.poly(ctx, [[-0.10, 0.94], [-0.015, 0.765], [0.10, 0.94]], '#f3d57c'); // bare neck inside the V
+            drawWeave(ctx, G, '#8d9ab8', 0.05, 0.0052);
           }
         });
-        robe.name = 'mens_yukata_robe';
-        robe.userData.yukataPart = 'robe';
+        part(robe, 'robe', 'robe'); robe.userData.sdf = robeSdf;
         c.body(robe);
-        const robeSdf = robe.userData.sdf;
+        // Collar: right side first, left side over it, running down into the obi (measured from the photo)
+        const fold = accMat(NAVY_FOLD, 0.88, 0, { side: THREE.DoubleSide });
+        c.body(part(wafukuBand(robeSdf, [[-0.140, 0.93], [-0.112, 0.835], [-0.060, 0.755], [-0.032, 0.712]], 0.082, 0.008, fold), 'collar_under', 'collar'));
+        c.body(part(wafukuBand(robeSdf, [[0.150, 0.93], [0.098, 0.835], [-0.015, 0.695], [-0.150, 0.545]], 0.088, 0.010, fold, 0.010, 0.8), 'collar_over', 'collar'));
 
-        // The collar seams are painted into the fabric map above. No raised
-        // tubes: they previously floated off the chest and distorted the neckline.
-
-        // Wide woven sleeves. The decorative cuffs are real lathed meshes with a
-        // seamless procedural seigaiha canvas texture (not flat UI decals).
-        const sleeves = partSleeves([[0.08, -0.31, NAVY]], 0.205);
-        sleeves.L.name = 'mens_yukata_sleeve_left';
-        sleeves.R.name = 'mens_yukata_sleeve_right';
-        function makeCuffTexture() {
-          const canvas = document.createElement('canvas');
-          canvas.width = 768;
-          canvas.height = 192;
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = NAVY;
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          // Double woven piping at both cuff edges matches the lower robe border.
-          ctx.fillStyle = NAVY_FOLD;
-          ctx.fillRect(0, 0, canvas.width, 6);
-          ctx.fillStyle = GOLD;
-          ctx.fillRect(0, 8, canvas.width, 3);
-          ctx.fillStyle = CREAM;
-          ctx.fillRect(0, 13, canvas.width, 2);
-          ctx.fillStyle = GOLD;
-          ctx.fillRect(0, canvas.height - 13, canvas.width, 3);
-          ctx.fillStyle = CREAM;
-          ctx.fillRect(0, canvas.height - 8, canvas.width, 2);
-          // Match the body motif's four nested arcs and half-cell stagger,
-          // scaled to the narrow cylindrical cuff.
-          drawSeigaiha(ctx, 0, canvas.width, 45, 3, 84, 43);
-          ctx.fillStyle = NAVY_FOLD;
-          ctx.fillRect(0, canvas.height - 4, canvas.width, 4);
-          const tex = new THREE.CanvasTexture(canvas);
-          tex.encoding = THREE.sRGBEncoding;
-          tex.wrapS = THREE.RepeatWrapping;
-          tex.wrapT = THREE.ClampToEdgeWrapping;
-          tex.anisotropy = 8;
-          return tex;
-        }
-        const cuffMap = makeCuffTexture();
-        const cuffMat = new THREE.MeshStandardMaterial({ map: cuffMap, color: 0xffffff, roughness: 0.92, metalness: 0.0 });
-        function addCuff(armGroup) {
-          const points = [
-            new THREE.Vector2(sleeveR(-0.31, 0.205, false) + 0.002, -0.31),
-            new THREE.Vector2(sleeveR(-0.29, 0.205, false) + 0.003, -0.29),
-            new THREE.Vector2(sleeveR(-0.225, 0.205, false) + 0.003, -0.225),
-            new THREE.Vector2(sleeveR(-0.205, 0.205, false) + 0.002, -0.205)
-          ];
-          const cuff = new THREE.Mesh(new THREE.LatheGeometry(points, 64), cuffMat);
-          cuff.name = 'mens_yukata_wave_cuff';
-          cuff.userData.yukataPart = 'wave-cuff';
-          cuff.scale.set(1.006, 1, 0.906);
-          cuff.castShadow = true;
-          armGroup.add(cuff);
-          const innerLip = new THREE.Mesh(
-            new THREE.TorusGeometry(sleeveR(-0.207, 0.205, false) + 0.002, 0.004, 8, 48),
-            accMat('#e8e1cd', 0.9, 0.0)
-          );
-          innerLip.rotation.x = Math.PI / 2;
-          innerLip.position.y = -0.207;
-          innerLip.scale.set(1, 0.9, 1);
-          armGroup.add(innerLip);
-        }
-        // One texture/material is intentionally shared by the two matching sleeve cuffs.
-        addCuff(sleeves.L);
-        addCuff(sleeves.R);
+        const sleeves = wafukuSleeves((ctx, G) => {
+          PT.fill(ctx, G, NAVY);
+          drawSeigaihaBand(ctx, -G.half, G.half, G.y0 - 0.008, { step: G.half / 3, r: 0.079, rise: 0.056, rows: 3, fill: NAVY, colors: [CREAM, CREAM, TAN], skip: () => false });
+          drawWeave(ctx, G, '#8d9ab8', 0.05, 0.0052);
+        }, '#27304c');
+        ['L', 'R'].forEach((k) => { part(sleeves[k], k === 'L' ? 'sleeve_left' : 'sleeve_right', 'sleeve'); part(sleeves[k].children[0], 'wave_cuff', 'wave-cuff'); });
         c.sleeves(sleeves);
 
-        // The obi is a broad, fitted cloth wrap rather than a thin belt ring.
-        const obiSdf = (x, y, z) => Math.max(robeSdf(x, y, z) - 0.022, 0.485 - y, y - 0.605);
-        const obi = paintedSDF(
-          obiSdf,
-          { min: [-0.55, 0.465, -0.43], max: [0.55, 0.625, 0.52] },
-          [64, 24, 52],
-          (ctx, side, T) => {
-            PT.fill(ctx, T, BURGUNDY);
-            // A compact wine-red obi with four restrained inner pinstripes
-            // and fine top/bottom binding; the waist stays visually calm.
-            PT.hem(ctx, 0.488, 0.0045, GOLD);
-            PT.hem(ctx, 0.508, 0.0028, '#d5b77d');
-            PT.hem(ctx, 0.533, 0.0030, '#a85a50');
-            PT.hem(ctx, 0.562, 0.0028, GOLD);
-            PT.hem(ctx, 0.588, 0.0030, '#d5b77d');
-            PT.hem(ctx, 0.601, 0.0040, GOLD);
-          },
-          { zc: 0.04, rough: 0.86, px: 900 }
-        );
-        obi.name = 'mens_yukata_obi';
-        obi.userData.yukataPart = 'obi';
-        c.body(obi);
-
-        // Compact rear obi knot. Its anchor is calculated from the actual back
-        // surface of the wrapped obi, so it stays attached when the torso profile changes.
-        const backZ = (sdf, x, y, zFar = -0.82, zNear = 0.04) => {
-          if (sdf(x, y, zFar) < 0) return zFar;
-          if (sdf(x, y, zNear) > 0) return null;
-          let lo = zFar, hi = zNear;
-          for (let i = 0; i < 24; i++) {
-            const mid = (lo + hi) * 0.5;
-            if (sdf(x, y, mid) > 0) lo = mid;
-            else hi = mid;
-          }
-          return (lo + hi) * 0.5;
+        // Obi: one wide and two narrow gold stripes on burgundy
+        const stripes = (ctx, x, w, y0, h) => {
+          ctx.fillStyle = BURGUNDY; ctx.fillRect(x, y0, w, h);
+          ctx.fillStyle = GOLD; [[0.17, 0.09], [0.42, 0.20], [0.76, 0.10]].forEach(([a, b]) => ctx.fillRect(x, y0 + a * h, w, b * h));
+          ctx.fillStyle = 'rgba(60,8,18,0.25)'; for (let i = 0; i < 40; i++) ctx.fillRect(x, y0 + i / 40 * h, w, h * 0.006);
         };
-        const bow = new THREE.Group();
-        bow.name = 'mens_yukata_rear_obi_knot';
-        bow.userData.yukataPart = 'rear-obi-knot';
-        const bowCloth = new THREE.MeshStandardMaterial({ color: BURGUNDY, roughness: 0.86, side: THREE.DoubleSide });
-        const bowFold = new THREE.MeshStandardMaterial({ color: '#a44b50', roughness: 0.82, side: THREE.DoubleSide });
-        const bowGold = new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.68, metalness: 0.04, side: THREE.DoubleSide });
-        [-1, 1].forEach((side) => {
-          const loop = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), bowCloth);
-          loop.scale.set(0.080, 0.036, 0.018);
-          loop.position.set(side * 0.074, 0.009, -0.002);
-          loop.rotation.z = side * -0.16;
-          bow.add(loop);
-          // One fine fold on each loop catches the soft studio light like folded cloth.
-          const fold = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), bowFold);
-          fold.scale.set(0.052, 0.006, 0.003);
-          fold.position.set(side * 0.068, 0.009, -0.019);
-          fold.rotation.z = side * -0.16;
-          bow.add(fold);
+        const OBI = { y0: 0.439, y1: 0.588 };
+        const obi = wrapCloth(robeSdf, { ...OBI, lift: 0.021, roll: 0.012, girth, nv: 10, px: 2048, rough: 0.8,
+          paint: (ctx, G) => stripes(ctx, G.x0, 2 * G.half, G.y0, G.y1 - G.y0) });
+        part(obi, 'obi', 'obi'); obi.userData.sdf = (x, y, z) => Math.max(robeSdf(x, y, z) - 0.021, OBI.y0 - y, y - OBI.y1);
+        c.body(obi, null);
+        // Rear bow: folded wings in the same striped cloth, lying against the obi
+        const bow = part(new THREE.Group(), 'rear_obi_knot', 'rear-obi-knot');
+        const wingMat = wafukuCloth(wafukuTexture(64, 512, (ctx, w, h) => stripes(ctx, 0, w, 0, h)), 0.8);
+        // closed cloth loop from the knot (u = 0) to the outer fold (u = 1); seen from behind
+        const wing = (len, h0, h1, t) => {
+          const nu = 14, nw = 28, pos = [], uv = [], idx = [];
+          for (let i = 0; i <= nu; i++) for (let j = 0; j <= nw; j++) {
+            const u = i / nu, a = j / nw * Math.PI * 2, sg = (v, p) => Math.sign(v) * Math.abs(v) ** p;
+            const h = (h0 + (h1 - h0) * u ** 0.8) / 2, th = t * (0.55 + 0.6 * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.62)) / 2;
+            const yy = sg(Math.sin(a), 0.45) * h, end = i === nu ? 0.86 : 1;
+            pos.push(u * len + 0.012 * u * Math.cos(yy / h * 1.4), yy * end, sg(Math.cos(a), 0.7) * th * end);
+            uv.push(u, 0.5 + yy / h * 0.49);
+            if (i && j) { const A = (i - 1) * (nw + 1) + j - 1, C = i * (nw + 1) + j - 1; idx.push(A, C, A + 1, A + 1, C, C + 1); }
+          }
+          // outer fold: its own plain burgundy vertices, otherwise the stripes fan out over the cap
+          const ring = nu * (nw + 1), e = pos.length / 3; pos.push(len + 0.004, 0, 0); uv.push(1, 0.05);
+          for (let j = 0; j <= nw; j++) { const q = (ring + j) * 3; pos.push(pos[q], pos[q + 1], pos[q + 2]); uv.push(1, 0.05); }
+          for (let j = 0; j < nw; j++) idx.push(e, e + j + 2, e + j + 1);
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+          g.setIndex(idx); g.computeVertexNormals();
+          const m = new THREE.Mesh(g, wingMat); m.castShadow = m.receiveShadow = true; return m;
+        };
+        // [side, length, inner height, outer height, thickness, tilt, z]
+        [[-1, 0.205, 0.08, 0.125, 0.036, -0.20, 0.0], [-1, 0.200, 0.09, 0.150, 0.046, 0.22, -0.022], [1, 0.215, 0.08, 0.125, 0.036, 0.18, 0.0], [1, 0.205, 0.09, 0.150, 0.046, -0.24, -0.022]].forEach(([s, l, a, b, t, r, z]) => {
+          const m = wing(l, a, b, t); const g = new THREE.Group(); g.add(m);
+          m.rotation.y = s < 0 ? Math.PI : 0; g.rotation.z = r; g.rotation.y = s * -0.16; g.position.z = z; bow.add(g);
         });
-        const knot = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), bowGold);
-        knot.scale.set(0.025, 0.025, 0.016);
-        knot.position.set(0, 0.008, -0.018);
-        bow.add(knot);
-        // Short, tidy hanging ends; the reference knot does not form a large bow.
-        [-1, 1].forEach((side) => {
-          const tail = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.082, 0.012), bowCloth);
-          tail.position.set(side * 0.023, -0.052, -0.006);
-          tail.rotation.z = side * 0.08;
-          bow.add(tail);
-          const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.076, 0.003), bowGold);
-          stripe.position.set(side * 0.023 + 0.012, -0.052, -0.014);
-          stripe.rotation.z = side * 0.08;
-          bow.add(stripe);
-        });
-        const bowAnchor = backZ(obiSdf, 0, 0.548);
-        bow.position.set(0, 0.566, (bowAnchor === null ? -0.30 : bowAnchor) - 0.014);
+        const knotGeo = new THREE.CylinderGeometry(1, 1, 0.145, 28, 8, false);
+        { const P = knotGeo.attributes.position; for (let i = 0; i < P.count; i++) { const k = 1 - 0.12 * (1 - (P.getY(i) / 0.0725) ** 2); P.setXYZ(i, P.getX(i) * 0.045 * k, P.getY(i), P.getZ(i) * 0.038 * k); } knotGeo.computeVertexNormals(); }
+        const knotMap = wafukuTexture(512, 64, (ctx, w, h) => { ctx.fillStyle = BURGUNDY; ctx.fillRect(0, 0, w, h); ctx.fillStyle = GOLD; for (let i = 0; i < 9; i++) ctx.fillRect(w * (i + 0.3) / 9, 0, w * 0.04, h); });
+        const knot = new THREE.Mesh(knotGeo, wafukuCloth(knotMap, 0.8)); knot.position.z = -0.022; knot.castShadow = true; bow.add(knot);
+        const backAt = (y) => WAFUKU.ZC - wafukuRadius(robeSdf, Math.PI, y);
+        bow.position.set(0, 0.528, backAt(0.528) - 0.021 - 0.016);
+        bow.rotation.x = Math.atan2(backAt(0.58) - backAt(0.47), 0.11);
         c.body(bow);
 
-        // Photo-matched Japanese geta: the board is a true upward-facing wooden
-        // deck, seated on two low ha supports at floor level. The thong is fitted
-        // to the *actual front surface* of each yellow foot, not buried inside it.
-        const geta = new THREE.Group();
-        geta.name = 'mens_yukata_geta_pair';
-        geta.userData.yukataPart = 'geta-pair';
-
-        const woodSide = new THREE.MeshStandardMaterial({
-          color: '#24170f', roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide
-        });
-        // A subtle procedural walnut grain is baked into a real canvas texture.
-        // Long fibers follow the length of the geta rather than appearing as raised
-        // tubes, so the top remains smooth and the grain reads naturally in close-up.
-        function makeGetaWoodTexture() {
-          const canvas = document.createElement('canvas');
-          canvas.width = 512;
-          canvas.height = 512;
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#5b432f';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          let seed = 0x71c3a5;
-          const rand = () => {
-            seed = (seed * 1664525 + 1013904223) >>> 0;
-            return seed / 4294967296;
-          };
-          for (let i = 0; i < 94; i++) {
-            const x0 = rand() * canvas.width;
-            const sway = 1.5 + rand() * 5.5;
-            const phase = rand() * Math.PI * 2;
-            const dark = rand() > 0.48;
-            ctx.beginPath();
-            for (let y = -18; y <= canvas.height + 18; y += 24) {
-              const x = x0 + Math.sin(y * 0.012 + phase) * sway
-                + Math.sin(y * 0.004 + phase * 0.7) * sway * 0.45;
-              if (y === -18) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-            }
-            ctx.strokeStyle = dark
-              ? 'rgba(24, 13, 7, ' + (0.025 + rand() * 0.040).toFixed(3) + ')'
-              : 'rgba(224, 185, 137, ' + (0.025 + rand() * 0.045).toFixed(3) + ')';
-            ctx.lineWidth = 0.6 + rand() * 1.3;
+        // Geta: walnut board on two teeth, navy thong. y = 0 is the sole of the foot, the floor is at -standLift.
+        const geta = part(new THREE.Group(), 'geta_pair', 'geta-pair');
+        const wood = wafukuTexture(512, 512, (ctx, w, h) => {
+          ctx.fillStyle = '#5d4130'; ctx.fillRect(0, 0, w, h);
+          let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+          for (let i = 0; i < 170; i++) {
+            const y = rnd() * h, a = 1 + rnd() * 5, p = rnd() * 6;
+            ctx.strokeStyle = rnd() > 0.45 ? `rgba(52,30,18,${0.08 + rnd() * 0.16})` : `rgba(168,124,90,${0.05 + rnd() * 0.10})`;
+            ctx.lineWidth = 0.7 + rnd() * 2.2; ctx.beginPath();
+            for (let x = 0; x <= w; x += 32) { const yy = y + Math.sin(x * 0.012 + p) * a; if (x) ctx.lineTo(x, yy); else ctx.moveTo(x, yy); }
             ctx.stroke();
           }
-          // A few soft, elongated pores keep the grain from looking mechanically uniform.
-          for (let i = 0; i < 7; i++) {
-            const x = rand() * canvas.width;
-            const y = rand() * canvas.height;
-            ctx.beginPath();
-            ctx.ellipse(x, y, 2.5 + rand() * 3.5, 10 + rand() * 18, rand() * 0.18, 0, Math.PI * 2);
-            ctx.strokeStyle = 'rgba(30, 17, 9, 0.10)';
-            ctx.lineWidth = 1.1;
-            ctx.stroke();
-          }
-          const texture = new THREE.CanvasTexture(canvas);
-          texture.encoding = THREE.sRGBEncoding;
-          texture.wrapS = THREE.ClampToEdgeWrapping;
-          texture.wrapT = THREE.ClampToEdgeWrapping;
-          texture.anisotropy = 8;
-          return texture;
-        }
-        const woodDeckMap = makeGetaWoodTexture();
-        const woodDeck = new THREE.MeshStandardMaterial({
-          map: woodDeckMap, color: '#ffffff', roughness: 0.94, metalness: 0.0, side: THREE.DoubleSide
-        });
-        const woodInset = new THREE.MeshStandardMaterial({
-          map: woodDeckMap, color: '#b99570', roughness: 0.96, metalness: 0.0, side: THREE.DoubleSide
-        });
-        const woodHa = new THREE.MeshStandardMaterial({
-          color: '#2f1e13', roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide
-        });
-        const woodGrain = new THREE.MeshStandardMaterial({
-          color: '#a17b54', roughness: 0.9, metalness: 0.0
-        });
-        const thongMat = new THREE.MeshStandardMaterial({
-          color: '#050a14', roughness: 0.94, metalness: 0.0, side: THREE.DoubleSide
-        });
-        const thongEdge = new THREE.MeshStandardMaterial({
-          color: '#0d1729', roughness: 0.94, metalness: 0.0, side: THREE.DoubleSide
-        });
-
-        function roundedSoleShape(width, length, radius) {
-          const halfW = width * 0.5, halfL = length * 0.5;
-          const shape = new THREE.Shape();
-          shape.moveTo(-halfW + radius, -halfL);
-          shape.lineTo(halfW - radius, -halfL);
-          shape.quadraticCurveTo(halfW, -halfL, halfW, -halfL + radius);
-          shape.lineTo(halfW, halfL - radius);
-          shape.quadraticCurveTo(halfW, halfL, halfW - radius, halfL);
-          shape.lineTo(-halfW + radius, halfL);
-          shape.quadraticCurveTo(-halfW, halfL, -halfW, halfL - radius);
-          shape.lineTo(-halfW, -halfL + radius);
-          shape.quadraticCurveTo(-halfW, -halfL, -halfW + radius, -halfL);
-          return shape;
-        }
-
-        // The board is a soft, foot-shaped geta silhouette: broad through the
-        // ball of the foot, rounded at the toe, and modestly tapered at the heel.
-        // Local -Y maps to character +Z after the board geometry is rotated.
-        function getaBoardShape(width, length) {
-          const hw = width * 0.5, hl = length * 0.5;
-          const shape = new THREE.Shape();
-          shape.moveTo(-hw * 0.72, -hl);
-          shape.bezierCurveTo(-hw * 0.30, -hl, hw * 0.30, -hl, hw * 0.72, -hl);
-          shape.bezierCurveTo(hw * 0.93, -hl, hw, -hl * 0.90, hw, -hl * 0.68);
-          shape.lineTo(hw * 0.96, hl * 0.62);
-          shape.bezierCurveTo(hw * 0.95, hl * 0.88, hw * 0.84, hl, hw * 0.62, hl);
-          shape.lineTo(-hw * 0.62, hl);
-          shape.bezierCurveTo(-hw * 0.84, hl, -hw * 0.95, hl * 0.88, -hw * 0.96, hl * 0.62);
-          shape.lineTo(-hw, -hl * 0.68);
-          shape.bezierCurveTo(-hw, -hl * 0.90, -hw * 0.93, -hl, -hw * 0.72, -hl);
-          shape.closePath();
-          return shape;
-        }
-
-        // ShapeGeometry UVs are normalized to the full geta footprint, not to
-        // the small shape's local bounds. This keeps grain scale consistent on
-        // the deck and the inset.
-        function getaTopGeometry(shape, fullWidth, fullLength) {
-          const geometry = new THREE.ShapeGeometry(shape, 20);
-          geometry.rotateX(-Math.PI / 2);
-          const positions = geometry.attributes.position;
-          const uvs = geometry.attributes.uv;
-          for (let i = 0; i < positions.count; i++) {
-            uvs.setXY(i,
-              0.5 + positions.getX(i) / fullWidth,
-              0.5 + positions.getZ(i) / fullLength
-            );
-          }
-          uvs.needsUpdate = true;
-          // The deck is a mathematically flat X/Z plane; force one consistent
-          // upward normal across the triangulated shape to prevent lighting seams.
-          const normals = geometry.attributes.normal;
-          for (let i = 0; i < normals.count; i++) normals.setXYZ(i, 0, 1, 0);
-          normals.needsUpdate = true;
-          return geometry;
-        }
-
-        // Surface fit: the thong lies just outside the visible yellow foot shell.
-        // This avoids the old failure where its entire Y was occluded by the foot.
-        const footFront = (x, y, fallbackZ = 0.20) => {
-          // frontZ() assumes its near endpoint is already inside the SDF. Feet are
-          // slimmer than the torso, so a fixed -0.4 near value can be outside and
-          // silently fall back to a buried point. Find the first actual inside sample
-          // from the camera-facing side, then bisect the exact foot/air boundary.
-          let outside = 0.8, inside = null;
-          for (let z = 0.8; z >= -0.55; z -= 0.008) {
-            if (torsoSdf(x, y, z) <= 0) { inside = z; break; }
-            outside = z;
-          }
-          if (inside === null) return fallbackZ + 0.010;
-          let lo = inside, hi = outside;
-          for (let i = 0; i < 26; i++) {
-            const mid = (lo + hi) * 0.5;
-            if (torsoSdf(x, y, mid) <= 0) lo = mid;
-            else hi = mid;
-          }
-          return hi + 0.010;
-        };
-
+        }, true);
+        const woodMat = new THREE.MeshStandardMaterial({ map: wood, roughness: 0.8, metalness: 0, envMapIntensity: 0.3 });
+        const toothMat = new THREE.MeshStandardMaterial({ map: wood, color: 0x9a8a80, roughness: 0.85, metalness: 0, envMapIntensity: 0.25 });
+        // grain runs along the board; world-scale UVs so board, deck and teeth share one grain size
+        const grainUV = (geo) => { const P = geo.attributes.position, U = geo.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, 0.5 + P.getZ(i) / 0.5, 0.5 + (P.getX(i) + P.getY(i) * 1.7) / 0.5); return geo; };
+        const thongMat = accMat('#2c3553', 0.85);
         [-1, 1].forEach((side) => {
-          const x = side * 0.18;
-          const zc = 0.075;
-
-          // The rounded geta board is shaped in the X/Z plane. Rotating by -PI/2
-          // makes the top cap normal point upward (+Y); +PI/2 made it face down
-          // and caused the top deck to disappear from normal viewing angles.
-          const outline = getaBoardShape(0.312, 0.346);
-          const boardGeo = new THREE.ExtrudeGeometry(outline, {
-            depth: 0.050, steps: 1, bevelEnabled: true,
-            bevelSegments: 4, bevelSize: 0.006, bevelThickness: 0.004, curveSegments: 20
-          });
-          boardGeo.rotateX(-Math.PI / 2);
-          boardGeo.computeVertexNormals();
-          const board = new THREE.Mesh(boardGeo, woodSide);
-          board.position.set(x, 0.050, zc);
-          board.name = 'mens_yukata_geta_wooden_board';
-          board.userData.yukataPart = 'geta-board';
-          board.userData.getaProfile = { width: 0.312, length: 0.346, heelTaper: 0.62, toeRoundness: 0.72 };
-          board.castShadow = true;
-          board.receiveShadow = true;
-          geta.add(board);
-
-          // A real, visible wood-grain deck sits over the dark walnut side wall.
-          const deckGeo = getaTopGeometry(getaBoardShape(0.292, 0.326), 0.312, 0.346);
-          const deck = new THREE.Mesh(deckGeo, woodDeck);
-          deck.position.set(x, 0.1045, zc);
-          deck.name = 'mens_yukata_geta_deck';
-          deck.userData.yukataPart = 'geta-deck';
-          deck.receiveShadow = true;
-          geta.add(deck);
-
-          // Fine, restrained inlay near the outer edge; kept inside the board outline.
-          const inlayGeo = getaTopGeometry(getaBoardShape(0.278, 0.316), 0.312, 0.346);
-          const inlay = new THREE.Mesh(inlayGeo, woodInset);
-          inlay.position.set(x, 0.1055, zc);
-          inlay.name = 'mens_yukata_geta_inset';
-          inlay.userData.yukataPart = 'geta-inset';
-          geta.add(inlay);
-
-          // Two low traditional ha under each board. They meet the pedestal at y=0
-          // and overlap the board slightly, so neither floats nor clips through it.
-          [-1, 1].forEach((frontBack) => {
-            const haGeo = new THREE.ExtrudeGeometry(roundedSoleShape(0.255, 0.058, 0.016), {
-              depth: 0.050, steps: 1, bevelEnabled: true,
-              bevelSegments: 2, bevelSize: 0.002, bevelThickness: 0.002, curveSegments: 8
-            });
-            haGeo.rotateX(-Math.PI / 2);
-            haGeo.computeVertexNormals();
-            const ha = new THREE.Mesh(haGeo, woodHa);
-            ha.position.set(x, 0.0, zc + frontBack * 0.098);
-            ha.name = 'mens_yukata_geta_ha';
-            ha.userData.yukataPart = 'geta-tooth';
-            ha.castShadow = true;
-            ha.receiveShadow = true;
-            geta.add(ha);
-          });
-
-          // Subtle grain marks on the exposed toe and heel edge. They follow the
-          // rounded end rather than floating as straight lines across the foot.
-          [-1, 1].forEach((frontBack) => {
-            const z = zc + frontBack * 0.155;
-            const grain = curveTube([
-              [x - 0.095, 0.075, z],
-              [x - 0.045, 0.077, z + frontBack * 0.002],
-              [x + 0.045, 0.077, z + frontBack * 0.002],
-              [x + 0.095, 0.075, z]
-            ], 0.0018, woodGrain, 24);
-            grain.name = 'mens_yukata_geta_wood_grain';
-            grain.userData.yukataPart = 'geta-grain';
-            geta.add(grain);
-          });
-
-          // Hanao thong: one rounded toe post splitting into two wider branches.
-          // Each point is sampled from the actual foot SDF and lifted 1.2 cm outward,
-          // so the navy straps remain visible on the front, side and three-quarter views.
-          const toeX = x;
-          const toeY = 0.122;
-          const toeZ = footFront(toeX, toeY, zc + 0.15);
-          const junction = V3(toeX, toeY, toeZ + 0.006);
-          const postBase = V3(toeX, 0.112, footFront(toeX, 0.112, zc + 0.145));
-          const post = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.005, 0.006, Math.max(0.006, junction.y - postBase.y), 12),
-            thongMat
-          );
-          post.name = 'mens_yukata_geta_toe_post';
-          post.userData.yukataPart = 'geta-toe-post';
-          post.position.set(toeX, (junction.y + postBase.y) * 0.5, (junction.z + postBase.z) * 0.5);
-          post.quaternion.setFromUnitVectors(V3(0, 1, 0), junction.clone().sub(postBase).normalize());
-          geta.add(post);
-
-          [-1, 1].forEach((branch) => {
-            const points = [
-              junction.clone(),
-              V3(toeX + branch * 0.030, 0.136, footFront(toeX + branch * 0.030, 0.136, zc + 0.118)),
-              V3(toeX + branch * 0.062, 0.152, footFront(toeX + branch * 0.062, 0.152, zc + 0.065)),
-              V3(toeX + branch * 0.092, 0.143, footFront(toeX + branch * 0.092, 0.143, zc + 0.018))
-            ];
-            const strapCurve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
-            const strapSamples = strapCurve.getPoints(24);
-            const strap = ribbonStrip(strapSamples, 0.019, thongMat, () => V3(0, 0, 1));
-            strap.name = 'mens_yukata_geta_hanao_strap';
-            strap.userData.yukataPart = 'geta-hanao';
-            strap.userData.yukataFitPoints = points.map((p) => p.toArray());
-            strap.castShadow = true;
-            geta.add(strap);
-
-            // Rounded leather tips soften the visible cut ends of each thong branch.
-            const endCap = new THREE.Mesh(new THREE.SphereGeometry(0.0095, 16, 12), thongMat);
-            endCap.scale.set(1.0, 0.82, 0.72);
-            endCap.position.copy(points[points.length - 1]);
-            endCap.name = 'mens_yukata_geta_hanao_end_cap';
-            endCap.userData.yukataPart = 'geta-hanao-end-cap';
-            geta.add(endCap);
-
-            // A hairline raised stitch follows the centre of the flat hanao ribbon.
-            const seamPoints = strapCurve.getPoints(24).map((p) => p.clone().add(V3(0, 0.002, 0.002)));
-            const seamCurve = new THREE.CatmullRomCurve3(seamPoints, false, 'centripetal');
-            const edge = new THREE.Mesh(new THREE.TubeGeometry(seamCurve, 24, 0.0008, 6, false), thongEdge);
-            edge.name = 'mens_yukata_geta_hanao_edge';
-            edge.userData.yukataPart = 'geta-hanao-edge';
-            geta.add(edge);
-          });
-
-          // Small recessed-looking leather anchor pads at the outer ends of the
-          // thong branches visually connect the Y-shaped hanao to the wooden deck.
-          [-1, 1].forEach((branch) => {
-            const anchor = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.0065, 0.0065, 0.0025, 16),
-              thongEdge
-            );
-            anchor.position.set(toeX + branch * 0.118, 0.107, zc + 0.025);
-            anchor.name = 'mens_yukata_geta_hanao_anchor';
-            anchor.userData.yukataPart = 'geta-hanao-anchor';
-            geta.add(anchor);
-          });
-
-          const knot = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 16, 12), thongMat);
-          knot.name = 'mens_yukata_geta_hanao_junction';
-          knot.userData.yukataPart = 'geta-hanao-junction';
-          knot.position.copy(junction);
-          geta.add(knot);
+          const x = side * 0.176, zc = 0.052;
+          const put = (geo, mat, y, z, name, tag) => { const m = part(new THREE.Mesh(grainUV(geo), mat), name, tag); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; geta.add(m); };
+          put(wafukuSoleGeo(0.322, 0.40, 0.058, 0.008), woodMat, -0.046, zc, 'geta_wooden_board', 'geta-board');
+          const deck = new THREE.PlaneGeometry(0.27, 0.35); deck.rotateX(-Math.PI / 2);
+          put(deck, woodMat, 0.0124, zc, 'geta_deck', 'geta-deck');
+          [-0.092, 0.092].forEach((dz) => put(wafukuSoleGeo(0.298, 0.068, 0.056, 0.004, 0.008), toothMat, -0.08, zc + dz, 'geta_ha', 'geta-tooth'));
+          geta.add(wafukuThong(x, thongMat, torsoSdf, 0.012, (m, t) => part(m, `geta_${t.replace(/-/g, '_')}`, `geta-${t}`)));
         });
         c.body(geta);
+      }
+    });
+
+    // ---------- Furisode kimono (reference-matched front / side / back) ----------
+    COSTUMES.push({
+      id: 'furisode_kimono', name: '벚꽃 기모노', icon: '🌸', group: 'season',
+      speech: '벚꽃 기모노 입었어요~ 어때요? 🌸',
+      disposeOnUnequip: true,
+      standLift: 0.05, // zori sole
+      arms: wafukuArms,
+      build(c) {
+        const PINK = '#dd8081', PINK_FOLD = '#df8384', CREAM = '#f2d2c4', GOLD = '#c39a50', LINE = '#e9b47e', WHITE = '#f3ece6', SILK = '#cfb986';
+        const part = (o, name) => { o.name = `kimono_${name}`; o.userData.kimonoPart = name; return o; };
+        const HEM = 0.118, SEAM = -0.225;
+        // one dye gradient by height for robe and hanging sleeves, so they read as one cloth
+        const STOPS = [[0.95, '#de8182'], [0.46, '#da7576'], [0.34, '#d46667'], [0.23, '#bf4047'], [0.12, '#ab2833']];
+        const dye = (ctx, G, off = 0) => {
+          const g = ctx.createLinearGradient(0, 0.95 + off, 0, 0.12 + off);
+          STOPS.forEach(([y, hex]) => g.addColorStop((0.95 - y) / 0.83, hex));
+          PT.fill(ctx, G, g);
+        };
+        const goldFlower = { petal: GOLD, heart: '#e6c98c', stamen: '#fff1cf' };
+        const robeSdf = wafukuRobeSdf(HEM), girth = wafukuGirth(robeSdf, 0.35), S = girth.at;
+        const step01 = (v) => Math.min(1, Math.max(0, v));
+        const lift = (s, y) => (y > 0.5 ? 0 : 0.008 * step01((s - SEAM) / 0.009) * step01((0.62 - s) / 0.2));
+        const robe = wrapCloth(robeSdf, {
+          y0: HEM, y1: 0.93, lift, girth, nv: 44, ns: 208, px: 2800,
+          paint(ctx, G) {
+            dye(ctx, G);
+            const H = girth.half;
+            // [photo x, y, radius, back view?, gold?, rotation]
+            [[-0.118, 0.289, 0.066, 0, 0, 0.05], [-0.300, 0.230, 0.060, 0, 0, -0.1], [0.189, 0.299, 0.054, 0, 0, 0.25], [0.112, 0.221, 0.053, 0, 0, 0.1],
+              [0.292, 0.322, 0.058, 0, 1, 0.2], [0.045, 0.277, 0.031, 0, 1, 0.3], [-0.163, 0.179, 0.034, 0, 1, 0],
+              [0.228, 0.795, 0.052, 0, 0, 0.2],
+              [0.277, 0.305, 0.050, 1, 1, 0.3], [-0.250, 0.262, 0.056, 1, 0, 0.1], [-0.325, 0.215, 0.036, 1, 0, 0.4]
+            ].forEach(([x, y, r, back, gold, rot]) => drawSakura(ctx, S(x, !!back), y, r, gold ? { ...goldFlower, rot } : { petal: CREAM, rot }));
+            // flanks (side view of the photo)
+            [-1, 1].forEach((k) => {
+              drawSakura(ctx, k * H * 0.52, 0.225, 0.040, { petal: CREAM, rot: 0.3 });
+              drawSakura(ctx, k * H * 0.66, 0.285, 0.052, { petal: CREAM, rot: -0.1 });
+              drawPetal(ctx, k * H * 0.44, 0.325, 0.019, 0.6 * k, CREAM); drawPetal(ctx, k * H * 0.50, 0.150, 0.015, 1.2 * k, GOLD);
+            });
+            [[-0.186, 0.368, 0.020, 0, 0, 0.5], [-0.057, 0.190, 0.020, 0, 0, 0.8], [-0.018, 0.235, 0.015, 0, 1, 0.9], [-0.267, 0.330, 0.016, 0, 1, 0.4],
+              [0.160, 0.755, 0.020, 0, 0, -0.8], [0.275, 0.845, 0.018, 0, 0, -0.5],
+              [0.180, 0.280, 0.022, 1, 0, 0.8], [-0.195, 0.180, 0.020, 1, 0, -0.8], [-0.155, 0.202, 0.016, 1, 1, -0.9], [-0.315, 0.340, 0.017, 1, 0, 0]
+            ].forEach(([x, y, r, back, gold, rot]) => drawPetal(ctx, S(x, !!back), y, r, rot, gold ? GOLD : CREAM));
+            // streams: lower right on the front, lower left on the back (viewer's left = x+)
+            drawRyusui(ctx, 0.268, 0.0385, [[0.215, S(0.33)], [S(0.33), 0.222], [0.222, 0.318], [0.318, 0.025]], LINE);
+            drawRyusui(ctx, 0.191, 0.0385, [[0.085, 0.025], [0.025, 0.12]], LINE);
+            // this one crosses the back seam, where the canvas ends: draw it on both ends
+            const b = (x) => (x >= 0 ? S(x, true) : 2 * H + S(x, true));
+            [0, -2 * H].forEach((o) => drawRyusui(ctx, 0.258, 0.050, [[b(0.352) + o, b(0.085) + o], [b(0.085) + o, b(0.215) + o], [b(0.215) + o, b(-0.035) + o]], LINE));
+            PT.line(ctx, [[SEAM, 0.08], [SEAM, 0.44]], 0.006, 'rgba(110,20,30,0.45)', 'butt');
+            PT.line(ctx, [[H, 0.6], [H, 0.94]], 0.006, 'rgba(150,50,55,0.35)', 'butt'); PT.line(ctx, [[-H, 0.6], [-H, 0.94]], 0.006, 'rgba(150,50,55,0.35)', 'butt'); // back seam
+            [-1, 1].forEach((k) => PT.line(ctx, [[k * H * 0.5, 0.08], [k * H * 0.5, 0.42]], 0.003, 'rgba(130,30,38,0.35)', 'butt'));
+            PT.poly(ctx, [[-0.10, 0.94], [-0.012, 0.785], [0.10, 0.94]], '#f3d57c');
+            drawWeave(ctx, G, '#ffe9e4', 0.04, 0.0046);
+          }
+        });
+        part(robe, 'robe'); robe.userData.sdf = robeSdf;
+        c.body(robe);
+        // collars: white under-collar (han-eri) peeking out along the pink one, left over right
+        const fold = accMat(PINK_FOLD, 0.86, 0, { side: THREE.DoubleSide }), white = accMat(WHITE, 0.9, 0, { side: THREE.DoubleSide });
+        [[[[-0.112, 0.93], [-0.082, 0.855], [-0.030, 0.803], [-0.004, 0.778]], 0.034, 0.007, white, 0.002, 'han_eri_under'],
+          [[[-0.165, 0.93], [-0.140, 0.845], [-0.090, 0.770], [-0.062, 0.735]], 0.085, 0.009, fold, 0.002, 'collar_under'],
+          [[[0.112, 0.93], [0.074, 0.850], [-0.010, 0.765], [-0.105, 0.670]], 0.034, 0.008, white, 0.012, 'han_eri_over', 0.75],
+          [[[0.176, 0.93], [0.136, 0.835], [0.050, 0.745], [-0.045, 0.655]], 0.088, 0.010, fold, 0.013, 'collar_over', 0.75]
+        ].forEach(([pts, w, t, mat, base, name, tuck]) => c.body(part(wafukuBand(robeSdf, pts, w, t, mat, base, tuck), name)));
+
+        // Sleeves: short tube around the arm + the long furisode drop, which always hangs straight down
+        const R = 0.17, deg = Math.PI / 180;
+        const sleeves = wafukuSleeves((ctx, G) => {
+          PT.fill(ctx, G, PINK);
+          const g = ctx.createLinearGradient(0, G.y1, 0, G.y0); g.addColorStop(0, '#de8182'); g.addColorStop(1, '#d87374'); PT.fill(ctx, G, g);
+          // [angle around the arm (0 front, 90 outward, 180 back), y along it, radius, gold?]
+          [[2, -0.205, 0.050, 0], [-172, -0.205, 0.050, 0], [90, -0.185, 0.056, 0], [46, -0.110, 0.028, 1], [134, -0.110, 0.028, 1], [57, -0.262, 0.036, 0], [124, -0.262, 0.036, 0]]
+            .forEach(([a, y, r, gold], i) => [0, 360].forEach((w) => drawSakura(ctx, (a + w) * deg * R, y, r, gold ? { ...goldFlower, rot: i } : { petal: CREAM, rot: i * 0.7 })));
+          [[-33, -0.170, 0.021, 0.3, 0], [-145, -0.170, 0.021, -0.3, 0], [70, -0.245, 0.013, 1, 1], [112, -0.232, 0.015, 1.3, 1]].forEach(([a, y, r, rot, gold]) => drawPetal(ctx, a * deg * R, y, r, rot, gold ? GOLD : CREAM));
+          drawWeave(ctx, G, '#ffe9e4', 0.04, 0.0046);
+        }, WHITE);
+        ['L', 'R'].forEach((k) => {
+          part(sleeves[k], `sleeve_${k}`);
+          // white juban sleeve showing past the cuff
+          const { y0, r0 } = WAFUKU_SLEEVE;
+          const j = new THREE.Mesh(new THREE.LatheGeometry([[r0 - 0.030, y0 + 0.08], [r0 - 0.026, y0 - 0.008], [r0 - 0.021, y0 - 0.013], [r0 - 0.014, y0 - 0.010], [r0 - 0.011, y0 + 0.01]].map((p) => new THREE.Vector2(...p)), 56), sleeves.lining);
+          sleeves[k].add(part(j, 'juban_cuff'));
+        });
+        // The drop in rest-pose body coordinates (x measured on the outward side), hung on a hinge at the cuff.
+        const HINGE = V3(0.40, 0.50, 0.02);
+        const dropSdf = (sign) => (px, py, pz) => {
+          const x = sign * px + HINGE.x, y = py + HINGE.y, z = pz + HINGE.z;
+          const t = step01((0.52 - y) / 0.28), xc = 0.382 + 0.022 * t, hx = 0.030 + 0.020 * Math.sin(t * Math.PI * 0.75);
+          const zc = 0.02 - 0.055 * t, hz = 0.105 + 0.055 * smooth01(t * 2.2), bottom = 0.238 + 0.06 * Math.max(0, zc - z);
+          const e = Math.pow(Math.pow(Math.abs(x - xc) / hx, 2.4) + Math.pow(Math.abs(z - zc) / hz, 3.2), 1 / 2.6) - 1;
+          const side = e * Math.min(hx, 0.045);
+          const a = side + 0.045, b = bottom - y + 0.045;
+          return Math.max((Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - 0.045) * 0.8, y - 0.555);
+        };
+        const drops = [-1, 1].map((sign) => {
+          const b0 = [-0.10, -0.31, -0.25], b1 = [0.10, 0.14, 0.23];
+          const m = paintedSDF(dropSdf(sign), { min: b0, max: b1 }, [22, 40, 40], (ctx, side, G) => {
+            dye(ctx, G, 0.07 - HINGE.y); // reaches the deep red at its own hem, like the photo
+            if (side === 'side') { // x = z here
+              drawSakura(ctx, -0.150, -0.075, 0.048, { petal: CREAM, rot: 0.2 });
+              drawSakura(ctx, 0.075, -0.175, 0.030, { petal: CREAM, rot: 0.5 });
+              drawPetal(ctx, 0.02, -0.145, 0.015, 1.1, GOLD);
+              ctx.save(); ctx.translate(-0.03, -0.155); ctx.rotate(-0.25);
+              drawRyusui(ctx, 0.036, 0.032, [[0.05, -0.075], [-0.075, 0.062], [0.062, -0.15]], LINE, 0.0038); ctx.restore();
+            } else {
+              const k = sign;
+              drawSakura(ctx, k * 0.012, -0.095, 0.032, { petal: CREAM, rot: 0.3 });
+              drawSakura(ctx, k * 0.050, -0.160, 0.030, { petal: CREAM, rot: 0.9 });
+              if (side === 'back') PT.curve(ctx, [[k * -0.05, -0.17], [k * 0.0, -0.155], [k * 0.07, -0.125]], 0.004, LINE);
+            }
+          }, { zc: 0, px: 620, shade: () => 1 });
+          part(m, 'sleeve_drop'); m.userData.sdf = dropSdf(sign);
+          const hang = new THREE.Group(); hang.add(m);
+          const pivotAt = V3(sign * 0.30, 0.78, 0.048);
+          const rest = new THREE.Quaternion().setFromEuler(new THREE.Euler(WAFUKU.ARM_X, 0, sign * WAFUKU.ARM_Z)).invert();
+          hang.position.set(sign * HINGE.x, HINGE.y, HINGE.z).sub(pivotAt).applyQuaternion(rest);
+          hang.quaternion.copy(rest);
+          return { hang, m, sign, pivot: sign < 0 ? leftArmPivot : rightArmPivot, vz: 0, z: 0, last: null };
+        });
+        const armL = new THREE.Group(), armR = new THREE.Group();
+        armL.add(sleeves.L, drops[0].hang); armR.add(sleeves.R, drops[1].hang);
+        c.sleeves({ L: armL, R: armR });
+        const _q = new THREE.Quaternion(), _s = new THREE.Quaternion(), _ax = V3(0, 0, 1);
+        c.onUpdate((t, dt) => drops.forEach((d) => {
+          // gravity: undo the arm rotation; a damped spring lets the cloth lag behind quick arm moves
+          const a = d.pivot.rotation.z, move = d.last === null ? 0 : a - d.last; d.last = a;
+          const h = Math.min(0.05, dt || 0.016);
+          d.vz += (-90 * d.z - 9 * d.vz) * h; d.z = Math.max(-0.35, Math.min(0.35, d.z + d.vz * h + move * 0.35));
+          // with the arm out sideways the drop is seen along the whole forearm: widen it toward the shoulder,
+          // otherwise only its narrow edge hung off the wrist like a mitten
+          const out = 1 + 1.7 * smooth01((Math.abs(a) - WAFUKU.ARM_Z - 0.08) / 0.75);
+          d.m.scale.x = out; d.m.position.x = -d.sign * (out - 1) * 0.034;
+          d.hang.quaternion.copy(_q.copy(d.pivot.quaternion).invert()).multiply(_s.setFromAxisAngle(_ax, d.z));
+        }));
+
+        // Ohashori: the tucked fold under the obi
+        c.body(part(wrapCloth(robeSdf, { y0: 0.403, y1: 0.50, lift: (s) => 0.012 + 0.004 * step01((s - SEAM - 0.02) / 0.008) * step01((0.6 - s) / 0.2), roll: 0.013, girth, nv: 8, px: 1024,
+          paint(ctx, G) { PT.fill(ctx, G, '#dc7a7b'); PT.line(ctx, [[SEAM + 0.02, 0.38], [SEAM + 0.02, 0.52]], 0.006, 'rgba(140,45,50,0.4)', 'butt'); drawWeave(ctx, G, '#ffe9e4', 0.04, 0.0046); } }), 'ohashori'));
+        // brocade: cream silk, gold arabesques, half-medallions in gold and red
+        const brocadeGround = (ctx, G, seed0 = 11) => {
+          PT.fill(ctx, G, SILK);
+          let seed = seed0; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+          const area = (G.x1 - G.x0) * (G.y1 - G.y0);
+          for (let i = 0; i < area * 1500; i++) { // scrolling vines
+            let x = G.x0 + rnd() * (G.x1 - G.x0), y = G.y0 + rnd() * (G.y1 - G.y0), a = rnd() * 6.28; const turn = (rnd() - 0.5) * 1.1, pts = [];
+            for (let k = 0; k < 9; k++) { pts.push([x, y]); x += Math.cos(a) * 0.007; y += Math.sin(a) * 0.007; a += turn; }
+            PT.curve(ctx, pts, 0.0016 + rnd() * 0.0016, rnd() > 0.35 ? 'rgba(170,124,54,0.60)' : 'rgba(244,232,200,0.75)');
+          }
+          drawWeave(ctx, G, '#8f6c35', 0.10, 0.0036);
+        };
+        const medallion = (ctx, x, y, r, hex, red) => {
+          ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+          PT.circle(ctx, x, y, r, red ? '#c9695a' : '#e4cb92');
+          for (let k = 0; k < 16; k++) { // chrysanthemum rays
+            const a = k / 16 * Math.PI * 2;
+            PT.ellipse(ctx, x + Math.cos(a) * r * 0.42, y + Math.sin(a) * r * 0.42, r * 0.30, r * 0.062, red ? '#ecd2a4' : '#c79d50', a);
+            PT.ellipse(ctx, x + Math.cos(a + 0.2) * r * 0.60, y + Math.sin(a + 0.2) * r * 0.60, r * 0.13, r * 0.05, red ? '#b0483f' : '#f3e3b8', a);
+          }
+          PT.circle(ctx, x, y, r * 0.13, '#cda257');
+          ctx.restore();
+          PT.ring(ctx, x, y, r * 0.97, r * 0.05, hex); PT.ring(ctx, x, y, r * 0.86, r * 0.035, '#f1e0b4');
+        };
+        const pine = (ctx, x, y, r, a0) => { for (let k = -5; k <= 5; k++) { const a = a0 + k * 0.17; PT.line(ctx, [[x, y], [x + Math.cos(a) * r, y + Math.sin(a) * r]], 0.0034, '#c0954a'); } };
+        const OBI = { y0: 0.490, y1: 0.686 };
+        const obi = wrapCloth(robeSdf, { ...OBI, lift: 0.022, roll: 0.010, girth, nv: 14, px: 2800, rough: 0.62,
+          paint(ctx, G) {
+            brocadeGround(ctx, G);
+            medallion(ctx, S(-0.165), 0.695, 0.100, '#c4574c', true); medallion(ctx, S(-0.268), 0.480, 0.088, '#cda257', false);
+            medallion(ctx, S(0.240), 0.478, 0.092, '#c4574c', true); medallion(ctx, S(0.02), 0.470, 0.055, '#cda257', false);
+            pine(ctx, 0.11, 0.625, 0.048, 1.9); pine(ctx, 0.17, 0.655, 0.05, 0.6); pine(ctx, S(0.27), 0.625, 0.055, 2.2); pine(ctx, S(0.30), 0.63, 0.05, 1.0); pine(ctx, -0.08, 0.505, 0.04, 1.6);
+            [-1, 1].forEach((k) => { medallion(ctx, k * girth.half * 0.5, 0.60, 0.075, '#cda257', false); medallion(ctx, k * girth.half * 0.70, 0.50, 0.07, '#c4574c', true); });
+          } });
+        part(obi, 'obi'); obi.userData.sdf = (x, y, z) => Math.max(robeSdf(x, y, z) - 0.022, OBI.y0 - y, y - OBI.y1);
+        c.body(obi);
+        // obiage: soft cream scarf peeking over the obi, two crescents meeting in the middle
+        c.body(part(wrapCloth(robeSdf, { y0: 0.660,
+          y1: (s) => { const a = Math.abs(s + 0.005); return a > 0.42 ? 0.703 : 0.692 + 0.034 * Math.sin(Math.min(1, a / 0.36) * Math.PI) ** 0.7; },
+          lift: (s) => 0.027 - 0.014 * Math.exp(-(((Math.abs(s + 0.005) - 0.045) / 0.010) ** 2)), roll: 0.017, girth, nv: 6, px: 256, rough: 0.8,
+          paint: (ctx, G) => PT.fill(ctx, G, '#e9cfaa') }), 'obiage'));
+
+        // Obijime: braided red and gold cord with a front knot and a gold charm
+        const cordMap = wafukuTexture(128, 128, (ctx, w, h) => {
+          ctx.fillStyle = '#b3262d'; ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = '#e3b765'; ctx.lineWidth = w * 0.20;
+          for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo((k - 0.1) * w, 0); ctx.lineTo((k + 0.4) * w, h / 2); ctx.lineTo((k - 0.1) * w, h); ctx.stroke(); }
+          ctx.strokeStyle = 'rgba(70,5,10,0.55)'; ctx.lineWidth = w * 0.05;
+          for (let k = -1; k <= 3; k++) { ctx.beginPath(); ctx.moveTo((k * 0.5 - 0.1) * w, 0); ctx.lineTo((k * 0.5 + 0.4) * w, h / 2); ctx.lineTo((k * 0.5 - 0.1) * w, h); ctx.stroke(); }
+        }, true);
+        const cordMat = new THREE.MeshStandardMaterial({ map: cordMap, roughness: 0.6, metalness: 0.05, envMapIntensity: 0.35 });
+        const cord = (pts, r, closed, seg) => {
+          const curve = new THREE.CatmullRomCurve3(pts, closed), geo = new THREE.TubeGeometry(curve, seg, r, 12, closed), U = geo.attributes.uv, n = Math.max(1, Math.round(curve.getLength() / 0.046));
+          for (let i = 0; i < U.count; i++) U.setX(i, U.getX(i) * n);
+          const m = new THREE.Mesh(geo, cordMat); m.castShadow = true; return m;
+        };
+        const CY = 0.588, onObi = (s, y, off) => { const a = girth.angle(s), r = wafukuRadius(robeSdf, a, y) + 0.022 + off; return V3(Math.sin(a) * r, y, WAFUKU.ZC + Math.cos(a) * r); };
+        const loop = []; for (let i = 0; i < 72; i++) loop.push(onObi((i / 72 * 2 - 1) * girth.half, CY, 0.010));
+        const jime = part(new THREE.Group(), 'obijime');
+        jime.add(cord(loop, 0.0165, true, 150));
+        // knot: two crossing loops and a wrap
+        const kn = onObi(-0.012, CY, 0.030), kp = (l) => l.map(([x, y, z]) => V3(kn.x + x, kn.y + y, kn.z + z));
+        jime.add(cord(kp([[-0.034, 0.008, -0.012], [-0.022, 0.026, 0.004], [0.006, 0.012, 0.014], [0.026, -0.010, 0.008], [0.034, -0.012, -0.012]]), 0.0145, false, 30));
+        jime.add(cord(kp([[-0.034, -0.012, -0.012], [-0.020, -0.030, 0.004], [0.004, -0.014, 0.010], [0.022, 0.012, 0.012], [0.032, 0.012, -0.010]]), 0.0145, false, 30));
+        jime.add(cord(kp([[0.036, 0.022, -0.012], [0.040, 0.016, 0.012], [0.042, -0.014, 0.014], [0.040, -0.026, -0.008]]), 0.0115, false, 20));
+        const goldMat = new THREE.MeshStandardMaterial({ color: srgbColor('#dba94a'), roughness: 0.28, metalness: 0.75, envMapIntensity: 0.9 });
+        const charm = part(new THREE.Group(), 'charm'); charm.position.copy(onObi(0.052, CY - 0.018, 0.022));
+        const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.013, 0.0035, 8, 24), goldMat); ringM.position.y = -0.002; ringM.scale.y = 1.4; charm.add(ringM);
+        const coin = new THREE.Mesh(new THREE.SphereGeometry(0.032, 28, 20), goldMat); coin.scale.z = 0.42; coin.position.set(0, -0.049, 0); charm.add(coin);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0285, 0.0032, 8, 32), goldMat); rim.position.set(0, -0.049, 0.007); charm.add(rim);
+        for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + Math.PI / 2, p = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 12, 8), goldMat); p.scale.z = 0.5; p.position.set(Math.cos(a) * 0.0095, -0.049 + Math.sin(a) * 0.0095, 0.0125); charm.add(p); }
+        jime.add(charm);
+        c.body(jime);
+        c.onUpdate((t) => { charm.rotation.z = Math.sin(t * 2.1) * 0.06; });
+
+        // Back bow: two folded side loops, a proud centre band and a short tail flap above the lion's tail
+        const bow = part(new THREE.Group(), 'rear_bow');
+        const pillow = (w, h, d, r, paint, puff = 0) => {
+          const sdf = (x, y, z) => {
+            const k = 1 + puff * (1 - (2 * y / h) ** 2);
+            const qx = Math.abs(x) - w / 2 + r, qy = Math.abs(y) - h / 2 + r, qz = Math.abs(z) - d / 2 * k + r;
+            return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r;
+          };
+          const m = 0.02, n = (v) => Math.max(10, Math.round((v + 2 * m) / 0.0115));
+          return paintedSDF(sdf, { min: [-w / 2 - m, -h / 2 - m, -d / 2 * (1 + puff) - m], max: [w / 2 + m, h / 2 + m, d / 2 * (1 + puff) + m] }, [n(w), n(h), n(d * (1 + puff))], paint, { zc: 0, px: 520, rough: 0.62,
+            shade: (x, y, z) => 0.35 + 0.65 * Math.min(1, Math.max(0, 0.5 - z / d)) * (1 - 0.35 * Math.max(0, Math.abs(y) / h * 2 - 0.6)) }); // creases next to the body stay dark
+        };
+        const sprig = (ctx, x, y, r, rot) => { drawSakura(ctx, x, y, r, { petal: '#cb5d50', heart: '#efcf9a', stamen: '#e9c987', rot }); drawSakura(ctx, x - r * 1.5, y - r * 1.7, r * 0.8, { petal: '#cda85c', heart: '#efdcae', stamen: '#fff', rot: rot + 0.4 }); };
+        const loopPaint = (k) => (ctx, side, G) => {
+          brocadeGround(ctx, G, 23 + k);
+          if (side === 'side') { // rolled end of the loop: the fold's spiral shadow
+            ctx.save(); ctx.scale(0.40, 1);
+            for (let i = 0; i < 2; i++) { ctx.strokeStyle = `rgba(105,74,36,${0.5 - i * 0.15})`; ctx.lineWidth = 0.007; ctx.beginPath(); ctx.ellipse(0, 0, 0.085 - i * 0.045, 0.095 - i * 0.040, 0, -2.4, 3.2); ctx.stroke(); }
+            ctx.restore();
+          } else sprig(ctx, k * 0.012, 0.030, 0.042, k);
+        };
+        [-1, 1].forEach((k) => { const m = pillow(0.200, 0.232, 0.080, 0.032, loopPaint(k), 0.35); m.position.set(k * 0.170, -0.002, 0.012); m.rotation.y = k * -0.16; bow.add(m); });
+        const band = pillow(0.232, 0.256, 0.092, 0.030, (ctx, side, G) => { brocadeGround(ctx, G, 5); if (side !== 'side') { medallion(ctx, 0.01, 0.045, 0.095, '#c4574c', true); sprig(ctx, -0.05, -0.075, 0.03, 1); } }, 0.30);
+        band.position.set(0, 0.004, -0.020); bow.add(band);
+        const backAt = (y) => WAFUKU.ZC - wafukuRadius(robeSdf, Math.PI, y);
+        bow.position.set(0, 0.616, backAt(0.616) - 0.022 - 0.046);
+        bow.rotation.x = Math.atan2(backAt(0.70) - backAt(0.53), 0.17) * 0.8;
+        c.body(bow);
+        const flap = part(pillow(0.455, 0.110, 0.020, 0.009, (ctx, side, G) => { brocadeGround(ctx, G, 31); PT.hem(ctx, -0.048, 0.004, '#c79d50'); }), 'bow_flap');
+        flap.position.set(0, 0.499, backAt(0.47) - 0.022 - 0.016); flap.rotation.x = 0.06;
+        c.body(flap);
+
+        // Tabi + zori
+        // the tabi fill the round soles out into real feet, so the straps have a toe to sit on
+        const tabiSdf = (x, y, z) => {
+          const foot = (Math.hypot((Math.abs(x) - 0.176) / 0.140, (y - 0.050) / 0.078, (z - 0.066) / 0.166) - 1) * 0.078;
+          return Math.max(smin(torsoSdf(x, y, z) - 0.012, foot, 0.03), -0.004 - y, y - 0.16);
+        };
+        const tabi = part(paintedSDF(tabiSdf, { min: [-0.40, -0.03, -0.20], max: [0.40, 0.19, 0.28] }, [72, 22, 44], (ctx, side, G) => {
+          PT.fill(ctx, G, '#f1ebe4');
+          if (side === 'back') [-1, 1].forEach((k) => PT.line(ctx, [[k * 0.176, 0], [k * 0.176, 0.2]], 0.003, '#d3c9be'));
+        }, { zc: 0.04, px: 512, shade: (x, y, z, nx, ny, nz) => 0.62 + ny * 0.2 + nz * 0.16 }), 'tabi');
+        c.body(tabi);
+        const zori = part(new THREE.Group(), 'zori');
+        const soleMat = accMat('#ab9563', 0.5), edgeMat = accMat('#7d683e', 0.7), strapMat = accMat('#962630', 0.7);
+        [-1, 1].forEach((side) => {
+          const x = side * 0.176, zc = 0.052;
+          const add = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, zc); m.castShadow = m.receiveShadow = true; zori.add(m); };
+          add(wafukuSoleGeo(0.324, 0.40, 0.016, 0.005, 0.07), edgeMat, -0.05);
+          add(wafukuSoleGeo(0.328, 0.404, 0.052, 0.012, 0.07), soleMat, -0.039);
+          zori.add(wafukuThong(x, strapMat, tabiSdf, 0.013));
+        });
+        c.body(zori);
+
+        // Kanzashi: sakura with gold stamens, a ball-ended pin and two bead strings by the (viewer's right) ear
+        const pin = part(new THREE.Group(), 'kanzashi');
+        const petalShape = new THREE.Shape(), q = 0.120;
+        petalShape.moveTo(0, q * 0.10); petalShape.bezierCurveTo(-q * 0.28, q * 0.24, -q * 0.44, q * 0.68, -q * 0.17, q * 0.97);
+        petalShape.quadraticCurveTo(-q * 0.08, q * 0.99, 0, q * 0.80); petalShape.quadraticCurveTo(q * 0.08, q * 0.99, q * 0.20, q * 0.97);
+        petalShape.bezierCurveTo(q * 0.44, q * 0.68, q * 0.28, q * 0.24, 0, q * 0.10);
+        const petalGeo = new THREE.ExtrudeGeometry(petalShape, { depth: 0.008, bevelEnabled: true, bevelSize: 0.007, bevelThickness: 0.007, bevelSegments: 5, curveSegments: 18 });
+        const petalMat = accMat('#ec9fb0', 0.5, 0, { side: THREE.DoubleSide });
+        for (let i = 0; i < 5; i++) { const g = new THREE.Group(), m = new THREE.Mesh(petalGeo, petalMat); m.rotation.x = 0.16; g.add(m); g.rotation.z = i / 5 * Math.PI * 2; g.position.z = i % 2 * 0.002; pin.add(g); }
+        const stamen = accMat('#e8a27c', 0.5);
+        pin.add(ball(0.013, '#f0cf6e', [0, 0, 0.022], [1, 1, 0.7], 0.4, 0.3));
+        for (let i = 0; i < 8; i++) {
+          const a = i / 8 * Math.PI * 2 + 0.2, l = i % 2 ? 0.044 : 0.054, e = V3(Math.cos(a) * l, Math.sin(a) * l, 0.036);
+          pin.add(accRod(V3(0, 0, 0.020), e, 0.0022, stamen)); const b = new THREE.Mesh(new THREE.SphereGeometry(0.0066, 12, 10), goldMat); b.position.copy(e); pin.add(b);
+        }
+        pin.add(accRod(V3(-0.02, 0.02, -0.012), V3(0.158, -0.106, 0.004), 0.0065, goldMat));
+        const tipBall = new THREE.Mesh(new THREE.SphereGeometry(0.026, 24, 18), goldMat); tipBall.position.set(0.172, -0.116, 0.004); pin.add(tipBall);
+        const beads = [0.036, 0.062].map((x0, k) => {
+          const g = new THREE.Group(); g.position.set(x0, -0.085, 0.004);
+          for (let i = 0; i < 11; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(i % 3 === 2 ? 0.0062 : 0.0078, 10, 8), goldMat); b.scale.y = 1.15; b.position.y = -0.008 - i * 0.0132; g.add(b); }
+          const drop = new THREE.Mesh(new THREE.LatheGeometry([[0.001, -0.058], [0.009, -0.053], [0.0115, -0.044], [0.008, -0.022], [0.003, -0.002], [0.001, 0]].map((p) => new THREE.Vector2(...p)), 16), goldMat);
+          drop.position.y = -0.150; g.add(drop); g.rotation.z = 0.05 + k * 0.07; pin.add(g); return g;
+        });
+        pin.position.set(0.383, 0.287, 0.335);
+        pin.rotation.set(-0.05, 0.22, 0.08);
+        c.head(pin, 'head');
+        c.onUpdate((t) => beads.forEach((g, i) => { g.rotation.z = 0.05 + i * 0.07 + Math.sin(t * 2.3 + i * 0.6) * 0.05; }));
       }
     });
 
@@ -13481,6 +13634,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const def = COS.active;
       if (!def || !def.lift || !def.slots.has('ride') || accessoryWins('ride')) return null;
       return def.lift(t);
+    }
+    // footwear with a real sole (geta, zori): the character stands that much higher, unless it is riding something
+    function costumeStandLift() {
+      return (COS.active && COS.active.standLift && cosBody.visible) ? COS.active.standLift : 0;
     }
 
     function updateCostumes(dt) {

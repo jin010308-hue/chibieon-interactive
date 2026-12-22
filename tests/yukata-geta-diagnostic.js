@@ -19,13 +19,10 @@ const srv = http.createServer((req, res) => {
     const page = await (await browser.newContext({ viewport: { width: 700, height: 700 }, deviceScaleFactor: 1 })).newPage();
     const errors = [];
   const src = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const collarArtworkValid = src.includes('A broader, continuous-looking V-shaped yukata eri')
-    && src.includes('[-0.17, 0.94]') && src.includes('[0.17, 0.94]')
-    && !src.includes('geta-top-grain')
-    && !src.includes('c.body(collarPath') && !src.includes('const collarPath =');
-  const patternArtworkValid = src.includes('A continuous four-arc seigaiha weave')
-    && src.includes('drawSeigaiha(ctx, T.x0 + 0.025, T.x1 - 0.025, 0.258, 3, 0.100, 0.054)')
-    && src.includes('drawSeigaiha(ctx, 0, canvas.width, 45, 3, 84, 43)');
+  // collar = two real cloth bands, left over right; seigaiha arcs are drawn y-up (the first version hung upside down)
+  const collarArtworkValid = src.includes("'collar_under', 'collar'") && src.includes("'collar_over', 'collar'");
+  const patternArtworkValid = src.includes('ctx.arc(x, y, r * k, 0, Math.PI); ctx.stroke()')
+    && src.includes('drawSeigaihaBand(ctx, -girth.half, girth.half, 0.092, SCALE)');
     page.on('pageerror', e => errors.push(e.message));
     await page.route('**/three.min.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
     await page.route(/tailwindcss|cdn\\.tailwind|fonts\\.googleapis/, r => r.fulfill({ body: '', contentType: 'text/plain' }));
@@ -98,7 +95,6 @@ const srv = http.createServer((req, res) => {
           ha: items.filter(o=>o.userData.yukataPart==='geta-tooth').length,
           decks: decks.length,
           hanaoStraps: items.filter(o=>o.userData.yukataPart==='geta-hanao').length,
-          hanaoAnchors: items.filter(o=>o.userData.yukataPart==='geta-hanao-anchor').length,
           hanaoEndCaps: items.filter(o=>o.userData.yukataPart==='geta-hanao-end-cap').length,
           toePosts: items.filter(o=>o.userData.yukataPart==='geta-toe-post').length,
           minStrapClearance: Number.isFinite(minStrapClearance) ? +minStrapClearance.toFixed(4) : null,
@@ -164,7 +160,7 @@ const srv = http.createServer((req, res) => {
     if(errors.length) { console.error(errors.join('\\n')); process.exitCode=1; }
     const fit = data.report.geta;
     const valid = fit && fit.boards === 2 && fit.ha === 4 && fit.decks === 2
-      && fit.hanaoStraps === 4 && fit.hanaoAnchors === 4 && fit.hanaoEndCaps === 4 && fit.toePosts === 2
+      && fit.hanaoStraps === 4 && fit.hanaoEndCaps === 4 && fit.toePosts === 2
       && fit.deckNormals.every(n => n.meanY > 0.999 && n.minY > 0.999 && n.maxY > 0.999)
       && fit.deckUvRanges.every(uv => uv.hasWoodMap && uv.minU >= -0.01 && uv.maxU <= 1.01 && uv.minV >= -0.01 && uv.maxV <= 1.01)
       && fit.boardFootprints.every(box => box.width >= 0.30 && box.length >= 0.33 && box.thickness >= 0.057)
@@ -172,7 +168,8 @@ const srv = http.createServer((req, res) => {
       && fit.minStrapClearance !== null && fit.minStrapClearance > 0.001
       && fit.boardThickness.every(h => h >= 0.054)
       && fit.haHeights.every(h => h >= 0.054)
-      && fit.deckHeights.every(y => y >= 0.104)
+      // the character is lifted by standLift: the deck now meets the sole (y = 0) instead of cutting through the ankle
+      && fit.deckHeights.every(y => y >= 0.004 && y <= 0.02)
       && data.report.collarArtworkValid
       && data.report.patternArtworkValid;
     console.log('GETA_FIT_ASSERTION=' + JSON.stringify({valid,fit}));
