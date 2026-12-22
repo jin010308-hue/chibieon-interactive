@@ -23,6 +23,9 @@ const srv = http.createServer((req, res) => {
     && src.includes('[-0.17, 0.94]') && src.includes('[0.17, 0.94]')
     && !src.includes('geta-top-grain')
     && !src.includes('c.body(collarPath') && !src.includes('const collarPath =');
+  const patternArtworkValid = src.includes('A continuous four-arc seigaiha weave')
+    && src.includes('drawSeigaiha(ctx, T.x0 + 0.025, T.x1 - 0.025, 0.258, 3, 0.100, 0.054)')
+    && src.includes('drawSeigaiha(ctx, 0, canvas.width, 45, 3, 84, 43)');
     page.on('pageerror', e => errors.push(e.message));
     await page.route('**/three.min.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
     await page.route(/tailwindcss|cdn\\.tailwind|fonts\\.googleapis/, r => r.fulfill({ body: '', contentType: 'text/plain' }));
@@ -154,6 +157,7 @@ const srv = http.createServer((req, res) => {
       ]};
     });
     data.report.collarArtworkValid = collarArtworkValid;
+    data.report.patternArtworkValid = patternArtworkValid;
     fs.writeFileSync(path.join(OUT,'geometry.json'),JSON.stringify(data.report,null,2));
     for(const shot of data.shots) fs.writeFileSync(path.join(OUT,shot.name),Buffer.from(shot.url.split(',')[1],'base64'));
     console.log('YUKATA_FOOT_DIAGNOSTIC=' + JSON.stringify(data.report));
@@ -169,7 +173,8 @@ const srv = http.createServer((req, res) => {
       && fit.boardThickness.every(h => h >= 0.054)
       && fit.haHeights.every(h => h >= 0.054)
       && fit.deckHeights.every(y => y >= 0.104)
-      && data.report.collarArtworkValid;
+      && data.report.collarArtworkValid
+      && data.report.patternArtworkValid;
     console.log('GETA_FIT_ASSERTION=' + JSON.stringify({valid,fit}));
     if (!valid) { console.error('Collar artwork, raised geta platform, deck normal, support contact or thong clearance failed'); process.exitCode=1; }
   } catch(e) { console.error(e.stack||e); process.exitCode=1; }
