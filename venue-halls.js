@@ -816,6 +816,11 @@
     build(id, THREE, floorY) {
       kit = kit || makeKit(THREE);
       const g = ({ lotte: buildLotte, coex: buildCoex, casino: buildDragon })[id](THREE, { kit });
+      { // Dark box around the whole hall: at zoom level 1 the page showed through a floor strip in DRAGON and a wall gap in COEX.
+        const b = new THREE.Box3().setFromObject(g), size = b.getSize(new THREE.Vector3()), box = new THREE.BoxGeometry(size.x + 0.4, size.y + 0.2, size.z + 0.4);
+        const back = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: ({ lotte: 0x2a1c18, coex: 0x2a2028, casino: 0x2a0c10 })[id], side: THREE.BackSide }));
+        b.getCenter(back.position); back.name = 'backdrop'; g.add(back);
+      }
       g.name = id + 'Hall'; g.scale.setScalar(SCALE); g.position.y = floorY;
       g.traverse((o) => { o.castShadow = false; o.receiveShadow = false; if (o.isMesh) o.raycast = () => {}; });
       return g;
