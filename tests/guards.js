@@ -23,8 +23,8 @@ check('파일명 형식 prefix-YYYYMMDD-HHMMSS.jpg',
   /`\$\{prefix\}-\$\{d\.getFullYear\(\)\}[^`]*\.jpg`/.test(src));
 check('AR 사진 prefix chibion-ar 유지', /'chibion-ar'/.test(src));
 check('iOS는 공유 시트로 사진 앱 저장', /if \(!IS_IOS\) return;[\s\S]{0,700}navigator\.share\(\{ files: \[file\] \}\)/.test(src));
-check('찰흙 누를 때 애정도 보상 addAffection(12, …) 유지',
-  /CLAY\.press = \{[\s\S]{0,800}addAffection\(12, x, y\)/.test(src));
+check('찰흙 누를 때 애정도 보상 addTouchAffection(12, …) 유지',
+  /CLAY\.press = \{[\s\S]{0,800}addTouchAffection\(12, x, y\)/.test(src));
 check('케이크 높이·받침 기준 위치 유지 (0, 0.52, 0.44)',
   /propCake\.position\.set\(0, 0\.52, 0\.44\)/.test(src));
 check('진행 저장 키 chibion-progress-v1 유지 (기존 사용자 데이터 호환)',
@@ -3346,6 +3346,58 @@ function serve() {
       check('어떤 메뉴에서 어떤 버튼을 눌러도 누른 것만 열림', !r.bad.length, r.bad.slice(0, 4).join(' | '));
       check('폰: 창이 열리면 버튼이 위쪽 7칸 줄로 접혀 계속 눌림, 닫으면 원래대로', r.on && r.cols === 7 && r.off, JSON.stringify(r));
       await mctx.close();
+    }
+
+    console.log('\n[실행 가드] 촉감 모드 친밀도 — 찰흙(누르기·꾹)·뽁뽁이 적립, 쓰다듬기보다 빠르지 않음');
+    {
+      const tctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), tp = await tctx.newPage();
+      await tp.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await tp.goto(url);
+      await tp.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 });
+      const r = await tp.evaluate(() => {
+        // stepped clock, all in one task: the render loop never runs in between
+        const real = performance.now, o = {}; let now = real.call(performance); performance.now = () => now;
+        const total = () => state.level * 100 + state.affection, gain = (fn) => { const t = total(); now += 5000; fn(); return +(total() - t).toFixed(2); };
+        const hold = (sec) => { for (let i = 0; i < sec * 20; i++) { now += 50; updateClay(0.05); } };
+        try {
+          stopEmote(); state.level = 1; state.affection = 0;
+          enterClayMode();
+          const x = innerWidth / 2; let y = innerHeight * 0.2; while (y < innerHeight * 0.8 && !clayPick(x, y)) y += 8;
+          y += 60;
+          o.press = gain(() => { clayPointerStart(x, y); clayPointerEnd(); });
+          o.hold5 = gain(() => { clayPointerStart(x, y); hold(5); clayPointerEnd(); });
+          o.miss = gain(() => { clayPointerStart(2, 2); hold(3); clayPointerEnd(); });
+          o.shown = [...document.querySelectorAll('#clay-toolbar .touch-gain')].map((e) => e.textContent).join(); o.sum = TOUCH_PLAY.gain.toFixed(1);
+          for (let i = 0; i < 40; i++) { buildKneadTargets(new THREE.Vector3()); applyKnead(1); }   // knead until finished
+          characterRoot.updateMatrixWorld(true); const yb = y; y = innerHeight * 0.2; while (y < innerHeight * 0.9 && !clayPick(x, y)) y += 8; y += 30;   // the finished cube is shorter
+          clayPointerStart(x, y); hold(12);   // the finger's own dent is packed flat again first
+          o.done = gain(() => hold(5)); clayPointerEnd();
+          o.mash = gain(() => { for (let i = 0; i < 150; i++) { clayPointerStart(x, y); clayPointerEnd(); now += 1000 / 15; } });   // 15 taps/s for 10 s
+          clayReset(); y = yb; state.level = 4; state.affection = 99.9; state.unlockedAccessories = false;
+          clayPointerStart(x, y); clayPointerEnd();
+          o.up = [state.level, state.clayMode, state.accessoryPanelOpen, state.unlockedAccessories];
+          exitClayMode();
+
+          enterBubbleMode(); o.zero = TOUCH_PLAY.gain; state.level = 1; state.affection = 0;
+          o.pop = gain(() => { bubblePointerStart(x, y); bubblePointerEnd(); });
+          o.again = gain(() => { bubblePointerStart(x, y); bubblePointerEnd(); });
+          o.scrub = gain(() => { BUBBLE.sets.forEach((s) => s.popped.fill(0)); const n0 = BUBBLE.popped;
+            bubblePointerStart(x, y);
+            for (let i = 1; i <= 600; i++) { now += 1000 / 60; bubblePointerMove(x + Math.sin(i / 5) * 110, y + i / 600 * 330); }
+            bubblePointerEnd(); o.popped = BUBBLE.popped - n0; });
+          state.level = 9; state.affection = 99.95; resetBubbles(); now += 5000;
+          bubblePointerStart(x, y); bubblePointerEnd();
+          o.bubbleUp = [state.level, BUBBLE.on, state.costumePanelOpen]; exitBubbleMode();
+        } finally { performance.now = real; }
+        return o;
+      });
+      check('찰흙: 누를 때 0.6%, 꾹 누르는 동안 1초마다 0.6%, 빈 곳은 0', r.press === 0.6 && r.hold5 >= 3 && r.hold5 <= 3.6 && r.miss === 0, JSON.stringify(r));
+      check('찰흙: 다 뭉쳐져 더 안 변하면 계속 누르고 있어도 0', r.done === 0, JSON.stringify(r));
+      check('뽁뽁이: 방울 하나 0.2%, 이미 터진 방울은 0', r.pop === 0.2 && r.again === 0, JSON.stringify(r));
+      check('연타·문지르기 10초 ≤ 쓰다듬기(36%) + 첫 1회분', r.mash > 30 && r.mash <= 37.5 && r.popped > 200 && r.scrub <= 37.5, JSON.stringify(r));
+      check('도구줄에 이번에 쌓인 친밀도 표시, 모드에 들어갈 때 0부터', r.shown === `❤️ 친밀도 +${r.sum}%` && r.sum > 3 && r.zero === 0, JSON.stringify(r));
+      check('촉감 모드 중 레벨업해도 모드가 꺼지지 않음 (해금은 됨)', r.up.join() === '5,true,false,true' && r.bubbleUp.join() === '10,true,false', JSON.stringify(r));
+      await tctx.close();
     }
 
     console.log('\n[실행 가드] 미니게임 해금 레벨·친밀도 보상 — Lv.6/Lv.10 · 화면 숫자 = 게이지 · 치비언 팡! 정산');
