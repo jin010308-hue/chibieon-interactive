@@ -1665,6 +1665,58 @@ function serve() {
       check('카지노 배경 기본 표시 → 배경 버튼 선택창에서 스튜디오 + 저장', r.on && r.off && r.saved === 'studio', JSON.stringify(r));
     }
 
+    // ---- LOTTE · COEX halls (venue-halls.js) ----
+    console.log('\n[실행 가드] 배경 홀 LOTTE·COEX: 처음 고를 때 생성 · 바닥/천장 구성 · 그리기 예산 · 카메라 한계 · 치비언이 안 가림 · AR에서 숨김');
+    {
+      const h = await page.evaluate(async () => {
+        const o = { lazy: !BG.halls.lotte && !BG.halls.coex }, real = renderer.render, st = clock.getDelta;
+        const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
+        const seen = (q) => { for (let p = q; p; p = p.parent) if (!p.visible) return false; return true; };
+        renderer.render = () => {}; clock.getDelta = () => 0.05;     // moves only; drawing is checked once below
+        for (const id of ['lotte', 'coex']) {
+          setBackground(id, { silent: true }); updateBackground();
+          const g = BG.halls[id], r = o[id] = { calls: 0, pieces: 0, tris: 0, tap: false, bad: 0, over: 0, side: 0, low: 0, blocked: [], shared: false };
+          const kind = new Map();
+          g.traverse((q) => {
+            if (!q.isMesh) return;
+            const n = q.isInstancedMesh ? q.count : 1, G = q.geometry;
+            r.calls++; r.pieces += n; r.tris += (G.index ? G.index.count : G.attributes.position.count) / 3 * n;
+            const hits = []; q.raycast(new THREE.Raycaster(), hits); if (hits.length) r.tap = true;
+            if (Array.from(G.attributes.position.array).some((v) => !Number.isFinite(v))) r.bad++;
+            // r128 compiles one program per material: a material shared by tinted and untinted instances crashes the renderer
+            if (q.isInstancedMesh) { const c = !!q.instanceColor; if (kind.has(q.material) && kind.get(q.material) !== c) r.shared = true; kind.set(q.material, c); }
+          });
+          const L = window.ChibionHalls.BOUNDS[id], own = [];
+          g.traverse((q) => { if (q.isMesh && Object.prototype.hasOwnProperty.call(q, 'raycast')) own.push([q, q.raycast]); });
+          resetView(); await frames(4);
+          for (const ph of [0.55, 1.0, 1.44, 1.6, 2.15]) for (let k = 0; k < 12; k++) {
+            state.targetTheta = k / 12 * Math.PI * 2; state.targetPhi = ph; setZoomLevel(k % 2 ? 100 : 1, false); await frames(k ? 14 : 30);
+            const p = camera.position;
+            r.over = Math.max(r.over, p.y - (CASINO_FLOOR_Y + L.ceil)); r.side = Math.max(r.side, Math.hypot(p.x, p.z) - L.r); r.low = Math.min(r.low, p.y - CASINO_FLOOR_Y);
+            own.forEach(([q]) => { delete q.raycast; });
+            g.updateMatrixWorld(true);
+            const face = new THREE.Vector3(0, 1.6, 0), rc = new THREE.Raycaster(p.clone(), face.clone().sub(p).normalize(), 0.05, p.distanceTo(face) - 0.9);
+            const hit = rc.intersectObject(g, true).find((i) => seen(i.object) && !(i.object.material.transparent && i.object.material.opacity < 0.7) && i.object.material.blending !== THREE.AdditiveBlending);
+            if (hit) r.blocked.push([k, ph, +hit.distance.toFixed(1), hit.object.isInstancedMesh ? 'inst' : 'mesh', g.worldToLocal(hit.point.clone()).toArray().map((v) => v.toFixed(1))].join('/'));
+            own.forEach(([q, f]) => { q.raycast = f; });
+          }
+          resetView(); await frames(4);
+        }
+        renderer.render = real; clock.getDelta = st;
+        const keep = AR.mode; AR.mode = 'camera'; updateBackground();
+        o.ar = Object.values(BG.halls).every((g) => !g.visible);
+        AR.mode = keep; updateBackground(); o.back = BG.halls.coex.visible && !BG.halls.lotte.visible;
+        await frames(3); setBackground('casino', { silent: true });
+        return o;
+      });
+      const each = (f) => ['lotte', 'coex'].every((k) => f(h[k])), say = JSON.stringify(h);
+      check('LOTTE·COEX 홀은 고르기 전엔 만들지 않음', h.lazy);
+      check('LOTTE·COEX: 조각 800개 이상을 그리기 호출 110회 · 삼각형 36만 개 안에서 그림, 좌표 오류 없음', each((r) => r.pieces >= 800 && r.calls <= 110 && r.tris <= 360000 && !r.bad && !r.shared), say);
+      check('LOTTE·COEX: 어느 방향·높이·확대에서도 카메라가 천장 아래 · 벽 안 · 바닥 위', each((r) => r.over <= 0 && r.side <= 0.01 && r.low >= 0), say);
+      check('LOTTE·COEX: 어느 방향에서도 가구·천장이 치비언 얼굴을 가리지 않음', each((r) => !r.blocked.length), say);
+      check('LOTTE·COEX: 탭에 안 걸림 · AR에서 숨김 · 나오면 고른 홀만 다시 보임', each((r) => !r.tap) && h.ar && h.back, say);
+    }
+
     // ---- 사원증 이름 ----
     console.log("\n[실행 가드] '이름' 버튼 → 사원증 이름 입력 · 저장 · 재접속 유지");
     {
@@ -2627,7 +2679,7 @@ function serve() {
         const res = {};
         for (const bgId of ['casino', 'lotte', 'coex', 'studio']) {
           setBackground(bgId, { silent: true }); resetView(); await frames(30);
-          const ceil = CASINO_FLOOR_Y + ({ casino: 7.4, lotte: 7.4, coex: 7.1 }[bgId] || 99);
+          const ceil = CASINO_FLOOR_Y + (HALL_BOUNDS[bgId] ? HALL_BOUNDS[bgId].ceil : 99);
           let worst = { up: -99, side: -99, low: 99 };
           const poses = [[0.08, 0.15, 1], [1.2, 0.3, 1], [0.08, 1.44, 1], [2.0, 1.44, 1], [0.08, 2.6, 1]];
           for (const [th, ph, lvl] of poses) {
@@ -2690,7 +2742,7 @@ function serve() {
         const panel = document.getElementById('bg-panel');
         o.panel = !panel.classList.contains('panel-hidden');
         o.names = [...panel.querySelectorAll('.bg-opt')].map((b) => b.textContent.replace(/\s+/g, ' ').trim());
-        const meshCount = (g) => { let n = 0; g.traverse((q) => { if (q.isMesh) n++; }); return n; };
+        const meshCount = (g) => { let n = 0; g.traverse((q) => { if (q.isMesh) n += q.isInstancedMesh ? q.count : 1; }); return n; }; // instanced pieces count too
         o.halls = {};
         for (const id of ['lotte', 'coex', 'casino', 'studio']) {
           document.getElementById('btn-bg').click();
@@ -2714,7 +2766,7 @@ function serve() {
       check('고른 홀 하나만 보임 · 스튜디오는 홀 없음 · 고르면 창 닫힘',
         bg.halls.lotte.vis === 'lotte' && bg.halls.coex.vis === 'coex' && bg.halls.casino.vis === 'casino' && bg.halls.studio.vis === ''
         && Object.values(bg.halls).every((h) => h.closed), JSON.stringify(bg.halls));
-      check('Lotte·Coex 홀을 Dragon만큼 자세히 모델링 (메시 > 150)', bg.halls.lotte.meshes > 150 && bg.halls.coex.meshes > 150, `${bg.halls.lotte.meshes} / ${bg.halls.coex.meshes} (Dragon ${bg.halls.casino.meshes})`);
+      check('Lotte·Coex 홀을 Dragon만큼 자세히 모델링 (조각 > 150)', bg.halls.lotte.meshes > 150 && bg.halls.coex.meshes > 150, `${bg.halls.lotte.meshes} / ${bg.halls.coex.meshes} (Dragon ${bg.halls.casino.meshes})`);
       check('배경 홀은 탭·레이캐스트에 안 걸림', !bg.tappable);
       check('AR에서는 모든 홀 숨김, 나오면 다시 보임', bg.arHidden && bg.back);
 
