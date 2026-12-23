@@ -228,6 +228,8 @@
       transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
+    /* above the game picker (45) and Russian Blackjack (70): lock and level-up notes are shown over them */
+    #toast-banner { z-index: 71; }
     #toast-banner.toast-hidden {
       opacity: 0;
       pointer-events: none;
@@ -602,6 +604,9 @@
     .gp-card .gp-item span, .gp-card .gp-soon span { display: block; font-size: clamp(30px, 9vw, 44px); line-height: 1; }
     .gp-card .gp-item b, .gp-card .gp-soon b { font-size: clamp(11px, 3.2vw, 15px); font-weight: 900; line-height: 1.2; }
     .gp-card .gp-soon { border-style: dashed; border-color: #d8c3a5; background: #f7f0e5; color: #9c8971; }
+    .gp-card .gp-item.gp-locked { border-color: #d8c3a5; background: #efe6d8; color: #8d7a63; }
+    .gp-card .gp-item.gp-locked span { filter: grayscale(1); opacity: 0.55; }
+    .gp-card .gp-item i { font-style: normal; font-size: 12px; font-weight: 900; color: #a2452f; line-height: 1; }
     #gp-close { width: 100%; margin-top: 10px; padding: 10px 0; border-radius: 16px; border: 0; background: #4a2a5e; color: #fff; font-size: 15px; font-weight: 900; }
 
     /* Every mini-game opens behind an explicit start gate: clocks only run after the player taps Start. */
@@ -1141,7 +1146,7 @@
         <h2>🎰 LUCKY POP 결과</h2>
         <div class="lp-big" id="lp-final">0</div>
         <span id="lp-newbest" style="display:none">최고 기록!</span>
-        <div class="lp-row"><div>최대 콤보<b id="lp-maxcombo">0</b></div><div>최고 점수<b id="lp-best">0</b></div></div>
+        <div class="lp-row"><div>최대 콤보<b id="lp-maxcombo">0</b></div><div>최고 점수<b id="lp-best">0</b></div><div>친밀도<b id="lp-resaff">+0%</b></div></div>
         <div class="rk" data-rk="pop"></div>
         <button id="lp-replay" type="button">다시 하기</button><button id="lp-close" type="button">나가기</button>
       </div>
@@ -1391,7 +1396,7 @@
         <h2>🏆 GOLDEN CUP 결과</h2>
         <div class="lp-big" id="cs-final">0 / 5</div>
         <div id="cs-dots"></div>
-        <div class="lp-row"><div>획득 칩<b id="cs-chips">0</b></div><div>최고 연속<b id="cs-best">0</b></div></div>
+        <div class="lp-row"><div>획득 칩<b id="cs-chips">0</b></div><div>최고 연속<b id="cs-best">0</b></div><div>친밀도<b id="cs-resaff">+0%</b></div></div>
         <div class="rk" data-rk="cup"></div>
         <button id="cs-replay" type="button">다시 하기</button><button id="cs-close" type="button">나가기</button>
       </div>
@@ -5307,6 +5312,24 @@
       }
     }
 
+    // Mini-game reward in gauge percent: what the result screen shows is exactly what the gauge gains (user 12-23: games are
+    // the main way to level up). Old: the screen said "+10" but AFFECTION_RATE cut it to 0.5 %. A good run gives about 30 %.
+    // Pang (own page) has its formula in pang.html, Russian Blackjack (per round) in its own file.
+    const GAME_REWARD = { pop: 200, cup: 50, card: 50, duel: 50, hoop: 100, link: 150 }, GAME_REWARD_MAX = 50;   // points per 1 %
+    function gameReward(game, score, bonus = 0) {
+      return Math.min(GAME_REWARD_MAX, Math.max(score > 0 ? 1 : 0, Math.floor(score / GAME_REWARD[game])) + bonus);
+    }
+    // Returns the text for the result screen.
+    function payGameReward(percent) {
+      if (!(percent > 0)) return '+0%';
+      const from = state.level;
+      addAffection(percent / AFFECTION_RATE, window.innerWidth * 0.5, window.innerHeight * 0.3);
+      return `+${percent}%${state.level > from ? ` · Lv.${state.level}!` : ''}`;
+    }
+    // Mini-game unlock levels (user 12-23). Games not listed are open from the start.
+    const GAME_LEVELS = { duel: 6, hoop: 6, link: 6, pang: 10, 'russian-blackjack': 10 };
+    function gameName(id) { return document.querySelector(`#game-picker .gp-item[data-game="${id}"] b`).textContent; }
+
     // Update Affection & Check for Lv.7 Studio Unlock
     function addAffection(amount, screenX, screenY) {
       state.affection += amount * AFFECTION_RATE;
@@ -5323,6 +5346,9 @@
       affectionBarEl.style.width = `${Math.min(100, Math.round(state.affection))}%`;
 
       if (leveledUp) {
+        const newGames = Object.keys(GAME_LEVELS).filter((id) => GAME_LEVELS[id] > prevLevel && GAME_LEVELS[id] <= state.level);
+        // after the level's own toast (4.2 s), which would hide it
+        if (newGames.length) setTimeout(() => showToast('🎮', `미니게임 해금!\n${newGames.map(gameName).join(' · ')}`, 4200), 4400);
         SoundFX.fanfare();
         spawnParticles(['✨', '🎉', '💛', '⭐'], screenX, screenY, 8);
         if (onCostumeLevelUp()) {
@@ -16643,6 +16669,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       state.luckyPopBest = best; saveProgress();
       lpEl('lp-final').textContent = LP.score.toLocaleString();
       lpEl('lp-maxcombo').textContent = LP.maxCombo;
+      lpEl('lp-resaff').textContent = payGameReward(gameReward('pop', LP.score));
       lpEl('lp-best').textContent = best.toLocaleString();
       lpEl('lp-newbest').style.display = isNew && LP.score > 0 ? '' : 'none';
       lpEl('lp-result').classList.add('open'); lpHud();
@@ -17069,6 +17096,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       csEl('cs-dots').textContent = CS.results.map((r) => (r ? '🟡' : '⚪')).join('');
       csEl('cs-chips').textContent = CS.score.toLocaleString();
       csEl('cs-best').textContent = CS.bestStreak;
+      csEl('cs-resaff').textContent = payGameReward(gameReward('cup', CS.score));
       csEl('cs-result').classList.add('open');
       rankShow(document.querySelector('[data-rk="cup"]'), 'cup2', CS.currentRound * 100000 + CS.score);   // rank by round reached, then chips
       csPrompt('결과', 'SUMMARY');
@@ -17161,7 +17189,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // Match +120, plus combo x 30 from the 2nd match in a row (spec text: 3 combo = +90). Miss -20 (floor 0), combo 0.
     // All cleared: +15 per second left. Hands: 2+ pairs ONE PAIR, combo 3+ THREE OF A KIND, all clear ROYAL FLUSH.
     // The live Chibion above the cards reacts (curious / wave or cheer / flustered). Affection at the end:
-    // +1 per 100 points, +5 for a clear, through addAffection (same units as emotes; test mode never saves it).
+    // gameReward('card') + 5 for a clear, in gauge percent (test mode never saves it).
     const CF_RANKS = ['A', 'K', 'Q', 'J', '10', '9', '8', '7'];
     const CF_SUITS = [{ s: '♠', red: false }, { s: '♥', red: true }, { s: '♦', red: true }, { s: '♣', red: false }];
     const CF_MODES = { 12: { sec: 35 }, 16: { sec: 45 } };
@@ -17210,7 +17238,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       cfEl('cf-time').textContent = Math.ceil(Math.max(0, CF.time));
       cfEl('cf-score').textContent = CF.score.toLocaleString();
       cfEl('cf-combo').textContent = CF.combo;
-      cfEl('cf-aff').textContent = `+${Math.floor(CF.score / 100)}`;
+      cfEl('cf-aff').textContent = `+${gameReward('card', CF.score)}%`;
       cfEl('cf-hand').textContent = CF_HANDS[CF.hand];
       cfEl('cf-mode').textContent = `${CF.count}장`;
     }
@@ -17301,15 +17329,15 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       CF.phase = 'end'; CF.lock = true;
       const left = Math.max(0, Math.ceil(CF.time)), bonus = cleared ? left * CF_TIME_BONUS : 0;
       CF.score += bonus;
-      CF.affection = Math.floor(CF.score / 100) + (cleared ? 5 : 0);
-      if (CF.affection > 0) addAffection(CF.affection, window.innerWidth * 0.5, window.innerHeight * 0.3);
-      cfHud(); cfEl('cf-aff').textContent = `+${CF.affection}`;
+      CF.affection = gameReward('card', CF.score, (cleared ? 5 : 0));
+      const paid = payGameReward(CF.affection);
+      cfHud(); cfEl('cf-aff').textContent = `+${CF.affection}%`;
       cfEl('cf-title').textContent = cleared ? '올클리어! 행운 폭발! 🎉' : '시간 종료!';
       cfEl('cf-final').textContent = CF.score.toLocaleString();
       cfEl('cf-bonus').textContent = bonus ? `남은 ${left}초 보너스 +${bonus}` : '';
       cfEl('cf-maxcombo').textContent = CF.maxCombo;
       cfEl('cf-reshand').textContent = CF_HANDS[CF.bestHand];
-      cfEl('cf-resaff').textContent = `+${CF.affection}`;
+      cfEl('cf-resaff').textContent = paid;
       cfEl('cf-result').classList.add('open');
       // Rank (user 12-16): clears first, faster finish = higher, then score; time-outs after all clears, by score.
       CF.elapsed = cleared ? Math.max(0, CF_MODES[CF.count].sec - CF.time) : null;
@@ -17351,7 +17379,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // ===== Mini-game: Chibion Point Duel (simplified baccarat, test page only, user spec 12-16) =====
     // Chibion team vs dealer team, 2 cards each, point = last digit of the sum (A=1, 2-9 face value, 10/J/Q/K=0).
     // 5 rounds. Win: +120 + streak x 25 (streak counts this win; first win = +145). Tie: +180, streak kept.
-    // Loss: streak 0, +20 consolation. End: affection = floor(score/100) + 2 when 3+ rounds were won, coins = floor(score/25).
+    // Loss: streak 0, +20 consolation. End: gameReward('duel') + 5 when 3+ rounds were won, coins = floor(score/25).
     // The coin has no currency in the app yet, so it only goes into the onBattleComplete payload (parent app hook).
     // Bonus rounds (user 12-16): hitting the bet in all of rounds 1-5 unlocks round 6, and each further hit unlocks the
     // next (no end). "Hit" = the bet won; a tie that pushes a Player/Banker bet is not a hit, so it ends the run.
@@ -17401,7 +17429,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       bcEl('bc-round').textContent = BC.round > BC_ROUNDS ? `${BC.round}★` : `${BC.round}/${BC_ROUNDS}`;
       bcEl('bc-score').textContent = BC.score.toLocaleString();
       bcEl('bc-streak').textContent = BC.streak;
-      bcEl('bc-aff').textContent = `+${BC.phase === 'summary' ? BC.affection : Math.floor(BC.score / 100)}`;
+      bcEl('bc-aff').textContent = `+${BC.phase === 'summary' ? BC.affection : gameReward('duel', BC.score)}%`;
     }
     function bcStart() {
       if (AR.mode) { showToast('🎴', 'AR 화면에서는 미니 게임을 할 수 없어요'); return; }
@@ -17507,15 +17535,15 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function bcEnd() {
       BC.phase = 'summary';
-      BC.affection = Math.floor(BC.score / 100) + (BC.wins >= 3 ? 2 : 0);
+      BC.affection = gameReward('duel', BC.score, (BC.wins >= 3 ? 5 : 0));
       const coins = Math.floor(BC.score / 25);
-      if (BC.affection > 0) addAffection(BC.affection, window.innerWidth * 0.5, window.innerHeight * 0.3);
+      const paid = payGameReward(BC.affection);
       bcHud();
       bcEl('bc-final').textContent = BC.score.toLocaleString();
       bcEl('bc-wins').textContent = `${BC.wins}/${BC.round}`;
       bcEl('bc-hits').textContent = `${BC.hits}/${BC.round}`;
       bcEl('bc-maxstreak').textContent = BC.maxStreak;
-      bcEl('bc-resaff').textContent = `+${BC.affection}`;
+      bcEl('bc-resaff').textContent = paid;
       rankShow(document.querySelector('[data-rk="duel"]'), 'duel', BC.score);
       bcEl('bc-result').classList.add('open');
       if (BC.wins >= 3) { SoundFX.fanfare(); csEmote(CF_EMOTES.cheer); } else csEmote(CF_EMOTES.wave);
@@ -17548,7 +17576,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // the top of its arc is the tapped point. Goal +100, swish (no rim touch) +160. Every goal adds 1 to the combo;
     // combo bonus = combo x 30 from the 2nd goal in a row (spec text: 3 in a row = +90). Combo 3+ = HOT GOLDEN ZONE,
     // x1.5. A miss resets the combo. The hoop starts sliding after 15 s or at 800 points.
-    // End: affection = floor(score/100) + 2 when the best combo reached 3, coins = floor(score/25) (callback only).
+    // End: gameReward('hoop') + 5 when the best combo reached 3, coins = floor(score/25) (callback only).
     const HP_W = 480, HP_H = 600, HP_G = 980, HP_BALL_R = 18, HP_RIM_HALF = 42, HP_RIM_R = 5, HP_HOOP_Y = 175;
     const HP_SEC = 60, HP_MOVE_AFTER = 15, HP_MOVE_SCORE = 800, HP_HOOP_SPEED = 70;
     const HP_START = { x: HP_W / 2, y: HP_H - 85 };
@@ -17570,7 +17598,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       hpEl('hp-time').parentElement.classList.toggle('hp-hurry', HP.phase === 'play' && HP.time <= 5);   // last 5 s: red/gold pulse
       hpEl('hp-score').textContent = HP.score.toLocaleString();
       hpEl('hp-combo').textContent = HP.combo;
-      hpEl('hp-aff').textContent = `+${HP.phase === 'end' ? HP.affection : Math.floor(HP.score / 100)}`;
+      hpEl('hp-aff').textContent = `+${HP.phase === 'end' ? HP.affection : gameReward('hoop', HP.score)}%`;
       const zone = HP.combo >= 3 ? 'HOT GOLDEN 1.5x' : hpMoving() ? 'MOVING HOOP' : 'NORMAL ZONE';
       const z = hpEl('hp-zone'); z.textContent = zone; z.dataset.zone = HP.combo >= 3 ? 'hot' : hpMoving() ? 'move' : '';
     }
@@ -17811,13 +17839,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function hpEnd() {
       HP.phase = 'end'; HP.drag = null;
-      HP.affection = Math.floor(HP.score / 100) + (HP.bestCombo >= 3 ? 2 : 0);
+      HP.affection = gameReward('hoop', HP.score, (HP.bestCombo >= 3 ? 5 : 0));
       const coins = Math.floor(HP.score / 25);
-      if (HP.affection > 0) addAffection(HP.affection, window.innerWidth * 0.5, window.innerHeight * 0.3);
+      const paid = payGameReward(HP.affection);
       hpHud();
       hpEl('hp-final').textContent = HP.score.toLocaleString();
       hpEl('hp-best').textContent = HP.bestCombo;
-      hpEl('hp-resaff').textContent = `+${HP.affection}`;
+      hpEl('hp-resaff').textContent = paid;
       hpEl('hp-result').classList.add('open');
       rankShow(document.querySelector('[data-rk="hoop"]'), 'hoop60', HP.score);   // new board: 60 s scores don't compare with 35 s
       hpSay('오늘 골든 볼 슛 정말 멋졌어!');
@@ -18167,16 +18195,16 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       LL.phase = 'end'; LL.sel = null; LL.hint = null;
       const left = Math.max(0, Math.ceil(LL.time)), bonus = cleared ? left * LL_TIME_BONUS : 0, pairs = llPairsLeft();
       LL.bonus = bonus; LL.score += bonus;
-      // Affection: scores run higher than Card Flip (max ~7,200), so 1 per 300 points, +5 for a clear.
-      LL.affection = Math.floor(LL.score / 300) + (cleared ? 5 : 0);
-      if (LL.affection > 0) addAffection(LL.affection, window.innerWidth * 0.5, window.innerHeight * 0.3);
+      // Scores run higher than Card Flip (max ~7,200): see GAME_REWARD.
+      LL.affection = gameReward('link', LL.score, (cleared ? 5 : 0));
+      const paid = payGameReward(LL.affection);
       llPaint(); llHud();
       llEl('ll-title').textContent = cleared ? '올클리어! 행운이 이어졌어요! 🎉' : '시간 종료!';
       llEl('ll-final').textContent = LL.score.toLocaleString();
       llEl('ll-bonus').textContent = bonus ? `남은 ${left}초 보너스 +${bonus.toLocaleString()}` : '';
       llEl('ll-maxcombo').textContent = LL.maxCombo;
       llEl('ll-respairs').textContent = pairs;
-      llEl('ll-resaff').textContent = `+${LL.affection}`;
+      llEl('ll-resaff').textContent = paid;
       llEl('ll-result').classList.add('open');
       rankShow(document.querySelector('[data-rk="link"]'), 'link', LL.score);
       if (cleared) { SoundFX.fanfare(); csEmote(CF_EMOTES.cheer); } else csEmote(CF_EMOTES.wave);
@@ -18384,9 +18412,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           environment: scene.environment,
           cloneDealer: rbjCloneDealer,
           onComplete(result) {
-            if (result.affectionGain > 0) {
-              addAffection(result.affectionGain, window.innerWidth * 0.5, window.innerHeight * 0.34);
-            }
+            payGameReward(result.affectionGain);
             // No native coin wallet or EXP field exists in the current progress schema.
             // Keep the same parent-app callback contract used by Point Duel and pass rewards upstream.
             if (typeof window.onBattleComplete === 'function') {
@@ -18424,7 +18450,15 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       }
     }
 
-    function openGamePicker() { csEl('game-picker').classList.add('open'); }
+    function gameLocked(id) { return state.level < (GAME_LEVELS[id] || 0); }
+    function openGamePicker() {
+      document.querySelectorAll('#game-picker .gp-item').forEach((b) => {
+        const lock = gameLocked(b.dataset.game); b.classList.toggle('gp-locked', lock); b.setAttribute('aria-disabled', String(lock));
+        let tag = b.querySelector('i'); if (lock && !tag) { tag = document.createElement('i'); b.appendChild(tag); }
+        if (tag) { if (lock) tag.textContent = `🔒 Lv.${GAME_LEVELS[b.dataset.game]}`; else tag.remove(); }
+      });
+      csEl('game-picker').classList.add('open');
+    }
     function closeGamePicker() { csEl('game-picker').classList.remove('open'); }
 
     // 🎮 one entry for every mini-game: a picker, then the chosen game's own screen.
@@ -18435,9 +18469,24 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     csEl('btn-walk').addEventListener('click', () => {
       location.href = './walk.html?from=chibion' + (new URLSearchParams(location.search).get('test') === '1' ? '&test=1' : '');
     });
+    // Pang runs on its own page, so it leaves its reward (gauge percent) in this key and we collect it on return
+    // (pageshow also covers the browser's back button, where this page is still alive).
+    function claimPangReward() {
+      if (TEST_MODE) return;
+      try {
+        const locked = sessionStorage.getItem('chibion-pang-locked'); sessionStorage.removeItem('chibion-pang-locked');
+        const p = Math.min(1000, Math.floor(Number(localStorage.getItem('chibion-pang-reward')) || 0)); localStorage.removeItem('chibion-pang-reward');
+        if (locked) showToast('🔒', `친밀도 Lv.${GAME_LEVELS.pang}이 되면 '치비언 팡!'을 할 수 있어요!`);
+        if (!(p > 0)) return;
+        const from = state.level; payGameReward(p);
+        if (state.level === from) showToast('💥', `치비언 팡! 보상으로 친밀도 +${p}%`);
+      } catch (e) { /* storage blocked: no reward to collect */ }
+    }
+    window.addEventListener('pageshow', claimPangReward);
     csEl('game-picker').addEventListener('click', (e) => {
       const item = e.target.closest('.gp-item');
       if (item) {
+        if (gameLocked(item.dataset.game)) { showToast('🔒', `친밀도 Lv.${GAME_LEVELS[item.dataset.game]}이 되면 '${gameName(item.dataset.game)}'을(를) 할 수 있어요!`); return; }
         closeGamePicker();
         if (item.dataset.game === 'pang') {
           const testQuery = new URLSearchParams(location.search).get('test') === '1' ? '?test=1' : '';

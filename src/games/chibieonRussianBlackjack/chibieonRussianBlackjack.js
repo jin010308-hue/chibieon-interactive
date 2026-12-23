@@ -854,7 +854,8 @@
     game.roundPoints = game.result === 'win' ? wager * 2 : game.result === 'draw' ? wager : 0;
     game.rewardCoins = Math.floor(game.roundPoints / 25);
     game.rewardExp = game.result === 'win' ? 12 + (game.doubleUsed ? 8 : 0) : game.result === 'draw' ? 5 : 2;
-    game.affection = game.roundPoints > 0 ? Math.floor(game.roundPoints / 100) + (game.result === 'win' ? 2 : 0) : 0;
+    // gauge percent, at most 10 a round (5 rounds = 50, the same limit as the other mini-games)
+    game.affection = game.roundPoints > 0 ? Math.min(10, Math.floor(game.roundPoints / 100) + (game.result === 'win' ? 5 : 2)) : 0;
 
     match.totalReturned += game.roundPoints;
     match.bankroll += game.roundPoints;
@@ -889,6 +890,7 @@
     $('rbj-result-chips').textContent = '+' + game.roundPoints.toLocaleString('ko-KR') + ' 칩 반환';
     $('rbj-result-aff').textContent = match.bankroll.toLocaleString('ko-KR') + ' 칩';
     $('rbj-result-exp').textContent = match.wins + '승 ' + match.draws + '무 ' + match.losses + '패';
+    if (game.affection > 0) $('rbj-result-text').textContent += ' · 친밀도 +' + game.affection + '%';
     $('rbj-new-match').style.display = 'none';
     const canContinue = match.round < match.maxRounds && match.bankroll >= MATCH_MIN_BET;
     $('rbj-next-round').style.display = canContinue ? 'block' : 'none';

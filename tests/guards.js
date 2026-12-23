@@ -2803,6 +2803,36 @@ function serve() {
       check('기본 브라우저 열기 → kakaotalk://web/openExternal', /^kakaotalk:\/\/web\/openExternal\?url=http/.test(target || ''), target);
       await c.close();
     }
+    console.log('\n[실행 가드] 미니게임 해금 레벨·친밀도 보상 — Lv.6/Lv.10 · 화면 숫자 = 게이지 · 치비언 팡! 정산');
+    {
+      const gctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), gp = await gctx.newPage();
+      await gp.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      const up = () => gp.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 });
+      await gp.goto(url); await up();
+      const r = await gp.evaluate(() => {
+        const locked = (lv) => { state.level = lv; openGamePicker(); return [...document.querySelectorAll('#game-picker .gp-locked')].map((b) => b.dataset.game).sort().join(); };
+        const out = { l1: locked(1), l5: locked(5), l6: locked(6), l9: locked(9), l10: locked(10) };
+        locked(5); document.querySelector('#game-picker [data-game="duel"]').click();
+        out.blocked = !BC.on && document.getElementById('game-picker').classList.contains('open') && toastTextEl.textContent.includes('Lv.6');
+        closeGamePicker(); state.level = 1; state.affection = 0;
+        out.text = payGameReward(gameReward('card', 1300, 5)); out.gauge = Math.round(state.affection * 100) / 100;
+        out.cap = gameReward('pop', 1e6, 5); out.zero = [gameReward('cup', 0), payGameReward(0)];
+        state.affection = 80; out.up = payGameReward(30); out.after = [state.level, Math.round(state.affection)];
+        state.level = 9; state.affection = 0; saveProgress(); return out;
+      });
+      check('Lv.6 포인트 배틀·농구·럭키 링크, Lv.10 팡·러시안 블랙잭 해금', r.l1 === r.l5 && r.l5 === 'duel,hoop,link,pang,russian-blackjack' && r.l6 === r.l9 && r.l9 === 'pang,russian-blackjack' && r.l10 === '', JSON.stringify(r));
+      check('잠긴 게임을 누르면 시작되지 않고 필요한 레벨 안내', r.blocked, JSON.stringify(r));
+      check('결과 화면 숫자 = 게이지 상승량, 최대 50%, 0점은 0%', r.text === '+31%' && r.gauge === 31 && r.cap === 50 && r.zero[0] === 0 && r.zero[1] === '+0%' && r.up === '+30% · Lv.2!' && r.after[0] === 2 && r.after[1] === 10, JSON.stringify(r));
+      await gp.goto(url + 'pang.html'); await gp.waitForURL(url, { timeout: 15000 }); await up();
+      check('Lv.9에서 pang.html 직접 접속 → 치비언으로 돌아와 안내', await gp.evaluate(() => toastTextEl.textContent.includes('Lv.10')));
+      await gp.evaluate(() => { state.level = 10; state.affection = 0; saveProgress(); localStorage.setItem('chibion-pang-reward', '24'); });
+      await gp.reload(); await up();
+      const c = await gp.evaluate(() => [state.level, Math.round(state.affection), localStorage.getItem('chibion-pang-reward')]);
+      check('치비언 팡! 보상은 돌아왔을 때 한 번만 정산', c[0] === 10 && c[1] === 24 && c[2] === null, JSON.stringify(c));
+      await gp.goto(url + 'pang.html'); await gp.waitForTimeout(500);
+      check('Lv.10이면 pang.html이 열림', gp.url().endsWith('/pang.html') && await gp.locator('#startBtn').count() === 1);
+      await gctx.close();
+    }
   } finally { await browser.close(); srv.close(); }
   console.log(failures.length ? `\n❌ 회귀 가드 실패 ${failures.length}건 — 배포 금지` : '\n✅ 회귀 가드 통과');
   process.exit(failures.length ? 1 : 0);
