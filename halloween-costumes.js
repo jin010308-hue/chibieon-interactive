@@ -604,5 +604,6 @@ const HALLOWEEN_COSTUMES = (() => {
       }
     });
   }
+  LIST.kit = { vinyl, plain, posUV, solid, sheet, wrap, outlineField, curve, leafPatch, groove, line, sleeve, shoulder, paws, capeHalf, lerpSm, lerpPts, NORMAL_SKIN }; // helpers for secret-costumes.js
   return LIST;
 })();
