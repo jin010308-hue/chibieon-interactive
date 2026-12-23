@@ -1018,6 +1018,49 @@ function serve() {
       check('✕ 해제로 벗으면 가부키 모델 해제', r.off, JSON.stringify(r));
     }
 
+    // ---- 가면 선택창 (사용자 요청 2026-12-23): 오른쪽 아래 작은 팝업 · 얼굴과 관이 팝업·위 메뉴에 안 가림 ----
+    console.log('\n[실행 가드] 가면 선택창: 오른쪽 아래 작은 팝업 · 얼굴·관이 안 가림 · 닫으면 시점 복원');
+    {
+      const c9 = await browser.newContext({ viewport: { width: 390, height: 664 } });
+      const p9 = await c9.newPage();
+      await p9.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await p9.goto(url);
+      await p9.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 30000 });
+      // The Tailwind CDN is not loaded in tests: add the few utilities the layout depends on.
+      await p9.addStyleTag({ content: '#top-controls,#accessory-panel,footer{position:fixed} #top-controls{top:12px;right:12px} #accessory-panel{right:12px;display:flex;flex-direction:column} #accessory-grid{display:grid} footer{bottom:12px;left:12px;right:12px} #action-dock{display:flex;height:64px}' });
+      const r = await p9.evaluate(() => {
+        state.level = 20; state.unlockedAccessories = true;
+        const out = {}, view = () => [state.zoomLevel, state.lookPanY].map((v) => +v.toFixed(4)).join();
+        const home = view(), dock = document.getElementById('action-dock').getBoundingClientRect();
+        const yOf = (w) => innerHeight / 2 - (w - state.targetCamY) * innerHeight / (2 * state.targetRadius * Math.tan(camera.fov * Math.PI / 360));
+        toggleAccessoryPanel(true); syncMenuOpen();
+        out.fams = Object.keys(MASK_FAMILIES).map((key) => {
+          accGridEl.querySelector(`[data-acc="mask-${key}"]`).click();
+          const el = accPanelEl, top = innerHeight - parseFloat(getComputedStyle(el).bottom) - el.offsetHeight;
+          const v = { w: el.offsetWidth, h: el.offsetHeight, right: innerWidth - el.offsetLeft - el.offsetWidth, gap: dock.top - top - el.offsetHeight,
+            tap: Math.min(...[...el.querySelectorAll('.emote-card, .mask-off')].map((b) => Math.min(b.offsetWidth, b.offsetHeight))),
+            crown: yOf(MASK_HEAD.top) - document.getElementById('top-controls').getBoundingClientRect().bottom, chin: top - yOf(MASK_HEAD.bottom),
+            buttons: el.querySelectorAll('.emote-card, .mask-off').length };
+          accGridEl.querySelector('[data-acc="mask-back"]').click();
+          v.back = view() === home && !el.classList.contains('mask-mini');
+          return v;
+        });
+        accGridEl.querySelector('[data-acc="mask-kabuki"]').click();
+        const framed = view(); resetViewFull(); out.reset = view() === framed && framed !== home;
+        toggleTexturePanel(true); out.other = !state.accessoryPanelOpen && view() === home; toggleTexturePanel(false);
+        toggleAccessoryPanel(true); accGridEl.querySelector('[data-acc="mask-peking"]').click();
+        state.userZoomed = true; setZoomLevel(60, false); accGridEl.querySelector('[data-acc="mask-close"]').click();
+        out.keepsUserZoom = Math.abs(state.zoomLevel - 60) < 1e-6 && !state.accessoryPanelOpen;
+        return out;
+      });
+      await c9.close();
+      const all = (f) => r.fams.length === 3 && r.fams.every(f), d = JSON.stringify(r);
+      check('가면 선택창 3종: 오른쪽 아래(하단 바 바로 위) 260×160px 이하', all((v) => v.w <= 260 && v.h <= 160 && v.right <= 16 && v.gap >= 4 && v.gap <= 16), d);
+      check('가면 선택창 버튼 10개(8종+랜덤+해제) · 누르는 크기 44px 이상', all((v) => v.buttons === 10 && v.tap >= 44), d);
+      check('가장 높은 관부터 턱까지 위 메뉴와 팝업 사이에 다 보임', all((v) => v.crown >= 0 && v.chin >= 0), d);
+      check('뒤로·다른 메뉴 = 원래 시점 · 🎯 = 가면 시점 유지 · 직접 확대한 시점은 유지', all((v) => v.back) && r.reset && r.other && r.keepsUserZoom, d);
+    }
+
     // ---- 가면 소리 (사용자 요청 2026-12-23): 나라별 타격음 0.3~0.6초 · 직전 소리 정지 · 재생 속도 0.95~1.05 ----
     console.log('\n[실행 가드] 가면 소리: 나라별 타격음 · 0.3~0.6초 · 겹침 방지 · 재생 속도 흔들기');
     {

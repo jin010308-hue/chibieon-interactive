@@ -539,6 +539,31 @@
       body.menu-open #top-controls > #btn-ar > span:first-child { display: none; }
       body.menu-open #top-controls.collapsed > button:not(#btn-toggle-modes) { display: flex !important; }
     }
+    /* Mask pickers (경극 · 봉산탈춤 · 가부키): a small popup at the bottom right, above the action dock, so the mask being tried on
+       stays in view (user 12-23). --dock-top is set by syncMaskPicker(); frameMaskView() keeps the head clear of the popup.
+       Old: 3 × 3 cards inside the full accessory panel, which covered Chibion completely on phones. */
+    #accessory-panel.mask-mini, body.menu-open #accessory-panel.mask-mini {
+      top: auto; bottom: calc(100% - var(--dock-top, calc(100% - 80px)) + 8px);
+      width: 258px; max-height: none; padding: 7px; border-radius: 20px;
+    }
+    #accessory-panel.mask-mini > :not(#accessory-grid) { display: none; }
+    #accessory-panel.mask-mini > #accessory-grid { margin: 0; padding: 0; gap: 4px; overflow: visible; }
+    .mask-mini .mask-bar { display: flex; align-items: center; gap: 4px; height: 34px; }
+    .mask-mini .mask-bar > button { flex: 0 0 38px; height: 34px; border-radius: 12px; font-size: 14px; font-weight: 700;
+      color: #3a2618; background: rgba(255, 255, 255, 0.8); border: 1px solid rgba(120, 53, 15, 0.15); }
+    .mask-mini .mask-name { flex: 1 1 0; min-width: 0; text-align: center; line-height: 1.2; color: #451a03; font-size: 11px; font-weight: 700; }
+    .mask-mini .mask-name > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mask-mini .mask-name > span + span { font-size: 9.5px; color: #92400e; }
+    .mask-mini .emote-card, .mask-mini .mask-off { height: 45px; min-width: 0; padding: 0; border-radius: 12px; justify-content: center; }
+    .mask-mini .emote-card img { width: 41px !important; height: 41px !important; border-radius: 9px; }
+    .mask-mini .emote-card > :not(:first-child) { display: none; } /* names: aria-label, and the bar for the worn mask */
+    .mask-mini .mask-off { display: flex; flex-direction: column; align-items: center; font-size: 9.5px; font-weight: 700; line-height: 1.2;
+      color: #451a03; background: rgba(255, 255, 255, 0.55); border: 1px dashed rgba(120, 53, 15, 0.35); }
+    .mask-mini .mask-off > span:first-child { font-size: 14px; }
+    .mask-mini .mask-off:disabled { opacity: 0.4; }
+    @media (max-width: 639px) {
+      body.mask-picking #speech-bubble { display: none; } /* it sits right on the crowns; the toast at the top names the mask */
+    }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -7922,7 +7947,8 @@
         ? '날개·KF-94·텀블러는 각각 독립적으로 착용할 수 있어요.'
         : `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성 시 소품이 해금돼요! (현재 Lv.${state.level})`;
       accGridEl.innerHTML = '';
-      accGridEl.style.gridTemplateColumns = ACC_UI.maskMenu ? 'repeat(3, minmax(0, 1fr))' : ''; // 9 mask tiles = 3 × 3
+      accGridEl.style.gridTemplateColumns = ACC_UI.maskMenu ? 'repeat(5, minmax(0, 1fr))' : ''; // 랜덤 + 8 masks + 해제 = 5 × 2
+      accPanelEl.classList.toggle('mask-mini', !!ACC_UI.maskMenu);
       const ACC_SECTIONS = { zodiac: { title: `🐯 십이지 수호단 모자 · Lv.${ZODIAC_HAT_LEVEL}` } };
       const addHeader = (text) => {
         const head = document.createElement('div');
@@ -7984,32 +8010,29 @@
       };
       if (ACC_UI.maskMenu) {
         const menu = MASK_FAMILIES[ACC_UI.maskMenu];
-        // Header row carries 뒤로 and × 해제 so the grid below is exactly the 9 buttons the user asked for.
         const worn = accEquipped.mask && ACC_BY_ID[accEquipped.mask];
-        const bar = document.createElement('div');
-        bar.style.gridColumn = '1 / -1';
-        bar.className = 'flex items-center justify-between gap-2';
-        const barBtn = (key, text, aria, onClick, off) => {
+        const makeBtn = (key, html, aria, onClick) => {
           const b = document.createElement('button');
-          b.type = 'button'; b.dataset.acc = key; b.textContent = text; b.disabled = !!off;
+          b.type = 'button'; b.dataset.acc = key; b.innerHTML = html;
           b.setAttribute('aria-label', aria);
-          b.className = `shrink-0 rounded-full border border-amber-900/15 bg-white/80 px-2.5 py-1 text-[10px] font-bold text-amber-950 ${off ? 'opacity-40' : 'hover:bg-white'}`;
           b.addEventListener('click', onClick);
-          bar.appendChild(b);
+          return b;
         };
-        barBtn('mask-back', '↩️ 뒤로', '소품 목록으로 돌아가기', () => { ACC_UI.maskMenu = null; SoundFX.pop(); renderAccessoryGrid(); });
-        const title = document.createElement('div');
-        title.className = 'min-w-0 text-center text-[10px] font-bold text-amber-800/80';
-        title.textContent = `가면 › ${menu.label}`;
-        bar.appendChild(title);
-        barBtn('mask-off', '✕ 해제', '가면 벗기', () => equipAccessory(accEquipped.mask), !worn);
-        accGridEl.appendChild(bar);
+        // One bar: 뒤로 · worn mask · 닫기
+        const bar = document.createElement('div');
+        bar.className = 'mask-bar';
+        bar.style.gridColumn = '1 / -1';
         const badge = document.createElement('div');
         badge.id = `${menu.key}-mask-badge`;
-        badge.style.gridColumn = '1 / -1';
-        badge.className = 'rounded-xl bg-amber-50 px-2 py-1 text-center text-[10px] font-bold text-amber-950';
-        badge.textContent = worn ? maskLabel(worn) : '하나를 고르세요 (모자·안경·얼굴 소품은 함께 못 써요)';
-        accGridEl.appendChild(badge);
+        badge.className = 'mask-name';
+        const lines = worn ? [MASK_FAMILIES[worn.section].title(worn.mask), worn.mask.colorLabel] : [`${menu.icon} ${menu.label}`, '하나를 고르세요'];
+        if (worn) badge.title = maskLabel(worn);
+        badge.replaceChildren(...lines.map((text) => { const line = document.createElement('span'); line.textContent = text; return line; }));
+        bar.append(
+          makeBtn('mask-back', '↩', '소품 목록으로 돌아가기', () => { ACC_UI.maskMenu = null; SoundFX.pop(); renderAccessoryGrid(); }),
+          badge,
+          makeBtn('mask-close', '✕', '가면 선택창 닫기', () => toggleAccessoryPanel(false)));
+        accGridEl.appendChild(bar);
         addTile({ key: 'mask-random', iconHtml: '<span class="text-2xl leading-none">🎲</span>', label: '랜덤', sub: menu.randomSub, aria: '랜덤 · 8종 중 지금 가면이 아닌 하나',
           onClick: () => equipAccessory(pickRandomMask(menu.key)) });
         menu.masks.forEach((m) => {
@@ -8018,8 +8041,14 @@
             aria: `${menu.title(m)} · ${m.meaning} · ${on ? '착용 중, 다시 누르면 해제' : '미착용, 누르면 착용'}`,
             onClick: () => equipAccessory(id) });
         });
+        const off = makeBtn('mask-off', '<span>✕</span><span>해제</span>', '가면 벗기', () => equipAccessory(accEquipped.mask));
+        off.className = 'mask-off';
+        off.disabled = !worn;
+        accGridEl.appendChild(off);
+        syncMaskPicker();
         return;
       }
+      syncMaskPicker();
       Object.keys(ACC_SLOTS).forEach((slot) => {
         if (slot === 'mask') {
           const worn = accEquipped.mask && ACC_BY_ID[accEquipped.mask];
@@ -8044,6 +8073,59 @@
         });
       });
     }
+
+    // While a mask picker is open the camera keeps the head and the tallest crown between the menu buttons and the popup.
+    // It moves once on opening (not per mask, so switching stays steady), only if something would be covered, and never
+    // zooms in. Closing puts the view back unless the user has moved it meanwhile.
+    const MASK_HEAD = { top: 3.18, bottom: 0.55, half: 1.0 }; // world units over all 24 masks (손오공 plumes 3.14, 관우 beard 0.52)
+    const MASK_VIEW = { prev: null, zoom: 0, pan: 0 };
+    function frameMaskView() {
+      if (AR.mode) return;
+      const h = window.innerHeight, half = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+      const pxPerUnit = () => h / (2 * state.targetRadius * half);
+      const top = document.getElementById('top-controls').getBoundingClientRect().bottom + 6;
+      const dockTop = document.getElementById('action-dock').getBoundingClientRect().top;
+      const span = MASK_HEAD.top - MASK_HEAD.bottom;
+      let bottom = dockTop - 6;
+      // The popup only limits the head where it reaches under it (phones); on wide screens it sits beside Chibion.
+      const besidePx = Math.min(pxPerUnit(), (bottom - top) / span) * MASK_HEAD.half;
+      if (accPanelEl.offsetLeft < window.innerWidth / 2 + besidePx) bottom = dockTop - 8 - accPanelEl.offsetHeight - 4;
+      if (bottom - top < 60) return;
+      const yOf = (w) => h / 2 - (w - state.targetCamY) * pxPerUnit();
+      if (yOf(MASK_HEAD.top) < top || yOf(MASK_HEAD.bottom) > bottom) {
+        const radius = h * span / (2 * half * (bottom - top));
+        if (radius > state.targetRadius) setZoomLevel(radiusToZoomLevel(radius), false);
+        const aim = (MASK_HEAD.top + MASK_HEAD.bottom) / 2 - (h / 2 - (top + bottom) / 2) / pxPerUnit();
+        state.lookPanY += clampLookY(aim) - state.targetCamY;
+        state.targetCamY = clampLookY(aim);
+      }
+      MASK_VIEW.zoom = state.zoomLevel; MASK_VIEW.pan = state.lookPanY;
+    }
+    function refitMaskView() { // after a resize or 🎯, which put the normal view back
+      if (!MASK_VIEW.prev || AR.mode || state.userZoomed) return;
+      state.lookPanY = 0;
+      setZoomLevel(fitZoomLevel(), false);
+      MASK_VIEW.prev = { zoom: state.zoomLevel, pan: 0 };
+      frameMaskView();
+    }
+    function syncMaskPicker() {
+      const on = !!ACC_UI.maskMenu && state.accessoryPanelOpen;
+      document.body.classList.toggle('mask-picking', on);
+      if (on) document.body.style.setProperty('--dock-top', `${Math.round(document.getElementById('action-dock').getBoundingClientRect().top)}px`);
+      if (on === !!MASK_VIEW.prev) return;
+      if (on) {
+        MASK_VIEW.prev = { zoom: state.zoomLevel, pan: state.lookPanY };
+        MASK_VIEW.zoom = state.zoomLevel; MASK_VIEW.pan = state.lookPanY;
+        frameMaskView();
+      } else {
+        const { zoom, pan } = MASK_VIEW.prev;
+        MASK_VIEW.prev = null;
+        if (AR.mode) return;
+        if (Math.abs(state.lookPanY - MASK_VIEW.pan) < 1e-3) state.lookPanY = pan;
+        setZoomLevel(Math.abs(state.zoomLevel - MASK_VIEW.zoom) < 1e-3 ? zoom : state.zoomLevel, false);
+      }
+    }
+    window.addEventListener('resize', () => requestAnimationFrame(() => { syncMaskPicker(); refitMaskView(); }));
 
     // ---------- Item actions (button label is always '상호작용') ----------
     // 📸 찰칵 · 🎁 펑! · 🦋 휘두르기 · 🔍 한쪽 눈으로 들여다보기 · 🔨 앞으로 뿅! · ⚔️ X자 베기
@@ -8455,7 +8537,7 @@
         closeMenuPanels('accessory');
         ACC_UI.maskMenu = null;
         renderAccessoryGrid();
-      }
+      } else syncMaskPicker();
     }
 
     document.getElementById('btn-accessory').addEventListener('click', () => toggleAccessoryPanel());
@@ -14195,6 +14277,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       state.lookPanY = 0;
       state.userZoomed = false;
       setZoomLevel(fitZoomLevel());
+      refitMaskView();
     }
     // 🎯 시점 원상복귀 = 처음 열었을 때 시점(각도 · 화면 맞춤 확대 · 옮긴 시선 높이 0 · 턴테이블 정지·정면)
     // (사용자 보고 2026-12-14: 예전엔 각도·확대만 되돌려 옮긴 시선이 그대로 남았다)
