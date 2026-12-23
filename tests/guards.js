@@ -1892,7 +1892,7 @@ function serve() {
         for (const id of Object.keys(want)) {
           setCostume(id); await new Promise((res) => requestAnimationFrame(res));
           const P = COS.active.parts, find = (n) => Object.values(P).some((g) => g.getObjectByName(n));
-          if (!document.querySelector(`[data-cos="${id}"]`)) out.missing.push(`${id}:button`);
+          if (id !== 'ref_lion' && !document.querySelector(`[data-cos="${id}"]`)) out.missing.push(`${id}:button`);
           want[id].forEach((n) => { if (!find(n)) out.missing.push(n); });
           const keep = [tailPivot.rotation.clone(), characterRoot.rotation.clone()], cloth = [], tails = []; let n = 0;
           P.body.traverse((o) => { if (o.isMesh) cloth.push(o); });
@@ -1937,7 +1937,7 @@ function serve() {
             stopEmote();
           }
           renderer.render = loop; clock.getDelta = dt; renderer.setAnimationLoop(animate); }
-        // 특별 5종 = Lv.15 (the mummy moved to 할로윈, Lv.14): locked at 14 (tap does nothing), opened by the level-up itself; qipao and hanfu stay at Lv.10
+        // 특별 4종 = Lv.15 (the lion is a store secret, the mummy is 할로윈): locked at 14 (tap does nothing), opened by the level-up itself; qipao and hanfu stay at Lv.10
         // the lion's forelock is its own brown fur: the normal one stays hidden and no theme or texture recolours the fur, hat on or off
         { setCostume('ref_lion'); const fl = COS.active.parts.head.getObjectByName('lion_forelock'), theme = state.activeThemeId, tex = TEXTURE.mode, was = [], sig = () => { const q = []; fl.traverse((m) => { if (m.isMesh) q.push(m.material.uuid, m.material.color.getHexString(), m.geometry.attributes.color ? Array.from(m.geometry.attributes.color.array.slice(0, 30)).join() : ''); }); return q.join('|'); };
           const base = sig(), ok = () => { applyTailVisibility(); updateCostumes(0); return !bangsMesh.visible && fl.visible && sig() === base; };
@@ -1946,24 +1946,60 @@ function serve() {
           const hats = Object.values(ACC_BY_ID).filter((h) => h.slot === 'head'), open = hats.find((h) => !h.hideBangs), hood = hats.find((h) => h.hideBangs);
           equipAccessory(open.id); was.push(ok()); equipAccessory(hood.id); applyTailVisibility(); updateCostumes(0); was.push(!fl.visible && !bangsMesh.visible); equipAccessory(hood.id);
           setCostume(null); applyTailVisibility(); was.push(bangsMesh.visible); applyColorTheme(theme, true); setTexture(tex, { silent: true }); out.lionBangs = was; }
-        const special = ['ref_lion', 'ref_pan', 'ref_panda', 'ref_pinocchio', 'ref_nutcracker'], btn = (id) => document.querySelector(`[data-cos="${id}"]`);
+        const special = ['ref_pan', 'ref_panda', 'ref_pinocchio', 'ref_nutcracker'], btn = (id) => document.querySelector(`[data-cos="${id}"]`);
         setCostume(null); state.level = 14; state.affection = 0; renderCostumeGrid(); special.forEach((id) => btn(id).click());
         out.lock14 = !COS.active && special.every((id) => btn(id).textContent.includes('🔒')) && ['ref_qipao', 'ref_hanfu'].every((id) => !btn(id).textContent.includes('🔒'));
         addAffection(100 / AFFECTION_RATE, 0, 0); out.up15 = [state.level, special.every((id) => !btn(id).textContent.includes('🔒')), state.costumePanelOpen];
-        btn('ref_lion').click(); out.worn15 = !!COS.active && COS.active.id === 'ref_lion'; toggleCostumePanel(false); state.level = 40;
+        btn('ref_pan').click(); out.worn15 = !!COS.active && COS.active.id === 'ref_pan'; toggleCostumePanel(false); state.level = 40;
         for (let k = 0; k < 2; k++) { for (const id of Object.keys(want)) { setCostume(id); renderer.render(scene, camera); } out.mem.push(renderer.info.memory.textures); }
         setCostume(null); return out;
       });
       check('사진 의상 8종 부위·선택창 버튼 있음', r.missing.length === 0, r.missing.join(' '));
       check('꼬리가 의상을 뚫지 않음 (흔들림 5자세)', Object.values(r.tail).every((n) => n === 0), JSON.stringify(r.tail));
       check('한푸·피노키오 깃이 칩 링 앞뒤를 가리지 않음', Object.values(r.ring).every((n) => n === 0), JSON.stringify(r.ring));
-      check('특별 코스튬 5종: Lv.14 잠김 · Lv.15 레벨업 순간 해금 · 치파오·한푸는 Lv.10 그대로', r.lock14 && r.up15[0] === 15 && r.up15[1] && r.up15[2] && r.worn15, JSON.stringify([r.lock14, r.up15, r.worn15]));
+      check('특별 코스튬 4종: Lv.14 잠김 · Lv.15 레벨업 순간 해금 · 치파오·한푸는 Lv.10 그대로', r.lock14 && r.up15[0] === 15 && r.up15[1] && r.up15[2] && r.worn15, JSON.stringify([r.lock14, r.up15, r.worn15]));
       check('사자 앞머리: 뒷머리와 같은 털, 컬러 테마·질감·모자에도 그대로 (벗으면 기본 앞머리)', r.lionBangs.every(Boolean), r.lionBangs.join());
       check('새 의상 15종 인사: 얼굴에 입은 하나', Object.values(r.move.mouths).every((n) => n === 1), JSON.stringify(r.move.mouths));
       check('새 의상 인사: 팔뚝·손이 칩 링을 뚫지 않음', Object.values(r.move.depth).every((d) => d > -0.04), JSON.stringify(r.move.depth));
       check('사자 인사: 소매 털 사이로 맨팔이 안 보임', r.move.bare === 0, r.move.bare);
       check('신발·옷자락이 받침대에 묻히거나 뜨지 않음', Object.values(r.floor).every((y) => y > -0.02 && y < 0.03), JSON.stringify(r.floor));
       check('8종을 돌려 입어도 텍스처가 쌓이지 않음', r.mem[1] <= r.mem[0], r.mem.join(' → '));
+    }
+
+    console.log('\n[실행 가드] 매장 스탬프 — 숨김 · GPS 도착 판정 · 팝업 · 저장 · 권한 거부 · 테스트 서버');
+    {
+      const boot = async (c, q = '') => { const pg = await c.newPage(); pg.on('pageerror', (e) => errors.push(e.message));
+        await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+        await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+        await pg.goto(url + q); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 30000 }); return pg; };
+      const look = (pg) => pg.evaluate(() => { renderCostumeGrid(); return { head: document.getElementById('costume-grid').textContent.includes('시크릿'), ids: SECRET_STORES.filter((s) => document.querySelector(`[data-cos="${s.costume}"]`)).map((s) => s.id).join(), stamps: Object.keys(STORE_STAMPS).join(), popup: rewardModalEl.classList.contains('open'), text: document.getElementById('reward-title').textContent, status: GEO.status, sims: document.querySelectorAll('[data-sim-store]').length, watch: GEO.watch !== null, worn: COS.active && COS.active.id }; });
+      const click = (pg, id) => pg.evaluate((i) => document.getElementById(i).click(), id);
+      // production, permission granted. A save from before the move that wears the lion must load without it.
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['geolocation'], geolocation: { latitude: 37.5665, longitude: 126.978, accuracy: 20 } });
+      await c.addInitScript(() => { if (!localStorage.getItem('chibion-progress-v1')) localStorage.setItem('chibion-progress-v1', JSON.stringify({ format: 'chibion-progress', version: 1, level: 20, affection: 5, costumeId: 'ref_lion', costumeTime: 3, activeThemeId: 'vip', background: 'studio' })); });
+      let pg = await boot(c); const a = await look(pg), kept = await pg.evaluate(() => [state.level, BG.mode].join());
+      check('본 서버: 얻기 전엔 시크릿 칸·코스튬이 안 보이고 예전 사자 저장값은 안전하게 벗겨짐', !a.head && !a.ids && !a.worn && kept === '20,studio', JSON.stringify([a, kept]));
+      const at = async (dLat, accuracy) => { await c.setGeolocation({ latitude: 37.511737 + dLat / 111195, longitude: 127.057766, accuracy }); await pg.evaluate(() => { GEO.status = 'searching'; startStoreWatch(); }); await pg.waitForFunction(() => GEO.status !== 'searching', null, { timeout: 15000 }); return look(pg); };
+      await click(pg, 'btn-store-stamps');
+      const far = await at(500, 20), weak = await at(0, 1500), edge = await at(340, 250);
+      check('반경 밖 · 부정확한 위치(±1500m)는 스탬프를 주지 않음', !far.stamps && far.status === 'far' && !weak.stamps && weak.status === 'weak' && !edge.stamps && !far.sims, JSON.stringify([far, weak, edge]));
+      const hit = await at(250, 80);
+      check('도착: 스탬프 · 팝업 문구 · 시크릿 칸에 그 코스튬만', hit.stamps === 'coex' && hit.popup && hit.text === '시크릿 보상이 도착했습니다.' && hit.head && hit.ids === 'coex', JSON.stringify(hit));
+      await click(pg, 'btn-reward-wear'); const worn = await look(pg), raw = await pg.evaluate(() => { saveProgress(); return localStorage.getItem('chibion-progress-v1'); });
+      check('입어보기로 바로 입고, 저장에는 스탬프만 있고 좌표가 없음', worn.worn === 'ref_lion' && !worn.popup && !!JSON.parse(raw).storeStamps.coex && !/latitude|37\.51|127\.05/.test(raw), raw);
+      await pg.close(); pg = await boot(c); const again = await look(pg);
+      check('새로고침 뒤에도 스탬프·시크릿 코스튬 유지, 팝업은 다시 안 뜸', again.stamps === 'coex' && again.worn === 'ref_lion' && !again.popup, JSON.stringify(again));
+      const game = await pg.evaluate(() => { dressMiniDealer(); onStorePosition({ latitude: SECRET_STORES[2].lat, longitude: SECRET_STORES[2].lng, accuracy: 30 }); const mid = rewardModalEl.classList.contains('open'); undressMiniDealer(); return [mid, rewardModalEl.classList.contains('open'), !!STORE_STAMPS.lotte]; });
+      check('미니게임 중 도착하면 팝업은 게임이 끝난 뒤에', !game[0] && game[1] && game[2], JSON.stringify(game));
+      await c.close();
+      // permission refused, then the test server
+      const c2 = await browser.newContext({ viewport: { width: 390, height: 844 } }); pg = await boot(c2); const before = await look(pg);
+      await click(pg, 'btn-store-stamps'); await click(pg, 'btn-stamp-check'); await pg.waitForFunction(() => GEO.status !== 'searching', null, { timeout: 25000 }); const no = await look(pg);
+      check('허락 전엔 스스로 위치를 묻지 않고, 거부하면 안내만', before.status === 'idle' && !before.watch && no.status === 'denied' && !no.watch && !no.stamps, JSON.stringify([before, no])); await pg.close();
+      pg = await boot(c2, '?test=1'); const t0 = await look(pg); await click(pg, 'btn-store-stamps');
+      const sim = await pg.evaluate(() => { document.querySelector('[data-sim-store="dragon"]').click(); return rewardModalEl.classList.contains('open') && !!STORE_STAMPS.dragon; });
+      check('테스트 서버: 시크릿 전부 열림 · 도착 체험 버튼으로 팝업', t0.head && t0.ids === await pg.evaluate(() => SECRET_STORES.filter((s) => COS_BY_ID[s.costume]).map((s) => s.id).join()) && sim, JSON.stringify([t0, sim]));
+      await c2.close();
     }
 
     console.log('\n[실행 가드] 할로윈 코스튬 — Lv.14 해금 · 몸 색/얼굴 원상 복구 · 가면과 교대 · 칩 링 안 가림 · 옛 마녀 저장값');
@@ -1975,7 +2011,7 @@ function serve() {
       const r = await pg.evaluate(async () => {
         const ids = ['dracula', 'frankenstein', 'jackolantern', 'zombie', 'witch', 'ref_mummy'], own = ids.slice(0, 5), out = { mem: [], ring: {}, face: {} }, frame = async (n = 2) => { for (let i = 0; i < n; i++) await new Promise((q) => requestAnimationFrame(q)); }, btn = (id) => document.querySelector(`[data-cos="${id}"]`), open = (id) => !btn(id).textContent.includes('🔒');
         stopEmote(); state.level = 13; state.affection = 0; renderCostumeGrid(); ids.forEach((id) => btn(id).click()); out.lock13 = !COS.active && !ids.some(open);
-        addAffection(100 / AFFECTION_RATE, 0, 0); out.up14 = [state.level, ids.every(open), open('ref_lion')]; toggleCostumePanel(false);
+        addAffection(100 / AFFECTION_RATE, 0, 0); out.up14 = [state.level, ids.every(open), open('ref_pan')]; toggleCostumePanel(false);
         out.group = COSTUMES.filter((d) => d.group === 'halloween').map((d) => d.id).join() === ['dracula', 'frankenstein', 'jackolantern', 'zombie', 'witch', 'ref_mummy'].slice().sort((a, b) => COSTUMES.findIndex((d) => d.id === a) - COSTUMES.findIndex((d) => d.id === b)).join();
         // body look: every colour buffer and every hidden part must come back exactly
         const parts = () => [faceMesh, leftCheek, rightCheek, faceFeatures, maneRing, ...browsNormal.children, ...eyesNormal.children], look = () => { const ears = []; earGroups.forEach((g) => g.traverse((o) => { if (o.isMesh && o.geometry.attributes.color) ears.push(...o.geometry.attributes.color.array.slice(0, 900)); })); return JSON.stringify([state.activeThemeId, matYellow.color.getHex(), matCheek.color.getHex(), FACE_PALETTES.normal.light, Array.from(torsoGeo.attributes.color.array.slice(0, 3000)), ears, parts().map((o) => o.visible)]); };
