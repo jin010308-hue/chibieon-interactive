@@ -1942,6 +1942,7 @@
   <script src="terrazzo-material.js"></script>
   <script src="galaxy-material.js"></script>
   <script src="reference-costumes.js"></script>
+  <script src="peking-masks.js"></script>
   <script src="src/games/chibieonRussianBlackjack/russianBlackjackEngine.js"></script>
   <script src="src/games/chibieonRussianBlackjack/heartbeatAudio.js"></script>
   <script src="src/games/chibieonRussianBlackjack/chibieonRussianBlackjack.js"></script>
@@ -6079,7 +6080,7 @@
     const ACCESSORY_UNLOCK_LEVEL = 5;
     const ZODIAC_HAT_LEVEL = 9; // 십이지 수호단 모자 (accessory head slot)
     const ACC_SLOTS = {
-      head: '머리', eyes: '눈', face: '얼굴', neck: '목', back: '등', hand: '손', ride: '탈것'
+      head: '머리', eyes: '눈', face: '얼굴', mask: '가면', neck: '목', back: '등', hand: '손', ride: '탈것'
     };
 
     function accMat(hex, rough = 0.6, metal = 0.04, extra = {}) {
@@ -7614,7 +7615,7 @@
       if (!ACCESSORIES.includes(def)) ACCESSORIES.push(def);
       def.group = def.lazy ? new THREE.Group() : def.build();
       def.group.visible = false;
-      (def.mount === 'arm' ? accArmGroup : (def.slot === 'head' || def.slot === 'eyes') ? accHeadGroup : def.slot === 'face' ? accFaceGroup : def.slot === 'back' ? accBackGroup : accBodyGroup).add(def.group);
+      (def.mount === 'arm' ? accArmGroup : (def.slot === 'head' || def.slot === 'eyes') ? accHeadGroup : (def.slot === 'face' || def.slot === 'mask') ? accFaceGroup : def.slot === 'back' ? accBackGroup : accBodyGroup).add(def.group);
       def.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
       if (def.slot === 'hand' || def.slot === 'ride') def.group.userData.noBadgeLift = true;
       ACC_BY_ID[def.id] = def;
@@ -7634,7 +7635,7 @@
         // Wings also own LineSegments for shafts/barbs; release their buffers with Mesh resources.
         if (!o.isMesh && !o.isLine && !o.isLineSegments && !o.isPoints) return;
         if (o.geometry) resources.add(o.geometry);
-        const materials = Array.isArray(o.material) ? o.material : [o.material];
+        const materials = (Array.isArray(o.material) ? o.material : [o.material]).concat(o.customDepthMaterial || []);
         materials.forEach((mat) => {
           if (!mat) return;
           resources.add(mat);
@@ -7684,8 +7685,16 @@
     function equipAccessory(id) {
       const def = ACC_BY_ID[id];
       if (!def) return;
+      // 🎭 while an opera mask is worn, hats / eyewear / face props are blocked (user rule 2026-12-21)
+      if (MASK_BLOCKED_SLOTS.includes(def.slot) && accEquipped.mask && accEquipped[def.slot] !== id) {
+        SoundFX.locked();
+        showToast('🎭', `가면을 쓰고 있어서 ${ACC_SLOTS[def.slot]} 소품은 착용할 수 없어요. 가면을 먼저 벗어 주세요!`);
+        return;
+      }
       ensureAccessoryBuilt(def);
       if (def.slot === 'hand') resetItemAction();
+      let maskRemoved = [];
+      if (def.slot === 'mask' && accEquipped.mask !== id) maskRemoved = takeOffMaskBlocked();
       if (accEquipped[def.slot] === id) {
         accEquipped[def.slot] = null;
         def.group.visible = false;
@@ -7699,13 +7708,48 @@
         ACC_TIME[def.slot] = ++COS.seq;
         def.group.visible = true;
         SoundFX.pop();
-        if (prev) showToast(def.icon, `${prev.name} 대신 ${def.name}(으)로 바꿨어요 (${ACC_SLOTS[def.slot]}는 하나만!)`);
+        if (def.mask) {
+          const m = def.mask;
+          startMaskPop(def);
+          showToast('🎭', `${pekingMaskLabel(m).slice(3)}${maskRemoved.length ? ` · ${maskRemoved.join('·')} 벗음` : ''}`, 3400);
+        } else if (prev) showToast(def.icon, `${prev.name} 대신 ${def.name}(으)로 바꿨어요 (${ACC_SLOTS[def.slot]}는 하나만!)`);
         showSpeech(def.speech, 2400);
       }
       fitEyewearOverMask();
       renderAccessoryGrid();
       updateItemActionButton();
       saveProgress();
+    }
+
+    // Takes off whatever sits in the slots a mask covers; returns the removed names for the toast.
+    function takeOffMaskBlocked() {
+      const removed = [];
+      MASK_BLOCKED_SLOTS.forEach((slot) => {
+        const d = accEquipped[slot] && ACC_BY_ID[accEquipped[slot]];
+        if (!d) return;
+        d.group.visible = false; disposeAccessoryModel(d);
+        accEquipped[slot] = null;
+        removed.push(d.name);
+      });
+      return removed;
+    }
+    // 변검 pop: the new mask springs out 0.2 → 1.08 → 1.0 in ~0.3 s
+    const MASK_POP = { def: null, t: 0 };
+    function startMaskPop(def) { MASK_POP.def = def; MASK_POP.t = 0; def.group.scale.setScalar(0.2); }
+    function updateMaskPop(dt) {
+      const def = MASK_POP.def;
+      if (!def) return;
+      MASK_POP.t += Math.min(dt, 0.05);
+      const k = Math.min(1, MASK_POP.t / 0.3);
+      const s = k < 0.65 ? 0.2 + 0.88 * Math.sin((k / 0.65) * Math.PI / 2) : 1.08 - 0.08 * ((k - 0.65) / 0.35);
+      def.group.scale.setScalar(s);
+      if (k >= 1) { def.group.scale.setScalar(1); MASK_POP.def = null; }
+    }
+    // Pick a mask at random, never the one already worn (변검 tile).
+    function pickRandomPekingMask() {
+      const cur = accEquipped.mask;
+      const pool = PEKING_MASKS.filter((m) => 'pk_' + m.id !== cur);
+      return 'pk_' + pool[Math.floor(Math.random() * pool.length)].id;
     }
 
     function clearAccessories() {
@@ -7784,6 +7828,7 @@
       updateNetSway(dt);
       updatePedal(dt);
       updatePropFx(dt);
+      updateMaskPop(dt);
       fitEyewearOverMask();
       applyTailVisibility();
     }
@@ -7804,6 +7849,14 @@
       renderAccessoryGrid();
     }
 
+    const ACC_UI = { maskMenu: null };
+    // picker tile icon: a render of the mask's 3D model
+    function pekingMaskIcon(m) {
+      return `<img src="${PK_THUMB(m.id)}" alt="" width="34" height="34" style="width:34px;height:34px;object-fit:contain" loading="lazy" decoding="async">`;
+    }
+
+    const pekingMaskLabel = (m) => `🎭 ${m.name} (${m.hanja}) · ${m.colorLabel} — ${m.meaning}`;
+
     function renderAccessoryGrid() {
       updateItemActionButton();
       const unlocked = accessoriesUnlocked();
@@ -7811,6 +7864,7 @@
         ? '날개·KF-94·텀블러는 각각 독립적으로 착용할 수 있어요.'
         : `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성 시 소품이 해금돼요! (현재 Lv.${state.level})`;
       accGridEl.innerHTML = '';
+      accGridEl.style.gridTemplateColumns = ACC_UI.maskMenu === 'peking' ? 'repeat(3, minmax(0, 1fr))' : ''; // 9 mask tiles = 3 × 3
       const ACC_SECTIONS = { zodiac: { title: `🐯 십이지 수호단 모자 · Lv.${ZODIAC_HAT_LEVEL}` } };
       const addHeader = (text) => {
         const head = document.createElement('div');
@@ -7822,19 +7876,22 @@
       const addItem = (def) => {
         const open = accessoryItemUnlocked(def);
         const isOn = accEquipped[def.slot] === def.id;
+        const maskBlocked = !isOn && !!accEquipped.mask && MASK_BLOCKED_SLOTS.includes(def.slot);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.dataset.acc = def.id;
         btn.className = `emote-card rounded-2xl py-2 px-1 border flex flex-col items-center gap-0.5 ${
           isOn ? 'active border-amber-500' : 'border-amber-900/10 bg-white/75 hover:bg-white'
-        } ${open ? '' : 'locked opacity-55'}`;
+        } ${open ? '' : 'locked opacity-55'} ${maskBlocked ? 'opacity-45' : ''}`;
         btn.setAttribute('aria-pressed', String(isOn));
+        if (maskBlocked) btn.setAttribute('aria-disabled', 'true');
         btn.setAttribute('aria-label', `${def.name} · ${isOn ? '착용 중, 다시 누르면 해제' : '미착용, 누르면 착용'}`);
         btn.innerHTML = `
           <span class="text-2xl leading-none">${open ? def.icon : '🔒'}</span>
           <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>${
           def.grip ? `<span class="text-[9px] font-bold ${def.grip === 'one' ? 'text-sky-700' : 'text-rose-700'}">${def.grip === 'one' ? '✋ 한 손' : '🙌 두 손'}</span>` : ''}${
-          def.level && !open && accessoriesUnlocked() ? `<span class="text-[9px] font-bold text-amber-700">Lv.${def.level}</span>` : ''}`;
+          def.level && !open && accessoriesUnlocked() ? `<span class="text-[9px] font-bold text-amber-700">Lv.${def.level}</span>` : ''}${
+          maskBlocked && open ? '<span class="text-[9px] font-bold text-rose-700">🎭 가면 중</span>' : ''}`;
         btn.addEventListener('click', () => {
           if (!accessoryItemUnlocked(def)) {
             SoundFX.locked();
@@ -7846,7 +7903,73 @@
         });
         accGridEl.appendChild(btn);
       };
+      // 🎭 가면 › 경극: second-level picker with the 8 masks + a random 변검 tile
+      const addTile = ({ key, iconHtml, label, sub, on, onClick, aria }) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.acc = key;
+        btn.className = `emote-card rounded-2xl py-2 px-1 border flex flex-col items-center gap-0.5 ${
+          on ? 'active border-amber-500' : 'border-amber-900/10 bg-white/75 hover:bg-white'} ${unlocked ? '' : 'locked opacity-55'}`;
+        if (aria) btn.setAttribute('aria-label', aria);
+        if (on !== undefined) btn.setAttribute('aria-pressed', String(!!on));
+        btn.innerHTML = `${unlocked ? iconHtml : '<span class="text-2xl leading-none">🔒</span>'}
+          <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${label}</span>${sub ? `<span class="text-[9px] font-bold text-amber-700 truncate max-w-full">${sub}</span>` : ''}`;
+        btn.addEventListener('click', () => {
+          if (!unlocked) {
+            SoundFX.locked();
+            showToast('🔒', `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL}이 되면 가면을 착용할 수 있어요!`);
+            return;
+          }
+          onClick();
+        });
+        accGridEl.appendChild(btn);
+      };
+      if (ACC_UI.maskMenu === 'peking') {
+        // Header row carries 뒤로 and × 해제 so the grid below is exactly the 9 buttons the user asked for.
+        const worn = accEquipped.mask && ACC_BY_ID[accEquipped.mask];
+        const bar = document.createElement('div');
+        bar.style.gridColumn = '1 / -1';
+        bar.className = 'flex items-center justify-between gap-2';
+        const barBtn = (key, text, aria, onClick, off) => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.dataset.acc = key; b.textContent = text; b.disabled = !!off;
+          b.setAttribute('aria-label', aria);
+          b.className = `shrink-0 rounded-full border border-amber-900/15 bg-white/80 px-2.5 py-1 text-[10px] font-bold text-amber-950 ${off ? 'opacity-40' : 'hover:bg-white'}`;
+          b.addEventListener('click', onClick);
+          bar.appendChild(b);
+        };
+        barBtn('mask-back', '↩️ 뒤로', '소품 목록으로 돌아가기', () => { ACC_UI.maskMenu = null; SoundFX.pop(); renderAccessoryGrid(); });
+        const title = document.createElement('div');
+        title.className = 'min-w-0 text-center text-[10px] font-bold text-amber-800/80';
+        title.textContent = '가면 › 경극';
+        bar.appendChild(title);
+        barBtn('mask-off', '✕ 해제', '가면 벗기', () => equipAccessory(accEquipped.mask), !worn);
+        accGridEl.appendChild(bar);
+        const badge = document.createElement('div');
+        badge.id = 'peking-mask-badge';
+        badge.style.gridColumn = '1 / -1';
+        badge.className = 'rounded-xl bg-amber-50 px-2 py-1 text-center text-[10px] font-bold text-amber-950';
+        badge.textContent = worn ? pekingMaskLabel(worn.mask) : '하나를 고르세요 (모자·안경·얼굴 소품은 함께 못 써요)';
+        accGridEl.appendChild(badge);
+        addTile({ key: 'mask-random', iconHtml: '<span class="text-2xl leading-none">🎲</span>', label: '랜덤', sub: '변검', aria: '랜덤 · 8종 중 지금 가면이 아닌 하나',
+          onClick: () => equipAccessory(pickRandomPekingMask()) });
+        PEKING_MASKS.forEach((m) => {
+          const id = 'pk_' + m.id, on = accEquipped.mask === id;
+          addTile({ key: id, iconHtml: pekingMaskIcon(m), label: m.name, sub: m.colorLabel, on,
+            aria: `${m.name} (${m.hanja}) · ${m.meaning} · ${on ? '착용 중, 다시 누르면 해제' : '미착용, 누르면 착용'}`,
+            onClick: () => equipAccessory(id) });
+        });
+        return;
+      }
       Object.keys(ACC_SLOTS).forEach((slot) => {
+        if (slot === 'mask') {
+          const worn = accEquipped.mask && ACC_BY_ID[accEquipped.mask];
+          addHeader('가면');
+          addTile({ key: 'mask-peking', iconHtml: worn ? pekingMaskIcon(worn.mask) : '<span class="text-2xl leading-none">🎭</span>', label: '경극',
+            sub: worn ? worn.name : '8종', on: !!worn, aria: `경극 가면 고르기${worn ? ` · ${worn.name} 착용 중` : ''}`,
+            onClick: () => { ACC_UI.maskMenu = 'peking'; SoundFX.pop(); renderAccessoryGrid(); } });
+          return;
+        }
         const items = ACCESSORIES.filter((d) => d.slot === slot && !d.section);
         const all = ACCESSORIES.filter((d) => d.slot === slot);
         addHeader(`${ACC_SLOTS[slot]}${all.length > 1 ? ' · 하나만 선택' : ''}`);
@@ -8271,6 +8394,7 @@
         if (state.studioOpen) toggleColorStudio(false);
         if (state.emotePanelOpen) toggleEmotePanel(false);
         if (state.costumePanelOpen) toggleCostumePanel(false);
+        ACC_UI.maskMenu = null;
         renderAccessoryGrid();
       }
     }
@@ -12085,6 +12209,31 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       });
     });
 
+    // ---------- 🎭 가면 · 경극 (Peking opera masks, user request 2026-12-21) ----------
+    // 8 masks modelled in 3D after the user's reference photos (see buildPekingMask below for how and why).
+    // While a mask is worn, head (hats), eyes and face props cannot be worn (MASK_BLOCKED_SLOTS): equipping a
+    // mask takes them off, and tapping them while masked only shows a notice.
+    const MASK_BLOCKED_SLOTS = ['head', 'eyes', 'face'];
+    const PEKING_MASKS = [
+      { id: 'guanyu', name: '관우', hanja: '关羽', colorLabel: '적색', meaning: '충의와 용맹' },
+      { id: 'baozheng', name: '포증', hanja: '包拯', colorLabel: '흑색', meaning: '공평무사와 강직' },
+      { id: 'caocao', name: '조조', hanja: '曹操', colorLabel: '백색', meaning: '지략과 야심' },
+      { id: 'zhangfei', name: '장비', hanja: '张飞', colorLabel: '흑색 나비형', meaning: '호방함과 무용' },
+      { id: 'sunwukong', name: '손오공', hanja: '孙悟空', colorLabel: '원숭이형', meaning: '영민함과 신통력' },
+      { id: 'xiangyu', name: '항우', hanja: '项羽', colorLabel: '흑백 비극형', meaning: '비장함과 무용' },
+      { id: 'douerdun', name: '두이돈', hanja: '窦尔敦', colorLabel: '청색', meaning: '강인함과 호걸' },
+      { id: 'dianwei', name: '전위', hanja: '典韦', colorLabel: '황색', meaning: '용맹함과 사나움' }
+    ];
+    // The models themselves live in peking-masks.js (geometry) and assets/peking/ (baked parts).
+    const PK_THUMB = (id) => `assets/peking/${id}-thumb.jpg`; // renders of the 3D model
+    PEKING_MASKS.forEach((spec) => {
+      registerAccessory({
+        id: 'pk_' + spec.id, name: spec.name, icon: '🎭', slot: 'mask', section: 'peking', mask: spec,
+        hideBangs: true, lazy: true, disposeOnUnequip: true, build: () => buildPekingMask(spec),
+        speech: `${spec.name}(${spec.hanja}) 가면! ${spec.meaning} 🎭`
+      });
+    });
+
     // ---------- 🎰 세븐럭 크루 (Lv.4): casino dealer uniform ----------
     // white shirt + collar, red V-neck vest with gold buttons and the Seven Luck mark on the chest
     // red tartan: dark wide bands + thin black / white lines over red, both ways
@@ -13659,7 +13808,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const cosHeadOn = cosHead.visible && !(hat && cosHasSlot('head'));
       const hideEars = (!!(COS.active && COS.active.hideEars) && cosHeadOn) || !!(hat && hat.hideEars);
       earGroups.forEach((e) => { e.visible = !hideEars; });
-      const hideBangs = (!!(COS.active && COS.active.hideBangs) && cosHeadOn) || !!(hat && hat.hideBangs);
+      const opera = accEquipped.mask && accFaceGroup.visible && ACC_BY_ID[accEquipped.mask];
+      const hideBangs = (!!(COS.active && COS.active.hideBangs) && cosHeadOn) || !!(hat && hat.hideBangs) || !!(opera && opera.hideBangs);
       bangsMesh.visible = !hideBangs;
     }
 
@@ -13683,7 +13833,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       COS.t += dt;
       const def = COS.active;
       // accessory groups give way to newer costume parts in the same slot
-      ['head', 'eyes', 'face', 'neck', 'back', 'hand', 'ride'].forEach((slot) => {
+      ['head', 'eyes', 'face', 'mask', 'neck', 'back', 'hand', 'ride'].forEach((slot) => {
         const id = accEquipped[slot];
         if (!id) return;
         const g = ACC_BY_ID[id].group;
@@ -13691,8 +13841,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         g.visible = show;
       });
       if (!def) return;
+      const masked = !!accEquipped.mask;
       def.slotGroups.forEach(({ slot, group }) => {
-        group.visible = !accessoryWins(slot) && !(slot === 'hand' && emoteTakesHands());
+        // a worn opera mask also covers the costume's hat / eyewear / face parts
+        group.visible = !accessoryWins(slot) && !(slot === 'hand' && emoteTakesHands()) && !(masked && MASK_BLOCKED_SLOTS.includes(slot));
       });
       def.updates.forEach((fn) => fn(COS.t, dt));
     }
@@ -14481,6 +14633,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             const def = ACC_BY_ID[id];
             if (def) restoreOne(def.slot, id, saved.accessoryTimes && saved.accessoryTimes[def.slot]);
           });
+          // A saved opera mask wins over hat / eyewear / face props (they cannot be worn together).
+          if (accEquipped.mask) takeOffMaskBlocked();
         }],
         ['theme', () => {
           const savedTheme = COLOR_THEMES.some((theme) => theme.id === saved.activeThemeId)

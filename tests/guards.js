@@ -841,6 +841,61 @@ function serve() {
       check('마스크를 벗으면 안경 위치·기울기가 원래대로', r.bareZ === 0.465 && r.bareTilt === 0, JSON.stringify(r));
     }
 
+    // ---- 경극 가면 (사용자 결정 2026-12-21): 가면을 쓰면 머리·눈·얼굴 소품은 못 쓴다 ----
+    console.log('\n[실행 가드] 경극 가면: 8종 착용 · 착용 시 모자·눈·얼굴 소품 벗김 · 쓰는 동안 차단 · 변검 랜덤은 다른 가면');
+    {
+      const r = await page.evaluate(async () => {
+        state.unlockedAccessories = true;
+        const out = { built: [] };
+        ['hat', 'glasses', 'kf94Mask'].forEach((id) => { if (!Object.values(accEquipped).includes(id)) equipAccessory(id); });
+        equipAccessory('pk_guanyu');
+        out.cleared = !accEquipped.head && !accEquipped.eyes && !accEquipped.face && accEquipped.mask === 'pk_guanyu';
+        ['hat', 'sunglasses', 'kf94Mask', 'zh_tiger'].forEach((id) => equipAccessory(id));
+        out.blocked = !accEquipped.head && !accEquipped.eyes && !accEquipped.face;
+        for (const m of PEKING_MASKS) {
+          if (accEquipped.mask !== 'pk_' + m.id) equipAccessory('pk_' + m.id);
+          const g = ACC_BY_ID['pk_' + m.id].group;
+          // the model fills in once assets/peking/<id>.bin and its two atlases have loaded
+          const ready = () => { let ok = false; g.traverse((o) => { if (o.userData.pkReady) ok = true; }); return ok; };
+          for (let i = 0; i < 150 && !ready(); i++) await new Promise((res) => setTimeout(res, 100));
+          let tris = 0, atlas = false;
+          g.traverse((o) => {
+            if (!o.isMesh) return;
+            const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+            tris += n * (o.isInstancedMesh ? o.count : 1); // pom-pom hairs and pearls are instanced
+            // the face is a sculpted mesh carrying the colour + normal atlases baked from the user's photo
+            [].concat(o.material).forEach((mt) => { if (mt.map && mt.map.image && mt.normalMap) atlas = true; });
+          });
+          out.built.push(ready() && tris > 20000 && atlas && accEquipped.mask === 'pk_' + m.id);
+        }
+        // headless runs at a few fps: wait for the pop to finish instead of a fixed sleep
+        for (let i = 0; i < 60 && MASK_POP.def; i++) await new Promise((res) => setTimeout(res, 100));
+        out.bangsHidden = !bangsMesh.visible;
+        // depth: a sculpted model, not a flat sheet (front-to-back extent of the worn mask)
+        { const b = new THREE.Box3(); ACC_BY_ID.pk_dianwei.group.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) b.expandByObject(o); }); const sz = b.getSize(new THREE.Vector3()); out.depth = sz.z / Math.max(sz.x, 1e-6); }
+        out.scale = ACC_BY_ID.pk_dianwei.group.scale.x;
+        let same = 0; for (let i = 0; i < 20; i++) if (pickRandomPekingMask() === accEquipped.mask) same++;
+        out.randomSame = same;
+        // 소품 › 가면 › 경극: exactly 9 tiles (8 + 랜덤), badge text and a × 해제 button
+        ACC_UI.maskMenu = 'peking'; renderAccessoryGrid();
+        out.tiles = accGridEl.querySelectorAll('button.emote-card').length;
+        out.badge = document.getElementById('peking-mask-badge').textContent;
+        accGridEl.querySelector('[data-acc="mask-off"]').click();
+        ACC_UI.maskMenu = null; renderAccessoryGrid();
+        out.off = !accEquipped.mask && ACC_BY_ID.pk_dianwei.group.children.length === 0;
+        equipAccessory('hat'); out.hatAfter = accEquipped.head === 'hat'; equipAccessory('hat');
+        return out;
+      });
+      check('가면을 쓰면 모자·안경·KF-94가 벗겨짐', r.cleared, JSON.stringify(r));
+      check('가면을 쓴 동안 모자(십이지 포함)·눈·얼굴 소품은 착용 안 됨', r.blocked, JSON.stringify(r));
+      check('8종 모두 3D 모델(면 2만 개 이상 · 색/요철 지도)로 만들어져 착용됨', r.built.length === 8 && r.built.every(Boolean), JSON.stringify(r.built));
+      check('가면 착용 중 앞머리 숨김 · 변검 튀어나오기 끝나면 배율 1', r.bangsHidden && Math.abs(r.scale - 1) < 1e-6, JSON.stringify(r));
+      check('가면이 납작한 판이 아니라 입체 (앞뒤 깊이 > 폭의 15%)', r.depth > 0.15, JSON.stringify(r));
+      check('변검 랜덤은 지금 가면과 다른 가면', r.randomSame === 0, JSON.stringify(r));
+      check('경극 메뉴 = 버튼 9개(8종+랜덤) · 착용 배지 표시', r.tiles === 9 && /전위 \(典韦\)/.test(r.badge), JSON.stringify(r));
+      check('✕ 해제로 벗으면 모델 해제 · 모자 다시 착용 가능', r.off && r.hatAfter, JSON.stringify(r));
+    }
+
     // ---- 딜러 유니폼 (사용자 결정 2026-12-21): 포인트 배틀·러시안 블랙잭 = 기본 질감 + 딜러 코스튬, 나가면 원래대로 ----
     console.log('\n[실행 가드] 딜러 유니폼: 모든 미니게임(포인트 배틀·러시안 블랙잭 등) 중 기본 질감 + 딜러 코스튬 · 소품 벗김 · 저장값은 원래 옷차림 · 나가면 복원');
     {
@@ -850,7 +905,7 @@ function serve() {
         Object.keys(accEquipped).forEach((s) => { if (accEquipped[s]) equipAccessory(accEquipped[s]); });
         setTexture('crochet', { silent: true });
         setCostume('hanbok_songpyeon' in COS_BY_ID ? 'hanbok_songpyeon' : COSTUMES.find((d) => d.id !== 'dealer').id);
-        equipAccessory('hat');
+        equipAccessory('pk_guanyu');
         const before = JSON.stringify({ tex: TEXTURE.mode, cos: COS.active.id, cosTime: COS.time, acc: accEquipped });
         const look = () => ({
           tex: TEXTURE.mode, cos: COS.active && COS.active.id,
@@ -883,7 +938,7 @@ function serve() {
       check('러시안 블랙잭이 실행됨', r.rbjActive);
       check('포인트 배틀을 나가면 질감·코스튬·소품·우선순위 시간 복원', r.afterDuel === r.before, r.afterDuel);
       check('러시안 블랙잭을 나가면 질감·코스튬·소품·우선순위 시간 복원', r.afterRbj === r.before, r.afterRbj);
-      await page.evaluate(() => { setTexture('clay', { silent: true }); setCostume(null); if (accEquipped.head) equipAccessory(accEquipped.head); });
+      await page.evaluate(() => { setTexture('clay', { silent: true }); setCostume(null); if (accEquipped.mask) equipAccessory(accEquipped.mask); });
     }
 
     // ---- 손에 든 소품은 얼굴을 가리지 않는다 (사용자 결정 2026-12-12) ----
