@@ -150,8 +150,7 @@ const HALLOWEEN_COSTUMES = (() => {
     w.forEach((q, i) => { k.push([s / W * PI * 2, base + (i % 2 ? -1 : 1) * amp * (min + (1 - min) * rnd()) * 0.5]); s += q; }); k.push([PI * 2, k[0][1]]);
     const f = lerpPts(k); return (a) => f(((a % (PI * 2)) + PI * 2) % (PI * 2));
   }
-  // thumb of a mitten hand, in the character's own arm material
-  const thumb = (s, o = {}) => { const p = Object.assign({ x: 0.082, y: -0.335, z: 0.078, r: 0.046, sy: 1.25, rz: 0.25 }, o), m = skinOf(mesh(new THREE.SphereGeometry(p.r, 24, 18), matYellow)); m.position.set(-s * p.x, p.y, p.z); m.scale.set(1, p.sy, 0.9); m.rotation.z = -s * p.rz; m.name = 'hw_thumb'; return m; };
+  // Hands stay Chibion's own round mitten on every costume (user decision): no thumbs, fingers or photo-style hands.
   // paws: rounded foot with toe creases around the leg end
   function paws(skin, { toes = 2, depth = 0.016, w = 0.156, l = 0.172, h = 0.112, z = 0.052 } = {}) {
     const g = new THREE.Group();
@@ -336,7 +335,7 @@ const HALLOWEEN_COSTUMES = (() => {
         const arms = armGroups(); ['L', 'R'].forEach((k) => { const s = k === 'L' ? -1 : 1, g = arms[k], r = (y) => mix(0.166, 0.116, sm01((y + 0.27) / 0.30)), h = torn(9, -0.235, 0.085, 60 + s); g.add(sleeve(r, (a) => h(a), 0.02, coatM, { nu: 130, t: 0.020 }), shoulder(0.119, 0.018, coatM));
           const SA = { r: (a, y) => r(y), p: (a, y, o = 0) => V3(Math.sin(a) * (r(y) + o), y, Math.cos(a) * (r(y) + o) * 0.92) };
           g.add(sewnPatch(SA, s * 0.92, -0.075, 0.068, 0.100, s * 0.12, patchM, thread, { lift: 0.011, t: 0.012, seed: 70 + s, rag: 0.12, stitches: [[0, 0], [2, 0.1], [3, -0.55], [3, 0], [3, 0.6], [1, -0.4], [1, 0.4]], tl: 0.032, tr: 0.0045 }));
-          fuse(g); g.add(thumb(s)); }); c.sleeves(arms);
+          fuse(g); }); c.sleeves(arms);
         // hair: jagged fringe, side locks behind the ears
         const O = [[112, 700], [98, 640], [104, 560], [130, 440], [175, 330], [250, 210], [350, 125], [480, 72], [620, 50], [720, 48], [820, 52], [950, 80], [1070, 135], [1170, 220], [1250, 340], [1300, 460], [1318, 560], [1322, 640], [1305, 702]], Z = [[1290, 640], [1262, 540], [1236, 470], [1180, 434], [1070, 326], [1020, 392], [885, 285], [806, 356], [705, 282], [595, 382], [510, 298], [392, 400], [336, 334], [234, 438], [186, 478], [166, 545], [130, 640]];
         const oc = line(O, 5).map((q) => H.h(...q)), zc = Z.map((q) => H.h(...q));
@@ -398,7 +397,6 @@ const HALLOWEEN_COSTUMES = (() => {
         const ring = (a, y, tilt, s, out, roll = 0) => { const g = mesh(leafG, green), o = new THREE.Group(), r = new THREE.Group(); g.scale.set(s, s, 1); g.rotation.z = roll; r.add(g); r.rotation.x = tilt; o.add(r); o.position.set(Math.sin(a) * out * 1.12, y, ZC + Math.cos(a) * out); o.rotation.y = a; body.add(o); };
         ring(0, 0.842, -0.42, 1.04, 0.268); ring(PI, 0.80, -0.46, 1.06, 0.215); [[0.70, 0.835, -0.55, 1.06, 0.236, 0.10], [1.38, 0.880, -1.16, 1.08, 0.25, 0], [2.02, 0.848, -0.98, 1.06, 0.22, 0], [2.62, 0.815, -0.60, 1.06, 0.195, 0]].forEach(([a, y, t, k, o, r]) => { ring(a, y, t, k, o, r); ring(-a, y, t, k, o, -r); });
         fuse(body); c.body(body); const feet = paws(SKIN); feet.name = 'hw_paws'; c.body(feet);
-        const arms = armGroups(); ['L', 'R'].forEach((k) => arms[k].add(thumb(k === 'L' ? -1 : 1))); c.sleeves(arms);
         // ---- pumpkin head: height field over a disc; carved shapes sink in and glow ----
         const N = 176, head = new THREE.Group(); head.name = 'jack_head';
         const disc = (u, v) => { const a = u * 2 - 1, b = v * 2 - 1; if (!a && !b) return [0, 0]; let r, t; if (Math.abs(a) > Math.abs(b)) { r = a; t = PI / 4 * b / a; } else { r = b; t = PI / 2 - PI / 4 * a / b; } return [r * Math.cos(t), r * Math.sin(t)]; };
@@ -489,14 +487,11 @@ const HALLOWEEN_COSTUMES = (() => {
         const purple = plain('#a596b4', 0.75);
         { const L = PT([[478, 700], [505, 712], [508, 700], [530, 722], [560, 728], [548, 752], [556, 775], [535, 765], [532, 792], [512, 762], [490, 768], [496, 738], [476, 728]]); body.add(leafPatch(curve(L.map(([x, y]) => [x, y, 1]), 4), PT([[518, 744]])[0], purple, { T: 0.004, D: 0, rho: 0.006, rays: 5, base: (x, y) => onT(x, y, 0.001).z })); }
         fuse(body); c.body(body); const feet = paws(SKIN); feet.name = 'hw_paws'; c.body(feet);
-        // ---- short sleeves, open hands turned to the viewer ----
+        // ---- short sleeves, gauze on one wrist ----
         const arms = armGroups(); ['L', 'R'].forEach((k) => {
           const s = k === 'L' ? -1 : 1, g = arms[k], h = torn(8, -0.165, 0.055, 80 + s); g.add(sleeve((y) => mix(0.176, 0.128, sm01((y + 0.20) / 0.22)), (a) => h(a), 0.02, navy, { nu: 120, t: 0.020 }), shoulder(0.130, 0.018, navy));
           if (s > 0) { const w = (y, H, t, r) => sheet((u, v) => { const a = u * PI * 2, Y = y + t * Math.sin(a) + (v - 0.5) * H; return V3(Math.sin(a) * r, Y, Math.cos(a) * r * 0.92); }, 60, 5, 0.010, gauze, null, { closedU: true }); g.add(w(-0.205, 0.060, 0.012, 0.142), w(-0.238, 0.050, -0.012, 0.146)); }
           fuse(g);
-          const E = 0.00138, kn = [[-128, -30, 0.040, 0.010], [-104, 52, 0.050, 0.025], [-26, 98, 0.050, 0.035], [58, 30, 0.038, 0.095]].map(([x, y, r, z]) => [-s * -x * E * 1, y * E, z, r]);
-          const hand = solid((x, y, z) => { let d = (Math.hypot(x / 0.118, y / 0.094, (z + 0.02) / 0.105) - 1) * 0.095; kn.forEach(([a, b, q, r]) => { d = smin(d, Math.hypot(x - a, y - b, z - q) - r, 0.022); }); return d; }, [-0.24, -0.13, -0.15], [0.24, 0.20, 0.17], 0.0105, matYellow);
-          const o = new THREE.Group(); o.add(skinOf(hand)); o.quaternion.setFromEuler(new THREE.Euler(-1.56, 0, s * 0.74)).invert(); o.position.set(0, -0.345, 0); o.name = 'zombie_hand'; g.add(o);
         }); c.sleeves(arms);
         // ---- face ----
         const face = new THREE.Group(); face.name = 'zombie_face';
@@ -543,9 +538,11 @@ const HALLOWEEN_COSTUMES = (() => {
   // ==================== 마녀 ====================
   {
     const F = photo(512, 424, 223), W = crop(F, 200, 480, 2), H = crop(F, 365, 60, 4), HAND = [-0.660, 0.606];
+    // the broom hand never lets go: petting or 애교 would swing the broom through the skirt; only the free arm plays along (emotes put the broom away)
+    const HOLD = { z: -1.12, x: -0.62 }, rest = restArms(HOLD, { z: 0.80, x: 0.04 }), broomArms = () => { const a = rest(); return { l: HOLD, r: a && a.r }; };
     LIST.push({
       id: 'witch', name: '마녀', icon: '🧙‍♀️', group: 'halloween', speech: '수리수리 마수리~ 행운아 나와라, 얍! 🌙',
-      disposeOnUnequip: true, armMax: 1.42, arms: restArms({ z: -1.12, x: 0 }, { z: 0.80, x: 0.04 }),
+      disposeOnUnequip: true, armMax: 1.42, arms: broomArms,
       build(c) {
         const black = vinyl('#25222c', { rough: 0.56, light: '#565065', k: 0.10, bump: 0.0025, seed: 51 }), purple = vinyl('#432a50', { rough: 0.60, dark: '#22122e', light: '#7c5c8e', k: 0.12, seed: 52 }), gold = metal('#c8963c', 0.36), wood = vinyl('#80583a', { rough: 0.7, dark: '#4c2c14', light: '#bd8a5c', k: 0.26, bump: 0.010, seed: 53 }), straw = vinyl('#b98544', { rough: 0.72, dark: '#7a4f20', light: '#e2b878', k: 0.22, seed: 54 }), starM = plain('#dba544', 0.42);
         const body = new THREE.Group(); body.name = 'witch_body';
@@ -580,8 +577,8 @@ const HALLOWEEN_COSTUMES = (() => {
         c.onUpdate(() => { halves[0].userData.follow(leftArmPivot, 1.30); halves[1].userData.follow(rightArmPivot, 1.0); });
         // ---- sleeves with frilled cuffs ----
         const arms = armGroups(); ['L', 'R'].forEach((k) => { const s = k === 'L' ? -1 : 1, g = arms[k]; g.add(sleeve((y) => mix(0.168, 0.124, sm01((y + 0.24) / 0.24)), -0.235, 0.02, black, { t: 0.020 }), shoulder(0.126, 0.018, black));
-          g.add(sheet((u, v) => { const a = u * PI * 2, w = Math.sin(a * 13), r = mix(0.158, 0.180, 1 - v) + (1 - v) * 0.012 * w, y = mix(-0.272, -0.222, v) + (1 - v) * 0.004 * w; return V3(Math.sin(a) * r, y, Math.cos(a) * r * 0.92); }, 156, 6, 0.012, purple, null, { closedU: true })); fuse(g); if (s > 0) g.add(thumb(1)); }); c.sleeves(arms);
-        // ---- broom, held upright; the fingers close over the handle ----
+          g.add(sheet((u, v) => { const a = u * PI * 2, w = Math.sin(a * 13), r = mix(0.158, 0.180, 1 - v) + (1 - v) * 0.012 * w, y = mix(-0.272, -0.222, v) + (1 - v) * 0.004 * w; return V3(Math.sin(a) * r, y, Math.cos(a) * r * 0.92); }, 156, 6, 0.012, purple, null, { closedU: true })); fuse(g); }); c.sleeves(arms);
+        // ---- broom, held upright; the round hand holds the handle ----
         const broom = new THREE.Group(); broom.name = 'witch_broom'; const Bz = 0.128, b = (X, Y) => { const [x, y] = W.p(X, Y); return [x - HAND[0], y + 0.012 - HAND[1]]; };
         const stick = limb([[143, 42, 0.036], [152, 85, 0.036], [170, 140, 0.033], [180, 190, 0.031], [215, 232, 0.032], [250, 268, 0.034], [264, 320, 0.032], [276, 380, 0.031], [288, 440, 0.030], [300, 520, 0.030]].map(([X, Y, r]) => [...b(X, Y), Bz, r]), wood, { seg: 110, rad: 24 });
         { const P = stick.geometry.attributes.position, N = stick.geometry.attributes.normal; for (let i = 0; i < P.count; i++) { const a = (i % 25) / 24 * PI * 2, row = (i / 25) | 0, d = 0.0050 * (Math.sin(a * 5 + row * 0.10) + 0.6 * Math.sin(a * 8 - row * 0.07 + 1)); P.setXYZ(i, P.getX(i) + N.getX(i) * d, P.getY(i) + N.getY(i) * d, P.getZ(i) + N.getZ(i) * d); } stick.geometry.computeVertexNormals(); weldSeam(stick, 24); } broom.add(stick);
@@ -590,8 +587,9 @@ const HALLOWEEN_COSTUMES = (() => {
         bris(34, 1, 0.0150); bris(20, 0.66, 0.0150); bris(9, 0.30, 0.0160);
         { const [x, y] = b(304, 562), g = new THREE.Group(); g.add(limb(Array.from({ length: 13 }, (_, i) => { const a = i / 12 * PI * 2; return [Math.sin(a) * 0.080, Math.cos(a) * 0.004, Math.cos(a) * 0.076, 0.0155]; }), purple, { seg: 48, rad: 10 })); const q = ribbon(new THREE.Group(), 0.78, 1.0); q.position.set(0.004, 0.004, 0.092); q.scale.z = 1.3; const kn = mesh(new THREE.SphereGeometry(0.017, 16, 12), purple); kn.position.set(0.004, 0.004, 0.100); g.add(q, kn); g.position.set(x, y, Bz - 0.012); broom.add(g); }
         fuse(broom);
-        const fingers = (X, Y, rx, ry, rz, z, rot) => { const [x, y] = b(X, Y), m = skinOf(mesh(new THREE.SphereGeometry(1, 28, 20), matYellow)); m.scale.set(rx, ry, rz); m.position.set(x, y, z); m.rotation.z = rot; m.name = 'witch_fingers'; broom.add(m); }; fingers(250, 426, 0.058, 0.092, 0.064, 0.118, 0.06); fingers(308, 392, 0.045, 0.062, 0.050, 0.118, 0.45);
-        c.hand('L', { z: -1.12, x: 0 }, broom, V3(0, 1, 0), V3(0, 0, 1));
+        // the arm reaches forward so the round hand closes around the handle; the broom itself stays where the photo has it (clear of ring and skirt)
+        { const tip = (x) => V3(0, -0.40, 0).applyEuler(new THREE.Euler(x, 0, -1.12)); broom.position.copy(tip(0)).sub(tip(-0.62)); broom.position.x += 0.020; }
+        c.hand('L', { z: -1.12, x: -0.62 }, broom, V3(0, 1, 0), V3(0, 0, 1));
         // ---- hat: brim drapes over the ring without cutting it, crown bends to the right ----
         const hat = new THREE.Group(); hat.name = 'witch_hat';
         const eY = lerpSm([[-PI, 0.800], [-2.2, 0.800], [-1.57, 0.822], [-1.0, 0.775], [-0.5, 0.800], [0, 0.792], [0.5, 0.768], [1.0, 0.762], [1.57, 0.815], [2.2, 0.800], [PI, 0.800]]), eX = 0.530, eZ = 0.372;
