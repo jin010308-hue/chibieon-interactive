@@ -952,6 +952,62 @@ function serve() {
       check('봉산탈춤 메뉴 = 버튼 9개(8종+랜덤) · 착용 배지 · ✕ 해제', r.tiles === 9 && /소무/.test(r.badge) && r.off, JSON.stringify(r));
     }
 
+    // ---- 가부키 가면 (사용자 요청 2026-12-23): 경극과 같은 버튼 체계 · 가면 자리는 하나를 같이 쓴다 ----
+    console.log('\n[실행 가드] 가부키 가면: 8종 착용 · 경극과 한 자리 공유 · 미에 후 정면 · 랜덤은 다른 가면');
+    {
+      const r = await page.evaluate(async () => {
+        state.unlockedAccessories = true;
+        const out = { built: [] }, wait = (ms) => new Promise((res) => setTimeout(res, ms));
+        const ready = (g) => { let ok = false; g.traverse((o) => { if (o.userData.pkReady) ok = true; }); return ok; };
+        if (accEquipped.mask) equipAccessory(accEquipped.mask);
+        equipAccessory('pk_guanyu');
+        for (let i = 0; i < 150 && !ready(ACC_BY_ID.pk_guanyu.group); i++) await wait(100);
+        equipAccessory('kb_shibaraku');
+        out.swap = accEquipped.mask === 'kb_shibaraku' && ACC_BY_ID.pk_guanyu.group.children.length === 0;
+        equipAccessory('hat'); out.blocked = !accEquipped.head;
+        for (const m of KABUKI_MASKS) {
+          const id = 'kb_' + m.id, g = ACC_BY_ID[id].group;
+          if (accEquipped.mask !== id) equipAccessory(id);
+          for (let i = 0; i < 150 && !ready(g); i++) await wait(100);
+          let tris = 0, atlas = false, bad = 0;
+          g.traverse((o) => {
+            if (!o.isMesh) return;
+            tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+            const a = o.geometry.attributes.position.array; for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) bad++;
+            [].concat(o.material).forEach((mt) => { if (mt.map && mt.map.image && mt.normalMap) atlas = true; });
+          });
+          const b = new THREE.Box3().setFromObject(g), sz = b.getSize(new THREE.Vector3());
+          out.built.push(ready(g) && tris > 20000 && atlas && !bad && accEquipped.mask === id && sz.z / sz.x > 0.15);
+        }
+        // only the worn mask keeps its geometry
+        out.leftover = KABUKI_MASKS.filter((m) => 'kb_' + m.id !== accEquipped.mask && ACC_BY_ID['kb_' + m.id].group.children.length).length;
+        // same mask on and off again: GPU geometry count must not grow
+        const cycle = async () => { for (const id of ['kb_hannya', 'pk_guanyu', 'kb_nohgaku']) { equipAccessory(id); for (let i = 0; i < 150 && !ready(ACC_BY_ID[id].group); i++) await wait(100); await wait(400); } return [renderer.info.memory.geometries, renderer.info.memory.textures]; };
+        const m1 = await cycle(), m2 = await cycle(); out.mem = [m1, m2];
+        // 미에: the head must really turn and then face front again
+        const step = MASK_FAMILIES.kabuki.step, y0 = headPivot.rotation.y, z0 = headPivot.rotation.z;
+        step.apply(0.3); out.turned = Math.abs(headPivot.rotation.y - y0); headPivot.rotation.y = y0; headPivot.rotation.z = z0;
+        step.apply(1); out.end = Math.abs(headPivot.rotation.y - y0) + Math.abs(headPivot.rotation.z - z0); headPivot.rotation.y = y0; headPivot.rotation.z = z0;
+        out.menu = {};
+        ACC_UI.maskMenu = null; renderAccessoryGrid(); out.menu.button = !!accGridEl.querySelector('[data-acc="mask-menu-kabuki"]') || /가부키/.test(accGridEl.textContent);
+        ACC_UI.maskMenu = 'kabuki'; renderAccessoryGrid();
+        out.menu.tiles = accGridEl.querySelectorAll('button.emote-card').length;
+        out.menu.badge = document.getElementById('kabuki-mask-badge').textContent;
+        const rnd = [...accGridEl.querySelectorAll('button.emote-card')].find((b) => /랜덤/.test(b.textContent)); let same = 0;
+        for (let i = 0; i < 12; i++) { const cur = accEquipped.mask; [...accGridEl.querySelectorAll('button.emote-card')].find((b) => /랜덤/.test(b.textContent)).click(); if (accEquipped.mask === cur || !/^kb_/.test(accEquipped.mask || '')) same++; }
+        out.menu.random = !!rnd && same === 0;
+        accGridEl.querySelector('[data-acc="mask-off"]').click(); out.off = !accEquipped.mask && KABUKI_MASKS.every((m) => !ACC_BY_ID['kb_' + m.id].group.children.length);
+        ACC_UI.maskMenu = null; renderAccessoryGrid();
+        return out;
+      });
+      check('경극 ↔ 가부키는 한 자리: 바꿔 쓰면 앞 가면 모델이 해제됨 · 모자 차단', r.swap && r.blocked && r.leftover === 0, JSON.stringify(r));
+      check('가부키 8종 모두 입체 모델(면 2만 개 이상 · 색/요철 지도 · 깨진 좌표 없음)', r.built.length === 8 && r.built.every(Boolean), JSON.stringify(r.built));
+      check('가면을 반복해서 바꿔도 GPU 도형·텍스처 수가 늘지 않음', r.mem[1][0] <= r.mem[0][0] && r.mem[1][1] <= r.mem[0][1], JSON.stringify(r.mem));
+      check('미에: 고개가 돌아갔다가 정확히 정면으로 멈춤', r.turned > 0.3 && r.end < 1e-6, JSON.stringify(r));
+      check('가부키 메뉴 = 버튼 9개(8종+랜덤) · 배지 · 랜덤은 다른 가면', r.menu.button && r.menu.tiles === 9 && /노가쿠/.test(r.menu.badge) && r.menu.random, JSON.stringify(r.menu));
+      check('✕ 해제로 벗으면 가부키 모델 해제', r.off, JSON.stringify(r));
+    }
+
     // ---- 딜러 유니폼 (사용자 결정 2026-12-21): 포인트 배틀·러시안 블랙잭 = 기본 질감 + 딜러 코스튬, 나가면 원래대로 ----
     console.log('\n[실행 가드] 딜러 유니폼: 모든 미니게임(포인트 배틀·러시안 블랙잭 등) 중 기본 질감 + 딜러 코스튬 · 소품 벗김 · 저장값은 원래 옷차림 · 나가면 복원');
     {

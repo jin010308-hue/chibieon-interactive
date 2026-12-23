@@ -351,6 +351,9 @@
     if (head.plume) addPlume(g, head.plume);
   }
 
+  // shared with the other mask sets (kabuki-masks.js)
+  window.MaskKit = { readParts, partGeometries, loadTexture };
+
   // returns the group at once; the model fills in when its files have arrived (userData.ready resolves true / false)
   window.buildPekingMask = function buildPekingMask(spec) {
     const g = new THREE.Group();

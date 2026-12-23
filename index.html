@@ -1944,6 +1944,7 @@
   <script src="reference-costumes.js"></script>
   <script src="peking-masks.js"></script>
   <script src="bongsan-masks.js"></script>
+  <script src="kabuki-masks.js"></script>
   <script src="src/games/chibieonRussianBlackjack/russianBlackjackEngine.js"></script>
   <script src="src/games/chibieonRussianBlackjack/heartbeatAudio.js"></script>
   <script src="src/games/chibieonRussianBlackjack/chibieonRussianBlackjack.js"></script>
@@ -12272,6 +12273,28 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       step: { seconds: 0.6, apply: (k) => {
         characterRoot.position.y += 0.07 * Math.sin(k * Math.PI);
         characterRoot.rotation.z += 0.10 * Math.sin(k * Math.PI * 3) * (1 - k * k);
+      } }
+    });
+
+    // ---------- 🦊 가면 · 가부키 (Kabuki / Noh masks, user request 2026-12-23) ----------
+    // Same method and same button system as 경극: models in kabuki-masks.js, baked parts in assets/kabuki/.
+    const KABUKI_MASKS = [
+      { id: 'shibaraku', name: '시바라쿠', hanja: '暫', colorLabel: '홍색 스지쿠마', meaning: '정의와 영웅' },
+      { id: 'kugeaku', name: '쿠게아쿠', hanja: '公家悪', colorLabel: '남색 아이구마', meaning: '냉철한 귀족 악역' },
+      { id: 'kitsune', name: '키츠네', hanja: '狐', colorLabel: '백여우', meaning: '신비와 영민함' },
+      { id: 'hannya', name: '한냐', hanja: '般若', colorLabel: '귀녀', meaning: '강렬한 카리스마' },
+      { id: 'tengu', name: '텐구', hanja: '天狗', colorLabel: '적색 산신', meaning: '산의 수호신' },
+      { id: 'onnagata', name: '온나가타', hanja: '女形', colorLabel: '백색 여역', meaning: '우아함과 화사함' },
+      { id: 'renjishi', name: '렌지시', hanja: '連獅子', colorLabel: '적사자', meaning: '신령한 붉은 사자' },
+      { id: 'nohgaku', name: '노가쿠', hanja: '能楽', colorLabel: '상아빛 노면', meaning: '절제된 전통미' }
+    ];
+    registerMaskFamily({
+      key: 'kabuki', label: '가부키', icon: '🦊', prefix: 'kb_', masks: KABUKI_MASKS, thumb: (id) => `assets/kabuki/${id}-thumb.jpg`, build: (m) => buildKabukiMask(m),
+      title: (m) => `${m.name} (${m.hanja})`, speech: (m) => `${m.name}(${m.hanja}) 가면! ${m.meaning} 🦊`, randomSub: '미에',
+      // 미에(見得): the head snaps to one side, then the other, and stops dead facing front (~0.3 s)
+      step: { seconds: 0.3, apply(k) {
+        const a = k < 0.3 ? Math.sin(k / 0.3 * Math.PI / 2) : k < 0.7 ? Math.cos((k - 0.3) / 0.4 * Math.PI) : -1 + Math.sin((k - 0.7) / 0.3 * Math.PI / 2);
+        headPivot.rotation.y += 0.38 * a; headPivot.rotation.z += 0.14 * a;
       } }
     });
 
