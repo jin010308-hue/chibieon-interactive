@@ -113,16 +113,18 @@
       v.set(Math.cos(a) * r, y, Math.sin(a) * r);
       v.x += (rnd() - 0.5) * 0.1; v.y += (rnd() - 0.5) * 0.1; v.z += (rnd() - 0.5) * 0.1; v.normalize();
       up.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5); t.crossVectors(v, up).normalize();
-      const len = 0.965 + rnd() * 0.045, w = 0.0165, root = 0.76, tone = 0.88 + rnd() * 0.2;
-      const lx = (rnd() - 0.5) * 0.05, ly = (rnd() - 0.5) * 0.05 - 0.01, lz = (rnd() - 0.5) * 0.05;
+      // Fur lies in soft tufts: neighbours lean the same way and share a tone (old: straight spikes, which read as a felt ball)
+      const n1 = Math.sin(v.x * 7.3 + v.y * 3.1) + Math.sin(v.y * 8.7 - v.z * 4.9), n2 = Math.sin(v.y * 6.1 + v.z * 7.7) + Math.sin(v.z * 9.3 - v.x * 5.3), n3 = Math.sin(v.z * 6.7 + v.x * 8.9 + 2) + Math.sin(v.x * 10.1 - v.y * 6.7);
+      const len = 0.965 + rnd() * 0.035 + 0.006 * n3, w = 0.0135, root = 0.74, tone = (0.98 + 0.07 * n1 * n2 * 0.6 + 0.05 * n3) * (0.88 + rnd() * 0.26);
+      const lx = n1 * 0.05 + (rnd() - 0.5) * 0.09, ly = n2 * 0.05 + (rnd() - 0.5) * 0.09 - 0.025, lz = n3 * 0.05 + (rnd() - 0.5) * 0.09;
       pos.push(v.x * root - t.x * w, v.y * root - t.y * w, v.z * root - t.z * w, v.x * root + t.x * w, v.y * root + t.y * w, v.z * root + t.z * w,
         v.x * len + lx, v.y * len + ly, v.z * len + lz);
       for (let k = 0; k < 3; k++) nor.push(v.x, v.y, v.z);
-      for (let k = 0; k < 9; k++) col.push((k < 6 ? 0.54 : 0.80) * tone);
+      for (let k = 0; k < 9; k++) col.push((k < 6 ? 0.5 : 1.04) * tone);
     }
-    const core = new THREE.IcosahedronGeometry(0.90, 3).toNonIndexed(), cp = core.attributes.position;
+    const core = new THREE.IcosahedronGeometry(0.84, 3).toNonIndexed(), cp = core.attributes.position;
     for (let i = 0; i < cp.count; i++) {
-      v.fromBufferAttribute(cp, i); pos.push(v.x, v.y, v.z); v.normalize(); nor.push(v.x, v.y, v.z); col.push(0.58, 0.58, 0.58);
+      v.fromBufferAttribute(cp, i); pos.push(v.x, v.y, v.z); v.normalize(); nor.push(v.x, v.y, v.z); col.push(0.5, 0.5, 0.5);
     }
     core.dispose();
     if (tone2) {
@@ -143,10 +145,10 @@
     const groups = {}; // one instanced mesh per colour and size class
     const furMat = (hex) => new THREE.MeshStandardMaterial({ color: srgbColor(hex), roughness: 0.95, metalness: 0, vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 0.35 });
     list.filter((p) => p[5]).forEach((p) => {
-      const mesh = new THREE.Mesh(pomGeometry(6000, [p[4], p[5], p[6], p[7], p[8]]), furMat('#ffffff'));
+      const mesh = new THREE.Mesh(pomGeometry(8000, [p[4], p[5], p[6], p[7], p[8]]), furMat('#ffffff'));
       mesh.position.set(p[0], p[1], p[2]); mesh.scale.setScalar(p[3]); g.add(mesh);
     });
-    list.filter((p) => !p[5]).forEach((p) => { const k = `${p[4]}|${p[3] > 0.11 ? 9000 : p[3] > 0.075 ? 6000 : 4500}`; (groups[k] = groups[k] || []).push(p); });
+    list.filter((p) => !p[5]).forEach((p) => { const k = `${p[4]}|${p[3] > 0.11 ? 13000 : p[3] > 0.075 ? 8000 : 6000}`; (groups[k] = groups[k] || []).push(p); });
     const geos = {}, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     Object.keys(groups).forEach((key) => {
       const [hex, hairs] = key.split('|'), items = groups[key];
@@ -200,7 +202,7 @@
     put(new THREE.LatheGeometry(profile.reverse(), 24), cloth, top);
     [0.36, 0.84].forEach((k) => { for (let j = -1; j <= 1; j++) { const ring = put(new THREE.TorusGeometry(r * 0.95, r * 0.12, 8, 28), gold, top - capH * k + j * r * 0.17); ring.rotation.x = Math.PI / 2; } });
     // strands: twisted cords that fan out slightly
-    const N = 64, L0 = top - capH - t.y1, geo = new THREE.CylinderGeometry(0.0042, 0.0046, 1, 6), inst = new THREE.InstancedMesh(geo, cloth, N);
+    const N = 58, L0 = top - capH - t.y1, geo = new THREE.CylinderGeometry(0.0062, 0.0068, 1, 7), inst = new THREE.InstancedMesh(geo, cloth, N);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), a0 = new THREE.Vector3(), a1 = new THREE.Vector3(), up = V3(0, 1, 0), c = new THREE.Color();
     for (let i = 0; i < N; i++) {
       const a = i * 2.39996, k = Math.sqrt((i + 0.5) / N);
@@ -210,7 +212,7 @@
       q.setFromUnitVectors(up, d.normalize().negate());
       m.compose(a0.clone().add(a1).multiplyScalar(0.5).add(V3(t.x, 0, t.z)), q, V3(1, len, 1));
       inst.setMatrixAt(i, m);
-      inst.setColorAt(i, c.setScalar(0.56 + 0.32 * ((i * 37) % 11) / 10));
+      inst.setColorAt(i, c.setScalar(0.42 + 0.50 * ((i * 37) % 11) / 10));
     }
     inst.frustumCulled = false;
     g.add(inst);
@@ -243,28 +245,32 @@
   // cut-bristle tuft: a cone of bristles from p along d, radius r0 → r1
   function addBrush(g, b) {
     const d = V3(b.d[0], b.d[1], b.d[2] || 0).normalize(), side = V3(-d.y, d.x, 0).normalize(), out = V3(0, 0, 1), blades = [];
-    for (let i = 0; i < 620; i++) {
-      const a = rand() * Math.PI * 2, k = Math.sqrt(rand()), c = Math.cos(a) * k, s = Math.sin(a) * k, l = b.l * (0.9 + 0.1 * rand()) * (b.ragged ? 0.55 + 0.75 * rand() : 1);
+    for (let i = 0; i < 1300; i++) {
+      const a = rand() * Math.PI * 2, k = Math.sqrt(rand()), c = Math.cos(a) * k, s = Math.sin(a) * k, l = b.l * (0.93 + 0.09 * rand()) * (b.ragged ? 0.55 + 0.75 * rand() * rand() : 1);
       const p0 = V3(...b.p).addScaledVector(side, c * b.r0).addScaledVector(out, s * b.r0);
       const p2 = V3(...b.p).addScaledVector(side, c * b.r1).addScaledVector(out, s * b.r1).addScaledVector(d, l * (1 - 0.12 * k * k));
       const n = side.clone().multiplyScalar(c).addScaledVector(out, Math.max(0.25, s)).normalize();
-      const tone = 0.72 + 0.4 * rand();
-      blades.push({ p: [p0, p0.clone().lerp(p2, 0.5), p2], w: 0.0042, c: [0.5 * tone, 1.05 * tone], n: [n.x, n.y, n.z] });
+      const tone = 0.74 + 0.42 * rand();
+      const pm = p0.clone().lerp(p2, 0.5).addScaledVector(side, c * b.r1 * 0.10);
+      blades.push({ p: [p0, pm, p2], w: 0.0040, c: [0.62 * tone, 1.05 * tone], n: [n.x, n.y, n.z] });
     }
     g.add(bladeMesh(blades, b.c));
   }
   // helmet plume: long horsehair that rises from the socket, spreads and falls
   function addPlume(g, b) {
     const [x, y, z] = b.p, blades = [];
-    for (let i = 0; i < 3200; i++) {
-      const u = rand() * 2 - 1, v = rand() * 2 - 1, k = Math.min(1, Math.hypot(u, v)), lean = Math.sign(u) * Math.pow(Math.abs(u), 1.15);
-      const h = b.h * (1 - 0.38 * u * u) * (0.80 + 0.22 * rand()), fall = Math.pow(Math.abs(u), 2.0) * b.h * 0.55 * rand();
-      const zz = z + v * 0.08;
-      const pts = [V3(x + u * 0.032, y - 0.01, z + v * 0.03), V3(x + lean * b.w * 0.30, y + h * 0.45, zz + v * 0.03), V3(x + lean * b.w * 0.66, y + h * 0.86, zz + v * 0.06),
-        V3(x + lean * b.w * 0.90, y + h * 0.98 - fall * 0.4, zz + v * 0.08), V3(x + lean * b.w * (1.0 + 0.08 * rand()), y + h * (1.02 - 0.1 * k) - fall * 1.25, zz + v * 0.09)];
-      const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), tone = 0.62 + 0.55 * rand() + 0.12 * v;
-      const n = V3(lean * 0.6, 0.35, v > 0 ? 1 : -1).normalize();
-      blades.push({ p: curve.getPoints(9), w: 0.0085, c: [0.55 * tone, 1.05 * tone], n: [n.x, n.y, n.z] });
+    // Soft mop of hair in locks: rises, rounds over and hangs down (old: one stiff fan of straws)
+    for (let k = 0; k < 46; k++) {
+      const u0 = (k + 0.5) / 46 * 2 - 1, v0 = Math.sin(k * 2.39996) * 0.9, lift = 0.90 + 0.12 * Math.sin(k * 5.1), curl = Math.sin(k * 3.7) * 0.10, shade = 0.86 + 0.22 * Math.sin(k * 7.3 + 1);
+      for (let i = 0; i < 120; i++) {
+        const u = Math.max(-1.05, Math.min(1.05, u0 + (rand() - 0.5) * 0.16)), v = Math.max(-1, Math.min(1, v0 + (rand() - 0.5) * 0.5)), au = Math.abs(u);
+        const stray = rand() < 0.03 ? 1.10 : 1, h = b.h * (1 - 0.34 * u * u) * lift * (0.90 + 0.12 * rand()) * stray, reach = b.w * stray, sx = u * (1 - 0.12 * v * v);
+        const drop = b.h * (0.06 + 0.42 * au * au) * (0.75 + 0.45 * rand()), zz = v * 0.17;
+        const pts = [V3(x + u * 0.045, y - 0.02, z + v * 0.04), V3(x + sx * reach * 0.66, y + h * 0.40, z + zz * 0.45), V3(x + (sx + curl * 0.3) * reach * 0.92, y + h * 0.80, z + zz * 0.85),
+          V3(x + (sx + curl * 0.7) * reach * 1.0, y + h * 1.0 - drop * 0.35, z + zz * 1.1), V3(x + (sx * 1.04 + curl) * reach, y + h * 0.92 - drop, z + zz * 1.3)];
+        const tone = shade * (0.92 + 0.36 * rand()), n = V3(sx * 0.55, 0.45, v > -0.2 ? 0.9 : -0.9).normalize();
+        blades.push({ p: new THREE.CatmullRomCurve3(pts, false, 'centripetal').getPoints(9), w: 0.0048, c: [0.62 * tone, 1.06 * tone], n: [n.x, n.y, n.z] });
+      }
     }
     g.add(bladeMesh(blades, b.c));
   }
@@ -303,8 +309,9 @@
   function addRibbon(g, r) {
     const curve = new THREE.CatmullRomCurve3(r.p.map((p) => V3(...p)), false, 'centripetal'), N = r.p.length * 8, pos = [], idx = [];
     for (let i = 0; i <= N; i++) {
-      const p = curve.getPointAt(i / N), t = curve.getTangentAt(i / N), q = Math.hypot(t.x, t.y) || 1, nx = -t.y / q * r.w / 2, ny = t.x / q * r.w / 2;
-      [[-1, 0], [-0.8, 0.007], [0.8, 0.007], [1, 0], [0.8, -0.007], [-0.8, -0.007]].forEach(([s, z]) => pos.push(p.x + nx * s, p.y + ny * s, p.z + z));
+      const p = curve.getPointAt(i / N), t = curve.getTangentAt(i / N), q = Math.hypot(t.x, t.y) || 1, turn = r.turn || 0, cs = Math.cos(turn), sn = Math.sin(turn);
+      const nx = -t.y / q * r.w / 2 * cs, ny = t.x / q * r.w / 2 * cs, nz = r.w / 2 * sn, ex = -t.y / q * -sn, ey = t.x / q * -sn;   // turn: bow loops stand on edge, tails lie flat
+      [[-1, 0], [-0.8, 0.007], [0.8, 0.007], [1, 0], [0.8, -0.007], [-0.8, -0.007]].forEach(([s, z]) => pos.push(p.x + nx * s + ex * z, p.y + ny * s + ey * z, p.z + nz * s + z * cs));
       if (i) for (let k = 0; k < 6; k++) { const a = (i - 1) * 6 + k, b = (i - 1) * 6 + (k + 1) % 6; idx.push(a, b, a + 6, b, b + 6, a + 6); }
     }
     const e = N * 6; for (let k = 1; k < 5; k++) idx.push(0, k + 1, k, e, e + k, e + k + 1);
@@ -319,7 +326,7 @@
 
   function assemble(g, head, colorMap, normalMap) {
     const mats = {};
-    const pearl = new THREE.MeshPhysicalMaterial({ color: srgbColor('#aba09a'), roughness: 0.42, metalness: 0.1, envMapIntensity: 0.7, clearcoat: 1, clearcoatRoughness: 0.12 });
+    const pearl = new THREE.MeshPhysicalMaterial({ color: srgbColor('#c3b7ae'), roughness: 0.30, metalness: 0.32, envMapIntensity: 0.95, clearcoat: 1, clearcoatRoughness: 0.06 });
     const matFor = (key) => {
       if (mats[key]) return mats[key];
       const d = head.mats[key], base = { map: colorMap, roughness: d.rough, metalness: d.metal, envMapIntensity: d.env };

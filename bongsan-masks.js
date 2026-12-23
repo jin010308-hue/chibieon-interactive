@@ -264,17 +264,17 @@
   BUILD.malttugi = (g) => {
     const Rx = 0.60, Rz = 0.31, zc = 0.51, slope = 0.44;
     // crown profile [radius share of the brim, height], measured from the silhouette
-    const prof = [[0, 0.762], [0.11, 0.756], [0.20, 0.746], [0.258, 0.722], [0.295, 0.685], [0.34, 0.615], [0.385, 0.545], [0.43, 0.487], [0.475, 0.443], [0.53, 0.410], [0.62, 0.375], [0.72, 0.342], [0.82, 0.312], [0.92, 0.283], [1, 0.262]];
-    const curve = new THREE.CatmullRomCurve3(prof.map((p) => P3(p[0], p[1], 0)), false, 'centripetal'), rows = 24, L = curve.getLength();
+    const prof = [[0, 0.752], [0.13, 0.750], [0.225, 0.742], [0.292, 0.722], [0.330, 0.685], [0.365, 0.615], [0.405, 0.545], [0.445, 0.487], [0.482, 0.443], [0.53, 0.410], [0.62, 0.375], [0.72, 0.342], [0.82, 0.312], [0.92, 0.283], [1, 0.262]];
+    const curve = new THREE.CatmullRomCurve3(prof.map((p) => P3(p[0], p[1], 0)), false, 'centripetal'), rows = 30, L = curve.getLength();
     const yAt = (r, y, w) => y + Math.cos(w) * r * Rz * slope * smooth(0.3, 0.9, r); // tipped back: front up, back down
     const surf = (off) => (i, t) => {
       const w = i * Math.PI * 2 + Math.PI, p = curve.getPointAt(t), tg = curve.getTangentAt(t), f = (t * rows) % 1;
-      const bulge = (off < 0 ? -1 : 1) * 0.0075 * Math.sqrt(Math.max(0, 1 - Math.pow(f * 2 - 1, 2))) * smooth(0.02, 0.08, t) + off;
+      const bulge = (off < 0 ? -1 : 1) * 0.0105 * Math.sqrt(Math.max(0, 1 - Math.pow(f * 2 - 1, 2))) * smooth(0.02, 0.08, t) + off;
       const r = p.x - tg.y * bulge * 1.4, y = p.y + tg.x * bulge;
       return [Math.sin(w) * r * Rx, yAt(p.x, y, w), zc + Math.cos(w) * r * Rz, i * 13 * Math.max(1, Math.round(p.x * 3)) , t * rows];
     };
     // the braid keeps its size: split the hat in bands with their own repeat
-    const straw = strawTile([206, 160, 100]), mat = tiled(straw, 'cloth', { side: THREE.DoubleSide, normalScale: new THREE.Vector2(0.65, 0.65) });
+    const straw = strawTile([190, 143, 88]), mat = tiled(straw, 'cloth', { side: THREE.DoubleSide, normalScale: new THREE.Vector2(1.0, 1.0) });
     const top = [], under = [];
     for (let k = 0; k < rows; k++) {
       const t0 = k / rows, rep = Math.max(2, Math.round(curve.getPointAt((k + 0.5) / rows).x * 46));
@@ -330,25 +330,25 @@
 
   // 노장: wicker rain hat worn over the chip ring, and the mask's side cords
   BUILD.nojang = (g) => {
-    const prof = [[0.0, 1.222], [0.05, 1.215], [0.105, 1.190], [0.17, 1.140], [0.23, 1.085], [0.29, 1.015], [0.34, 0.945], [0.385, 0.875], [0.43, 0.812], [0.49, 0.765], [0.56, 0.722], [0.64, 0.676], [0.72, 0.628], [0.80, 0.578], [0.865, 0.535]];
+    const prof = [[0.0, 1.222], [0.06, 1.216], [0.135, 1.190], [0.215, 1.140], [0.28, 1.085], [0.34, 1.015], [0.382, 0.945], [0.415, 0.875], [0.45, 0.812], [0.502, 0.765], [0.565, 0.722], [0.64, 0.676], [0.72, 0.628], [0.80, 0.578], [0.865, 0.535]];
     const curve = new THREE.CatmullRomCurve3(prof.map((p) => P3(p[0], p[1], 0)), false, 'centripetal'), L = curve.getLength(), Rm = 0.865, zs = 0.96;
     const tip = (w) => { const c = Math.cos(w); return c > 0 ? 0.185 * c : 0.30 * c * (1 + c * 0.83); };
     const yAt = (r, y, w) => y + tip(w) * smooth(0.34, 1.02, r / Rm);
-    const wicker = wickerTile([204, 154, 98]), stakes = (r) => (r < 0.13 ? 5 : r < 0.44 ? 12 : 22);
+    const wicker = wickerTile([184, 136, 90]), stakes = (r) => (r < 0.13 ? 4 : r < 0.47 ? 9 : 18);
     const cuts = [0, 0.10, 0.44, 1].map((v, i) => [0, 0.105, 0.46, 1][i]); // arc share where the number of stakes changes
     const side = (off) => cuts.slice(1).map((t1, k) => {
-      const t0 = cuts[k], rep = stakes(curve.getPointAt((t0 + t1) / 2).x), rows = Math.round((t1 - t0) * L / 0.15);
-      return sheet(120, Math.max(6, Math.round((t1 - t0) * 44)), (i, j) => {
+      const t0 = cuts[k], rep = stakes(curve.getPointAt((t0 + t1) / 2).x), rows = Math.round((t1 - t0) * L / 0.165);
+      return sheet(rep * 24, Math.max(8, Math.round((t1 - t0) * 56)), (i, j) => {
         const t = t0 + (t1 - t0) * j, w = i * Math.PI * 2 + Math.PI, p = curve.getPointAt(Math.min(1, t)), tg = curve.getTangentAt(Math.min(1, t));
-        const rib = off ? 0 : 0.0022 * Math.cos(i * Math.PI * 2 * rep * 4), r = Math.max(0.0005, p.x + (off + rib) * -tg.y), y = p.y + (off + rib) * tg.x;
+        const rib = off ? 0 : (k < 2 ? 0.0062 : 0.0035) * Math.cos((i * rep * 4 - 0.5) * Math.PI * 2), r = Math.max(0.0005, p.x + (off + rib) * -tg.y), y = p.y + (off + rib) * tg.x;
         return [Math.sin(w) * r, yAt(p.x, y, w), Math.cos(w) * r * zs, i * rep, j * rows];
       }, true);
     });
-    add(g, merge(side(0)), tiled(wicker, 'cloth', { side: THREE.DoubleSide, roughness: 0.78, normalScale: new THREE.Vector2(0.75, 0.75) }), 'hat');
+    add(g, merge(side(0)), tiled(wicker, 'cloth', { side: THREE.DoubleSide, roughness: 0.78, normalScale: new THREE.Vector2(1.15, 1.15) }), 'hat');
     add(g, merge(side(-0.016)), tiled(wicker, 'cloth', { side: THREE.DoubleSide, color: srgbColor('#d2bfa6') }), 'hat-under');
     const rim = []; for (let i = 0; i <= 96; i++) { const w = i / 96 * Math.PI * 2 + Math.PI, r = Rm + 0.004; rim.push(P3(Math.sin(w) * r, yAt(Rm, 0.532, w), Math.cos(w) * r * zs)); }
-    const ropeMat = new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true }, FINISH.cloth, { roughness: 0.75 })), cane = srgbColor('#cf9f66'), pale = srgbColor('#dbb07a');
-    add(g, tube(rim, 0.029, { seg: 640, sides: 12, twist: 84, color: () => pale }), ropeMat, 'hat-rim');
+    const ropeMat = new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true }, FINISH.cloth, { roughness: 0.75 })), cane = srgbColor('#b98a58'), pale = srgbColor('#c4966a');
+    add(g, tube(rim, 0.034, { seg: 640, sides: 12, twist: 66, color: () => pale }), ropeMat, 'hat-rim');
     add(g, tube(rim.map((p) => P3(p.x * 0.955, p.y + 0.030 - 0.012, p.z * 0.955)), 0.010, { seg: 240, sides: 8, twist: 40, color: () => cane }), ropeMat);
     add(g, sheet(24, 8, (i, j) => { const w = i * Math.PI * 2, r = [0.052, 0.05, 0.04, 0.03, 0.026, 0.024, 0.02, 0.012, 0.0005][Math.round(j * 8)], y = 1.205 + 0.045 * j; return [Math.sin(w) * r, y, Math.cos(w) * r, i * 3, j]; }, true), tiled(strawTile([206, 160, 104]), 'cloth'), 'hat-knob');
     const dark = new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true }, FINISH.cloth)), brown = srgbColor('#3a2c26');
@@ -378,16 +378,16 @@
 
   // 먹중: five-colour woven bow on the crown of the head
   BUILD.meokjung = (g) => {
-    const Y = [206, 150, 44], R = [186, 44, 72], B = [48, 62, 134], G = [48, 118, 88], S = [176, 158, 118], z = 0.35;
+    const Y = [206, 150, 44], R = [186, 44, 72], B = [48, 62, 134], G = [48, 118, 88], S = [206, 178, 116], z = 0.35;
     const mat = (c) => tiled(stripeTile(c), 'cloth', { side: THREE.DoubleSide, normalScale: new THREE.Vector2(0.7, 0.7) });
     const L = mat([B, B, Y, S, S]), Lt = mat([Y, R, R, R, S]), Rt = mat([Y, Y, B, B, G]), Ru = mat([R, R, Y, Y, Y]), K1 = mat([Y, R, R, R]), K2 = mat([G, B, G, G]);
     const loop = (s, tipx, tipy, w) => [[s * 0.03, 0.622, z - 0.005], [s * 0.12, 0.650, z - 0.05], [s * (tipx - 0.05), tipy + 0.005, z - 0.065], [s * tipx, tipy, z - 0.01], [s * (tipx - 0.05), tipy - 0.014, z + 0.07], [s * 0.13, 0.638, z + 0.075], [s * 0.03, 0.612, z + 0.012]];
-    const hw = (t) => 0.028 + 0.040 * Math.pow(Math.sin(Math.PI * t), 0.6);
+    const hw = (t) => 0.024 + 0.030 * Math.pow(Math.sin(Math.PI * t), 0.6);
     // the loop's fold is a U-turn in depth: the ribbon keeps facing the viewer on the way back
     const flat = (pts) => { const c = curveOf(pts); return c; };
-    const loopGeo = (s, tx, ty) => { const c = flat(loop(s, tx, ty)), d = P3(s * tx, ty - 0.617, 0).normalize(), up = P3(-d.y * s, d.x * s, 0); return merge([1, -1].map((sg) => sheet(8, 40, (i, t) => { const p = c.getPointAt(t), h = hw(t), x = i * 2 - 1, tg = c.getTangentAt(t), n = P3(0, 0, 0).crossVectors(tg, up).normalize(); return [p.x + up.x * h * x + n.x * 0.005 * sg, p.y + up.y * h * x + n.y * 0.005 * sg, p.z + n.z * 0.005 * sg, t * 6, 0.5 - x * 0.499]; }))); };
-    add(g, loopGeo(-1, 0.285, 0.700), L, 'bow'); add(g, loopGeo(1, 0.278, 0.692), Ru, 'bow');
-    const tail = (s, x1, y1, m) => add(g, ribbonGeometry([[s * 0.03, 0.606, z + 0.01], [s * 0.12, 0.604, z + 0.02], [s * 0.22, y1 + 0.022, z], [s * x1, y1, z - 0.03]], (t) => mix(0.028, 0.054, smooth(0, 0.8, t)), { rep: 3, face: P3(0, 0.25, 1), wave: (x, t) => 0.006 * Math.sin(t * 5 + x) }), m, 'bow-tail');
+    const loopGeo = (s, tx, ty) => { const c = flat(loop(s, tx, ty)), d = P3(s * tx, ty - 0.617, 0).normalize(), up = P3(-d.y * s, d.x * s, 0.55).normalize(); return merge([1, -1].map((sg) => sheet(8, 40, (i, t) => { const p = c.getPointAt(t), h = hw(t), x = i * 2 - 1, tg = c.getTangentAt(t), n = P3(0, 0, 0).crossVectors(tg, up).normalize(); return [p.x + up.x * h * x + n.x * 0.005 * sg, p.y + up.y * h * x + n.y * 0.005 * sg, p.z + n.z * 0.005 * sg, t * 6, 0.5 - x * 0.499]; }))); };
+    add(g, loopGeo(-1, 0.272, 0.690), L, 'bow'); add(g, loopGeo(1, 0.266, 0.684), Ru, 'bow');
+    const tail = (s, x1, y1, m) => add(g, ribbonGeometry([[s * 0.03, 0.606, z + 0.01], [s * 0.12, 0.604, z + 0.02], [s * 0.22, y1 + 0.022, z], [s * x1, y1, z - 0.03]], (t) => mix(0.024, 0.045, smooth(0, 0.8, t)), { rep: 3, face: P3(0, 0.25, 1), wave: (x, t) => 0.006 * Math.sin(t * 5 + x) }), m, 'bow-tail');
     tail(-1, 0.325, 0.562, Lt); tail(1, 0.315, 0.560, Rt);
     const knot = (x0, x1, m) => add(g, sheet(10, 24, (i, j) => { const x = mix(x0, x1, i), a = j * Math.PI * 2, q = 1 - 0.18 * Math.pow(Math.abs(x) / 0.062, 3) + 0.03 * Math.sin(a * 3 + i * 5); return [x, 0.617 + 0.052 * q * Math.cos(a), z + 0.02 + 0.052 * q * Math.sin(a), j * 3, i * 0.98 + 0.01]; }), m, 'knot');
     knot(-0.064, 0.002, K1); knot(0.0, 0.064, K2);
@@ -395,8 +395,8 @@
 
   // 양반: three-tier horsehair crown (정자관): each tier is a four-cornered wall with peaks at its corners
   BUILD.yangban = (g) => {
-    const zc = 0.235, hair = tile(256, (u, v) => { const n = noise(u, v, 64) * 0.55 + noise(u, v, 32) * 0.3 + noise(u, v, 16) * 0.15, s = 0.88 + 0.24 * n; return [n, 47 * s, 50 * s, 55 * s]; }, 0.7);
-    const mat = tiled(hair, 'wood', { side: THREE.DoubleSide, vertexColors: true, roughness: 0.46, envMapIntensity: 0.8 }), edge = finish('#43464c', 'wood', { roughness: 0.42, envMapIntensity: 0.9 });
+    const zc = 0.235, hair = tile(256, (u, v) => { const n = noise(u, v, 64) * 0.55 + noise(u, v, 32) * 0.3 + noise(u, v, 16) * 0.15, s = 0.88 + 0.24 * n; return [n, 40 * s, 41 * s, 44 * s]; }, 0.35);
+    const mat = tiled(hair, 'wood', { side: THREE.DoubleSide, vertexColors: true, roughness: 0.52, envMapIntensity: 0.6 }), edge = finish('#38393c', 'wood', { roughness: 0.42, envMapIntensity: 0.9 });
     // [base y, base half-width, front depth at base], top edge as [x share, y], corner x, depth at the top
     const T = [
       { y0: 0.482, w0: 0.300, d0: 0.262, w1: 0.480, d1: 0.330, flare: 1.55, top: [[0, 0.845], [0.12, 0.812], [0.30, 0.762], [0.48, 0.730], [0.66, 0.715], [0.84, 0.718], [0.94, 0.728], [1, 0.740]] },
@@ -411,7 +411,7 @@
         const y1 = along(tab, xs), y = mix(q.y0, y1, j), h = clamp01((y - q.y0) / (q.top[7][1] - q.y0)), w = mix(q.w0, q.w1, Math.pow(h, q.flare)) + off, d = mix(q.d0, q.d1, h) + off;
         // a slightly bowed straight wall between the ridge and the corner; rounded at the base so it sits on the head
         const bow = mix(0.42, 0.03, smooth(0, 0.7, h)), zs = (1 - xs) + bow * Math.sin(Math.PI * xs) * 0.62;
-        const sh = mix(0.5, 1.5, smooth(k ? 0.4 : 0.1, 1, h)) * mix(0.7, 1.25, smooth(0.0, 0.45, xs)); // each tier sinks into shade behind the one in front of it
+        const sh = mix(k ? 0.22 : 0.62, 1.55, smooth(k ? 0.35 : 0.05, 1, h)) * mix(0.62, 1.2, smooth(0.0, 0.32, xs)) * (sx > 0 ? 0.86 : 1.08); // each tier sinks into shade behind the one in front of it
         return [sx * xs * w, y, zc + sz * zs * d, a * 1.3, (y - q.y0) * 4, sh, sh, sh];
       };
       const wall = (off) => { const G = []; for (let s = 0; s < 4; s++) G.push(sheet(20, 14, (i, j) => at((s + Math.min(0.99999, i)) / 4, j, off))); return G; };
@@ -440,7 +440,7 @@
   // 소무: enamelled flower crown, hanging beads, hairpin and red 댕기 ribbons
   BUILD.somu = (g) => {
     const zc = 0.235, Rx = 0.318, Rz = 0.262, gold = finish(GOLD, 'metal'), pearl = finish('#efe8e0', 'pearl');
-    const topY = (w) => { const x = Math.abs(Math.sin(w)), k = Math.acos(Math.min(1, Math.abs(Math.cos(w)))) / (Math.PI / 2); return along([[0, 0.735], [0.12, 0.705], [0.27, 0.650], [0.38, 0.628], [0.50, 0.640], [0.66, 0.690], [0.82, 0.775], [1, 0.858]], k) + 0 * x; };
+    const topY = (w) => { const x = Math.abs(Math.sin(w)), k = Math.acos(Math.min(1, Math.abs(Math.cos(w)))) / (Math.PI / 2); const back = Math.cos(w) < 0; if (back) return along([[0, 0.800], [0.5, 0.812], [0.8, 0.835], [1, 0.858]], k); return along([[0, 0.735], [0.12, 0.705], [0.27, 0.650], [0.38, 0.628], [0.50, 0.640], [0.66, 0.690], [0.82, 0.775], [1, 0.858]], k) + 0 * x; };
     const at = (w, t, off = 0) => { const y1 = topY(w), y = mix(0.478 - 0.028 * Math.cos(w), y1, t), fl = 1 + 0.06 * Math.pow(clamp01((y - 0.46) / 0.4), 1.2) - 0.05 * (1 - smooth(0.45, 0.56, y)); return [Math.sin(w) * (Rx * fl + off), y, zc + Math.cos(w) * (Rz * fl + off)]; };
     const cloisonne = tile(256, (u, v) => { // red enamel with raised gold scrolls and small leaves, seen on the sides and back
       const cell = (cx, cy, r) => { let dx = Math.abs(u - cx); dx = Math.min(dx, 1 - dx); return Math.hypot(dx, v - cy) / r; };
@@ -455,20 +455,22 @@
     // the front of the band is sculpted from the photo; this wall carries it round the sides and the back
     add(g, sheet(72, 8, (i, j) => { const w = mix(0.88, Math.PI * 2 - 0.88, i), p = at(w, j, -0.004); return [...p, i * 5, j]; }), tiled(cloisonne, 'lacquer', { side: THREE.DoubleSide }), 'crown-wall');
     add(g, sheet(96, 6, (i, j) => [...at(i * Math.PI * 2, j, -0.012), i * 6, j], true), finish('#2a1512', 'lacquer', { side: THREE.DoubleSide }), 'crown-lining');
+    // The chip ring passes through the crown, so a dark inner wall stands in front of it (without it the ring showed inside)
+    add(g, sheet(24, 4, (i, j) => { const u = i * 2 - 1; return [u * 0.303, mix(0.63, 0.778 + 0.072 * u * u, j), 0.372 - 0.05 * u * u, i, j]; }), finish('#2a1512', 'lacquer', { side: THREE.DoubleSide }), 'crown-inner');
     const loop = (f, n) => { const o = []; for (let i = 0; i <= n; i++) o.push(P3(...f(i / n * Math.PI * 2))); return o; };
     add(g, tube(loop((w) => at(w, 1, -0.003), 120), 0.0095, { seg: 260, sides: 9 }), gold, 'crown-rim');
     add(g, tube(loop((w) => at(mix(0.92, Math.PI * 2 - 0.92, w / Math.PI / 2), 0, 0.004), 80), 0.0085, { seg: 160, sides: 8 }), gold);
     const beads = []; for (let i = 0; i < 112; i++) { const w = i / 112 * Math.PI * 2; if (w < 0.92 || w > Math.PI * 2 - 0.92) continue; const p = at(w, 0.07, 0.007); // the carved front has its own row
       beads.push([p[0], p[1] + 0.004, p[2], 0.0079]); } balls(g, beads, pearl, 10);
-    add(g, sheet(48, 14, (i, j) => { const w = i * Math.PI * 2, a = j * Math.PI / 2, r = Math.cos(a) * 0.93; return [Math.sin(w) * r * 0.262, 0.60 + 0.295 * Math.sin(a), zc + Math.cos(w) * r * 0.222, i * 6, j * 3]; }, true), tiled(clothTile(0.8), 'satin', { color: srgbColor('#1b2444') }), 'crown-cap');
+    add(g, sheet(48, 14, (i, j) => { const w = i * Math.PI * 2, a = j * Math.PI / 2, r = Math.cos(a) * 0.93; return [Math.sin(w) * r * 0.262, 0.60 + 0.295 * Math.sin(a), zc + Math.cos(w) * r * 0.222, i * 6, j * 3]; }, true), tiled(clothTile(0.25), 'satin', { color: srgbColor('#121a38') }), 'crown-cap');
     // cord ribs and blue studs on the cap
     const studs = [], stem = [];
     for (let k = 0; k < 10; k++) { const w = k / 10 * Math.PI * 2 + 0.31, e = []; for (let j = 0; j <= 8; j++) { const a = j / 8 * 1.45, r = Math.cos(a) * 0.945; e.push(P3(Math.sin(w) * r * 0.262, 0.60 + 0.299 * Math.sin(a), zc + Math.cos(w) * r * 0.222)); if (j > 1 && j < 8 && j % 2 === 0) studs.push([e[j].x * 1.03, e[j].y, zc + (e[j].z - zc) * 1.04, 0.011]); } stem.push(tube(e, 0.0045, { seg: 24, sides: 6 })); }
     add(g, merge(stem), gold); balls(g, studs, finish('#3f9fb0', 'lacquer'), 12);
     const P = [];
-    blossom(P, [0, 0.822, 0.525], 0.098, 5, [0, 0.12, 1], '#b81850', '#ee86ac', { w: 0.60 }); blossom(P, [0, 0.822, 0.531], 0.046, 5, [0, 0.12, 1], '#8c1038', '#cc2c62', { w: 0.24 });
+    blossom(P, [0, 0.822, 0.525], 0.098, 5, [0, 0.12, 1], '#d83a72', '#f7b4cc', { w: 0.60 }); blossom(P, [0, 0.822, 0.531], 0.036, 5, [0, 0.12, 1], '#a01444', '#d84a7c', { w: 0.18 });
     [-1, 1].forEach((s) => {
-      blossom(P, [s * 0.177, 0.745, 0.485], 0.064, 5, [s * 0.3, 0.1, 1], '#e6dcc0', '#fbf8f0', { w: 0.56, start: s * 0.3 });
+      blossom(P, [s * 0.177, 0.745, 0.485], 0.064, 5, [s * 0.3, 0.1, 1], '#f3ead0', '#fffdf6', { w: 0.50, start: s * 0.3 });
       blossom(P, [s * 0.133, 0.872, 0.44], 0.052, 5, [s * 0.3, 0.35, 1], '#d8dca8', '#f4f2dc', { w: 0.46, start: 0.5 });
       blossom(P, [s * 0.165, 0.905, 0.34], 0.04, 4, [s * 0.6, 0.7, 0.6], '#86b8d0', '#d2e6ee', { w: 0.45 });
       blossom(P, [s * 0.335, 0.678, 0.30], 0.052, 6, [s, 0.05, 0.35], '#b03488', '#e07cb8', { w: 0.5 });
@@ -512,7 +514,7 @@
       const silk = tiled(clothTile(0.12), 'satin', { color: srgbColor('#98060f'), side: THREE.DoubleSide }), cx = s * 0.517;
       const band = (y0, y1, f) => add(g, merge([1, -1].map((sg) => sheet(14, 22, (i, t) => { const q = f(i * 2 - 1, t); return [q[0], q[1], q[2] + sg * 0.005, i * 7, t * 14]; }))), silk, 'ribbon');
       band(0, 0, (u, t) => { const a = t * 1.0; return [cx + u * 0.0715, -0.188 - 0.182 * Math.max(0, t - 0.12) / 0.88 + (t < 0.12 ? 0.012 * Math.sin(t / 0.12 * Math.PI / 2) : 0.012), 0.318 + 0.028 * smooth(0, 0.12, t) + 0.006 * Math.sin(u * 2.4 + a)]; });
-      band(0, 0, (u, t) => { const lean = s * 0.032 * t, notch = 0.405 + 0.045 * (s * u < 0 ? 1.15 : 0.55) - 0.052 * (1 - Math.abs(u)) * 1.35, w = mix(0.071, 0.087, t); return [cx + lean * 0.6 + u * w, -0.352 - notch * t, 0.334 + (0.016 * Math.sin(u * 3.4 + t * 3.6 + s) + 0.008 * Math.sin(u * 6 - t * 5)) * smooth(0, 0.35, t) + 0.006 * Math.sin(t * 9 + u)]; });
+      band(0, 0, (u, t) => { const lean = s * 0.032 * t, notch = 0.405 + 0.045 * (s * u < 0 ? 1.15 : 0.55) - 0.052 * (1 - Math.abs(u)) * 1.35, w = mix(0.071, 0.087, t); return [cx + lean * 0.6 + u * w, -0.352 - notch * t, 0.334 + (0.026 * Math.sin(u * 3.0 + t * 4.2 + s) + 0.013 * Math.sin(u * 5.5 - t * 6)) * smooth(0, 0.35, t) + 0.006 * Math.sin(t * 9 + u)]; });
       add(g, sheet(6, 10, (i, t) => [cx + (i * 2 - 1) * 0.07, -0.176 - 0.02 * Math.sin(t * Math.PI), mix(0.318, 0.346, t), i, t]), silk);
       const stitch = []; for (let i = 0; i < 13; i++) stitch.push([cx - 0.064 + i * 0.0107, -0.366, 0.3525, 0.0026]); balls(g, stitch, finish('#8a0c14', 'cloth'), 6);
     });
@@ -532,7 +534,7 @@
   // 사자: yarn mane, several rows deep, plus fur brows. One merged mesh of thin twisted tubes.
   BUILD.saja = (g) => {
     const half = [[0, 0.425], [0.12, 0.415], [0.21, 0.385], [0.30, 0.335], [0.40, 0.27], [0.455, 0.10], [0.485, -0.05], [0.49, -0.18], [0.465, -0.30], [0.42, -0.42], [0.34, -0.52], [0.24, -0.59], [0.12, -0.635], [0, -0.65]];
-    const c = curveOf(half.map((p) => [p[0], p[1], 0])), C = { w: '#dcd3c4', b: '#1d3787', r: '#a5131f', y: '#cc8f17', g: '#0a6450' };
+    const c = curveOf(half.map((p) => [p[0], p[1], 0])), C = { w: '#e6dccb', b: '#23409a', r: '#b01a26', y: '#d39a1e', g: '#0a6450' };
     // colour bands by where the strand starts (height on the sides, x along the top and the bottom)
     const colour = (x, y, s) => {
       if (y > 0.36) return x < 0.055 ? ['y', 'r', 'g', 'y', 'g'][Math.floor(rand() * 5)] : rand() < 0.02 ? 'r' : 'w';
@@ -542,8 +544,8 @@
       return 'w';
     };
     const rgb = {}; Object.keys(C).forEach((k) => { rgb[k] = srgbColor(C[k]); });
-    const reach = [[-0.66, 0.30], [-0.58, 0.30], [-0.45, 0.29], [-0.3, 0.27], [-0.1, 0.255], [0.1, 0.24], [0.25, 0.225], [0.36, 0.27], [0.43, 0.255]];
-    const pos = [], nor = [], col = [], idx = [], SEG = 8, SIDES = 5, R = 0.0088, v = P3(0, 0, 0);
+    const reach = [[-0.66, 0.245], [-0.58, 0.25], [-0.45, 0.225], [-0.3, 0.24], [-0.1, 0.255], [0.1, 0.24], [0.25, 0.225], [0.36, 0.27], [0.43, 0.255]];
+    const pos = [], nor = [], col = [], idx = [], SEG = 11, SIDES = 5, R = 0.0076, v = P3(0, 0, 0);
     const strand = (p, key, r) => {
       const o = pos.length / 3, k0 = rgb[key], tone = 0.86 + 0.2 * rand(), ph = rand() * 6;
       const cv = curveOf(p), pt = [], tg = []; for (let i = 0; i <= SEG; i++) { pt.push(cv.getPoint(i / SEG)); tg.push(cv.getTangent(i / SEG)); }
@@ -557,20 +559,21 @@
         }
       }
     };
-    const N = 128, rows = [[0.360, 1.0, 0], [0.325, 1.04, 0.33], [0.285, 1.06, 0.66], [0.245, 0.98, 0.15]];
+    const N = 150, rows = [[0.360, 1.0, 0], [0.325, 1.04, 0.33], [0.285, 1.06, 0.66], [0.245, 0.98, 0.15]];
     [-1, 1].forEach((s) => rows.forEach(([z, k, shift], row) => {
       for (let i = 0; i < N; i++) {
         const t = clamp01((i + shift + 0.25 * rand()) / N), p = c.getPointAt(t), q = c.getTangentAt(t), nx = -q.y, ny = q.x, x = p.x, y = p.y;
-        const L = along(reach, y) * k * (0.88 + 0.2 * rand()), droop = (y > 0.3 ? 0.22 : y > -0.45 ? 0.55 : 0.2) + 0.1 * rand(), jx = 0.05 * (rand() - 0.5), jy = 0.05 * (rand() - 0.5), bow = 0.03 + 0.04 * rand(), wv = 0.062 * (rand() - 0.5), wv2 = 0.075 * (rand() - 0.5);
+        const L = along(reach, y) * k * (0.88 + 0.2 * rand()), droop = (y > 0.3 ? 0.22 : y > -0.45 ? 0.80 : 0.2) + 0.1 * rand(), jx = 0.05 * (rand() - 0.5), jy = 0.05 * (rand() - 0.5), bow = 0.03 + 0.04 * rand(), wv = 0.034 * (rand() - 0.5), wv2 = 0.05 * (rand() - 0.5);
         const out = y > 0.36 ? 0.5 * x / 0.2 : 0; // the top parts to both sides
         const dx = nx + out, dl = Math.hypot(dx, ny), ux = dx / dl, uy = ny / dl, at = (f, dz) => [s * (x - nx * 0.02 + ux * L * f + jx * f * f), y - ny * 0.02 + uy * L * f * (1 - 0.1 * f) - droop * L * f * f + jy * f * f, dz];
         // yarn never lies straight: two sideways bends per strand
         const side = (q2, k2) => { q2[0] += s * -uy * k2; q2[1] += ux * k2; return q2; };
-        strand([at(0, z), side(at(0.3, z + bow), wv), side(at(0.65, z + bow * 0.8), wv2), at(1, z - 0.01 - 0.02 * rand())], colour(x, y, s), R);
+        const lk = Math.sin(t * 95 + row * 1.7) * 0.024, curl = 0.003 + 0.004 * rand(), cp = rand() * 6.28, kink = (f) => curl * Math.sin(f * 11 + cp); // locks sway together, every strand keeps the crimp of unravelled yarn
+        strand([at(0, z), side(at(0.18, z + bow * 0.8), wv * 0.5 + kink(0.18)), side(at(0.36, z + bow), wv + lk * 0.6 + kink(0.36)), side(at(0.54, z + bow), wv * 0.4 + wv2 * 0.6 + lk + kink(0.54)), side(at(0.72, z + bow * 0.7), wv2 + lk * 0.8 + kink(0.72)), side(at(0.88, z + bow * 0.3), wv2 * 0.6 + kink(0.88)), at(1, z - 0.01 - 0.02 * rand())], colour(x, y, s), R);
       }
     }));
     // the little top knot of coloured yarn
-    for (let i = 0; i < 20; i++) { const a = (rand() * Math.PI - Math.PI / 2) * 1.1, l = 0.07 + 0.06 * rand(), x = (rand() - 0.5) * 0.06; strand([[x * 0.3, 0.47, 0.36], [x + Math.sin(a) * l * 0.5, 0.56, 0.40], [x + Math.sin(a) * l * 0.8, 0.60 + 0.03 * Math.cos(a), 0.40], [x + Math.sin(a) * l * 1.1, 0.585 + 0.04 * Math.cos(a), 0.38]], ['g', 'g', 'y', 'r', 'g'][i % 5], R); }
+    for (let i = 0; i < 11; i++) { const a = (rand() * Math.PI - Math.PI / 2) * 1.1, l = 0.05 + 0.05 * rand(), x = (rand() - 0.5) * 0.06; strand([[x * 0.3, 0.47, 0.36], [x + Math.sin(a) * l * 0.5, 0.56, 0.40], [x + Math.sin(a) * l * 0.8, 0.60 + 0.03 * Math.cos(a), 0.40], [x + Math.sin(a) * l * 1.1, 0.585 + 0.04 * Math.cos(a), 0.38]], ['g', 'g', 'y', 'r', 'g'][i % 5], R); }
     const cord = []; [-1, 1].forEach((s) => { const e = []; for (let i = 0; i <= 40; i++) { const t = i / 40, p = c.getPointAt(t), q = c.getTangentAt(t); e.push([s * (p.x - q.y * 0.004), p.y + q.x * 0.004, 0.352]); } cord.push(tube(e, 0.0075, { seg: 160, sides: 6, twist: 150, color: () => rgb.w })); });
     add(g, geo(pos, { normal: nor, color: col, index: idx }), new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true }, FINISH.cloth)), 'mane');
     add(g, merge(cord), new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true }, FINISH.cloth)));
@@ -594,6 +597,11 @@
     head.layers.forEach((l) => {
       const { front, side } = partGeometries(l, head.window), m = matFor(l.mat);
       add(g, front, m.front, l.name); add(g, side, m.side(l), `${l.name}-side`);
+    });
+    // Eye holes: unlit black discs lying on the surface (old: a shaded pit in the relief, which showed grey rings)
+    (head.pits || []).forEach(([x, y, z, r, nx, ny, nz]) => {
+      const m = add(g, new THREE.CircleGeometry(r, 40), new THREE.MeshBasicMaterial({ color: 0x050404 }), 'eye-hole');
+      m.position.set(x, y, z); m.quaternion.setFromUnitVectors(P3(0, 0, 1), P3(nx, ny, nz).normalize());
     });
     seed = 11;
     if (BUILD[id]) BUILD[id](g, head);

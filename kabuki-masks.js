@@ -20,6 +20,7 @@
   const KINDS = {
     hair: { roughness: 0.46, metalness: 0, envMapIntensity: 0.6 },
     lacquer: { roughness: 0.4, metalness: 0.04, envMapIntensity: 0.6 },
+    leather: { roughness: 0.46, metalness: 0.02, envMapIntensity: 0.55 }, // crinkled hat lacquer, relief in addLoft
     metal: { roughness: 0.3, metalness: 0.8, envMapIntensity: 1.15 },
     cloth: { roughness: 0.8, metalness: 0, envMapIntensity: 0.35 },
     clay: { roughness: 0.55, metalness: 0, envMapIntensity: 0.45 },
@@ -169,6 +170,8 @@
   }
 
   // Lofted body: horizontal sections [y, rx, rz, cx, cz, squareness]; ribs of depth gd run up its side.
+  // Creases of old lacquered paper: folded sine bands crossing at odd angles, 0..1 (periodic in a)
+  const crinkle = (a, y) => 0.5 * Math.pow(1 - Math.abs(Math.sin(a * 5 + y * 43 + 1.7 * Math.sin(a * 3 - y * 31))), 3) + 0.5 * Math.pow(1 - Math.abs(Math.sin(a * 4 - y * 61 + 1.9 * Math.sin(a * 7 + y * 23))), 3);
   function addLoft(B, s) {
     const last = s.s.length - 1, N = s.seg || last * 5, M = s.m2 || (s.g ? s.g * 4 : 44), c = col(s.c), c2 = col(s.c2 || s.c), rings = [], colors = [];
     const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...(s.rot || [0, 0, 0]))).setPosition(...(s.at || [0, 0, 0])), v = new THREE.Vector3();
@@ -177,7 +180,7 @@
       const u = i / N * last, e = 2 / (get(5, u) || 2), r = [], cs = [], env = s.g ? Math.sin(Math.PI * Math.min(1, Math.max(0, u / last))) : 0;
       for (let j = 0; j < M; j++) {
         const a = -j / M * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), raw = s.g ? 0.5 + 0.5 * Math.cos(a * s.g + (s.ph || 0) + (s.wob || 0) * (Math.sin(a * 2 + 1) + 0.6 * Math.sin(a * 5 + 2))) : 0;
-        const gr = Math.pow(raw, 3), q = 1 - (s.gd || 0) * gr * (0.35 + 0.65 * env), k = u / last, sh = 1 - (s.gc === undefined ? 0.35 : s.gc) * gr;
+        const gr = Math.pow(raw, 3), q = 1 - (s.gd || 0) * gr * (0.35 + 0.65 * env) - (s.k === 'leather' ? 0.011 * crinkle(a, get(0, u)) : 0), k = u / last, sh = 1 - (s.gc === undefined ? 0.35 : s.gc) * gr;
         v.set((get(3, u) || 0) + Math.sign(ca) * Math.pow(Math.abs(ca), e) * get(1, u) * q, s.s[0][0] === undefined ? 0 : get(0, u), (get(4, u) || 0) + Math.sign(sa) * Math.pow(Math.abs(sa), e) * get(2, u) * q).applyMatrix4(m);
         r.push([v.x, v.y, v.z]); cs.push([lerp(c.r, c2.r, k) * sh, lerp(c.g, c2.g, k) * sh, lerp(c.b, c2.b, k) * sh]);
       }
