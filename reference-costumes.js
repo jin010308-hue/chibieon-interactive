@@ -1575,7 +1575,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     void dark; return fuse(g);
   }
   LIST.push({
-    id: 'ref_mummy', armMax: 1.42, name: '미이라', icon: '🧻', group: 'special', speech: '으어어… 천 년 만에 일어났더니 배고파요… 🏺',
+    id: 'ref_mummy', armMax: 1.42, name: '미이라', icon: '🧻', group: 'halloween', speech: '으어어… 천 년 만에 일어났더니 배고파요… 🏺',
     disposeOnUnequip: true, arms: restArms({ z: -0.42, x: -1.48 }, { z: 0.42, x: -1.48 }),
     build(c) {
       const linen = linenMat(), under = linen, gold = metal("#a47c2e", 0.30), Y = (p) => 1.0405 - p / 714.9;
@@ -1793,5 +1793,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     }
   });
 
+  // shared modelling helpers, also used by halloween-costumes.js
+  LIST.kit = { PI, ZC, GOLD, clamp01, sm01, mix, profile, restArms, seeded, columnSdf, surfaceOf, clothMat, metal, gridGeo, mesh, weldSeam, tube, sphere, lathe, pinTo, armGroups, fuse, blob, limb, at, add, leather, plate, roundRect, armAt, skinOf, onField, bandage };
   return LIST;
 })();

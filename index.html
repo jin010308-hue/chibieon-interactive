@@ -1965,6 +1965,7 @@
   <script src="terrazzo-material.js"></script>
   <script src="galaxy-material.js"></script>
   <script src="reference-costumes.js"></script>
+  <script src="halloween-costumes.js"></script>
   <script src="peking-masks.js"></script>
   <script src="bongsan-masks.js"></script>
   <script src="kabuki-masks.js"></script>
@@ -5301,6 +5302,7 @@
       pale:   { dark: '#7c879e', light: '#cdd4e2' },
       angry:  { dark: '#8a3426', light: '#cf5f48' }
     };
+    const SKIN_NORMAL = FACE_PALETTES.normal, SKIN_LIGHT = srgbColor(SKIN_NORMAL.light);
     const faceSkin = { dark: srgbColor(FACE_PALETTES.normal.dark), light: srgbColor(FACE_PALETTES.normal.light) };
     const faceSkinTarget = { dark: faceSkin.dark.clone(), light: faceSkin.light.clone() };
     let faceSkinDirty = false;
@@ -7719,7 +7721,10 @@
       ensureAccessoryBuilt(def);
       if (def.slot === 'hand') resetItemAction();
       let maskRemoved = [];
-      if (def.slot === 'mask' && accEquipped.mask !== id) maskRemoved = takeOffMaskBlocked();
+      if (def.slot === 'mask' && accEquipped.mask !== id) {
+        if (COS.active && COS.active.group === 'halloween') { const off = COS.active.name; setCostume(null); maskRemoved.push(off); }
+        maskRemoved = takeOffMaskBlocked().concat(maskRemoved);
+      }
       if (accEquipped[def.slot] === id) {
         accEquipped[def.slot] = null;
         def.group.visible = false;
@@ -10593,7 +10598,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
 
     // ==========================================================================
-    // 6-E. COSTUMES (Lv.9 십이지 · Lv.10 전통/시즌 · Lv.12 한국여행 · Lv.15 특별)
+    // 6-E. COSTUMES (Lv.9 십이지 · Lv.10 전통/시즌 · Lv.12 한국여행 · Lv.14 할로윈 · Lv.15 특별)
     //      Parametric outfits built from parts (top, pants, skirt, sleeves,
     //      headwear, held props, tails). Only one costume at a time; it shares
     //      body slots with the accessories and the most recent choice wins.
@@ -10602,7 +10607,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       { level: 4, key: 'crew', title: '세븐럭 크루', icon: '🎰' },
       { level: 10, key: 'season', title: '전통·시즌', icon: '🎎' },
       { level: 12, key: 'travel', title: '한국여행', icon: '🧳' },
-      { level: 15, key: 'special', title: '특별', icon: '🌟' } // lion, Peter Pan, panda, Pinocchio, mummy, nutcracker (user decision)
+      { level: 14, key: 'halloween', title: '할로윈', icon: '🎃' }, // Dracula, Frankenstein's monster, jack-o'-lantern, zombie, witch, mummy (user decision)
+      { level: 15, key: 'special', title: '특별', icon: '🌟' } // lion, Peter Pan, panda, Pinocchio, nutcracker (user decision)
     ];
     const cosHead = new THREE.Group(); headModelGroup.add(cosHead);
     const cosBody = new THREE.Group(); characterRoot.add(cosBody);
@@ -11567,23 +11573,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       g.add(accRod(V3(0, -0.03, 0), V3(0, -0.20, 0.01), 0.008, accMat('#d9a441', 0.3, 0.6)));
       for (let i = -1; i <= 1; i++) g.add(accRod(V3(i * 0.012, -0.20, 0.01), V3(i * 0.02, -0.30, 0.01), 0.006, accMat(tassel, 0.7)));
       g.position.set(0.30, 0.47, 0.34); g.rotation.z = -0.2;
-      return g;
-    }
-    function headWitchHat() {
-      const g = new THREE.Group();
-      const m = accMat('#1f1b2b', 0.6);
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.025, 48), m);
-      g.add(brim);
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.30, 0.56, 32), m);
-      cone.position.y = 0.29; g.add(cone);
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.24, 16), m);
-      tip.position.set(0.09, 0.62, -0.02); tip.rotation.z = -1.1; g.add(tip);
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.275, 0.29, 0.08, 32, 1, true), accMat('#7b3fa0', 0.5));
-      band.position.y = 0.065; g.add(band);
-      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.02), accMat('#f2c84b', 0.3, 0.7));
-      buckle.position.set(0, 0.065, 0.285); g.add(buckle);
-      // 챙이 칩 링 꼭대기 앞뒤 모서리에 얹히게 (사용자 보고 2026-12-15). 예전 y 0.80 · z기울기 0.18은 왼쪽 챙을 링이 0.087 뚫고 올라왔다.
-      g.position.set(0, 0.87, -0.04); g.rotation.set(0.05, 0, 0.09);
       return g;
     }
     function headGoggles() {
@@ -12772,56 +12761,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           c.hand('R', { z: 0.85, x: -0.45 }, flag, V3(0.22, 1, 0.32), V3(-0.35, 0, 1));
           c.onUpdate((t) => waveUpdate(flag.userData.wave, t));
         } },
-      { id: 'witch', name: '할로윈 마녀', icon: '🧙', group: 'season', speech: '수리수리 마수리~ 빗자루 타고 슝! 🧙',
-        lift: (t) => 0.30 + Math.sin(t * 2.2) * 0.04,
-        build(c) {
-          c.head(headWitchHat(), 'head');
-          // striped stockings + a little purple dress with a zigzag orange hem
-          c.body(partPants('#2a1d3a', { yt: 0.34, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#2a1d3a');
-            for (let y = 0.03; y < 0.34; y += 0.06) PT.hem(ctx, y, 0.03, '#8a4fc2');
-          } }));
-          c.body(partShoes('#1a1420', { sole: '#f08a24' }));
-          c.body(partSkirt('#5b2a86', { top: 0.5, yb: 0.2, r0: 0.36, k: 0.4, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#5b2a86');
-            ctx.fillStyle = '#f08a24'; ctx.beginPath(); ctx.moveTo(-0.7, 0.16);
-            for (let x = -0.7; x <= 0.7; x += 0.06) { ctx.lineTo(x, 0.255); ctx.lineTo(x + 0.03, 0.225); }
-            ctx.lineTo(0.7, 0.16); ctx.closePath(); ctx.fill();
-            [[-0.25, 0.4], [0.2, 0.34], [0.02, 0.44], [-0.1, 0.3], [0.32, 0.43]].forEach(([x, y]) => T.text('★', x, y, 0.05, '#f8c64a'));
-          } }));
-          c.body(partTop('#5b2a86', { yb: 0.44, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#5b2a86');
-            if (side === 'front') PT.line(ctx, [[-0.14, 0.92], [0, 0.78], [0.14, 0.92]], 0.03, '#f08a24');
-          } }));
-          c.sleeves(partSleeves([[0.08, -0.25, '#5b2a86'], [-0.25, -0.31, '#f08a24']], 0.3));
-          const capeM = accMat('#7b3fa0', 0.7, 0, { side: THREE.DoubleSide });
-          const cape = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.48, 0.70, 32, 4, true, Math.PI / 2 - 0.15, Math.PI + 0.3), capeM);
-          cape.position.set(0, 0.52, -0.03); c.body(cape);
-          c.body(partBow('#f08a24', [0, 0.84, 0.2], 0.1));
-          const broom = new THREE.Group();
-          broom.add(accRod(V3(-0.40, 0.24, -0.13), V3(0.80, 0.30, -0.13), 0.025, accMat('#7a4a26', 0.6)));
-          const bristle = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 24), accMat('#e8b54a', 0.85));
-          bristle.rotation.z = -Math.PI / 2; bristle.position.set(-0.58, 0.23, -0.13); broom.add(bristle);
-          const tie = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.014, 8, 24), accMat('#5a3a22', 0.6));
-          tie.rotation.y = Math.PI / 2; tie.position.set(-0.40, 0.24, -0.13); broom.add(tie);
-          const sparks = [];
-          for (let i = 0; i < 14; i++) {
-            const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.025), new THREE.MeshBasicMaterial({ color: 0xffe27a, toneMapped: false, transparent: true }));
-            broom.add(s); sparks.push(s);
-          }
-          c.ride(broom);
-          c.onUpdate((t) => {
-            sparks.forEach((s, i) => {
-              const k = ((t * 0.6 + i / sparks.length) % 1);
-              s.position.set(-0.75 - k * 0.9, 0.22 + Math.sin(k * 9 + i) * 0.08 + k * 0.1, -0.13 + Math.cos(k * 7 + i) * 0.06);
-              s.scale.setScalar(1 - k); s.material.opacity = 1 - k; s.rotation.y = t * 4 + i;
-            });
-            cape.rotation.x = -0.06 + Math.sin(t * 3) * 0.04;
-          });
-        } }
-    );
-
-    COSTUMES.push(
       { id: 't_seoul', name: '서울 여행자', icon: '🧳', group: 'travel', speech: '서울 여행 출발~! 🧳',
         arms: { l: { z: -0.75, x: 0.0 }, r: { z: 2.3, x: -0.25 } },
         build(c) {
@@ -13784,6 +13723,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
     // costumes modelled from the user's reference sheets live in reference-costumes.js
     COSTUMES.push(...REFERENCE_COSTUMES);
+    // Halloween costumes (they also change the character's own body, see COS_LOOK) live in halloween-costumes.js
+    COSTUMES.push(...HALLOWEEN_COSTUMES);
     COSTUMES.forEach((d) => { COS_BY_ID[d.id] = d; });
 
     function buildCostume(def) {
@@ -13892,6 +13833,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         return;
       }
       const def = COS_BY_ID[id];
+      // Halloween costumes and masks take turns (user spec): both claim the face
+      if (def.group === 'halloween' && accEquipped.mask) equipAccessory(accEquipped.mask);
       buildCostume(def);
       Object.values(def.parts).forEach((g) => { g.visible = true; });
       COS.active = def;
@@ -13908,7 +13851,42 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       updateItemActionButton();
       saveProgress();
     }
+    // Halloween costumes change the character's own body (skin tone, ears, cheeks, hidden face parts). `def.look`:
+    //   skin { dark, light }, limb, cheek, earInner (hex, all optional), hides() → objects of the body the costume replaces.
+    // Nothing of it is saved and the color theme is never touched: taking the costume off, hiding it (clay mode, bubble mode)
+    // or the forced dealer costume of the mini-games brings the plain body back, because every path runs applyTailVisibility().
+    const COS_LOOK = { cur: null, hidden: new Set(), base: null };
+    function syncCostumeLook() {
+      const look = (COS.active && COS.active.look && cosHead.visible && COS.active.look) || null;
+      const hide = new Set(look && look.hides ? look.hides() : []);
+      COS_LOOK.hidden.forEach((o) => { if (!hide.has(o)) o.visible = true; });
+      hide.forEach((o) => { o.visible = false; });
+      COS_LOOK.hidden = hide;
+      if (look === COS_LOOK.cur) return;
+      COS_LOOK.cur = look;
+      if (!COS_LOOK.base) {
+        const ears = []; earGroups.forEach((g) => g.traverse((o) => { if (o.isMesh && o.geometry.attributes.color) [o.geometry, EAR_LOD_GEO.get(o.geometry)].forEach((q) => { if (q && !ears.some((e) => e.geo === q)) ears.push({ geo: q, col: q.attributes.color.array.slice() }); }); }));
+        COS_LOOK.base = { limb: matYellow.color.clone(), cheek: matCheek.color.clone(), ears };
+      }
+      const b = COS_LOOK.base, skin = (look && look.skin) || SKIN_NORMAL;
+      FACE_PALETTES.normal = skin;
+      [faceSkin, faceSkinTarget].forEach((f) => { f.dark.copy(srgbColor(skin.dark)); f.light.copy(srgbColor(skin.light)); });
+      faceSkinDirty = true;
+      recolorSDFGeometry(torsoGeo, skin.dark, skin.light);
+      if (look && look.limb) matYellow.color.copy(srgbColor(look.limb)); else matYellow.color.copy(b.limb);
+      if (look && look.cheek) matCheek.color.copy(srgbColor(look.cheek)); else matCheek.color.copy(b.cheek);
+      // ear dents are vertex colours that multiply the skin: colour = 1 + (dent / skin − 1) · weight
+      const light = srgbColor(skin.light), inner = look && look.earInner ? srgbColor(look.earInner) : null;
+      const w0 = srgbColor(EAR_INNER_HEX).b / srgbColor('#ffd667').b - 1;
+      b.ears.forEach(({ geo, col }) => {
+        const A = geo.attributes.color;
+        if (!inner) A.array.set(col);
+        else for (let i = 0; i < A.count; i++) { const w = (col[i * 3 + 2] - 1) / w0; A.setXYZ(i, 1 + (inner.r / light.r - 1) * w, 1 + (inner.g / light.g - 1) * w, 1 + (inner.b / light.b - 1) * w); }
+        A.needsUpdate = true;
+      });
+    }
     function applyTailVisibility() {
+      syncCostumeLook();
       const hide = !!(COS.active && COS.active.hasTail) && cosBody.visible;
       tailStem.visible = !hide;
       tailTip.visible = !hide;
@@ -14740,6 +14718,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           });
           // A saved opera mask wins over hat / eyewear / face props (they cannot be worn together).
           if (accEquipped.mask) takeOffMaskBlocked();
+          if (accEquipped.mask && COS.active && COS.active.group === 'halloween') setCostume(null); // older saves can hold both (mummy + mask)
         }],
         ['theme', () => {
           const savedTheme = COLOR_THEMES.some((theme) => theme.id === saved.activeThemeId)
@@ -19104,7 +19083,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         }
         colAttr.needsUpdate = true;
         // Ears follow the same skin shift relative to the normal light tone
-        const normLight = srgbColor(FACE_PALETTES.normal.light);
+        const normLight = SKIN_LIGHT; // the character's own skin: a costume's skin tone (COS_LOOK) tints the ears as well
         matEarOuter.color.setRGB(
           EAR_BASE_COLOR.r * faceSkin.light.r / normLight.r,
           EAR_BASE_COLOR.g * faceSkin.light.g / normLight.g,

@@ -1880,7 +1880,7 @@ function serve() {
         out.move = { mouths: {}, depth: {}, bare: 0 };
         { const loop = renderer.render, dt = clock.getDelta; let T = clock.elapsedTime; renderer.setAnimationLoop(null); renderer.render = () => {}; clock.getDelta = () => { T += 0.05; clock.elapsedTime = T; return 0.05; };
           const step = (k) => { for (let i = 0; i < k; i++) animate(T * 1000); }, shown = (m) => { for (let q = m; q; q = q.parent) if (!q.visible) return false; return true; };
-          for (const id of [...Object.keys(want), 'mens_yukata', 'furisode_kimono']) {
+          for (const id of [...Object.keys(want), 'mens_yukata', 'furisode_kimono', 'dracula', 'frankenstein', 'jackolantern', 'zombie', 'witch']) {
             setCostume(id); step(20); startEmote('greet'); let worst = 0, mouths = 1; const own = COS.active.parts.head.getObjectByName('nut_mouth');
             for (let k = 0; k < 8; k++) {
               step(4); scene.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(maneRing.matrixWorld).invert();
@@ -1894,8 +1894,8 @@ function serve() {
             stopEmote();
           }
           renderer.render = loop; clock.getDelta = dt; renderer.setAnimationLoop(animate); }
-        // 특별 6종 = Lv.15: locked at 14 (tap does nothing), opened by the level-up itself; qipao and hanfu stay at Lv.10
-        const special = ['ref_lion', 'ref_pan', 'ref_panda', 'ref_pinocchio', 'ref_mummy', 'ref_nutcracker'], btn = (id) => document.querySelector(`[data-cos="${id}"]`);
+        // 특별 5종 = Lv.15 (the mummy moved to 할로윈, Lv.14): locked at 14 (tap does nothing), opened by the level-up itself; qipao and hanfu stay at Lv.10
+        const special = ['ref_lion', 'ref_pan', 'ref_panda', 'ref_pinocchio', 'ref_nutcracker'], btn = (id) => document.querySelector(`[data-cos="${id}"]`);
         setCostume(null); state.level = 14; state.affection = 0; renderCostumeGrid(); special.forEach((id) => btn(id).click());
         out.lock14 = !COS.active && special.every((id) => btn(id).textContent.includes('🔒')) && ['ref_qipao', 'ref_hanfu'].every((id) => !btn(id).textContent.includes('🔒'));
         addAffection(100 / AFFECTION_RATE, 0, 0); out.up15 = [state.level, special.every((id) => !btn(id).textContent.includes('🔒')), state.costumePanelOpen];
@@ -1906,12 +1906,49 @@ function serve() {
       check('사진 의상 8종 부위·선택창 버튼 있음', r.missing.length === 0, r.missing.join(' '));
       check('꼬리가 의상을 뚫지 않음 (흔들림 5자세)', Object.values(r.tail).every((n) => n === 0), JSON.stringify(r.tail));
       check('한푸·피노키오 깃이 칩 링 앞뒤를 가리지 않음', Object.values(r.ring).every((n) => n === 0), JSON.stringify(r.ring));
-      check('특별 코스튬 6종: Lv.14 잠김 · Lv.15 레벨업 순간 해금 · 치파오·한푸는 Lv.10 그대로', r.lock14 && r.up15[0] === 15 && r.up15[1] && r.up15[2] && r.worn15, JSON.stringify([r.lock14, r.up15, r.worn15]));
-      check('새 의상 10종 인사: 얼굴에 입은 하나', Object.values(r.move.mouths).every((n) => n === 1), JSON.stringify(r.move.mouths));
+      check('특별 코스튬 5종: Lv.14 잠김 · Lv.15 레벨업 순간 해금 · 치파오·한푸는 Lv.10 그대로', r.lock14 && r.up15[0] === 15 && r.up15[1] && r.up15[2] && r.worn15, JSON.stringify([r.lock14, r.up15, r.worn15]));
+      check('새 의상 15종 인사: 얼굴에 입은 하나', Object.values(r.move.mouths).every((n) => n === 1), JSON.stringify(r.move.mouths));
       check('새 의상 인사: 팔뚝·손이 칩 링을 뚫지 않음', Object.values(r.move.depth).every((d) => d > -0.04), JSON.stringify(r.move.depth));
       check('사자 인사: 소매 털 사이로 맨팔이 안 보임', r.move.bare === 0, r.move.bare);
       check('신발·옷자락이 받침대에 묻히거나 뜨지 않음', Object.values(r.floor).every((y) => y > -0.02 && y < 0.03), JSON.stringify(r.floor));
       check('8종을 돌려 입어도 텍스처가 쌓이지 않음', r.mem[1] <= r.mem[0], r.mem.join(' → '));
+    }
+
+    console.log('\n[실행 가드] 할로윈 코스튬 — Lv.14 해금 · 몸 색/얼굴 원상 복구 · 가면과 교대 · 칩 링 안 가림 · 옛 마녀 저장값');
+    {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 } }), pg = await c.newPage(), boot = async () => { await pg.goto(url); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 }); };
+      await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+      await boot();
+      const r = await pg.evaluate(async () => {
+        const ids = ['dracula', 'frankenstein', 'jackolantern', 'zombie', 'witch', 'ref_mummy'], own = ids.slice(0, 5), out = { mem: [], ring: {}, face: {} }, frame = async (n = 2) => { for (let i = 0; i < n; i++) await new Promise((q) => requestAnimationFrame(q)); }, btn = (id) => document.querySelector(`[data-cos="${id}"]`), open = (id) => !btn(id).textContent.includes('🔒');
+        stopEmote(); state.level = 13; state.affection = 0; renderCostumeGrid(); ids.forEach((id) => btn(id).click()); out.lock13 = !COS.active && !ids.some(open);
+        addAffection(100 / AFFECTION_RATE, 0, 0); out.up14 = [state.level, ids.every(open), open('ref_lion')]; toggleCostumePanel(false);
+        out.group = COSTUMES.filter((d) => d.group === 'halloween').map((d) => d.id).join() === ['dracula', 'frankenstein', 'jackolantern', 'zombie', 'witch', 'ref_mummy'].slice().sort((a, b) => COSTUMES.findIndex((d) => d.id === a) - COSTUMES.findIndex((d) => d.id === b)).join();
+        // body look: every colour buffer and every hidden part must come back exactly
+        const parts = () => [faceMesh, leftCheek, rightCheek, faceFeatures, maneRing, ...browsNormal.children, ...eyesNormal.children], look = () => { const ears = []; earGroups.forEach((g) => g.traverse((o) => { if (o.isMesh && o.geometry.attributes.color) ears.push(...o.geometry.attributes.color.array.slice(0, 900)); })); return JSON.stringify([state.activeThemeId, matYellow.color.getHex(), matCheek.color.getHex(), FACE_PALETTES.normal.light, Array.from(torsoGeo.attributes.color.array.slice(0, 3000)), ears, parts().map((o) => o.visible)]); };
+        out.look = {}; for (const th of [COLOR_THEMES[0].id, COLOR_THEMES[3].id]) { applyColorTheme(th); await frame(); const a = look(); for (const id of own) { setCostume(id); await frame(); const mid = look(); setCostume(null); await frame(); out.look[`${th}:${id}`] = look() === a && (id === 'witch' ? mid === a : mid !== a); } } applyColorTheme(COLOR_THEMES[0].id);
+        // nothing in front of the lower half of the ring (Dracula's bow sits below it, leaves and collars stay under it)
+        const rc = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3(), v = new THREE.Vector3();
+        for (const id of own) { setCostume(id); await frame(); headPivot.rotation.set(0, 0, 0); scene.updateMatrixWorld(true); const M = maneRing.matrixWorld, cloth = []; let n = 0; COS.active.parts.body.traverse((m) => { if (m.isMesh) cloth.push(m); });
+          for (let i = 0; i <= 24; i++) for (const q of [0.60, 0.70, 0.78]) { const t = -Math.PI / 2 + (i / 24 - 0.5) * 1.8; o.set(Math.cos(t) * q, Math.sin(t) * q, 2).applyMatrix4(M); d.set(0, 0, -1).transformDirection(M); rc.set(o, d); rc.far = (2 - CHIP_RING.depth / 2) * maneRing.getWorldScale(v).z; if (rc.intersectObjects(cloth, false).length) n++; } out.ring[id] = n; }
+        // one mouth and one pair of eyes at a time (costume-made face parts follow the character's own expression)
+        setCostume('zombie'); for (const e of ['normal', 'happy', 'surprised']) { setExpression(e, 9, false); await frame(3); const h = COS.active.parts.head, m = h.getObjectByName('hw_mouth').visible, y = h.getObjectByName('hw_eyes').visible; out.face[e] = m === mouthWGroup.visible && y === eyesNormal.visible; } setExpression('normal', 0, false);
+        // masks and Halloween costumes take turns
+        state.unlockedAccessories = true; const mask = ACCESSORIES.find((a) => a.slot === 'mask').id; if (accEquipped.mask !== mask) equipAccessory(mask); const m1 = !COS.active && accEquipped.mask === mask; setCostume('dracula'); const m2 = !accEquipped.mask && COS.active.id === 'dracula'; out.mask = [m1, m2];
+        for (let k = 0; k < 2; k++) { for (const id of own) { setCostume(null); setCostume(id); await frame(); } out.mem.push([renderer.info.memory.textures, renderer.info.memory.geometries]); }
+        setCostume('zombie'); state.level = 14; saveProgress(); return out;
+      });
+      check('할로윈 6종(미이라 포함): Lv.13 잠김 · Lv.14 레벨업 순간 해금 · 특별(Lv.15)은 아직 잠김', r.group && r.lock13 && r.up14[0] === 14 && r.up14[1] && !r.up14[2], JSON.stringify([r.group, r.lock13, r.up14]));
+      check('벗으면 피부·귀·볼·얼굴 부품이 그대로 복구 (테마 2종 × 5벌), 마녀는 몸을 안 바꿈', Object.values(r.look).every(Boolean), JSON.stringify(r.look));
+      check('할로윈 옷이 칩 링 앞을 가리지 않음', Object.values(r.ring).every((n) => n === 0), JSON.stringify(r.ring));
+      check('좀비 눈·입은 기본 표정일 때만 (입이 두 개로 겹치지 않음)', Object.values(r.face).every(Boolean), JSON.stringify(r.face));
+      check('가면 ↔ 할로윈 코스튬은 서로 벗김', r.mask.every(Boolean), JSON.stringify(r.mask));
+      check('할로윈 5종을 돌려 입어도 텍스처·지오메트리가 쌓이지 않음', r.mem[1][0] <= r.mem[0][0] && r.mem[1][1] <= r.mem[0][1], JSON.stringify(r.mem));
+      const reload = async (id, level) => { await pg.evaluate(([id, level]) => { saveProgress(); progressStorageReady = false; const raw = JSON.parse(localStorage.getItem('chibion-progress-v1')); raw.costumeId = id; raw.level = level; localStorage.setItem('chibion-progress-v1', JSON.stringify(raw)); }, [id, level]); await boot(); return pg.evaluate(() => [state.level, COS.active ? COS.active.id : null, FACE_PALETTES.normal.light]); };
+      const s1 = await reload('zombie', 14), s2 = await reload('witch', 14), s3 = await reload('witch', 12);
+      check('저장값 복원: 좀비 Lv.14 · 옛 마녀 저장값은 새 마녀로, Lv.12면 벗은 상태', s1[1] === 'zombie' && s2[1] === 'witch' && s3[0] === 12 && s3[1] === null, JSON.stringify([s1, s2, s3]));
+      await c.close();
     }
     await ctx.close();
 
@@ -2757,7 +2794,7 @@ function serve() {
           // 챙 = 가장 넓은 원판(원기둥·회전체) — 그 부모 그룹의 위쪽 방향
           let brim = null, bw = 0;
           hat.forEach((o) => { const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, w = Math.min(b.max.x - b.min.x, b.max.z - b.min.z), h = b.max.y - b.min.y;
-            if ((g.type === 'CylinderGeometry' || g.type === 'LatheGeometry') && h < 0.08 && w > bw) { bw = w; brim = o; } });
+            if (o.name === 'witch_brim' || ((g.type === 'CylinderGeometry' || g.type === 'LatheGeometry') && h < 0.08 && w > bw)) { bw = w; brim = o; } });
           if (!brim) { out[id] = 'no-brim'; continue; }
           const sides = hat.map((o) => { const m = Array.isArray(o.material) ? o.material : [o.material]; const sd = m.map((x) => x.side); m.forEach((x) => { x.side = THREE.DoubleSide; }); return [m, sd]; });
           const up = new THREE.Vector3(0, 1, 0).transformDirection(brim.matrixWorld), down = up.clone().negate();
