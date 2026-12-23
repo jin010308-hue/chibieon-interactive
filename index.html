@@ -16022,20 +16022,29 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         owners.add(m.geometry);
       });
 
-      CLAY.entries = meshes.map((mesh) => {
-        const geo = mesh.geometry;
-        if (!geo.attributes.normal) geo.computeVertexNormals();
-        const pos = geo === torsoGeo ? torsoRestPos : geo.attributes.position.array;
-        const nrm = geo === torsoGeo ? torsoRestNormals : geo.attributes.normal.array;
-        return {
-          mesh, geo,
-          base: new Float32Array(pos),
-          baseNormal: new Float32Array(nrm),
-          sculpt: new Float32Array(pos),
-          M: new THREE.Matrix4(), Minv: new THREE.Matrix4(), N: new THREE.Matrix3(),
-          dirty: false, from: null, to: null
-        };
-      });
+      CLAY.entries = meshes.map(makeClayEntry);
+    }
+
+    function makeClayEntry(mesh) {
+      const geo = mesh.geometry;
+      if (!geo.attributes.normal) geo.computeVertexNormals();
+      const pos = geo === torsoGeo ? torsoRestPos : geo.attributes.position.array;
+      const nrm = geo === torsoGeo ? torsoRestNormals : geo.attributes.normal.array;
+      return {
+        mesh, geo,
+        base: new Float32Array(pos),
+        baseNormal: new Float32Array(nrm),
+        sculpt: new Float32Array(pos),
+        M: new THREE.Matrix4(), Minv: new THREE.Matrix4(), N: new THREE.Matrix3(),
+        dirty: false, from: null, to: null
+      };
+    }
+
+    // Crochet and galaxy give the chip ring its own geometry (different UVs). The entries used to be collected once and
+    // kept, so after a texture change the press sculpted a geometry the ring no longer wore and the ring stayed rigid.
+    function syncClayEntries() {
+      if (!CLAY.entries) { collectClayEntries(); return; }
+      CLAY.entries = CLAY.entries.map((e) => (e.geo === e.mesh.geometry ? e : makeClayEntry(e.mesh)));
     }
 
     // Put every animated part back in its neutral rest pose and lock it there
@@ -16088,7 +16097,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       updateTurntableButtonUI();
       freezeRestPose();
       setAccessoriesHidden(true);
-      if (!CLAY.entries) collectClayEntries();
+      syncClayEntries();
 
       const rootInv = new THREE.Matrix4().copy(characterRoot.matrixWorld).invert();
       CLAY.entries.forEach((e) => {

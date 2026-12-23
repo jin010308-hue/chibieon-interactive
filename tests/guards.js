@@ -729,6 +729,37 @@ function serve() {
       check('코바늘 질감 전환 중 콘솔 예외 없음', errors.length === 0, errors.slice(0, 4).join(' | '));
     }
 
+    console.log('\n[실행 가드] 찰흙 모드: 질감을 바꿔도 칩 링이 눌림 (사용자 보고 2026-12-23)');
+    {
+      // Crochet/galaxy swap the ring geometry; the press must reshape the geometry the ring is wearing, in any texture order.
+      const rows = await page.evaluate(() => {
+        const keep = [state.level, TEXTURE.mode]; state.level = 40;
+        setCostume(null); stopEmote();
+        const out = [];
+        CLAY.entries = null; // first entry of the session happens in crochet, the order that broke every later texture
+        for (const t of ['crochet', 'clay', 'galaxy', 'clay', 'fur', 'crochet']) {
+          setTexture(t, { silent: true });
+          state.turntableActive = false; turntableGroup.rotation.y = 0;
+          enterClayMode(); scene.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+          const pos = () => maneRing.geometry.attributes.position.array, rest = pos().slice();
+          const far = (a) => { let d = 0; for (let i = 0; i < a.length; i += 3) d = Math.max(d, Math.hypot(a[i] - rest[i], a[i + 1] - rest[i + 1], a[i + 2] - rest[i + 2])); return d; };
+          const r = (CHIP_RING.inner + CHIP_RING.outer) / 2, c = new THREE.Vector3(Math.cos(0.9) * r, Math.sin(0.9) * r, CHIP_RING.depth / 2);
+          maneRing.localToWorld(c); c.project(camera);
+          const rect = renderer.domElement.getBoundingClientRect();
+          clayPointerStart(rect.left + (c.x + 1) / 2 * rect.width, rect.top + (1 - c.y) / 2 * rect.height);
+          const hit = CLAY.pressing;
+          for (let i = 0; i < 8; i++) updateClay(0.03);
+          clayPointerEnd(); const pressed = far(pos());
+          exitClayMode();
+          out.push({ t, mode: TEXTURE.mode, hit, pressed: +pressed.toFixed(3), after: +far(pos()).toFixed(5) });
+        }
+        setTexture(keep[1], { silent: true }); state.level = keep[0];
+        return out;
+      });
+      check('코바늘·은하수·기본·털 어느 순서로 바꿔도 링이 눌리고, 나가면 원래 모양',
+        rows.every((x) => x.mode === x.t && x.hit && x.pressed > 0.04 && x.after === 0), JSON.stringify(rows));
+    }
+
     console.log('\n[실행 가드] 인사 = 인삿말 + 손 흔들기(점프 없음) · 한 손 소품은 다른 손 · 두 손 소품은 인삿말만');
     const GREETING = '안녕하세요! 세븐럭 카지노 마스코트 치비언입니다! 👋';
     {
