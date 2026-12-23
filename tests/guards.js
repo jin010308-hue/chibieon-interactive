@@ -2097,24 +2097,29 @@ function serve() {
       let pg = await boot(c); const a = await look(pg), kept = await pg.evaluate(() => [state.level, BG.mode].join());
       check('본 서버: 얻기 전엔 시크릿 칸·코스튬이 안 보이고 예전 사자 저장값은 안전하게 벗겨짐', !a.head && !a.ids && !a.worn && kept === '20,studio', JSON.stringify([a, kept]));
       const at = async (dLat, accuracy) => { await c.setGeolocation({ latitude: 37.511737 + dLat / 111195, longitude: 127.057766, accuracy }); await pg.evaluate(() => { GEO.status = 'searching'; startStoreWatch(); }); await pg.waitForFunction(() => GEO.status !== 'searching', null, { timeout: 15000 }); return look(pg); };
-      await click(pg, 'btn-store-stamps');
+      await click(pg, 'btn-stamp');
       const far = await at(500, 20), weak = await at(0, 1500), edge = await at(340, 250);
       check('반경 밖 · 부정확한 위치(±1500m)는 스탬프를 주지 않음', !far.stamps && far.status === 'far' && !weak.stamps && weak.status === 'weak' && !edge.stamps && !far.sims, JSON.stringify([far, weak, edge]));
-      const hit = await at(250, 80);
+      await c.setGeolocation({ latitude: 37.511737 + 250 / 111195, longitude: 127.057766, accuracy: 80 }); await pg.evaluate(() => { window.__mid = null; new MutationObserver(() => { const t = document.querySelector('#stamp-list .stamper'); if (t && !window.__mid) window.__mid = { popup: rewardModalEl.classList.contains('open'), seal: t.parentNode.querySelector('.stamp-seal').textContent }; }).observe(document.getElementById('stamp-list'), { childList: true, subtree: true }); GEO.status = 'searching'; startStoreWatch(); });
+      await pg.waitForFunction(() => window.__mid, null, { timeout: 15000 });
+      const mid = await pg.evaluate(() => window.__mid);
+      check('도착하면 먼저 도장 찍는 모션 (팝업은 아직)', !mid.popup && mid.seal === '?', JSON.stringify(mid));
+      await pg.waitForFunction(() => rewardModalEl.classList.contains('open'), null, { timeout: 15000 });
+      const hit = await look(pg);
       check('도착: 스탬프 · 팝업 문구 · 시크릿 칸에 그 코스튬만', hit.stamps === 'coex' && hit.popup && hit.text === '시크릿 보상이 도착했습니다.' && hit.head && hit.ids === 'coex', JSON.stringify(hit));
       await click(pg, 'btn-reward-wear'); const worn = await look(pg), raw = await pg.evaluate(() => { saveProgress(); return localStorage.getItem('chibion-progress-v1'); });
       check('입어보기로 바로 입고, 저장에는 스탬프만 있고 좌표가 없음', worn.worn === 'ref_lion' && !worn.popup && !!JSON.parse(raw).storeStamps.coex && !/latitude|37\.51|127\.05/.test(raw), raw);
       await pg.close(); pg = await boot(c); const again = await look(pg);
       check('새로고침 뒤에도 스탬프·시크릿 코스튬 유지, 팝업은 다시 안 뜸', again.stamps === 'coex' && again.worn === 'ref_lion' && !again.popup, JSON.stringify(again));
-      const game = await pg.evaluate(() => { dressMiniDealer(); onStorePosition({ latitude: SECRET_STORES[2].lat, longitude: SECRET_STORES[2].lng, accuracy: 30 }); const mid = rewardModalEl.classList.contains('open'); undressMiniDealer(); return [mid, rewardModalEl.classList.contains('open'), !!STORE_STAMPS.lotte]; });
+      const game = await pg.evaluate(async () => { dressMiniDealer(); onStorePosition({ latitude: SECRET_STORES[2].lat, longitude: SECRET_STORES[2].lng, accuracy: 30 }); const mid = rewardModalEl.classList.contains('open') || !!GEO.stamping; undressMiniDealer(); await new Promise((q) => setTimeout(q, STAMP_DONE_MS + 600)); return [mid, rewardModalEl.classList.contains('open'), !!STORE_STAMPS.lotte]; });
       check('미니게임 중 도착하면 팝업은 게임이 끝난 뒤에', !game[0] && game[1] && game[2], JSON.stringify(game));
       await c.close();
       // permission refused, then the test server
       const c2 = await browser.newContext({ viewport: { width: 390, height: 844 } }); pg = await boot(c2); const before = await look(pg);
-      await click(pg, 'btn-store-stamps'); await click(pg, 'btn-stamp-check'); await pg.waitForFunction(() => GEO.status !== 'searching', null, { timeout: 25000 }); const no = await look(pg);
+      await click(pg, 'btn-stamp'); await pg.waitForFunction(() => GEO.status !== 'searching', null, { timeout: 25000 }); const no = await look(pg);
       check('허락 전엔 스스로 위치를 묻지 않고, 거부하면 안내만', before.status === 'idle' && !before.watch && no.status === 'denied' && !no.watch && !no.stamps, JSON.stringify([before, no])); await pg.close();
-      pg = await boot(c2, '?test=1'); const t0 = await look(pg); await click(pg, 'btn-store-stamps');
-      const sim = await pg.evaluate(() => { document.querySelector('[data-sim-store="dragon"]').click(); return rewardModalEl.classList.contains('open') && !!STORE_STAMPS.dragon; });
+      pg = await boot(c2, '?test=1'); const t0 = await look(pg); await click(pg, 'btn-stamp');
+      const sim = await pg.evaluate(async () => { document.querySelector('[data-sim-store="dragon"]').click(); await new Promise((q) => setTimeout(q, STAMP_DONE_MS + 600)); return rewardModalEl.classList.contains('open') && !!STORE_STAMPS.dragon; });
       check('테스트 서버: 시크릿 전부 열림 · 도착 체험 버튼으로 팝업', t0.head && t0.ids === await pg.evaluate(() => SECRET_STORES.filter((s) => COS_BY_ID[s.costume]).map((s) => s.id).join()) && sim, JSON.stringify([t0, sim]));
       await c2.close();
     }
@@ -3367,7 +3372,7 @@ function serve() {
         return { bad, on, cols, off: !document.body.classList.contains('menu-open') };
       });
       check('어떤 메뉴에서 어떤 버튼을 눌러도 누른 것만 열림', !r.bad.length, r.bad.slice(0, 4).join(' | '));
-      check('폰: 창이 열리면 버튼이 위쪽 7칸 줄로 접혀 계속 눌림, 닫으면 원래대로', r.on && r.cols === 7 && r.off, JSON.stringify(r));
+      check('폰: 창이 열리면 버튼이 위쪽 8칸 줄로 접혀 계속 눌림, 닫으면 원래대로', r.on && r.cols === 8 && r.off, JSON.stringify(r));
       await mctx.close();
     }
 
