@@ -9318,9 +9318,11 @@ float furHash(vec3 p) {
       }
     }
     // ==========================================================================
-    // 화풍 질감(젤리·홀로그램): 치비언(characterRoot 아래 몸·옷·소품) 재질의 마지막 색을
-    // 셰이더에서 바꾼다. 단상·바닥 소품·배경은 그대로(STYLE_SKIP). 재질마다 onBeforeCompile을 감싸고
-    // CHIBI_STYLE 정의(1~5)로 켜고 끈다. 새로 입힌 옷·소품도 applyStyleTree()가 주기적으로 따라 칠한다.
+    // 화풍 질감(젤리·홀로그램): 치비언의 몸 재질만 마지막 색을 셰이더에서 바꾼다. 재질마다 onBeforeCompile을 감싸고
+    // CHIBI_STYLE 정의(1~5)로 켜고 끈다. 단상·배경은 그대로(STYLE_SKIP).
+    // Costumes and props keep their own look (user decision 2026-12-23; they used to be painted too).
+    // In jelly they only get CHIBI_WOBBLE: the body sways up to ~4 cm at head height, so clothes that stood still would be
+    // pierced by the body and hats/glasses would slide off the face. Color, gloss and transparency are never touched.
     // ==========================================================================
     const STYLE = { mode: null, id: 0, checkAt: 0, time: { value: 0 }, frame: { value: new THREE.Matrix4() }, frameInv: { value: new THREE.Matrix4() } };
     const STYLE_GLSL_COMMON = `
@@ -9448,7 +9450,7 @@ float chibiNoise(vec3 x) {
   }
 #endif
 `;
-    // 단상·배경 재질은 화풍에서 뺀다. 코스튬 바닥 소품(cosFloor)은 치비언 옷의 일부라 같이 칠한다.
+    // 단상·배경 재질은 화풍에서 뺀다.
     const STYLE_SKIP = new Set();
     // 컬러 스튜디오가 칠하는 재질(갈기·앞머리 = matClayVertex, 칩 링, 꼬리 끝): 홀로그램에서 테마 색조로 빛난다
     const THEMED_MATS = [matClayVertex, matManeRing, matTailTip];
@@ -9478,7 +9480,7 @@ float chibiNoise(vec3 x) {
           .replace('#include <common>', '#include <common>\nvarying vec3 vChibiP;\nvarying vec3 vChibiW;\nvarying vec3 vChibiVD;\nuniform float uChibiTime;\nuniform mat4 uChibiFrame;\nuniform mat4 uChibiFrameInv;')
           .replace('#include <begin_vertex>', `#include <begin_vertex>
 vChibiP = transformed;
-#if defined(CHIBI_STYLE) && CHIBI_STYLE == 1
+#if (defined(CHIBI_STYLE) && CHIBI_STYLE == 1) || defined(CHIBI_WOBBLE)
 // 젤리: 몸 전체가 천천히 출렁(발은 고정, 위로 갈수록 크게). 모든 부위가 같은 공간 함수로 움직여 이음매가 벌어지지 않는다.
 { vec3 cw = (modelMatrix * vec4(transformed, 1.0)).xyz;
   vec3 cl = (uChibiFrameInv * vec4(cw, 1.0)).xyz;
@@ -9504,6 +9506,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         && !STYLE_SKIP.has(m) && m.visible !== false && m !== HIDDEN_MAT
         && !o.userData.isFurShell && !o.userData.isBrick && !o.userData.isBubble && !m.userData.noStyle;
     }
+    const STYLE_WOBBLE = -1; // worn things in jelly: move with the body, keep their own material
     function applyStyleToMaterial(m, id) {
       const u = m.userData;
       if (!u.styleBase) u.styleBase = { transparent: m.transparent, depthWrite: m.depthWrite, roughness: m.roughness, metalness: m.metalness, env: m.envMapIntensity };
@@ -9511,7 +9514,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       patchStyleMaterial(m);
       const b = u.styleBase;
       m.defines = m.defines || {};
-      if (id) {
+      if (id === STYLE_WOBBLE) m.defines.CHIBI_WOBBLE = ''; else delete m.defines.CHIBI_WOBBLE;
+      if (id > 0) {
         m.defines.CHIBI_STYLE = id;
         if (!(m.isMeshStandardMaterial || m.isMeshPhongMaterial)) m.defines.CHIBI_FLATN = ''; else delete m.defines.CHIBI_FLATN;
         // 젤리·홀로그램은 비치므로 목(칩 링 안을 지나 얼굴 밑까지 올라감)을 유리처럼 접어 넣는다
@@ -9530,16 +9534,45 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       u.styleId = id;
       m.needsUpdate = true;
     }
-    // 치비언 전체(몸·옷·착용 소품·사원증·코스튬 바닥 소품)에 지금 화풍을 칠한다. id 0 = 원래대로.
+    // A figure that is a prop but borrows the character's skin materials (Peter Pan's fairy, userData.notBody) would turn
+    // into jelly/hologram with him. While a style is on it wears plain copies that still follow the color studio.
+    const plainTwins = new Map();
+    function plainTwin(m) {
+      let t = plainTwins.get(m);
+      if (!t) {
+        t = m.clone(); t.userData = {}; t.defines = m.isMeshStandardMaterial ? { STANDARD: '' } : {};
+        plainTwins.set(m, t);
+      }
+      const b = m.userData.styleBase;
+      if (b) Object.assign(t, { transparent: b.transparent, depthWrite: b.depthWrite, roughness: b.roughness, metalness: b.metalness, envMapIntensity: b.env });
+      t.color.copy(m.color);
+      if (t.map !== m.map) { t.map = m.map; t.needsUpdate = true; }
+      return t;
+    }
+    // 몸에만 지금 화풍을 칠한다. id 0 = 원래대로. Costumes share the skin materials for bare hands and feet, so those follow the body.
     const styledMats = new Set();
     function applyStyleTree() {
-      const id = STYLE.id;
+      const id = STYLE.id, bodyMats = new Set(FUR_SKIN), worn = new Set(), figures = [];
+      const put = (o, m, k) => { if (styleable(o, m)) { applyStyleToMaterial(m, k); if (k) styledMats.add(m); } };
       styleRoots().forEach((root) => root.traverse((o) => {
+        if (o.userData.notBody) figures.push(o);
         if (!o.isMesh) return;
         const mats = Array.isArray(o.material) ? o.material : [o.material];
-        mats.forEach((m) => { if (styleable(o, m)) { applyStyleToMaterial(m, id); if (id) styledMats.add(m); } });
+        if (isAccessoryOrProp(o)) { if (root !== cosFloor) mats.forEach((m) => { if (m && styleable(o, m)) worn.add(m); }); return; }
+        mats.forEach((m) => { bodyMats.add(m); put(o, m, id); });
         const orig = o.userData.texOrig; // 레고가 숨겨 둔 원래 피부 재질
-        if (orig && styleable(o, orig)) { applyStyleToMaterial(orig, id); if (id) styledMats.add(orig); }
+        if (orig) { bodyMats.add(orig); put(o, orig, id); }
+      }));
+      worn.forEach((m) => {
+        if (bodyMats.has(m)) return;
+        const k = id === 1 ? STYLE_WOBBLE : 0;
+        applyStyleToMaterial(m, k); if (k) styledMats.add(m);
+      });
+      figures.forEach((f) => f.traverse((o) => {
+        if (!o.isMesh) return;
+        const own = o.userData.styleOwn || o.material;
+        if (id && bodyMats.has(own)) { o.userData.styleOwn = own; o.material = plainTwin(own); if (id === 1) { applyStyleToMaterial(o.material, STYLE_WOBBLE); styledMats.add(o.material); } }
+        else if (o.userData.styleOwn) { o.material = own; delete o.userData.styleOwn; }
       }));
       if (!id) { styledMats.forEach((m) => applyStyleToMaterial(m, 0)); styledMats.clear(); }
     }
