@@ -13977,7 +13977,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const hideEars = (!!(COS.active && COS.active.hideEars) && cosHeadOn) || !!(hat && hat.hideEars);
       earGroups.forEach((e) => { e.visible = !hideEars; });
       const opera = accEquipped.mask && accFaceGroup.visible && ACC_BY_ID[accEquipped.mask];
-      const hideBangs = (!!(COS.active && COS.active.hideBangs) && cosHeadOn) || !!(hat && hat.hideBangs) || !!(opera && opera.hideBangs);
+      // ownBangs: the costume's own forelock stays under a hat, so the normal one must not come back with it
+      const hideBangs = (!!(COS.active && COS.active.hideBangs) && (cosHeadOn || (!!COS.active.ownBangs && cosHead.visible))) || !!(hat && hat.hideBangs) || !!(opera && opera.hideBangs);
       bangsMesh.visible = !hideBangs;
     }
 

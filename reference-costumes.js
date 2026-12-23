@@ -1082,7 +1082,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     return fuse(g);
   }
   LIST.push({
-    id: 'ref_lion', armMax: 1.42, armForward: true, name: '겁쟁이 사자', icon: '🦁', group: 'special', speech: '나... 나도 이제 용기가 있다구요! 🦁',
+    id: 'ref_lion', armMax: 1.42, armForward: true, hideBangs: true, ownBangs: true, name: '겁쟁이 사자', icon: '🦁', group: 'special', speech: '나... 나도 이제 용기가 있다구요! 🦁',
     disposeOnUnequip: true, arms: restArms({ z: -0.78, x: 0.02 }, { z: 0.08, x: -1.62 }),
     build(c) {
       const K = sheet({ r: 177, cy: 285, foot: 670 }), U = K.u, fur = furMaterial(), rnd = seeded(23);
@@ -1153,6 +1153,14 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         sprinkle(geo, furCount(420), 71).filter((t) => t.p.z < -0.26).forEach(({ p, n, r, r2 }) => B.push(Object.assign({ p, n, d: V3(p.x + (r - 0.5) * 0.3, p.y - 0.12 + (r2 - 0.5) * 0.3 - 0.25, 0), len: 0.20 + r * 0.07, w: 0.13 + r2 * 0.03, rise: 0.05 + r * 0.03, curl: (r2 - 0.5) * 0.09, sag: 0.04 }, pick(BR))));
         mane.add(furMesh(B, fur, { nu: 2, nv: 4 }), blob(sd, [0, 0.02, -0.24], accMat('#6f3b18', 0.95), { nu: 40, nv: 24, max: 0.9 })); mane.children[2].scale.set(0.99, 0.99, 0.985); }
       c.head(mane, 'mane');
+      // ---- forelock: Chibion's own outline in the fur of the back of the head (user decision), so colour themes and textures leave it alone ----
+      { const g = new THREE.Group(), F = [], geo = new THREE.BufferGeometry(); geo.setAttribute('position', bangsGeo.attributes.position.clone()); geo.setAttribute('normal', bangsGeo.attributes.normal.clone()); if (bangsGeo.index) geo.setIndex(bangsGeo.index.clone());
+        const flow = (p) => { const dx = 0.30 - p.x, dy = 0.24 - p.y, q = Math.hypot(dx, dy) || 1; return V3(dx / q * 0.95, dy / q * 0.75 - 0.45, 0.05); }; // all hair sweeps to the point on the viewer's right
+        sprinkle(geo, furCount(230), 83).filter((t) => t.n.z > -0.1).sort((a, b) => a.p.y - b.p.y).forEach(({ p, n, r, r2 }) => { const low = sm01((0.42 - p.y) / 0.2);
+          F.push(Object.assign({ p, n, d: flow(p).add(V3((r - 0.5) * 0.45, 0, 0)), len: mix(0.17, 0.095, low) + r * 0.03, w: 0.095 + r2 * 0.03, rise: 0.016 + r * 0.022, curl: (r2 - 0.5) * 0.06, arch: 0.22, sag: 0.01 }, pick(BR))); });
+        g.add(mesh(geo, accMat('#6f3b18', 0.95)), furMesh(F, fur, { nu: 2, nv: 4 })); g.name = 'lion_forelock';
+        const box = new THREE.Group(); box.add(g); c.head(box, 'mane');
+        c.onUpdate(() => { const hat = accEquipped.head && accessoryWins('head') && ACC_BY_ID[accEquipped.head], mask = accEquipped.mask && ACC_BY_ID[accEquipped.mask]; g.visible = !((hat && hat.hideBangs) || (mask && mask.hideBangs)); }); }
       // ---- satin bow above the forelock ----
       const satin = new THREE.MeshPhysicalMaterial({ color: srgbColor('#b3111f'), roughness: 0.34, clearcoat: 0.25, clearcoatRoughness: 0.5, envMapIntensity: 0.55, side: THREE.DoubleSide });
       const bow = fuse(satinBow(satin, { reach: 0.31, tail: 0.375, loopH: 0.092, knot: 0.066, drop: 0.20, depth: 0.115, open: 0.72 })); bow.name = 'lion_bow'; at(bow, 0, 126 / U, 0.42, 0.02); c.head(bow, 'head');

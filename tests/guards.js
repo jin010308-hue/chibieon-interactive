@@ -1938,6 +1938,14 @@ function serve() {
           }
           renderer.render = loop; clock.getDelta = dt; renderer.setAnimationLoop(animate); }
         // 특별 5종 = Lv.15 (the mummy moved to 할로윈, Lv.14): locked at 14 (tap does nothing), opened by the level-up itself; qipao and hanfu stay at Lv.10
+        // the lion's forelock is its own brown fur: the normal one stays hidden and no theme or texture recolours the fur, hat on or off
+        { setCostume('ref_lion'); const fl = COS.active.parts.head.getObjectByName('lion_forelock'), theme = state.activeThemeId, tex = TEXTURE.mode, was = [], sig = () => { const q = []; fl.traverse((m) => { if (m.isMesh) q.push(m.material.uuid, m.material.color.getHexString(), m.geometry.attributes.color ? Array.from(m.geometry.attributes.color.array.slice(0, 30)).join() : ''); }); return q.join('|'); };
+          const base = sig(), ok = () => { applyTailVisibility(); updateCostumes(0); return !bangsMesh.visible && fl.visible && sig() === base; };
+          was.push(ok()); for (const t of COLOR_THEMES) { applyColorTheme(t.id, true); was.push(ok()); }
+          for (const t of ['jelly', 'glass', 'brick', 'crochet', 'clay']) { setTexture(t, { silent: true }); was.push(ok()); }
+          const hats = Object.values(ACC_BY_ID).filter((h) => h.slot === 'head'), open = hats.find((h) => !h.hideBangs), hood = hats.find((h) => h.hideBangs);
+          equipAccessory(open.id); was.push(ok()); equipAccessory(hood.id); applyTailVisibility(); updateCostumes(0); was.push(!fl.visible && !bangsMesh.visible); equipAccessory(hood.id);
+          setCostume(null); applyTailVisibility(); was.push(bangsMesh.visible); applyColorTheme(theme, true); setTexture(tex, { silent: true }); out.lionBangs = was; }
         const special = ['ref_lion', 'ref_pan', 'ref_panda', 'ref_pinocchio', 'ref_nutcracker'], btn = (id) => document.querySelector(`[data-cos="${id}"]`);
         setCostume(null); state.level = 14; state.affection = 0; renderCostumeGrid(); special.forEach((id) => btn(id).click());
         out.lock14 = !COS.active && special.every((id) => btn(id).textContent.includes('🔒')) && ['ref_qipao', 'ref_hanfu'].every((id) => !btn(id).textContent.includes('🔒'));
@@ -1950,6 +1958,7 @@ function serve() {
       check('꼬리가 의상을 뚫지 않음 (흔들림 5자세)', Object.values(r.tail).every((n) => n === 0), JSON.stringify(r.tail));
       check('한푸·피노키오 깃이 칩 링 앞뒤를 가리지 않음', Object.values(r.ring).every((n) => n === 0), JSON.stringify(r.ring));
       check('특별 코스튬 5종: Lv.14 잠김 · Lv.15 레벨업 순간 해금 · 치파오·한푸는 Lv.10 그대로', r.lock14 && r.up15[0] === 15 && r.up15[1] && r.up15[2] && r.worn15, JSON.stringify([r.lock14, r.up15, r.worn15]));
+      check('사자 앞머리: 뒷머리와 같은 털, 컬러 테마·질감·모자에도 그대로 (벗으면 기본 앞머리)', r.lionBangs.every(Boolean), r.lionBangs.join());
       check('새 의상 15종 인사: 얼굴에 입은 하나', Object.values(r.move.mouths).every((n) => n === 1), JSON.stringify(r.move.mouths));
       check('새 의상 인사: 팔뚝·손이 칩 링을 뚫지 않음', Object.values(r.move.depth).every((d) => d > -0.04), JSON.stringify(r.move.depth));
       check('사자 인사: 소매 털 사이로 맨팔이 안 보임', r.move.bare === 0, r.move.bare);
