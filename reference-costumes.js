@@ -1082,7 +1082,9 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     return fuse(g);
   }
   LIST.push({
-    id: 'ref_lion', armMax: 1.42, armForward: true, hideBangs: true, ownBangs: true, name: '겁쟁이 사자', icon: '🦁', group: 'special', speech: '나... 나도 이제 용기가 있다구요! 🦁',
+    id: 'ref_lion', armMax: 1.42, armForward: true, hideBangs: true, ownBangs: true,
+    // the theme-coloured chip ring and back mane showed between the tufts (worst with lego bricks): the fur has its own solid ring, so they are not drawn at all
+    look: { hides: () => [maneRing, backManeMesh] }, name: '겁쟁이 사자', icon: '🦁', group: 'special', speech: '나... 나도 이제 용기가 있다구요! 🦁',
     disposeOnUnequip: true, arms: restArms({ z: -0.78, x: 0.02 }, { z: 0.08, x: -1.62 }),
     build(c) {
       const K = sheet({ r: 177, cy: 285, foot: 670 }), U = K.u, fur = furMaterial(), rnd = seeded(23);
