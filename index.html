@@ -2038,6 +2038,7 @@
   <script src="galaxy-material.js"></script>
   <script src="reference-costumes.js"></script>
   <script src="halloween-costumes.js"></script>
+  <script src="secret-costumes.js"></script>
   <script src="peking-masks.js"></script>
   <script src="bongsan-masks.js"></script>
   <script src="kabuki-masks.js"></script>
@@ -5129,6 +5130,7 @@
       const rest = { z: ARM_BASE_ANGLE + 0.04, x: 0.06 };
       if (side === 'r') {
         p.arms = { lz: -rest.z - 0.06 * wv.w, rz: wv.z, lx: rest.x - 0.08 * wv.w, rx: wv.x };
+        if (costumeHold()) { p.arms.lz = p.arms.lx = null; p.keepHeldProp = true; }
       } else {
         // one-hand prop stays in the right hand; the free left hand waves
         p.arms = { lz: -wv.z, rz: null, lx: wv.x, rx: null };
@@ -7015,9 +7017,15 @@
       const id = accEquipped.hand;
       return id && accessoryWins('hand') ? ACC_BY_ID[id] : null;
     }
+    // costume whose own prop stays in the left hand while the right hand greets (Poseidon's planted trident): `hold` = that arm's pose
+    function costumeHold() {
+      const def = COS.active;
+      return def && def.hold && cosBody.visible && def.slots.has('hand') && !accessoryWins('hand') ? def.hold : null;
+    }
     // 'l' | 'r' when a one-hand prop leaves the other hand free; null otherwise
     function freeHand() {
       const h = heldAccessory();
+      if (!h && costumeHold()) return 'r';
       if (!h || h.grip !== 'one') return null;
       return h.holdHand === 'l' ? 'r' : 'l';
     }
@@ -13123,6 +13131,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     COSTUMES.push(...REFERENCE_COSTUMES);
     // Halloween costumes (they also change the character's own body, see COS_LOOK) live in halloween-costumes.js
     COSTUMES.push(...HALLOWEEN_COSTUMES);
+    // Secret costumes (genie, Poseidon) with shader-driven smoke and waves live in secret-costumes.js
+    COSTUMES.push(...SECRET_COSTUMES);
     COSTUMES.forEach((d) => { COS_BY_ID[d.id] = d; });
     // set here and not in the generated costume files, so the store table is the only place that decides what is secret
     SECRET_STORES.forEach((s) => { if (COS_BY_ID[s.costume]) COS_BY_ID[s.costume].group = 'secret'; });
@@ -18560,6 +18570,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const actBody = itemActionBody();
       if (actBody) { characterRoot.rotation.y += actBody.rotY; characterRoot.rotation.x += actBody.rotX; }
       characterRoot.scale.set(squashXZ, squashY, squashXZ);
+      if (COS.active && COS.active.rootFx && cosBody.visible) COS.active.rootFx(characterRoot, COS.t); // costume entrance (genie rises out of the lamp)
 
       // 7. Head Sway, Petting Nuzzle & Aegyo Tilt (pivoting naturally at neck joint)
       let headRotZ = Math.sin(t * 1.4) * 0.03;
@@ -18644,7 +18655,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
       if (ep && ep.arms) {
         const held = ep.keepHeldProp ? heldAccessory() : null;
-        const ha = held && held.arms;
+        const ha = held ? held.arms : ep.keepHeldProp && costumeHold();
         leftArmZ = ep.arms.lz ?? (ha && ha.l ? ha.l.z : leftArmZ);
         rightArmZ = ep.arms.rz ?? (ha && ha.r ? ha.r.z : rightArmZ);
         leftArmX = ep.arms.lx ?? (ha && ha.l ? ha.l.x : leftArmX);

@@ -2049,6 +2049,40 @@ function serve() {
       check('8종을 돌려 입어도 텍스처가 쌓이지 않음', r.mem[1] <= r.mem[0], r.mem.join(' → '));
     }
 
+    console.log('\n[실행 가드] 시크릿 코스튬 — 지니 · 포세이돈: 몸 숨김/원상 복구 · 움직임 · 칩 링 · 삼지창 · 메모리');
+    {
+      const c = await browser.newContext({ viewport: { width: 390, height: 844 } }), pg = await c.newPage(), errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error' && /shader|WebGL/i.test(m.text())) errs.push(m.text().slice(0, 200)); });
+      await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+      await pg.goto(url + '?test=1'); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 });
+      const r = await pg.evaluate(() => {
+        // own clock: the loop is stopped and stepped by hand, so slow test machines give the same result
+        renderer.setAnimationLoop(null); window.requestAnimationFrame = () => 0; let T = clock.elapsedTime; clock.getDelta = () => { T += 0.05; clock.elapsedTime = T; return 0.05; };
+        const real = renderer.render.bind(renderer), draw = (on) => { renderer.render = on ? real : () => {}; }, step = (n) => { for (let i = 0; i < n; i++) animate(T * 1000); }, v = new THREE.Vector3(), out = { ring: {}, mem: [] };
+        const look = () => [torsoMesh.visible, leftArmPivot.children[0].visible, rightArmPivot.children[0].visible, +characterRoot.position.y.toFixed(1), +characterRoot.scale.x.toFixed(1)]; // one decimal: breathing moves both by 0.01
+        const shot = () => { const rt = new THREE.WebGLRenderTarget(160, 240), px = new Uint8Array(160 * 240 * 4), cam = new THREE.PerspectiveCamera(30, 160 / 240, 0.1, 50); cam.position.set(0, 1.0, 9); cam.lookAt(0, 0.6, 0); renderer.setRenderTarget(rt); real(scene, cam); renderer.readRenderTargetPixels(rt, 0, 0, 160, 240, px); renderer.setRenderTarget(null); rt.dispose(); return px; };
+        draw(false); stopEmote(); setCostume(null); step(60); out.base = look().join();
+        out.group = COSTUMES.filter((d) => d.group === 'secret').map((d) => d.id);
+        setCostume('secret_poseidon'); out.fingers = []; COS.active.slotGroups.forEach((g) => g.group.traverse((q) => { if (/finger|thumb/.test(q.name)) out.fingers.push(q.name); })); setCostume('secret_genie'); step(1); out.small = characterRoot.scale.x; step(80); out.genie = look();
+        // same pose, only the effect clock differs: the picture must change (smoke, stars / water, foam)
+        out.moves = {}; for (const id of ['secret_genie', 'secret_poseidon']) { setCostume(id); step(80); const a = shot(); step(12); const b = shot(); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) n++; out.moves[id] = n; }
+        const depth = () => { let worst = 0; scene.updateMatrixWorld(true); const inv = maneRing.matrixWorld.clone().invert(); [leftArmPivot, rightArmPivot].forEach((P) => { const pi = P.matrixWorld.clone().invert(); P.traverse((o) => { if (!o.isMesh) return; for (let x = o; x; x = x.parent) if (!x.visible) return; const A = o.geometry.attributes.position, st = Math.max(1, A.count / 1500 | 0); for (let i = 0; i < A.count; i += st) { v.fromBufferAttribute(A, i).applyMatrix4(o.matrixWorld); const y = v.clone().applyMatrix4(pi).y; if (y > -0.15 && y < 0.2) continue; v.applyMatrix4(inv); worst = Math.min(worst, chipRingSdf(v.x, v.y, v.z)); } }); }); return worst; };
+        for (const id of ['secret_genie', 'secret_poseidon']) { setCostume(id); for (const m of ['idle', 'greet', 'cheer']) { stopEmote(); step(35); if (m !== 'idle') startEmote(m); let w = 0; for (let k = 0; k < 7; k++) { step(5); w = Math.min(w, depth()); if (id === 'secret_poseidon' && m === 'greet') { const t = scene.getObjectByName('poseidon_trident'); let on = !!t; for (let x = t; x; x = x.parent) on = on && x.visible; out.trident = out.trident !== false && on; } } out.ring[`${id}:${m}`] = +w.toFixed(3); } stopEmote(); }
+        setCostume(null); step(60); out.after = look().join();
+        draw(true); for (let k = 0; k < 3; k++) { for (const id of ['secret_genie', 'secret_poseidon', null]) { setCostume(id); step(2); } out.mem.push([renderer.info.memory.geometries, renderer.info.memory.textures]); }
+        return out;
+      });
+      check('시크릿 묶음에 지니·포세이돈이 있음', ['secret_genie', 'secret_poseidon'].every((id) => r.group.includes(id)), JSON.stringify(r.group));
+      check('지니: 몸통(다리)은 숨고 공중에 뜸, 등장은 작게 시작해 제 크기로 끝남', r.genie[0] === false && r.genie[3] > 0.25 && r.genie[4] === 1 && r.small < 0.6, JSON.stringify([r.genie, r.small]));
+      check('벗으면 몸통·팔·높이·크기가 그대로 복구', r.after === r.base, `${r.base} / ${r.after}`);
+      check('연기·별 / 물결·물방울이 실제로 움직임 (화면 픽셀)', Object.values(r.moves).every((n) => n > 60), JSON.stringify(r.moves));
+      check('팔과 소매가 칩 링을 뚫지 않음 (0.03 이내)', Object.values(r.ring).every((d) => d > -0.03), JSON.stringify(r.ring));
+      check('포세이돈: 인사하는 동안에도 삼지창을 쥐고 있음', r.trident === true);
+      check('손은 치비언 기본 둥근 손 (손가락·엄지 부품 없음)', r.fingers.length === 0, r.fingers.join());
+      check('번갈아 입고 벗어도 텍스처·지오메트리가 쌓이지 않음 · 셰이더 오류 없음', r.mem[2].join() === r.mem[0].join() && !errs.length, JSON.stringify([r.mem, errs]));
+      await c.close();
+    }
+
     console.log('\n[실행 가드] 매장 스탬프 — 숨김 · GPS 도착 판정 · 팝업 · 저장 · 권한 거부 · 테스트 서버');
     {
       const boot = async (c, q = '') => { const pg = await c.newPage(); pg.on('pageerror', (e) => errors.push(e.message));
