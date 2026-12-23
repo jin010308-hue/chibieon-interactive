@@ -51,38 +51,53 @@
     front.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     front.setIndex(new THREE.BufferAttribute(new Uint16Array(l.idx.subarray(0, l.nt * 3)), 1));
     front.computeVertexNormals();
-    // side wall: straight back by l.depth, or mirrored about z = l.mirror (parts seen from all around, such as hats)
-    const backZ = (z) => (l.mirror === undefined ? z - l.depth : 2 * l.mirror - z);
-    const sp = [], sn = [], su = [], si = [];
+    // Side and back, seen when the model is turned: the wall drops part of the depth, then the back swells to the full
+    // depth like a pillow. Wall and back share vertices and the wall normals are averaged along the outline.
+    // (old approach: a straight wall with one normal per outline step looked corrugated and ended in a flat, cut-out back)
+    const mirrored = l.mirror !== undefined, rim = [];
     let at = l.nt * 3;
-    l.loops.forEach((len) => {
-      const loop = l.idx.subarray(at, at + len); at += len;
-      const b = sp.length / 3;
+    const loops = l.loops.map((len) => { const q = l.idx.subarray(at, at + len); at += len; rim.push(...q); return q; });
+    const swell = Math.min(0.07, l.depth * 0.9);
+    const backZ = (i) => {
+      const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+      if (mirrored) return 2 * l.mirror - z;
+      let d = swell * swell;
+      for (let k = 0; k < rim.length; k++) { const e = pos[rim[k] * 3] - x, f = pos[rim[k] * 3 + 1] - y, q = e * e + f * f; if (q < d) d = q; }
+      const t = 1 - Math.sqrt(d) / swell;
+      return z - l.depth * (0.5 + 0.5 * Math.sqrt(Math.max(0, 1 - t * t)));
+    };
+    const sp = [], su = [], si = [], walls = [];
+    for (let i = 0; i < l.nv; i++) { sp.push(pos[i * 3], pos[i * 3 + 1], backZ(i)); su.push(uv[i * 2], uv[i * 2 + 1]); }
+    loops.forEach((loop) => {
+      const b = sp.length / 3, len = loop.length;
       for (let k = 0; k < len; k++) {
-        const a = loop[(k + len - 1) % len], c = loop[k], d = loop[(k + 1) % len];
-        const tx = pos[d * 3] - pos[a * 3], ty = pos[d * 3 + 1] - pos[a * 3 + 1], q = Math.hypot(tx, ty) || 1;
-        for (let r = 0; r < 2; r++) {
-          sp.push(pos[c * 3], pos[c * 3 + 1], r ? backZ(pos[c * 3 + 2]) : pos[c * 3 + 2]);
-          sn.push(ty / q, -tx / q, 0);
-          su.push(uv[c * 2], uv[c * 2 + 1]);
-        }
-        const n = (k + 1) % len;
-        si.push(b + k * 2, b + k * 2 + 1, b + n * 2, b + n * 2, b + k * 2 + 1, b + n * 2 + 1);
+        const c = loop[k], n = (k + 1) % len;
+        sp.push(pos[c * 3], pos[c * 3 + 1], pos[c * 3 + 2]); su.push(uv[c * 2], uv[c * 2 + 1]);
+        si.push(b + k, c, b + n, b + n, c, loop[n]);
       }
+      walls.push([b, loop]);
     });
-    if (l.back) {
-      const b = sp.length / 3, fn = front.attributes.normal;
-      const backN = (i) => (l.mirror === undefined ? [0, 0, -1] : [fn.getX(i), fn.getY(i), -fn.getZ(i)]);
-      for (let i = 0; i < l.nv; i++) {
-        sp.push(pos[i * 3], pos[i * 3 + 1], backZ(pos[i * 3 + 2])); sn.push(...backN(i)); su.push(uv[i * 2], uv[i * 2 + 1]);
-      }
-      for (let k = 0; k < l.nt * 3; k += 3) si.push(b + l.idx[k], b + l.idx[k + 2], b + l.idx[k + 1]);
-    }
+    const wallCount = si.length;
+    if (l.back) for (let k = 0; k < l.nt * 3; k += 3) si.push(l.idx[k], l.idx[k + 2], l.idx[k + 1]);
     const side = new THREE.BufferGeometry();
     side.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-    side.setAttribute('normal', new THREE.Float32BufferAttribute(sn, 3));
     side.setAttribute('uv', new THREE.Float32BufferAttribute(su, 2));
     side.setIndex(si);
+    side.computeVertexNormals();
+    const sn = side.attributes.normal;
+    walls.forEach(([b, loop]) => {
+      const len = loop.length, W = Math.min(5, Math.floor(len / 6));
+      [(k) => b + k, (k) => loop[k]].forEach((at_) => {
+        const src = []; for (let k = 0; k < len; k++) { const v = at_(k); src.push([sn.getX(v), sn.getY(v), sn.getZ(v)]); }
+        for (let k = 0; k < len; k++) {
+          let x = 0, y = 0, z = 0;
+          for (let j = -W; j <= W; j++) { const q = src[(k + j + len) % len], w = W + 1 - Math.abs(j); x += q[0] * w; y += q[1] * w; z += q[2] * w; }
+          const q = Math.hypot(x, y, z) || 1; sn.setXYZ(at_(k), x / q, y / q, z / q);
+        }
+      });
+    });
+    // hats stand clear of the head: their back repeats the front's colours (group 1), other backs stay plain
+    if (mirrored) { side.addGroup(0, wallCount, 0); side.addGroup(wallCount, si.length - wallCount, 1); }
     return { front, side };
   }
 
@@ -98,16 +113,16 @@
       v.set(Math.cos(a) * r, y, Math.sin(a) * r);
       v.x += (rnd() - 0.5) * 0.1; v.y += (rnd() - 0.5) * 0.1; v.z += (rnd() - 0.5) * 0.1; v.normalize();
       up.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5); t.crossVectors(v, up).normalize();
-      const len = 0.965 + rnd() * 0.045, w = 0.021, root = 0.78, tone = 0.88 + rnd() * 0.2;
-      const lx = (rnd() - 0.5) * 0.07, ly = (rnd() - 0.5) * 0.07 - 0.012, lz = (rnd() - 0.5) * 0.07;
+      const len = 0.965 + rnd() * 0.045, w = 0.0165, root = 0.76, tone = 0.88 + rnd() * 0.2;
+      const lx = (rnd() - 0.5) * 0.05, ly = (rnd() - 0.5) * 0.05 - 0.01, lz = (rnd() - 0.5) * 0.05;
       pos.push(v.x * root - t.x * w, v.y * root - t.y * w, v.z * root - t.z * w, v.x * root + t.x * w, v.y * root + t.y * w, v.z * root + t.z * w,
         v.x * len + lx, v.y * len + ly, v.z * len + lz);
       for (let k = 0; k < 3; k++) nor.push(v.x, v.y, v.z);
-      col.push(0.62 * tone, 0.62 * tone, 0.62 * tone, 0.62 * tone, 0.62 * tone, 0.62 * tone, 1.0 * tone, 1.0 * tone, 1.0 * tone);
+      for (let k = 0; k < 9; k++) col.push((k < 6 ? 0.54 : 0.80) * tone);
     }
-    const core = new THREE.IcosahedronGeometry(0.89, 3).toNonIndexed(), cp = core.attributes.position;
+    const core = new THREE.IcosahedronGeometry(0.90, 3).toNonIndexed(), cp = core.attributes.position;
     for (let i = 0; i < cp.count; i++) {
-      v.fromBufferAttribute(cp, i); pos.push(v.x, v.y, v.z); v.normalize(); nor.push(v.x, v.y, v.z); col.push(0.6, 0.6, 0.6);
+      v.fromBufferAttribute(cp, i); pos.push(v.x, v.y, v.z); v.normalize(); nor.push(v.x, v.y, v.z); col.push(0.58, 0.58, 0.58);
     }
     core.dispose();
     if (tone2) {
@@ -131,7 +146,7 @@
       const mesh = new THREE.Mesh(pomGeometry(6000, [p[4], p[5], p[6], p[7], p[8]]), furMat('#ffffff'));
       mesh.position.set(p[0], p[1], p[2]); mesh.scale.setScalar(p[3]); g.add(mesh);
     });
-    list.filter((p) => !p[5]).forEach((p) => { const k = `${p[4]}|${p[3] > 0.11 ? 9000 : 6000}`; (groups[k] = groups[k] || []).push(p); });
+    list.filter((p) => !p[5]).forEach((p) => { const k = `${p[4]}|${p[3] > 0.11 ? 9000 : p[3] > 0.075 ? 6000 : 4500}`; (groups[k] = groups[k] || []).push(p); });
     const geos = {}, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     Object.keys(groups).forEach((key) => {
       const [hex, hairs] = key.split('|'), items = groups[key];
@@ -190,12 +205,12 @@
     for (let i = 0; i < N; i++) {
       const a = i * 2.39996, k = Math.sqrt((i + 0.5) / N);
       a0.set(Math.cos(a) * k * r * 0.86, top - capH + 0.004, Math.sin(a) * k * r * 0.86);
-      a1.set(Math.cos(a) * k * r * 1.75, top - capH - L0 * (0.965 + 0.035 * Math.sin(i * 7.7)), Math.sin(a) * k * r * 1.5);
+      a1.set(Math.cos(a) * k * r * 1.45, top - capH - L0 * (0.965 + 0.035 * Math.sin(i * 7.7)), Math.sin(a) * k * r * 1.3);
       const d = a1.clone().sub(a0), len = d.length();
       q.setFromUnitVectors(up, d.normalize().negate());
       m.compose(a0.clone().add(a1).multiplyScalar(0.5).add(V3(t.x, 0, t.z)), q, V3(1, len, 1));
       inst.setMatrixAt(i, m);
-      inst.setColorAt(i, c.setScalar(0.72 + 0.34 * ((i * 37) % 11) / 10));
+      inst.setColorAt(i, c.setScalar(0.56 + 0.32 * ((i * 37) % 11) / 10));
     }
     inst.frustumCulled = false;
     g.add(inst);
@@ -223,7 +238,7 @@
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setIndex(idx);
-    return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: srgbColor(hex), roughness: 0.7, metalness: 0, vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 0.4 }));
+    return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: srgbColor(hex), roughness: 0.95, metalness: 0, vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 0.15 }));
   }
   // cut-bristle tuft: a cone of bristles from p along d, radius r0 → r1
   function addBrush(g, b) {
@@ -304,19 +319,20 @@
 
   function assemble(g, head, colorMap, normalMap) {
     const mats = {};
-    const pearl = new THREE.MeshStandardMaterial({ color: srgbColor('#b5aba6'), roughness: 0.27, metalness: 0.12, envMapIntensity: 0.9 });
+    const pearl = new THREE.MeshPhysicalMaterial({ color: srgbColor('#aba09a'), roughness: 0.42, metalness: 0.1, envMapIntensity: 0.7, clearcoat: 1, clearcoatRoughness: 0.12 });
     const matFor = (key) => {
       if (mats[key]) return mats[key];
       const d = head.mats[key], base = { map: colorMap, roughness: d.rough, metalness: d.metal, envMapIntensity: d.env };
       if (d.tint) base.color = new THREE.Color(d.tint, d.tint, d.tint);
       return (mats[key] = {
         front: new THREE.MeshStandardMaterial(Object.assign({ normalMap, normalMapType: THREE.ObjectSpaceNormalMap }, base)),
+        back: new THREE.MeshStandardMaterial(base),
         side: new THREE.MeshStandardMaterial({ color: srgbColor(d.side), roughness: Math.min(1, d.rough + 0.1), metalness: d.metal, envMapIntensity: d.env, side: THREE.DoubleSide })
       });
     };
     head.layers.forEach((l) => {
       const { front, side } = partGeometries(l, head.window), m = matFor(l.mat);
-      const a = new THREE.Mesh(front, m.front), b = new THREE.Mesh(side, m.side);
+      const a = new THREE.Mesh(front, m.front), b = new THREE.Mesh(side, l.mirror === undefined ? m.side : [m.side, m.back]);
       a.name = l.name; b.name = `${l.name}-side`;
       g.add(a, b);
     });
