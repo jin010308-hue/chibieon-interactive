@@ -896,6 +896,62 @@ function serve() {
       check('✕ 해제로 벗으면 모델 해제 · 모자 다시 착용 가능', r.off && r.hatAfter, JSON.stringify(r));
     }
 
+    // ---- 봉산탈춤 가면 (사용자 요청 2026-12-23): 경극과 같은 방식의 버튼 9개, 같은 가면 자리 ----
+    console.log('\n[실행 가드] 봉산탈: 8종 착용 · 경극 가면과 교체 시 모델 해제 · 랜덤 · 배지 · 해제 · 저장값 복원');
+    {
+      const r = await page.evaluate(async () => {
+        state.unlockedAccessories = true;
+        const out = { built: [], ids: BONGSAN_MASKS.map((m) => m.id).join() };
+        const loaded = async (id) => {
+          const g = ACC_BY_ID[id].group, ready = () => { let ok = false; g.traverse((o) => { if (o.userData.pkReady) ok = true; }); return ok; };
+          for (let i = 0; i < 150 && !ready(); i++) await new Promise((res) => setTimeout(res, 100));
+          return ready();
+        };
+        const settle = async () => { for (let i = 0; i < 80 && (MASK_POP.def || MASK_STEP.def); i++) await new Promise((res) => setTimeout(res, 100)); };
+        if (!accEquipped.head) equipAccessory('hat');
+        for (const m of BONGSAN_MASKS) {
+          const id = 'bs_' + m.id;
+          if (accEquipped.mask !== id) equipAccessory(id);
+          const ok = await loaded(id);
+          let tris = 0, atlas = false, bad = 0;
+          ACC_BY_ID[id].group.traverse((o) => {
+            if (!o.isMesh) return;
+            tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1);
+            const p = o.geometry.attributes.position.array; for (let i = 0; i < p.length; i++) if (!Number.isFinite(p[i])) bad++;
+            [].concat(o.material).forEach((mt) => { if (mt.map && mt.map.image && mt.normalMap) atlas = true; });
+          });
+          const b = new THREE.Box3().setFromObject(ACC_BY_ID[id].group), s = b.getSize(new THREE.Vector3());
+          out.built.push(ok && tris > 20000 && tris < 160000 && atlas && !bad && s.z / s.x > 0.15 && accEquipped.mask === id);
+        }
+        out.blocked = !accEquipped.head; equipAccessory('zh_tiger'); out.blocked = out.blocked && !accEquipped.head;
+        await settle();
+        const live = () => ({ g: renderer.info.memory.geometries, t: renderer.info.memory.textures }), frames = (n) => new Promise((res) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : res()); f(); });
+        const swap = async (id) => { equipAccessory(id); await loaded(id); await frames(3); };
+        // Bongsan ↔ Peking share one slot: the mask taken off is emptied and its GPU memory is given back
+        await swap('pk_caocao'); out.swapped = accEquipped.mask === 'pk_caocao' && ACC_BY_ID.bs_saja.group.children.length === 0;
+        await swap('bs_somu'); out.swappedBack = accEquipped.mask === 'bs_somu' && ACC_BY_ID.pk_caocao.group.children.length === 0;
+        const a = live(); for (let i = 0; i < 3; i++) { await swap('pk_caocao'); await swap('bs_somu'); } const z = live();
+        out.leak = [z.g - a.g, z.t - a.t];
+        await settle(); out.scale = ACC_BY_ID.bs_somu.group.scale.x;
+        let same = 0; for (let i = 0; i < 30; i++) if (pickRandomMask('bongsan') === accEquipped.mask) same++;
+        out.randomSame = same;
+        ACC_UI.maskMenu = 'bongsan'; renderAccessoryGrid();
+        out.tiles = accGridEl.querySelectorAll('button.emote-card').length;
+        out.badge = document.getElementById('bongsan-mask-badge').textContent;
+        accGridEl.querySelector('[data-acc="mask-off"]').click();
+        ACC_UI.maskMenu = null; renderAccessoryGrid();
+        out.off = !accEquipped.mask && ACC_BY_ID.bs_somu.group.children.length === 0;
+        return out;
+      });
+      check('봉산탈 8종 (사용자 지정 id)', r.ids === 'malttugi,chwibari,nojang,meokjung,yangban,somu,miyalhalmi,saja', r.ids);
+      check('8종 모두 입체 모델(색/요철 지도 · 면 2만~16만 개)로 만들어져 착용됨', r.built.length === 8 && r.built.every(Boolean), JSON.stringify(r.built));
+      check('탈을 쓰면 모자가 벗겨지고, 쓴 동안 모자 차단', r.blocked, JSON.stringify(r));
+      check('경극 ↔ 봉산탈 교체: 한 번에 하나만, 벗은 쪽 모델은 비움', r.swapped && r.swappedBack, JSON.stringify(r));
+      check('번갈아 3번 바꿔 써도 지오메트리·텍스처가 쌓이지 않음', r.leak[0] <= 0 && r.leak[1] <= 0, JSON.stringify(r.leak));
+      check('랜덤은 지금 탈과 다른 탈 · 등장 연출 뒤 배율 1', r.randomSame === 0 && Math.abs(r.scale - 1) < 1e-6, JSON.stringify(r));
+      check('봉산탈춤 메뉴 = 버튼 9개(8종+랜덤) · 착용 배지 · ✕ 해제', r.tiles === 9 && /소무/.test(r.badge) && r.off, JSON.stringify(r));
+    }
+
     // ---- 딜러 유니폼 (사용자 결정 2026-12-21): 포인트 배틀·러시안 블랙잭 = 기본 질감 + 딜러 코스튬, 나가면 원래대로 ----
     console.log('\n[실행 가드] 딜러 유니폼: 모든 미니게임(포인트 배틀·러시안 블랙잭 등) 중 기본 질감 + 딜러 코스튬 · 소품 벗김 · 저장값은 원래 옷차림 · 나가면 복원');
     {

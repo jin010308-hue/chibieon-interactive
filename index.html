@@ -1943,6 +1943,7 @@
   <script src="galaxy-material.js"></script>
   <script src="reference-costumes.js"></script>
   <script src="peking-masks.js"></script>
+  <script src="bongsan-masks.js"></script>
   <script src="src/games/chibieonRussianBlackjack/russianBlackjackEngine.js"></script>
   <script src="src/games/chibieonRussianBlackjack/heartbeatAudio.js"></script>
   <script src="src/games/chibieonRussianBlackjack/chibieonRussianBlackjack.js"></script>
@@ -12261,6 +12262,17 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     registerMaskFamily({
       key: 'peking', label: '경극', icon: '🎭', prefix: 'pk_', masks: PEKING_MASKS, thumb: PK_THUMB, build: (m) => buildPekingMask(m),
       title: (m) => `${m.name} (${m.hanja})`, speech: (m) => `${m.name}(${m.hanja}) 가면! ${m.meaning} 🎭`, randomSub: '변검'
+    });
+
+    // ---------- 👹 가면 · 봉산탈춤 (Bongsan talchum masks, user request 2026-12-23): list and models in bongsan-masks.js ----------
+    registerMaskFamily({
+      key: 'bongsan', label: '봉산탈춤', icon: '👹', prefix: 'bs_', masks: BONGSAN_MASKS, thumb: BONGSAN_THUMB, build: (m) => buildBongsanMask(m),
+      title: (m) => m.name, speech: (m) => `얼쑤! ${m.name} 탈이오~ ${m.meaning} 👹`, randomSub: '얼쑤',
+      // 얼쑤: one light hop with a shoulder sway, on top of the mask pop
+      step: { seconds: 0.6, apply: (k) => {
+        characterRoot.position.y += 0.07 * Math.sin(k * Math.PI);
+        characterRoot.rotation.z += 0.10 * Math.sin(k * Math.PI * 3) * (1 - k * k);
+      } }
     });
 
     // ---------- 🎰 세븐럭 크루 (Lv.4): casino dealer uniform ----------
