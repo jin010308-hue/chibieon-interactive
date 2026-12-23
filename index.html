@@ -5153,6 +5153,7 @@
       targetTheta: 0.08,
       targetPhi: 1.44,
       targetRadius: 5.55,
+      viewScale: 1,   // wide-lens factor once a hall wall stops the camera (see setZoomLevel)
       camTargetY: 1.18,
       targetCamY: 1.18,
       lookPanY: 0,         // 두 손가락 위아래 끌기로 옮긴 시선 높이(확대가 정하는 높이에 더함)
@@ -5269,7 +5270,9 @@
     // 두 손가락 축소가 렉 걸림). 예전엔 카메라가 천장·바닥에 닿으면 확대 단계를 올려 버려(되돌아와도 그대로) 저절로 확대됐고,
     // 핀치 축소가 내린 단계를 매 프레임 다시 올려 서로 밀고 당겼다. 이제:
     //  - 위아래 회전은 지금 거리에서 천장·바닥에 닿는 각도에서 멈춘다(확대 단계는 그대로).
-    //  - 축소(핀치·휠)는 지금 방향에서 벽·천장·바닥에 닿는 거리에서 멈춘다.
+    //  - Zoom-out always reaches level 1 (user request 2026-12-23: "1%까지"). The camera stops at the hall wall and a wider lens
+    //    (camera.zoom) covers the rest; near the ceiling or floor it slides along them (clampPhi). Before, zoom-out stopped at
+    //    whichever wall it met, so halls ended around level 14, and far higher when looking from above or below.
     const PHI_MIN = 0.55, PHI_MAX = 2.15;
     // AR은 뒤에서 선언되므로(진행 복원 중 호출될 수 있음) 읽기 실패 = 벽 없음으로 둔다. 매 프레임 animate가 다시 맞춘다.
     function wallsOn() { if (!LAB) return false; try { return !AR.mode; } catch (e) { return false; } }
@@ -5285,16 +5288,13 @@
       const [lo, hi] = phiRange(state.targetRadius, state.targetCamY);
       return Math.max(lo, Math.min(hi, phi));
     }
-    function maxRadiusAt(phi, ty) {
-      if (!wallsOn()) return Infinity;
-      const sP = Math.sin(phi);
-      return boundsReach(0, ty, 0, sP * Math.sin(state.targetTheta), Math.cos(phi), sP * Math.cos(state.targetTheta), cameraBounds());
-    }
+    // Farthest the camera may stand from Chibion: the hall's wall radius (no walls in the studio and AR)
+    const wallRadius = () => (wallsOn() ? cameraBounds().r : Infinity);
     const clampLookY = (y) => Math.max(LOOK_Y_MIN, Math.min(LOOK_Y_MAX, y));
     // 시선 높이 옮기기(px 단위 화면 이동). 손가락을 올리면 치비언이 따라 올라가고(시선은 아래로) 발·꼬리가 보인다.
     function panLookY(dyPx) {
       if (AR.mode) return;
-      const worldPerPx = 2 * state.targetRadius * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(1, window.innerHeight);
+      const worldPerPx = 2 * zoomLevelToRadius(state.zoomLevel) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / Math.max(1, window.innerHeight);
       const base = state.targetCamY - state.lookPanY;
       const next = clampLookY(state.targetCamY + dyPx * worldPerPx);
       state.lookPanY = next - base;
@@ -5308,14 +5308,10 @@
         const aimK = Math.max(0, Math.min(1, (k - 0.55) / 0.4));
         return clampLookY(CAM_Y_FAR + (CAM_Y_NEAR - CAM_Y_FAR) * aimK * aimK * (3 - 2 * aimK) + state.lookPanY);
       };
-      let lv = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, level));
-      // 보이지 않는 벽: 지금 방향으로 벽·천장·바닥에 닿는 거리보다 멀리 축소하지 않는다(축소는 거기서 멈춤)
-      for (let i = 0; i < 2; i++) {
-        const rMax = maxRadiusAt(state.targetPhi, aimY(lv));
-        if (zoomLevelToRadius(lv) > rMax) lv = Math.min(ZOOM_MAX, Math.max(lv, radiusToZoomLevel(rMax)));
-      }
-      state.zoomLevel = lv;
-      state.targetRadius = zoomLevelToRadius(state.zoomLevel);
+      state.zoomLevel = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, level));
+      const want = zoomLevelToRadius(state.zoomLevel);
+      state.targetRadius = Math.min(want, wallRadius());
+      state.viewScale = want / state.targetRadius;
       state.targetCamY = aimY(state.zoomLevel);
       zoomValueEl.textContent = Math.round(state.zoomLevel);
       if (showPill) {
@@ -8164,7 +8160,7 @@
     function frameMaskView() {
       if (AR.mode) return;
       const h = window.innerHeight, half = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-      const pxPerUnit = () => h / (2 * state.targetRadius * half);
+      const pxPerUnit = () => h / (2 * zoomLevelToRadius(state.zoomLevel) * half);
       const top = document.getElementById('top-controls').getBoundingClientRect().bottom + 6;
       const dockTop = document.getElementById('action-dock').getBoundingClientRect().top;
       const span = MASK_HEAD.top - MASK_HEAD.bottom;
@@ -8176,7 +8172,7 @@
       const yOf = (w) => h / 2 - (w - state.targetCamY) * pxPerUnit();
       if (yOf(MASK_HEAD.top) < top || yOf(MASK_HEAD.bottom) > bottom) {
         const radius = h * span / (2 * half * (bottom - top));
-        if (radius > state.targetRadius) setZoomLevel(radiusToZoomLevel(radius), false);
+        if (radius > zoomLevelToRadius(state.zoomLevel)) setZoomLevel(radiusToZoomLevel(radius), false);
         const aim = (MASK_HEAD.top + MASK_HEAD.bottom) / 2 - (h / 2 - (top + bottom) / 2) / pxPerUnit();
         state.lookPanY += clampLookY(aim) - state.targetCamY;
         state.targetCamY = clampLookY(aim);
@@ -19211,6 +19207,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       state.camRadius += (state.targetRadius - state.camRadius) * camLerp;
       state.camTargetY += (state.targetCamY - state.camTargetY) * camLerp;
 
+      // Wide lens for the zoom levels beyond the hall wall. AR and the games with their own camera framing keep the plain lens.
+      const lens = AR.mode || LP.on || CS.on || CF.on ? 1 : camera.zoom + (1 / state.viewScale - camera.zoom) * camLerp;
+      if (Math.abs(lens - camera.zoom) > 1e-6) { camera.zoom = lens; camera.updateProjectionMatrix(); }
+
       const sinPhi = Math.sin(state.camPhi);
       camera.position.set(
         state.camRadius * sinPhi * Math.sin(state.camTheta),
@@ -19219,11 +19219,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       );
       if (LAB && !AR.mode) {
         // 보이지 않는 벽: 카메라는 홀의 바닥·벽·천장 안(스튜디오는 바닥 위)에서만 움직인다.
-        // 목표 시점이 경계를 넘으면(배경을 바꿨거나 시선 높이를 옮긴 경우) 각도를 먼저 안쪽으로 당기고, 그래도 넘으면 그 거리까지만 축소된 상태로 둔다.
+        // 목표 시점이 경계를 넘으면(배경을 바꿨거나 시선 높이를 옮긴 경우) 거리를 벽까지로 줄이고 각도를 안쪽으로 당긴다.
         // 확대 단계를 자동으로 올리지 않는다(예전엔 회전만 해도 저절로 확대·핀치와 밀고 당김, 사용자 보고 2026-12-14).
+        // The radius comes first (a new background moves the wall), then the angle limit for that radius.
+        if (Math.abs(Math.min(zoomLevelToRadius(state.zoomLevel), wallRadius()) - state.targetRadius) > 1e-6) setZoomLevel(state.zoomLevel, false);
         const ph = clampPhi(state.targetPhi);
         if (ph !== state.targetPhi) state.targetPhi = ph;
-        if (state.targetRadius > maxRadiusAt(state.targetPhi, state.targetCamY) + 0.01) setZoomLevel(state.zoomLevel, false);
         // 움직이는 중(각도·거리가 목표로 다가가는 동안)에도 화면 카메라는 경계 밖으로 안 나간다
         const L = cameraBounds();
         const tx = 0, ty = state.camTargetY, tz = 0;

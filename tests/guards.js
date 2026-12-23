@@ -2657,7 +2657,7 @@ function serve() {
       // 보이지 않는 벽: 어느 홀에서든 위로 넘기거나(위에서 내려다보기) 끝까지 축소해도 카메라는 바닥·벽·천장 안
       const wall = await pg.evaluate(async () => {
         const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
-        const st = clock.getDelta.bind(clock); clock.getDelta = () => 0.05;
+        const st = clock.getDelta.bind(clock); clock.getDelta = () => 0.1; // the camera settles in a few frames
         const res = {};
         for (const bgId of ['casino', 'lotte', 'coex', 'studio']) {
           setBackground(bgId, { silent: true }); resetView(); await frames(30);
@@ -2700,8 +2700,8 @@ function serve() {
       // 🎯 시점 원상복귀 = 처음 시점(각도·확대·시선 이동 전부)
       const rv = await pg.evaluate(async () => {
         const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
-        const st = clock.getDelta.bind(clock); clock.getDelta = () => 0.05;
-        resetView(); await frames(60);
+        const st = clock.getDelta.bind(clock); clock.getDelta = () => 0.1; // the camera settles in a few frames
+        resetView(); await frames(20);
         const home = [camera.position.x, camera.position.y, camera.position.z].map((v) => +v.toFixed(3));
         state.targetTheta = 1.3; state.targetPhi = 0.9; setZoomLevel(20, false); state.userZoomed = true;
         panLookY(400); await frames(40);
@@ -3203,7 +3203,30 @@ function serve() {
       check('보이지 않는 벽: 위아래로 시점을 옮겨도 저절로 확대되지 않음 (확대 단계 그대로, 카메라는 천장·바닥 안)',
         !!free.pt && zs.length > 40 && zs.every((z) => Math.abs(z - free.z0) < 1e-6) && camYs.every((y) => y < free.ceil && y > free.floor),
         `시작 ${free.z0} · 범위 ${Math.min(...zs)}~${Math.max(...zs)} · 카메라 높이 ${Math.min(...camYs).toFixed(2)}~${Math.max(...camYs).toFixed(2)}`);
-      check('보이지 않는 벽: 두 손가락 축소가 벽에서 멈춤 (확대 단계가 다시 올라가며 밀고 당기지 않음)', pinch.ups === 0 && pinch.fights === 0 && pinch.camR < pinch.wall, JSON.stringify(pinch));
+      check('보이지 않는 벽: 두 손가락 축소가 1까지 매끄럽게 내려가고 카메라는 벽 안 (확대 단계가 다시 올라가며 밀고 당기지 않음)',
+        pinch.ups === 0 && pinch.fights === 0 && pinch.end === 1 && pinch.camR < pinch.wall, JSON.stringify(pinch));
+      // Zoom level 1 in every background, from a flat, a high and a low view (user request 2026-12-23): same on-screen size everywhere,
+      // camera inside the room, and zooming back in returns to the plain lens. Old: halls stopped at the wall, around level 14 or higher.
+      const far = await pg.evaluate(async () => {
+        const st = clock.getDelta.bind(clock); clock.getDelta = () => 0.1; // the camera settles in a few frames
+        const frames = async (k) => { for (let i = 0; i < k; i++) await new Promise((r) => requestAnimationFrame(r)); };
+        const out = []; const bg0 = BG.mode;
+        const size = () => { const y = (w) => new THREE.Vector3(0, w, 0).project(camera).y; return y(2.2) - y(0.2); };
+        for (const [bg, phi] of [['casino', 1.44], ['casino', 0.6], ['casino', 2.1], ['lotte', 0.6], ['coex', 1.44], ['studio', 2.1]]) {
+          setBackground(bg, { silent: true }); resetViewFull(); state.targetPhi = phi; await frames(2);
+          const canvas = renderer.domElement.parentElement;
+          for (let i = 0; i < 30; i++) canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
+          await frames(20);
+          const L = cameraBounds(), p = camera.position;
+          const o = { bg, phi, lv: state.zoomLevel, size: size(), inside: Math.hypot(p.x, p.z) <= L.r + 1e-3 && p.y >= L.y0 - 1e-3 && p.y <= L.y1 + 1e-3 };
+          for (let i = 0; i < 20; i++) canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }));
+          await frames(20); o.back = state.zoomLevel > 55 && Math.abs(camera.zoom - 1) < 1e-3; out.push(o);
+        }
+        clock.getDelta = st; setBackground(bg0, { silent: true }); resetViewFull(); saveProgress(); await frames(5);
+        return out;
+      });
+      check('확대 1까지 축소: 배경 4종, 정면·위·아래 시점 모두 1에 닿고, 크기가 같고, 카메라는 방 안, 다시 확대됨',
+        far.every((o) => o.lv === 1 && o.inside && o.back && o.size > 0.2 && o.size < 0.4), JSON.stringify(far));
       await pg.reload(); await ready(); await pg.waitForTimeout(300);
       const n3 = await pg.evaluate(() => ({ tex: TEXTURE.mode, bg: BG.mode, style: STYLE.id }));
       check('일반 주소: 새로고침해도 홀로그램 질감·COEX 배경 그대로', n3.tex === 'holo' && n3.bg === 'coex' && n3.style === 3, JSON.stringify(n3));
