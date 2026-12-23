@@ -10365,7 +10365,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
 
     // ==========================================================================
-    // 6-E. COSTUMES (Lv.9 십이지 · Lv.10 전통/시즌 · Lv.12 한국여행)
+    // 6-E. COSTUMES (Lv.9 십이지 · Lv.10 전통/시즌 · Lv.12 한국여행 · Lv.15 특별)
     //      Parametric outfits built from parts (top, pants, skirt, sleeves,
     //      headwear, held props, tails). Only one costume at a time; it shares
     //      body slots with the accessories and the most recent choice wins.
@@ -10373,8 +10373,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const COS_GROUPS = [
       { level: 4, key: 'crew', title: '세븐럭 크루', icon: '🎰' },
       { level: 10, key: 'season', title: '전통·시즌', icon: '🎎' },
-      { level: 11, key: 'story', title: '동화·캐릭터', icon: '📖' },
-      { level: 12, key: 'travel', title: '한국여행', icon: '🧳' }
+      { level: 12, key: 'travel', title: '한국여행', icon: '🧳' },
+      { level: 15, key: 'special', title: '특별', icon: '🌟' } // lion, Peter Pan, panda, Pinocchio, mummy, nutcracker (user decision)
     ];
     const cosHead = new THREE.Group(); headModelGroup.add(cosHead);
     const cosBody = new THREE.Group(); characterRoot.add(cosBody);
@@ -12978,7 +12978,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // Y-shaped thong (hanao) as a soft tube hugging the real foot surface: rises from the toe post over the
     // instep and comes down on both sides of the foot.
     function wafukuThong(x, mat, foot = torsoSdf, boardY = 0.012, tag = () => {}) {
-      const g = new THREE.Group(), r = 0.0125;
+      const g = new THREE.Group(), r = 0.0165;
       const hug = (deg, y, off = 0) => {
         const a = deg * Math.PI / 180;
         let lo = 0.02, hi = 0.32;
@@ -13078,26 +13078,26 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       id: 'mens_yukata', name: '남성용 유카타', icon: '👘', group: 'season',
       speech: '시원한 유카타로 갈아입었어요~ 🌊',
       disposeOnUnequip: true,
-      standLift: 0.08, // stands on the geta: the feet rest on the board instead of sinking through it
+      standLift: 0.062, // stands on the geta: the feet rest on the board instead of sinking through it
       arms: wafukuArms,
       build(c) {
-        const NAVY = '#29334f', NAVY_FOLD = '#303b5a', CREAM = '#d9cfba', TAN = '#b8945f', BURGUNDY = '#7d2636', GOLD = '#b08542';
+        const NAVY = '#29334f', NAVY_FOLD = '#2b3654', CREAM = '#cdc2ab', TAN = '#a08054', BURGUNDY = '#64202c', GOLD = '#a27b42';
         const part = (o, name, tag) => { o.name = `mens_yukata_${name}`; o.userData.yukataPart = tag; return o; };
-        const HEM = 0.102, SEAM = -0.215;
+        const HEM = 0.120, SEAM = -0.215;
         const robeSdf = wafukuRobeSdf(HEM), girth = wafukuGirth(robeSdf, 0.35);
         const step01 = (v) => Math.min(1, Math.max(0, v));
         // left-over-right wrap: the upper panel is one cloth thicker, with the narrow okumi strip along its edge
         const lift = (s, y) => (y > 0.5 ? 0 : 0.007 * step01((s - SEAM) / 0.009) * step01((0.62 - s) / 0.2) + 0.003 * step01((s - SEAM) / 0.009) * step01((SEAM + 0.09 - s) / 0.009));
-        const SCALE = { step: girth.half / 5, r: 0.089, rise: 0.058, rows: 3, fill: NAVY, colors: [CREAM, CREAM, TAN, CREAM, TAN] };
+        const SCALE = { step: girth.half / 5, r: 0.094, rise: 0.053, rows: 3, fill: NAVY, colors: [CREAM, CREAM, TAN, CREAM, TAN] };
         const robe = wrapCloth(robeSdf, {
           y0: HEM, y1: 0.93, lift, girth, nv: 44, ns: 208, px: 2800,
           paint(ctx, G) {
             PT.fill(ctx, G, NAVY);
-            drawSeigaihaBand(ctx, -girth.half, girth.half, 0.092, SCALE);
+            drawSeigaihaBand(ctx, -girth.half, girth.half, 0.110, SCALE);
             // the pattern breaks at the wrap, like two separately dyed panels
             ctx.save(); ctx.beginPath(); ctx.rect(-girth.half / 2, 0.05, girth.half / 2 + SEAM, 0.4); ctx.clip();
             PT.fill(ctx, G, NAVY);
-            drawSeigaihaBand(ctx, -girth.half + 0.06, girth.half + 0.06, 0.092, SCALE);
+            drawSeigaihaBand(ctx, -girth.half + 0.06, girth.half + 0.06, 0.110, SCALE);
             ctx.restore();
             PT.line(ctx, [[SEAM, 0.05], [SEAM, 0.5]], 0.006, 'rgba(16,22,40,0.55)', 'butt');
             [-1, 1].forEach((k) => PT.line(ctx, [[k * girth.half / 2, 0.05], [k * girth.half / 2, 0.44]], 0.003, 'rgba(12,16,30,0.5)', 'butt'));
@@ -13128,9 +13128,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           ctx.fillStyle = 'rgba(60,8,18,0.25)'; for (let i = 0; i < 40; i++) ctx.fillRect(x, y0 + i / 40 * h, w, h * 0.006);
         };
         const OBI = { y0: 0.439, y1: 0.588 };
-        const obi = wrapCloth(robeSdf, { ...OBI, lift: 0.021, roll: 0.012, girth, nv: 10, px: 2048, rough: 0.8,
+        const obi = wrapCloth(robeSdf, { ...OBI, lift: 0.016, roll: 0.012, girth, nv: 10, px: 2048, rough: 0.8,
           paint: (ctx, G) => stripes(ctx, G.x0, 2 * G.half, G.y0, G.y1 - G.y0) });
-        part(obi, 'obi', 'obi'); obi.userData.sdf = (x, y, z) => Math.max(robeSdf(x, y, z) - 0.021, OBI.y0 - y, y - OBI.y1);
+        part(obi, 'obi', 'obi'); obi.userData.sdf = (x, y, z) => Math.max(robeSdf(x, y, z) - 0.016, OBI.y0 - y, y - OBI.y1);
         c.body(obi, null);
         // Rear bow: folded wings in the same striped cloth, lying against the obi
         const bow = part(new THREE.Group(), 'rear_obi_knot', 'rear-obi-knot');
@@ -13172,7 +13172,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         // Geta: walnut board on two teeth, navy thong. y = 0 is the sole of the foot, the floor is at -standLift.
         const geta = part(new THREE.Group(), 'geta_pair', 'geta-pair');
         const wood = wafukuTexture(512, 512, (ctx, w, h) => {
-          ctx.fillStyle = '#5d4130'; ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#4b3224'; ctx.fillRect(0, 0, w, h);
           let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
           for (let i = 0; i < 170; i++) {
             const y = rnd() * h, a = 1 + rnd() * 5, p = rnd() * 6;
@@ -13190,10 +13190,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         [-1, 1].forEach((side) => {
           const x = side * 0.176, zc = 0.052;
           const put = (geo, mat, y, z, name, tag) => { const m = part(new THREE.Mesh(grainUV(geo), mat), name, tag); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; geta.add(m); };
-          put(wafukuSoleGeo(0.322, 0.40, 0.058, 0.008), woodMat, -0.046, zc, 'geta_wooden_board', 'geta-board');
-          const deck = new THREE.PlaneGeometry(0.27, 0.35); deck.rotateX(-Math.PI / 2);
+          put(wafukuSoleGeo(0.300, 0.40, 0.040, 0.008), woodMat, -0.028, zc, 'geta_wooden_board', 'geta-board');
+          const deck = new THREE.PlaneGeometry(0.25, 0.35); deck.rotateX(-Math.PI / 2);
           put(deck, woodMat, 0.0124, zc, 'geta_deck', 'geta-deck');
-          [-0.092, 0.092].forEach((dz) => put(wafukuSoleGeo(0.298, 0.068, 0.056, 0.004, 0.008), toothMat, -0.08, zc + dz, 'geta_ha', 'geta-tooth'));
+          [-0.092, 0.092].forEach((dz) => put(wafukuSoleGeo(0.272, 0.068, 0.056, 0.004, 0.008), toothMat, -0.062, zc + dz, 'geta_ha', 'geta-tooth'));
           geta.add(wafukuThong(x, thongMat, torsoSdf, 0.012, (m, t) => part(m, `geta_${t.replace(/-/g, '_')}`, `geta-${t}`)));
         });
         c.body(geta);
@@ -13208,11 +13208,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       standLift: 0.05, // zori sole
       arms: wafukuArms,
       build(c) {
-        const PINK = '#dd8081', PINK_FOLD = '#df8384', CREAM = '#f2d2c4', GOLD = '#c39a50', LINE = '#e9b47e', WHITE = '#f3ece6', SILK = '#cfb986';
+        const PINK = '#d47f7c', PINK_FOLD = '#d6827f', CREAM = '#f2d2c4', GOLD = '#c39a50', LINE = '#e9b47e', WHITE = '#f3ece6', SILK = '#bca473';
         const part = (o, name) => { o.name = `kimono_${name}`; o.userData.kimonoPart = name; return o; };
-        const HEM = 0.118, SEAM = -0.225;
+        const HEM = 0.134, SEAM = -0.225;
         // one dye gradient by height for robe and hanging sleeves, so they read as one cloth
-        const STOPS = [[0.95, '#de8182'], [0.46, '#da7576'], [0.34, '#d46667'], [0.23, '#bf4047'], [0.12, '#ab2833']];
+        const STOPS = [[0.95, '#d47f7c'], [0.46, '#cf7472'], [0.34, '#c86764'], [0.23, '#b4494a'], [0.12, '#a23539']];
         const dye = (ctx, G, off = 0) => {
           const g = ctx.createLinearGradient(0, 0.95 + off, 0, 0.12 + off);
           STOPS.forEach(([y, hex]) => g.addColorStop((0.95 - y) / 0.83, hex));
@@ -13270,7 +13270,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const R = 0.17, deg = Math.PI / 180;
         const sleeves = wafukuSleeves((ctx, G) => {
           PT.fill(ctx, G, PINK);
-          const g = ctx.createLinearGradient(0, G.y1, 0, G.y0); g.addColorStop(0, '#de8182'); g.addColorStop(1, '#d87374'); PT.fill(ctx, G, g);
+          const g = ctx.createLinearGradient(0, G.y1, 0, G.y0); g.addColorStop(0, '#d47f7c'); g.addColorStop(1, '#ce7270'); PT.fill(ctx, G, g);
           // [angle around the arm (0 front, 90 outward, 180 back), y along it, radius, gold?]
           [[2, -0.205, 0.050, 0], [-172, -0.205, 0.050, 0], [90, -0.185, 0.056, 0], [46, -0.110, 0.028, 1], [134, -0.110, 0.028, 1], [57, -0.262, 0.036, 0], [124, -0.262, 0.036, 0]]
             .forEach(([a, y, r, gold], i) => [0, 360].forEach((w) => drawSakura(ctx, (a + w) * deg * R, y, r, gold ? { ...goldFlower, rot: i } : { petal: CREAM, rot: i * 0.7 })));
@@ -13288,15 +13288,15 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const HINGE = V3(0.40, 0.50, 0.02);
         const dropSdf = (sign) => (px, py, pz) => {
           const x = sign * px + HINGE.x, y = py + HINGE.y, z = pz + HINGE.z;
-          const t = step01((0.52 - y) / 0.28), xc = 0.382 + 0.022 * t, hx = 0.030 + 0.020 * Math.sin(t * Math.PI * 0.75);
-          const zc = 0.02 - 0.055 * t, hz = 0.105 + 0.055 * smooth01(t * 2.2), bottom = 0.238 + 0.06 * Math.max(0, zc - z);
+          const t = step01((0.52 - y) / 0.28), xc = 0.382 + 0.022 * t, hx = 0.036 + 0.018 * Math.sin(t * Math.PI * 0.75);
+          const zc = 0.02 - 0.055 * t, hz = 0.105 + 0.055 * smooth01(t * 2.2), bottom = 0.205 + 0.06 * Math.max(0, zc - z);
           const e = Math.pow(Math.pow(Math.abs(x - xc) / hx, 2.4) + Math.pow(Math.abs(z - zc) / hz, 3.2), 1 / 2.6) - 1;
           const side = e * Math.min(hx, 0.045);
           const a = side + 0.045, b = bottom - y + 0.045;
           return Math.max((Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - 0.045) * 0.8, y - 0.555);
         };
         const drops = [-1, 1].map((sign) => {
-          const b0 = [-0.10, -0.31, -0.25], b1 = [0.10, 0.14, 0.23];
+          const b0 = [-0.10, -0.345, -0.25], b1 = [0.10, 0.14, 0.23];
           const m = paintedSDF(dropSdf(sign), { min: b0, max: b1 }, [22, 40, 40], (ctx, side, G) => {
             dye(ctx, G, 0.07 - HINGE.y); // reaches the deep red at its own hem, like the photo
             if (side === 'side') { // x = z here
@@ -13337,8 +13337,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         }));
 
         // Ohashori: the tucked fold under the obi
-        c.body(part(wrapCloth(robeSdf, { y0: 0.403, y1: 0.50, lift: (s) => 0.012 + 0.004 * step01((s - SEAM - 0.02) / 0.008) * step01((0.6 - s) / 0.2), roll: 0.013, girth, nv: 8, px: 1024,
-          paint(ctx, G) { PT.fill(ctx, G, '#dc7a7b'); PT.line(ctx, [[SEAM + 0.02, 0.38], [SEAM + 0.02, 0.52]], 0.006, 'rgba(140,45,50,0.4)', 'butt'); drawWeave(ctx, G, '#ffe9e4', 0.04, 0.0046); } }), 'ohashori'));
+        c.body(part(wrapCloth(robeSdf, { y0: 0.403, y1: 0.50, lift: (s) => 0.008 + 0.004 * step01((s - SEAM - 0.02) / 0.008) * step01((0.6 - s) / 0.2), roll: 0.013, girth, nv: 8, px: 1024,
+          paint(ctx, G) { PT.fill(ctx, G, '#d27a77'); PT.line(ctx, [[SEAM + 0.02, 0.38], [SEAM + 0.02, 0.52]], 0.006, 'rgba(140,45,50,0.4)', 'butt'); drawWeave(ctx, G, '#ffe9e4', 0.04, 0.0046); } }), 'ohashori'));
         // brocade: cream silk, gold arabesques, half-medallions in gold and red
         const brocadeGround = (ctx, G, seed0 = 11) => {
           PT.fill(ctx, G, SILK);
@@ -13365,7 +13365,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         };
         const pine = (ctx, x, y, r, a0) => { for (let k = -5; k <= 5; k++) { const a = a0 + k * 0.17; PT.line(ctx, [[x, y], [x + Math.cos(a) * r, y + Math.sin(a) * r]], 0.0034, '#c0954a'); } };
         const OBI = { y0: 0.490, y1: 0.686 };
-        const obi = wrapCloth(robeSdf, { ...OBI, lift: 0.022, roll: 0.010, girth, nv: 14, px: 2800, rough: 0.62,
+        const obi = wrapCloth(robeSdf, { ...OBI, lift: 0.014, roll: 0.010, girth, nv: 14, px: 2800, rough: 0.62,
           paint(ctx, G) {
             brocadeGround(ctx, G);
             medallion(ctx, S(-0.165), 0.695, 0.100, '#c4574c', true); medallion(ctx, S(-0.268), 0.480, 0.088, '#cda257', false);
@@ -13373,18 +13373,19 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             pine(ctx, 0.11, 0.625, 0.048, 1.9); pine(ctx, 0.17, 0.655, 0.05, 0.6); pine(ctx, S(0.27), 0.625, 0.055, 2.2); pine(ctx, S(0.30), 0.63, 0.05, 1.0); pine(ctx, -0.08, 0.505, 0.04, 1.6);
             [-1, 1].forEach((k) => { medallion(ctx, k * girth.half * 0.5, 0.60, 0.075, '#cda257', false); medallion(ctx, k * girth.half * 0.70, 0.50, 0.07, '#c4574c', true); });
           } });
-        part(obi, 'obi'); obi.userData.sdf = (x, y, z) => Math.max(robeSdf(x, y, z) - 0.022, OBI.y0 - y, y - OBI.y1);
+        part(obi, 'obi'); obi.material.metalness = 0.22; obi.material.envMapIntensity = 0.7; // silk sheen
+        obi.userData.sdf = (x, y, z) => Math.max(robeSdf(x, y, z) - 0.014, OBI.y0 - y, y - OBI.y1);
         c.body(obi);
         // obiage: soft cream scarf peeking over the obi, two crescents meeting in the middle
         c.body(part(wrapCloth(robeSdf, { y0: 0.660,
           y1: (s) => { const a = Math.abs(s + 0.005); return a > 0.42 ? 0.703 : 0.692 + 0.034 * Math.sin(Math.min(1, a / 0.36) * Math.PI) ** 0.7; },
-          lift: (s) => 0.027 - 0.014 * Math.exp(-(((Math.abs(s + 0.005) - 0.045) / 0.010) ** 2)), roll: 0.017, girth, nv: 6, px: 256, rough: 0.8,
+          lift: (s) => 0.019 - 0.012 * Math.exp(-(((Math.abs(s + 0.005) - 0.045) / 0.010) ** 2)), roll: 0.017, girth, nv: 6, px: 256, rough: 0.8,
           paint: (ctx, G) => PT.fill(ctx, G, '#e9cfaa') }), 'obiage'));
 
         // Obijime: braided red and gold cord with a front knot and a gold charm
         const cordMap = wafukuTexture(128, 128, (ctx, w, h) => {
-          ctx.fillStyle = '#b3262d'; ctx.fillRect(0, 0, w, h);
-          ctx.strokeStyle = '#e3b765'; ctx.lineWidth = w * 0.20;
+          ctx.fillStyle = '#94262a'; ctx.fillRect(0, 0, w, h);
+          ctx.strokeStyle = '#cfa25c'; ctx.lineWidth = w * 0.18;
           for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo((k - 0.1) * w, 0); ctx.lineTo((k + 0.4) * w, h / 2); ctx.lineTo((k - 0.1) * w, h); ctx.stroke(); }
           ctx.strokeStyle = 'rgba(70,5,10,0.55)'; ctx.lineWidth = w * 0.05;
           for (let k = -1; k <= 3; k++) { ctx.beginPath(); ctx.moveTo((k * 0.5 - 0.1) * w, 0); ctx.lineTo((k * 0.5 + 0.4) * w, h / 2); ctx.lineTo((k * 0.5 - 0.1) * w, h); ctx.stroke(); }
@@ -13395,10 +13396,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           for (let i = 0; i < U.count; i++) U.setX(i, U.getX(i) * n);
           const m = new THREE.Mesh(geo, cordMat); m.castShadow = true; return m;
         };
-        const CY = 0.588, onObi = (s, y, off) => { const a = girth.angle(s), r = wafukuRadius(robeSdf, a, y) + 0.022 + off; return V3(Math.sin(a) * r, y, WAFUKU.ZC + Math.cos(a) * r); };
+        const CY = 0.588, onObi = (s, y, off) => { const a = girth.angle(s), r = wafukuRadius(robeSdf, a, y) + 0.014 + off; return V3(Math.sin(a) * r, y, WAFUKU.ZC + Math.cos(a) * r); };
         const loop = []; for (let i = 0; i < 72; i++) loop.push(onObi((i / 72 * 2 - 1) * girth.half, CY, 0.010));
         const jime = part(new THREE.Group(), 'obijime');
-        jime.add(cord(loop, 0.0165, true, 150));
+        jime.add(cord(loop, 0.0145, true, 150));
         // knot: two crossing loops and a wrap
         const kn = onObi(-0.012, CY, 0.030), kp = (l) => l.map(([x, y, z]) => V3(kn.x + x, kn.y + y, kn.z + z));
         jime.add(cord(kp([[-0.034, 0.008, -0.012], [-0.022, 0.026, 0.004], [0.006, 0.012, 0.014], [0.026, -0.010, 0.008], [0.034, -0.012, -0.012]]), 0.0145, false, 30));
@@ -13431,7 +13432,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           brocadeGround(ctx, G, 23 + k);
           if (side === 'side') { // rolled end of the loop: the fold's spiral shadow
             ctx.save(); ctx.scale(0.40, 1);
-            for (let i = 0; i < 2; i++) { ctx.strokeStyle = `rgba(105,74,36,${0.5 - i * 0.15})`; ctx.lineWidth = 0.007; ctx.beginPath(); ctx.ellipse(0, 0, 0.085 - i * 0.045, 0.095 - i * 0.040, 0, -2.4, 3.2); ctx.stroke(); }
+            for (let i = 0; i < 2; i++) { ctx.strokeStyle = `rgba(105,74,36,${0.30 + i * 0.12})`; ctx.lineWidth = i ? 0.016 : 0.006; ctx.beginPath(); ctx.ellipse(0, 0, i ? 0.012 : 0.060, i ? 0.070 : 0.088, 0, 0, Math.PI * 2); ctx.stroke(); }
             ctx.restore();
           } else sprig(ctx, k * 0.012, 0.030, 0.042, k);
         };
@@ -13462,8 +13463,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         [-1, 1].forEach((side) => {
           const x = side * 0.176, zc = 0.052;
           const add = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, zc); m.castShadow = m.receiveShadow = true; zori.add(m); };
-          add(wafukuSoleGeo(0.324, 0.40, 0.016, 0.005, 0.07), edgeMat, -0.05);
-          add(wafukuSoleGeo(0.328, 0.404, 0.052, 0.012, 0.07), soleMat, -0.039);
+          add(wafukuSoleGeo(0.300, 0.40, 0.016, 0.005, 0.07), edgeMat, -0.05);
+          add(wafukuSoleGeo(0.304, 0.404, 0.052, 0.012, 0.07), soleMat, -0.039);
           zori.add(wafukuThong(x, strapMat, tabiSdf, 0.013));
         });
         c.body(zori);

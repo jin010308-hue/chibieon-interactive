@@ -1654,22 +1654,31 @@ function serve() {
           tailPivot.rotation.copy(keep[0]); characterRoot.rotation.copy(keep[1]);
         }
         // the lower half of the chip ring must stay whole: nothing of these costumes in front of its front or back face
+        // (Pinocchio's wood grain is a see-through print on the ring: skipped only while it has exactly the ring's own shape)
+        const isRingPrint = (m) => { if (m.name !== 'pino_ring_grain' || !m.material.transparent || m.material.opacity > 0.5) return false; const a = m.geometry.attributes.position.array, b = maneRing.geometry.attributes.position.array; return a.length === b.length && a.every((q, i) => q === b[i]); };
         out.ring = {}; const o = new THREE.Vector3(), d = new THREE.Vector3(), half = CHIP_RING.depth / 2;
         for (const id of ['ref_hanfu', 'ref_pinocchio']) {
           setCostume(id); await new Promise((res) => requestAnimationFrame(res)); scene.updateMatrixWorld(true);
-          const M = maneRing.matrixWorld, cloth = []; let n = 0; [COS.active.parts.body, COS.active.parts.head].forEach((g) => g.traverse((m) => { if (m.isMesh) cloth.push(m); }));
+          const M = maneRing.matrixWorld, cloth = []; let n = 0; [COS.active.parts.body, COS.active.parts.head].forEach((g) => g.traverse((m) => { if (m.isMesh && !isRingPrint(m)) cloth.push(m); }));
           for (const s of [1, -1]) for (let i = 0; i <= 24; i++) for (const r of [0.60, 0.70, 0.78]) {
             const t = -Math.PI / 2 + (i / 24 - 0.5) * 1.8; o.set(Math.cos(t) * r, Math.sin(t) * r, s * 2).applyMatrix4(M); d.set(0, 0, -s).transformDirection(M);
             rc.set(o, d); rc.far = (2 - half) * maneRing.getWorldScale(v).z; if (rc.intersectObjects(cloth, false).length) n++; rc.far = Infinity;
           }
           out.ring[id] = n;
         }
+        // 특별 6종 = Lv.15: locked at 14 (tap does nothing), opened by the level-up itself; qipao and hanfu stay at Lv.10
+        const special = ['ref_lion', 'ref_pan', 'ref_panda', 'ref_pinocchio', 'ref_mummy', 'ref_nutcracker'], btn = (id) => document.querySelector(`[data-cos="${id}"]`);
+        setCostume(null); state.level = 14; state.affection = 0; renderCostumeGrid(); special.forEach((id) => btn(id).click());
+        out.lock14 = !COS.active && special.every((id) => btn(id).textContent.includes('🔒')) && ['ref_qipao', 'ref_hanfu'].every((id) => !btn(id).textContent.includes('🔒'));
+        addAffection(100 / AFFECTION_RATE, 0, 0); out.up15 = [state.level, special.every((id) => !btn(id).textContent.includes('🔒')), state.costumePanelOpen];
+        btn('ref_lion').click(); out.worn15 = !!COS.active && COS.active.id === 'ref_lion'; toggleCostumePanel(false); state.level = 40;
         for (let k = 0; k < 2; k++) { for (const id of Object.keys(want)) { setCostume(id); renderer.render(scene, camera); } out.mem.push(renderer.info.memory.textures); }
         setCostume(null); return out;
       });
       check('사진 의상 8종 부위·선택창 버튼 있음', r.missing.length === 0, r.missing.join(' '));
       check('꼬리가 의상을 뚫지 않음 (흔들림 5자세)', Object.values(r.tail).every((n) => n === 0), JSON.stringify(r.tail));
       check('한푸·피노키오 깃이 칩 링 앞뒤를 가리지 않음', Object.values(r.ring).every((n) => n === 0), JSON.stringify(r.ring));
+      check('특별 코스튬 6종: Lv.14 잠김 · Lv.15 레벨업 순간 해금 · 치파오·한푸는 Lv.10 그대로', r.lock14 && r.up15[0] === 15 && r.up15[1] && r.up15[2] && r.worn15, JSON.stringify([r.lock14, r.up15, r.worn15]));
       check('신발·옷자락이 받침대에 묻히거나 뜨지 않음', Object.values(r.floor).every((y) => y > -0.02 && y < 0.03), JSON.stringify(r.floor));
       check('8종을 돌려 입어도 텍스처가 쌓이지 않음', r.mem[1] <= r.mem[0], r.mem.join(' → '));
     }
