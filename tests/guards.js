@@ -2970,6 +2970,30 @@ function serve() {
       check('기본 브라우저 열기 → kakaotalk://web/openExternal', /^kakaotalk:\/\/web\/openExternal\?url=http/.test(target || ''), target);
       await c.close();
     }
+    // ---- 메뉴는 한 번에 하나 (사용자 요청 2026-12-23): 다른 버튼을 누르면 열린 창이 저절로 닫힌다 ----
+    console.log('\n[실행 가드] 메뉴는 한 번에 하나 — 다른 버튼을 누르면 열린 창이 닫힘');
+    {
+      const mctx = await browser.newContext({ viewport: { width: 390, height: 664 } }); const mp = await mctx.newPage();
+      await mp.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await mp.goto(url + '?test=1'); await mp.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 30000 });
+      const r = await mp.evaluate(async () => {
+        const click = (id) => document.getElementById(id).click(), open = () => Object.keys(MENU_PANELS).filter(menuPanelOpen).join();
+        const ids = Object.keys(MENU_BUTTONS), main = ids.filter((id) => !id.endsWith('-shortcut')), bad = [];
+        for (const a of main) for (const b of [...ids, 'btn-badge', 'btn-sound', 'btn-toggle-modes', 'btn-toggle-hud']) {
+          closeMenuPanels(); click(a); const first = open(); click(b);
+          const want = b === a ? '' : (MENU_BUTTONS[b] || ''); if (first !== MENU_BUTTONS[a] || open() !== want) bad.push(`${a}>${b}: ${first}>${open()}`);
+        }
+        closeMenuPanels(); click('btn-costume'); await Promise.resolve();
+        const on = document.body.classList.contains('menu-open') && document.getElementById('btn-costume').classList.contains('menu-current');
+        const cols = getComputedStyle(document.getElementById('top-controls')).gridTemplateColumns.split(' ').length;
+        closeMenuPanels(); await Promise.resolve();
+        return { bad, on, cols, off: !document.body.classList.contains('menu-open') };
+      });
+      check('어떤 메뉴에서 어떤 버튼을 눌러도 누른 것만 열림', !r.bad.length, r.bad.slice(0, 4).join(' | '));
+      check('폰: 창이 열리면 버튼이 위쪽 7칸 줄로 접혀 계속 눌림, 닫으면 원래대로', r.on && r.cols === 7 && r.off, JSON.stringify(r));
+      await mctx.close();
+    }
+
     console.log('\n[실행 가드] 미니게임 해금 레벨·친밀도 보상 — Lv.6/Lv.10 · 화면 숫자 = 게이지 · 치비언 팡! 정산');
     {
       const gctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), gp = await gctx.newPage();
