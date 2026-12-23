@@ -481,6 +481,14 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     };
     const o = mesh(g, m); o.castShadow = o.receiveShadow = false; o.frustumCulled = false; o.userData.time = time; o.userData.keep = true; return o;
   }
+  // Hands keep Chibion's own mitten shape (user decision: hands modelled from the photos looked odd and went through the ring).
+  // Same profile as createChubbyArm(), `off` thicker, for gloves and wraps.
+  const MITT = [[0.001, -0.44], [0.062, -0.426], [0.112, -0.390], [0.136, -0.325], [0.138, -0.235], [0.124, -0.135]];
+  const mittR = (y, off = 0) => { for (let i = 1; i < MITT.length; i++) if (y <= MITT[i][1]) return mix(MITT[i - 1][0], MITT[i][0], (y - MITT[i - 1][1]) / (MITT[i][1] - MITT[i - 1][1])) + off; return 0.124 + off; };
+  function mitt(mat, off = 0.013, top = -0.235) {
+    const c = new THREE.CatmullRomCurve3([[0.0005, -0.4395 - off], [0.050, -0.431 - off], [0.110 + off * 0.7, -0.394 - off * 0.7], [0.136 + off, -0.325], [0.138 + off, -0.255], [mittR(top, off), top]].map(([x, y]) => V3(x, y, 0)), false, 'centripetal');
+    const m = lathe(c.getPoints(22).map((p) => [Math.max(0.0005, p.x), p.y]), mat, 40); m.scale.z = 0.92; return m;
+  }
   // is this arm (about) in its costume pose? Bent sleeves are only shown then; greetings use the plain arm
   const armAt = (pivot, rest) => Math.abs(pivot.rotation.z - rest.z) + Math.abs(pivot.rotation.x - rest.x) < 0.30;
   // mesh in one of the character's own materials; those with vertex colours need a colour per vertex
@@ -488,7 +496,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
 
   // ==================== 1. Qipao ====================
   LIST.push({
-    id: 'ref_qipao', name: '치파오', icon: '🏮', group: 'season', speech: '치파오 입었어요~ 복 많이 받으세요! 🏮',
+    id: 'ref_qipao', armMax: 1.55, name: '치파오', icon: '🏮', group: 'season', speech: '치파오 입었어요~ 복 많이 받으세요! 🏮',
     disposeOnUnequip: true, standLift: 0.028, arms: restArms({ z: -0.60, x: 0.04 }, { z: 0.60, x: 0.04 }),
     build(c) {
       const K = sheet({ r: 175, cy: 315, foot: 671, lift: 0.028 }), RED = '#8f2129', DEEP = '#7c0f1b';
@@ -616,7 +624,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
 
   // ==================== 2. Hanfu ====================
   LIST.push({
-    id: 'ref_hanfu', name: '한푸', icon: '🪷', group: 'season', speech: '한푸를 입고 산책 나왔어요~ 🪷',
+    id: 'ref_hanfu', armMax: 1.28, name: '한푸', icon: '🪷', group: 'season', speech: '한푸를 입고 산책 나왔어요~ 🪷',
     disposeOnUnequip: true, standLift: 0.034, arms: restArms({ z: -1.20, x: 0.0 }, { z: 1.20, x: 0.0 }),
     build(c) {
       const K = sheet({ r: 165, cy: 301, foot: 689, lift: 0.034 }), U = K.u;
@@ -1074,8 +1082,8 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     return fuse(g);
   }
   LIST.push({
-    id: 'ref_lion', name: '겁쟁이 사자', icon: '🦁', group: 'special', speech: '나... 나도 이제 용기가 있다구요! 🦁',
-    disposeOnUnequip: true, arms: restArms({ z: -0.78, x: 0.02 }, { z: 0.10, x: -2.36 }),
+    id: 'ref_lion', armMax: 1.42, armForward: true, name: '겁쟁이 사자', icon: '🦁', group: 'special', speech: '나... 나도 이제 용기가 있다구요! 🦁',
+    disposeOnUnequip: true, arms: restArms({ z: -0.78, x: 0.02 }, { z: 0.08, x: -1.62 }),
     build(c) {
       const K = sheet({ r: 177, cy: 285, foot: 670 }), U = K.u, fur = furMaterial(), rnd = seeded(23);
       const BR = ['#733a1b', '#b87443'], BODY = ['#8f5c24', '#bf8644'], BEL = ['#a87f45', '#d8b57c'], CUFF = ['#7d451f', '#b97c46'], RED = ['#74101a', '#bb2a33'], YEL = ['#9c6414', '#d09641'];
@@ -1099,15 +1107,14 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       const paws = new THREE.Group(); [-1, 1].forEach((s) => { const m = blob(pawSdf, [0, 0.045, 0.08], matYellow, { nu: 72, nv: 30, max: 0.35 }); m.position.x = s * 0.176; paws.add(m); }); fuse(paws); c.body(paws);
       // ---- arms ----
       const arms = armGroups();
-      const handSdf = (x, y, z) => { let d = Math.hypot(x / 0.146, (y + 0.375) / 0.110, z / 0.125) * 0.13 - 0.13; [-1, 0, 1].forEach((k) => { d = smin(d, Math.hypot((x - k * 0.080) / 0.060, (y + 0.455 - 0.022 * Math.abs(k)) / 0.072, z / 0.098) * 0.066 - 0.066, 0.005); }); return d; };
+      // straight sleeves over the whole base arm: the old sleeve was bent for the resting pose and bared the arm when waving
       ['L', 'R'].forEach((k) => {
-        const s = k === 'L' ? -1 : 1, g = arms[k], bent = k === 'R';
-        // the raised arm shows its elbow low and outside: the sleeve bulges on that side
-        const sl = bent ? limb([[0.00, 0.03, 0, 0.125], [0.12, -0.06, -0.075, 0.165], [0.12, -0.16, -0.065, 0.165], [0.03, -0.265, -0.01, 0.142]], accMat('#a87029', 0.95), { seg: 20, rad: 22 }) : limb([[0, 0.02, 0, 0.12], [0, -0.09, 0, 0.142], [0, -0.20, 0, 0.152], [0, -0.265, 0, 0.140]], accMat('#a87029', 0.95), { seg: 20, rad: 22 });
+        const s = k === 'L' ? -1 : 1, g = arms[k];
+        const sl = limb([[0, 0.02, 0, 0.12], [0, -0.09, 0, 0.142], [0, -0.17, 0, 0.150], [0, -0.225, 0, 0.142]], accMat('#a87029', 0.95), { seg: 20, rad: 22 });
         g.add(sl);
         const F2 = [];
-        for (let q = 0; q < 3; q++) for (let i = 0; i < 24; i++) { const a = (i + q * 0.4 + rnd() * 0.5) / 24 * PI * 2, n = V3(Math.sin(a), 0, Math.cos(a)); F2.push(Object.assign({ p: V3((bent ? 0.02 : 0) + n.x * 0.140, -0.205 - q * 0.026, n.z * 0.140), n, d: V3((rnd() - 0.5) * 0.6, -1, (rnd() - 0.5) * 0.6), len: 0.10 + rnd() * 0.04, w: 0.064, rise: 0.036 + rnd() * 0.02 - q * 0.008, curl: (rnd() - 0.5) * 0.04 }, pick(CUFF))); }
-        g.add(pelt(sl.geometry, { len: 0.036, colour: () => BODY }), furMesh(F2, fur, { nu: 2, nv: 3 })); g.add(blob(handSdf, [0, -0.385, 0], matYellow, { nu: 60, nv: 30, max: 0.3 })); g.name = `lion_arm_${k}`; void s;
+        for (let q = 0; q < 3; q++) for (let i = 0; i < 24; i++) { const a = (i + q * 0.4 + rnd() * 0.5) / 24 * PI * 2, n = V3(Math.sin(a), 0, Math.cos(a)); F2.push(Object.assign({ p: V3(n.x * 0.140, -0.180 - q * 0.024, n.z * 0.140), n, d: V3((rnd() - 0.5) * 0.6, -1, (rnd() - 0.5) * 0.6), len: 0.072 + rnd() * 0.026, w: 0.060, rise: 0.036 + rnd() * 0.02 - q * 0.008, curl: (rnd() - 0.5) * 0.04 }, pick(CUFF))); }
+        g.add(pelt(sl.geometry, { len: 0.036, colour: () => BODY }), furMesh(F2, fur, { nu: 2, nv: 3 })); g.name = `lion_arm_${k}`; void s;
       });
       c.sleeves(arms);
       // ---- mane on the chip ring: stripe-coloured fur outside, brown points around the face, beard below ----
@@ -1225,8 +1232,8 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     const R = wing(1), Lw = wing(-1); Lw.position.x -= 60; g.userData.wings = [R, Lw]; return g;
   }
   LIST.push({
-    id: 'ref_pan', name: '피터팬', icon: '🧚', group: 'special', speech: '네버랜드로 떠나 볼까요? 별빛 가루 솔솔~ ✨',
-    disposeOnUnequip: true, arms: restArms({ z: 0.20, x: -0.02 }, { z: 1.64, x: -0.12 }),
+    id: 'ref_pan', armMax: 1.55, name: '피터팬', icon: '🧚', group: 'special', speech: '네버랜드로 떠나 볼까요? 별빛 가루 솔솔~ ✨',
+    disposeOnUnequip: true,
     build(c) {
       // front close-up: 3.4211 px per sheet px, origin (540, 430); the body axis is at X 730, the front middle at X 805
       const K = sheet({ r: 187, cy: 316, foot: 690 }), U = K.u, q2 = 1 / 3.42105 / U, X2 = (X) => (X - 805) * q2 * 1.03, Y2 = (Y) => K.y(430 + Y / 3.42105);
@@ -1276,22 +1283,11 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         boots.add(g);
       }); fuse(boots); c.body(boots);
       // ---- arms ----
-      const arms = armGroups(), restL = { z: 0.20, x: -0.02 };
+      const arms = armGroups(); // Chibion's own arms and hands, moving as usual (user decision; old: hip hand and open palm from the photo)
       const cap = (n = 7, len = 0.115, flare = 0.34) => { // leaf-cut cap sleeve along −y
         const m = mesh(gridGeo(112, 9, (u, v) => { const a = u * PI * 2, t = Math.abs(((u * n) % 1) * 2 - 1), L = len * (1 - 0.52 * Math.pow(1 - t, 1.1)), k = Math.min(1, v / 0.9), r = 0.118 + 0.040 * k + flare * 0.10 * k * k * (0.5 + 0.5 * t) - (v > 0.95 ? 0.010 : 0); return V3(Math.sin(a) * r, 0.045 - k * (L + 0.045), Math.cos(a) * r); }, (u, v) => [u * 2, v * 0.6]), green);
         const I = m.geometry.index.array; for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 1]; I[i + 1] = t; } m.geometry.computeVertexNormals(); return weldSeam(m, 112); };
-      { // viewer's left: hand on the hip. The plain arm hides inside the tunic while this one shows
-        const h = new THREE.Group(), body = (X, Y, z) => V3((X - 768) * q2, Y2(Y), z).sub(leftArmPivot.position), qt = new THREE.Quaternion().setFromEuler(new THREE.Euler(restL.x, 0, restL.z)).invert(), g = new THREE.Group(); g.quaternion.copy(qt);
-        const k = [[470, 270, 0.045, 0.118], [408, 315, 0.055, 0.125], [388, 392, 0.075, 0.122], [420, 452, 0.110, 0.122], [456, 490, 0.130, 0.110]].map(([X, Y, z, r]) => [...body(X, Y, z).toArray(), r]);
-        g.add(limb(k, matYellow, { seg: 40, rad: 26 }), limb([[410, 500, 0.13, 0.044], [398, 520, 0.145, 0.036]].map(([X, Y, z, r]) => [...body(X, Y, z).toArray(), r]), matYellow, { seg: 10, rad: 14 }));
-        const cp = cap(7, 0.12, 0.30); cp.position.copy(body(478, 262, 0.045)); cp.quaternion.setFromUnitVectors(V3(0, -1, 0), V3(-0.80, -0.60, 0.08).normalize()); g.add(cp); h.add(g);
-        const plain = cap(); h.name = 'pan_arm_hip'; arms.L.add(h, plain);
-        const upd = () => { const on = armAt(leftArmPivot, restL); h.visible = on; plain.visible = !on; }; upd(); c.onUpdate(upd);
-      }
-      { // viewer's right: open palm. +x of the arm looks up in this pose
-        const g = arms.R; g.add(cap(7, 0.115, 0.42));
-        g.add(limb([[0, -0.20, 0, 0.128], [0.004, -0.33, 0, 0.130], [0.018, -0.42, 0.012, 0.112], [0.045, -0.50, 0.02, 0.080], [0.062, -0.545, 0.02, 0.062]], matYellow, { seg: 26, rad: 28 }), limb([[0.060, -0.38, 0.05, 0.075], [0.125, -0.415, 0.065, 0.052], [0.160, -0.440, 0.070, 0.044]], matYellow, { seg: 14, rad: 18 }));
-      }
+      arms.L.add(cap()); arms.R.add(cap());
       c.sleeves(arms);
       // ---- hat on the ring's upper left. Axis h points away from the ring centre, w runs along the rim ----
       const hat = new THREE.Group(), felt = leather('#3f7a3a', { dark: '#1f4a22', light: '#6fa75c', k: 0.24, rough: 0.55, bump: 0.008, seed: 14 }); hat.name = 'pan_hat';
@@ -1347,7 +1343,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     return g;
   }
   LIST.push({
-    id: 'ref_panda', name: '자이언트 판다', icon: '🐼', group: 'special', speech: '아삭아삭~ 대나무 한 입 하실래요? 🎋',
+    id: 'ref_panda', armMax: 1.42, name: '자이언트 판다', icon: '🐼', group: 'special', speech: '아삭아삭~ 대나무 한 입 하실래요? 🎋',
     disposeOnUnequip: true, hideEars: true, arms: restArms({ z: -0.60, x: 0.0 }, { z: 0.60, x: 0.0 }),
     build(c) {
       // a1 = head close-up (2.7907 px per sheet px, ring centre 603, 670), a2 = body close-up (3.4286, origin 130, 440)
@@ -1381,6 +1377,8 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         g.add(limb([[...S(0.66), 0.007], [...P(362, 402, 0.36), 0.006], [...P(395, 396, 0.385), 0.005]], green, { seg: 10, rad: 8 }));
         g.add(bambooLeaf(P(332, 384, 0.33), P(312, 268, 0.34), 0.026, green), bambooLeaf(P(388, 396, 0.385), P(542, 405, 0.43), 0.029, greenL), bambooLeaf(P(396, 402, 0.385), P(461, 503, 0.435), 0.027, green));
         fuse(g); g.name = 'panda_bamboo'; arms.L.add(g);
+        // put away while the paws hold something else or are brought together, or it stabs the heart / pompom / ring
+        c.onUpdate(() => { g.visible = leftArmPivot.rotation.x > -0.4 && !(propPompomL && propPompomL.visible); });
       }
       c.sleeves(arms);
       // ---- embroidered bamboo patch ----
@@ -1431,7 +1429,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     return g;
   }
   LIST.push({
-    id: 'ref_pinocchio', name: '피노키오', icon: '🪵', group: 'special', speech: '저는 거짓말 안 해요! …어? 코가… 🪵',
+    id: 'ref_pinocchio', armMax: 1.55, name: '피노키오', icon: '🪵', group: 'special', speech: '저는 거짓말 안 해요! …어? 코가… 🪵',
     disposeOnUnequip: true, standLift: 0.012, arms: restArms({ z: -0.51, x: 0.0 }, { z: 0.51, x: 0.0 }),
     build(c) {
       // a1 = head close-up (548.4 px per unit, ring centre 583, 781); a2 = body close-up (673.7 px per unit, axis at X 579.5)
@@ -1476,9 +1474,8 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         const w = lathe([[0.136, -0.265], [0.140, -0.20], [0.134, -0.13], [0.120, -0.06]], wood, 36); uvT(w, 3, 0.6); g.add(w);
         const j = lathe([[0.001, 0.010], [0.020, 0.009], [0.025, 0.002]].reverse(), wood, 20); at(j, s * 0.137, -0.150, 0, 0, 0, -s * PI / 2); g.add(j);
         const cuff = mesh(new THREE.TorusGeometry(0.139, 0.0235, 14, 44), white); at(cuff, 0, -0.262, 0, PI / 2); cuff.scale.z = 1.05; g.add(cuff);
-        const inn = -s, fist = (x, y, z) => { let d = Math.pow(Math.pow(Math.abs(x / 0.140), 2.3) + Math.pow(Math.abs((y + 0.350) / 0.108), 2.3) + Math.pow(Math.abs(z / 0.150), 2.3), 1 / 2.3) * 0.13 - 0.13; [-1, 0, 1].forEach((q) => { d = smin(d, sdRoundCone(x, y, z, -inn * 0.022, -0.385, q * 0.082, inn * 0.030, -0.425, q * 0.076, 0.060, 0.048), 0.009); }); return smin(d, sdRoundCone(x, y, z, inn * 0.050, -0.315, 0.120, inn * 0.098, -0.405, 0.142, 0.052, 0.050), 0.010); };
-        g.add(blob(fist, [0, -0.355, 0], white, { nu: 72, nv: 44, max: 0.35, uvOf: (u, v) => [u * 1.5, v] }));
-        [-0.056, 0, 0.056].forEach((z) => { const pts = [-0.300, -0.325, -0.355].map((y) => { let x = 0.3; while (x > 0 && fist(s * x, y, z) > 0) x -= 0.002; return [s * (x + 0.001), y, z, y === -0.325 ? 0.0085 : 0.004]; }); g.add(limb(pts, ink, { seg: 12, rad: 8 })); });
+        g.add(mitt(white, 0.009));
+        [-0.056, 0, 0.056].forEach((z) => { const pts = [-0.300, -0.325, -0.355].map((y) => { const q = mittR(y, 0.009), x = q * Math.sqrt(1 - Math.pow(z / (q * 0.92), 2)); return [s * (x + 0.001), y, z, y === -0.325 ? 0.0085 : 0.004]; }); g.add(limb(pts, ink, { seg: 12, rad: 8 })); });
         fuse(g); g.name = `pino_arm_${k}`; });
       c.sleeves(arms);
       // ---- white collar and blue bow, lying on the shirt just below the chip ring ----
@@ -1500,7 +1497,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       { const lf = leather('#3f8a37', { dark: '#205a20', light: '#74b95a', k: 0.2, rough: 0.4, bump: 0.002, seed: 12 }); nose.add(limb([[0.036, 0.074, 0.884, 0.005], [0.048, 0.092, 0.892, 0.004]], lf, { seg: 6, rad: 8 }), bambooLeaf([0.042, 0.086, 0.890], [0.128, 0.176, 0.955], 0.040, lf, { up: V3(-0.25, 0.1, 1), arch: 0.10 })); }
       fuse(nose);
       { const gm = new THREE.MeshStandardMaterial({ map: wafukuTexture(512, 512, (x) => { const r = seeded(15); for (let i = 0; i < 90; i++) { const X = r() * 512, a = (r() - 0.5) * 30; x.strokeStyle = `rgba(150,104,44,${0.05 + r() * 0.15})`; x.lineWidth = 0.8 + r() * 2.2; x.beginPath(); x.moveTo(X, 0); x.bezierCurveTo(X + a, 170, X - a, 340, X + a * 0.5, 512); x.stroke(); } }), transparent: true, depthWrite: false, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1 });
-        const f = mesh(gridGeo(40, 26, (u, v) => { const a = u * PI * 2, r = v * 0.985, q = Math.sqrt(Math.max(0, 1 - r * r)); return V3(Math.sin(a) * r * 0.551, Math.cos(a) * r * 0.551, 0.10 + 0.3615 * q); }, (u, v) => [0.5 + Math.sin(u * PI * 2) * v * 0.5, 0.5 + Math.cos(u * PI * 2) * v * 0.5]), gm); f.receiveShadow = false; f.name = 'pino_grain'; f.userData.keep = true; nose.add(f); 
+        const f = mesh(gridGeo(40, 26, (u, v) => { const a = u * PI * 2, r = v * 0.985, q = Math.sqrt(Math.max(0, 1 - r * r)); return V3(Math.sin(a) * r * 0.551, Math.cos(a) * r * 0.551, 0.10 + 0.3615 * q); }, (u, v) => [0.5 + Math.sin(u * PI * 2) * v * 0.5, 0.5 + Math.cos(u * PI * 2) * v * 0.5]), gm); f.receiveShadow = false; f.name = 'pino_grain'; f.userData.keep = true; nose.add(f); c.onUpdate(() => { f.visible = TEXTURE.mode === 'clay'; });
         // the same faint grain over the chip ring (a clear shell, the ring itself is untouched); only on the plain material
         const R = maneRing.geometry.clone(), P = R.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[i * 2] = P.getX(i) * 0.95 + P.getZ(i) * 0.7 + 0.5; uv[i * 2 + 1] = P.getY(i) * 0.5 + 0.5; } R.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); R.clearGroups();
         const rm = gm.clone(); rm.map = gm.map.clone(); rm.map.needsUpdate = true; rm.map.wrapS = rm.map.wrapT = THREE.RepeatWrapping; rm.color = srgbColor('#9a6a34'); rm.opacity = 0.42;
@@ -1578,7 +1575,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     void dark; return fuse(g);
   }
   LIST.push({
-    id: 'ref_mummy', name: '미이라', icon: '🧻', group: 'special', speech: '으어어… 천 년 만에 일어났더니 배고파요… 🏺',
+    id: 'ref_mummy', armMax: 1.42, name: '미이라', icon: '🧻', group: 'special', speech: '으어어… 천 년 만에 일어났더니 배고파요… 🏺',
     disposeOnUnequip: true, arms: restArms({ z: -0.42, x: -1.48 }, { z: 0.42, x: -1.48 }),
     build(c) {
       const linen = linenMat(), under = linen, gold = metal("#a47c2e", 0.30), Y = (p) => 1.0405 - p / 714.9;
@@ -1586,6 +1583,9 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       // ---- torso and legs ----
       const col = columnSdf({ a: () => 0.334, b: (y) => 0.232 - 0.130 * sm01((y - 0.52) / 0.36), pad: 0.004, k: 0.03, n: 2.2 }), bodyF = (x, y, z) => Math.min(col(x, Math.max(y, 0.30), z), torsoSdf(x, y, z) - 0.004), body = new THREE.Group(); body.name = 'mummy_body';
       const hull = (x, y, z) => Math.max(smin(torsoSdf(x, y, z) - 0.004, Math.max(col(x, y, z), 0.285 + 0.10 * Math.min(1, Math.abs(x) / 0.4) - y), 0.03), 0.108 + 0.05 * sm01((0.06 - z) / 0.06) - y, y - 0.86);
+      // under-wrap down to the feet: without it the bare ankle showed at the back between the last band and the heel
+      const shin = (x, y, z) => Math.max(sdRoundCone(Math.abs(x), y, z, 0.170, 0.115, 0.040, 0.180, 0.37, 0.042, 0.150, 0.166) - 0.009, 0.088 - y, y - 0.30);
+      body.add(mesh(triUV(plushGeo(shin, { min: [-0.38, 0.07, -0.16], max: [0.38, 0.32, 0.24] }, [46, 18, 26])), under));
       body.add(mesh(triUV(plushGeo(hull, { min: [-0.37, 0.09, -0.23], max: [0.37, 0.88, 0.32] }, [44, 50, 34])), under));
       const loop = (f, cx, y, tilt, r, o) => bandage(f, Array.from({ length: 16 }, (_, i) => { const a = i / 16 * PI * 2; return [cx + Math.sin(a) * r[0], y + tilt * Math.sin(a) + (o.nod || 0) * Math.cos(a), ZC + Math.cos(a) * r[1]]; }), linen, Object.assign({ closed: true }, o));
       const T = [0.36, 0.27];
@@ -1613,13 +1613,9 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       ['L', 'R'].forEach((k) => { const s = k === 'L' ? -1 : 1, g = arms[k], armF = (x, y, z) => sdRoundCone(x, y, z / 0.95, 0, -0.27, 0, 0, 0.0, 0, 0.143, 0.118);
         g.add(lathe([[0.146, -0.31], [0.1465, -0.24], [0.136, -0.13], [0.120, -0.03], [0.10, 0.045], [0.06, 0.085], [0.001, 0.095]], under, 36));
         [[-0.010, 0.030, 0.040, 0.006], [-0.075, -0.020, 0.036, 0.009], [-0.130, 0.018, 0.034, 0.006], [-0.180, -0.014, 0.034, 0.010], [-0.232, 0.012, 0.036, 0.007], [-0.285, -0.008, 0.032, 0.012]].forEach(([y, t, w, lift], i) => g.add(bandage(armF, Array.from({ length: 12 }, (_, j) => { const a = j / 12 * PI * 2; return [Math.sin(a) * 0.15, y + t * Math.sin(a + i), Math.cos(a) * 0.15]; }), linen, { closed: true, w, lift, nv: 48, threads: 3, seed: 60 + i * 2 + s })));
-        // local -y = forward, +z = up at rest; creases run down the finger side
-        const base = (x, y, z) => (Math.pow(Math.pow(Math.abs(x / 0.153), 2.3) + Math.pow(Math.abs((y + 0.365) / 0.112), 2.3) + Math.pow(Math.abs(z / 0.140), 2.3), 1 / 2.3) - 1) * 0.10;
-        const fist = (x, y, z) => base(x, y, z) + (y < -0.36 ? 0.018 * sm01((0.045 - z) / 0.05) * sm01((-0.38 - y) / 0.04) * [-0.052, 0.0, 0.052].reduce((q, X) => q + Math.exp(-Math.pow((x + s * 0.012 - X) / 0.0095, 2)), 0) : 0);
-        g.add(blob(fist, [0, -0.36, 0], under, { nu: 84, nv: 48, max: 0.3, uvOf: (u, v) => [0.5 + 0.35 * Math.sin(u * 12), v * 1.6] }));
+        g.add(mitt(under, 0.010, -0.20));
+        const base = (x, y, z) => sdRoundCone(x, y, z / 0.92, 0, -0.300, 0, 0, -0.10, 0, 0.147, 0.126);
         [[0.075, 0.010, 0.034, 0.010], [0.120, -0.02, 0.036, 0.006]].forEach(([z, t, w, lift], i) => g.add(bandage(base, [[-0.16, -0.29, z * 0.3 + t], [-0.13, -0.42, z * 0.8 + t], [0, -0.475, z], [0.13, -0.42, z * 0.8 - t], [0.16, -0.29, z * 0.3 - t]], linen, { w, lift, nv: 40, threads: 3, seed: 80 + i + s * 3 })));
-        const th = skinOf(mesh(new THREE.SphereGeometry(0.034, 24, 18), matYellow)); th.position.set(-s * 0.130, -0.411, -0.020); th.scale.set(0.8, 1.05, 0.9); th.userData.keep = true; th.name = 'mummy_thumb'; g.add(th);
-        g.add(bandage((x, y, z) => sdRoundCone(x, y, z, -s * 0.138, -0.395, -0.020, -s * 0.10, -0.31, -0.01, 0.041, 0.056), Array.from({ length: 8 }, (_, j) => { const a = j / 8 * PI * 2; return [-s * 0.132 + Math.cos(a) * 0.05, -0.375 + Math.cos(a) * 0.02 * s, -0.018 + Math.sin(a) * 0.05]; }), linen, { closed: true, w: 0.026, lift: 0.005, nv: 26, threads: 1, seed: 90 + s }));
         fuse(g); g.name = `mummy_arm_${k}`;
         pose.setFromEuler(new THREE.Euler(-1.48, 0, s * 0.42)).invert(); const L = (x, y, z) => V3(x, y, z).applyQuaternion(pose).toArray(), a0 = V3(0, -0.262, 0).add(V3(...L(0, -0.140, 0)));
         const pt = (x, y, z) => a0.clone().add(V3(...L(x, y, z))).toArray(), hw = L(0.034, 0, 0.012);
@@ -1689,7 +1685,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     return blob((x, y, z) => { x /= s; y /= s; z /= s; const l = Math.hypot(x / 0.074, y / 0.042, z / 0.054), a = Math.atan2(z, x), w = Math.sin(a * 6 + seed + y * 60) * 0.5 + Math.sin(a * 11 + x * 70 - seed) * 0.4 + Math.sin(z * 120 + x * 60 + seed) * 0.4; return ((l - 1) * 0.046 - 0.0062 * w + 0.016 * Math.exp(-Math.pow(x / 0.007, 2)) * (y > 0 ? 1 : 0)) * s; }, [0, 0, 0], mat, { nu: 72, nv: 34, max: 0.14, uvOf: (u, v) => [u, v] });
   }
   LIST.push({
-    id: 'ref_nutcracker', name: '호두까기 인형', icon: '🥜', group: 'special', speech: '차렷! 호두는 제가 깨 드리겠습니다! 🥜',
+    id: 'ref_nutcracker', armMax: 1.42, name: '호두까기 인형', icon: '🥜', group: 'special', speech: '차렷! 호두는 제가 깨 드리겠습니다! 🥜',
     disposeOnUnequip: true, standLift: 0.012, arms: restArms({ z: -0.50, x: 0.0 }, { z: 0.50, x: 0.0 }),
     build(c) {
       // a1 = head close-up (533.7 px per unit, ring centre 594, 863); a2 = body close-up (591 px per unit, axis at X 593.5; its body is
@@ -1738,11 +1734,10 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         fuse(g); c.body(g, 'hand'); }
       // ---- arms: sleeve with braided cuff, epaulette, white glove ----
       const arms = armGroups();
-      ['L', 'R'].forEach((k) => { const s = k === 'L' ? -1 : 1, g = arms[k], inn = -s;
+      ['L', 'R'].forEach((k) => { const s = k === 'L' ? -1 : 1, g = arms[k];
         g.add(uvT(lathe([[0.140, -0.296], [0.154, -0.302], [0.159, -0.296], [0.156, -0.22], [0.146, -0.12], [0.130, -0.03], [0.116, 0.045], [0.07, 0.088], [0.001, 0.098]], red, 44), 2.4, 1));
         const tr = mesh(new THREE.TorusGeometry(0.1535, 0.0105, 8, 48), gold); at(tr, 0, -0.205, 0, PI / 2); uvT(tr, 8, 0.4); g.add(tr); g.add(sphere(0.0165, goldS, [s * 0.158, -0.254, 0], [0.7, 1, 1], 16, 12));
-        const fist = (x, y, z) => { let d = Math.pow(Math.pow(Math.abs(x / 0.140), 2.3) + Math.pow(Math.abs((y + 0.355) / 0.098), 2.3) + Math.pow(Math.abs(z / 0.146), 2.3), 1 / 2.3) * 0.13 - 0.13; d = smin(d, sdRoundCone(x, y, z, inn * 0.040, -0.325, 0.110, inn * 0.088, -0.400, 0.138, 0.048, 0.044), 0.010); if (s * x > 0) d += 0.007 * [-0.05, 0, 0.05].reduce((q, Z) => q + Math.exp(-Math.pow((z - Z) / 0.0055, 2)), 0) * Math.exp(-Math.pow((y + 0.350) / 0.030, 4)); return d; };
-        g.add(blob(fist, [0, -0.355, 0], white, { nu: 96, nv: 48, max: 0.35, uvOf: (u, v) => [u * 1.5, v] }));
+        g.add(mitt(white, 0.009));
         const e = new THREE.Group(), pad = (q) => [Math.sign(Math.cos(q)) * Math.pow(Math.abs(Math.cos(q)), 0.8) * 0.108, Math.sign(Math.sin(q)) * Math.pow(Math.abs(Math.sin(q)), 0.8) * 0.142];
         e.add(blob((x, y, z) => (Math.pow(Math.pow(Math.abs(x / 0.112), 2.6) + Math.pow(Math.abs(y / 0.026), 2.4) + Math.pow(Math.abs(z / 0.146), 2.6), 1 / 2.5) - 1) * 0.024, [0, 0, 0], goldS, { nu: 52, nv: 26, max: 0.25 }), tube(Array.from({ length: 40 }, (_, i) => { const [x, z] = pad(i / 40 * PI * 2); return [x * 1.01, -0.010, z * 1.01]; }), 0.0105, gold, 90, 8, true));
         for (let i = 0; i < 34; i++) { const q = i / 34 * PI * 2, [x, z] = pad(q); if (s * x < -0.085) continue; e.add(limb([[x * 0.95, -0.012, z * 0.95, 0.0105], [x * 1.00, -0.055, z * 1.00, 0.0106], [x * 1.05, -0.108, z * 1.03, 0.0122]], gold, { seg: 5, rad: 8 })); }
@@ -1762,7 +1757,9 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       fuse(hair); hair.add(furMesh(cards, fur, { nu: 2, nv: 5 })); c.head(hair, 'face');
       // ---- moustache ----
       { const g = new THREE.Group(); g.name = 'nut_moustache'; const fz = (x, y) => 0.10 + 0.36 * Math.sqrt(Math.max(0, 1 - (x * x + y * y) / 0.3025));
-        [-1, 1].forEach((s) => g.add(limb([[594, 948, 15], [606, 951, 23], [622, 956, 29], [642, 964, 32], [664, 972, 31], [686, 979, 28], [706, 981, 23], [724, 977, 18], [738, 966, 14], [743, 952, 11], [737, 942, 9], [727, 944, 7], [724, 952, 5]].map(([X, Q, r]) => { const [x, y] = H(X, Q + 6); return [s * x, y, fz(x, y) + 0.020 + r / 1500, r / 533.7]; }), black, { seg: 70, rad: 20, flat: 0.85, lin: true }))); [-1, 1].forEach((s) => g.add(tube([[594, 1006], [600, 1020], [612, 1024], [626, 1018], [632, 1004]].map(([X, Q]) => { const [x, y] = H(X, Q); return [s * x, y, fz(x, y) + 0.004]; }), 0.0082, black, 24, 8))); fuse(g); c.head(g, 'face'); }
+        [-1, 1].forEach((s) => g.add(limb([[594, 948, 15], [606, 951, 23], [622, 956, 29], [642, 964, 32], [664, 972, 31], [686, 979, 28], [706, 981, 23], [724, 977, 18], [738, 966, 14], [743, 952, 11], [737, 942, 9], [727, 944, 7], [724, 952, 5]].map(([X, Q, r]) => { const [x, y] = H(X, Q + 6); return [s * x, y, fz(x, y) + 0.020 + r / 1500, r / 533.7]; }), black, { seg: 70, rad: 20, flat: 0.85, lin: true }))); fuse(g); c.head(g, 'face');
+        // the photo's small mouth under the moustache: only while the real mouth is hidden behind it, or there would be two
+        const mo = new THREE.Group(); mo.name = 'nut_mouth'; [-1, 1].forEach((s) => mo.add(tube([[594, 1006], [600, 1020], [612, 1024], [626, 1018], [632, 1004]].map(([X, Q]) => { const [x, y] = H(X, Q); return [s * x, y, fz(x, y) + 0.004]; }), 0.0082, black, 24, 8))); fuse(mo); c.head(mo, 'face'); c.onUpdate(() => { mo.visible = !MOUTH_SETS.smile.visible && !MOUTH_SETS.open.visible; }); }
       // ---- shako ----
       const hat = new THREE.Group(); hat.name = 'nut_shako';
       { const TOP = 1.235, BOT = 0.50, R = (y) => mix(0.337, 0.397, Math.pow(clamp01((y - BOT) / (TOP - BOT)), 1.15)), CZ = (y) => mix(0.176, 0.132, clamp01((y - BOT) / (TOP - BOT))), C = (a, y, o = 0) => V3(Math.sin(a) * (R(y) + o), y + 0.022 * Math.cos(a) * -1 * clamp01((y - 0.9) / 0.3), CZ(y) + Math.cos(a) * (R(y) + o));

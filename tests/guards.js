@@ -1876,6 +1876,24 @@ function serve() {
           }
           out.ring[id] = n;
         }
+        // greeting, stepped by hand: one mouth on the face, forearm and hand never inside the chip ring, no bare arm between the lion's fur
+        out.move = { mouths: {}, depth: {}, bare: 0 };
+        { const loop = renderer.render, dt = clock.getDelta; let T = clock.elapsedTime; renderer.setAnimationLoop(null); renderer.render = () => {}; clock.getDelta = () => { T += 0.05; clock.elapsedTime = T; return 0.05; };
+          const step = (k) => { for (let i = 0; i < k; i++) animate(T * 1000); }, shown = (m) => { for (let q = m; q; q = q.parent) if (!q.visible) return false; return true; };
+          for (const id of [...Object.keys(want), 'mens_yukata', 'furisode_kimono']) {
+            setCostume(id); step(20); startEmote('greet'); let worst = 0, mouths = 1; const own = COS.active.parts.head.getObjectByName('nut_mouth');
+            for (let k = 0; k < 8; k++) {
+              step(4); scene.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(maneRing.matrixWorld).invert();
+              const live = Object.values(MOUTH_SETS).filter(shown).length + (own && shown(own) && (MOUTH_SETS.smile.visible || MOUTH_SETS.open.visible) ? 1 : 0); mouths = Math.max(mouths, live);
+              if (id === 'ref_lion') continue; // its arm comes out from under the mane, the ring there is fully covered by fur
+              [leftArmPivot, rightArmPivot].forEach((A) => { const back = new THREE.Matrix4().copy(A.matrixWorld).invert(), w = new THREE.Vector3(); A.traverse((m) => { if (!m.isMesh || !shown(m)) return; const Q = m.geometry.attributes.position, st = Math.max(1, Math.floor(Q.count / 800)); for (let i = 0; i < Q.count; i += st) { v.fromBufferAttribute(Q, i).applyMatrix4(m.matrixWorld); if (w.copy(v).applyMatrix4(back).y > -0.18) continue; v.applyMatrix4(inv); worst = Math.min(worst, chipRingSdf(v.x, v.y, v.z)); } }); });
+            }
+            out.move.mouths[id] = mouths; out.move.depth[id] = +worst.toFixed(3);
+            if (id === 'ref_lion') [[leftArmPivot, COS.active.parts.armL], [rightArmPivot, COS.active.parts.armR]].forEach(([A, part]) => { const mine = []; A.traverse((m) => { if (m.isMesh && shown(m)) mine.push(m); });
+              for (let y = -0.08; y > -0.21; y -= 0.04) for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; o.set(Math.sin(a) * 0.6, y, Math.cos(a) * 0.6).applyMatrix4(A.matrixWorld); d.set(-Math.sin(a), 0, -Math.cos(a)).transformDirection(A.matrixWorld); rc.set(o, d); const h = rc.intersectObjects(mine, false)[0]; let q = h && h.object; while (q && q !== part) q = q.parent; if (h && !q) out.move.bare++; } });
+            stopEmote();
+          }
+          renderer.render = loop; clock.getDelta = dt; renderer.setAnimationLoop(animate); }
         // 특별 6종 = Lv.15: locked at 14 (tap does nothing), opened by the level-up itself; qipao and hanfu stay at Lv.10
         const special = ['ref_lion', 'ref_pan', 'ref_panda', 'ref_pinocchio', 'ref_mummy', 'ref_nutcracker'], btn = (id) => document.querySelector(`[data-cos="${id}"]`);
         setCostume(null); state.level = 14; state.affection = 0; renderCostumeGrid(); special.forEach((id) => btn(id).click());
@@ -1889,6 +1907,9 @@ function serve() {
       check('꼬리가 의상을 뚫지 않음 (흔들림 5자세)', Object.values(r.tail).every((n) => n === 0), JSON.stringify(r.tail));
       check('한푸·피노키오 깃이 칩 링 앞뒤를 가리지 않음', Object.values(r.ring).every((n) => n === 0), JSON.stringify(r.ring));
       check('특별 코스튬 6종: Lv.14 잠김 · Lv.15 레벨업 순간 해금 · 치파오·한푸는 Lv.10 그대로', r.lock14 && r.up15[0] === 15 && r.up15[1] && r.up15[2] && r.worn15, JSON.stringify([r.lock14, r.up15, r.worn15]));
+      check('새 의상 10종 인사: 얼굴에 입은 하나', Object.values(r.move.mouths).every((n) => n === 1), JSON.stringify(r.move.mouths));
+      check('새 의상 인사: 팔뚝·손이 칩 링을 뚫지 않음', Object.values(r.move.depth).every((d) => d > -0.04), JSON.stringify(r.move.depth));
+      check('사자 인사: 소매 털 사이로 맨팔이 안 보임', r.move.bare === 0, r.move.bare);
       check('신발·옷자락이 받침대에 묻히거나 뜨지 않음', Object.values(r.floor).every((y) => y > -0.02 && y < 0.03), JSON.stringify(r.floor));
       check('8종을 돌려 입어도 텍스처가 쌓이지 않음', r.mem[1] <= r.mem[0], r.mem.join(' → '));
     }

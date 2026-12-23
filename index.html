@@ -13358,7 +13358,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
     // ---------- Men's yukata (reference-matched front / side / back) ----------
     COSTUMES.push({
-      id: 'mens_yukata', name: '남성용 유카타', icon: '👘', group: 'season',
+      id: 'mens_yukata', armMax: 1.42, name: '남성용 유카타', icon: '👘', group: 'season',
       speech: '시원한 유카타로 갈아입었어요~ 🌊',
       disposeOnUnequip: true,
       standLift: 0.062, // stands on the geta: the feet rest on the board instead of sinking through it
@@ -13485,7 +13485,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
     // ---------- Furisode kimono (reference-matched front / side / back) ----------
     COSTUMES.push({
-      id: 'furisode_kimono', name: '벚꽃 기모노', icon: '🌸', group: 'season',
+      id: 'furisode_kimono', armMax: 1.42, name: '벚꽃 기모노', icon: '🌸', group: 'season',
       speech: '벚꽃 기모노 입었어요~ 어때요? 🌸',
       disposeOnUnequip: true,
       standLift: 0.05, // zori sole
@@ -19060,6 +19060,19 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         rightArmZ = ep.arms.rz ?? (ha && ha.r ? ha.r.z : rightArmZ);
         leftArmX = ep.arms.lx ?? (ha && ha.l ? ha.l.x : leftArmX);
         rightArmX = ep.arms.rx ?? (ha && ha.r ? ha.r.x : rightArmX);
+      }
+
+      // Sleeves, gloves and fur are thicker than the bare arm: a costume with `armMax` keeps raised arms under the chip ring.
+      // Soft limit, so a wave still swings (a hard clamp would freeze it at the top).
+      if (COS.active && COS.active.armMax) {
+        const M = COS.active.armMax, soft = (z) => (z <= 1.0 ? z : 1.0 + (M - 1.0) * Math.tanh((z - 1.0) / 0.75));
+        leftArmZ = -soft(-leftArmZ); rightArmZ = soft(rightArmZ);
+        // The lion's friends stand where a sideways wave would end, so its raised arms come up in front of the chest instead.
+        if (COS.active.armForward) {
+          const fwd = (z) => { const k = THREE.MathUtils.smoothstep(z, 0.8, 1.15); return [z + ((z - 1.2) * 0.9 + 0.22 - z) * k, -1.62 * k]; };
+          const [lz, lx] = fwd(-leftArmZ), [rz, rx] = fwd(rightArmZ);
+          leftArmZ = -lz; rightArmZ = rz; leftArmX += lx; rightArmX += rx;
+        }
       }
 
       const armLerp = 1 - Math.exp(-(ITEM_ACT.id ? 32 : 14) * dt);
