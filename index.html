@@ -9115,10 +9115,12 @@ float furHash(vec3 p) {
       // under the bangs (and the back mane) the face is covered: drop those little skin bricks so
       // they cannot poke up between the hair bricks (seen from above)
       if (isFace) {
+        // costume hair is thinner and jagged: the wide default margin left a ring-coloured gap under its teeth
+        const hairSdf = (COS_HAIR.cur && COS_HAIR.cur.sdf) || bangsSdf, hairGap = COS_HAIR.cur ? 1 : 2.2;
         const bangsOn = shownInChain(bangsMesh), maneOn = shownInChain(backManeMesh);
         cells.forEach((e, key) => {
           const [ix, iy, iz] = key.split(',').map(Number), x = ix * B, y = iy * B, z = iz * B;
-          if ((bangsOn && bangsSdf(x, y, z) < B * 2.2) || (maneOn && backManeSdf(x, y, z) < B * 1.2)) cells.delete(key);
+          if ((bangsOn && hairSdf(x, y, z) < B * hairGap) || (maneOn && backManeSdf(x, y, z) < B * 1.2)) cells.delete(key);
         });
       }
       if (TEXTURE.covers && TEXTURE.covers.length) {
@@ -9711,6 +9713,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       });
     }
     function updateTexture() {
+      syncCostumeHair();
       if (TEXTURE.mode !== 'brick') return;
       if (state.clayMode) { refreshSculptedBricks(); return; }
       const now = performance.now();
@@ -13840,6 +13843,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           tagged(side === 'L' ? parts.armL : parts.armR, tag ? 'hand' : null, hg);
         },
         lastSdf: () => lastTopSdf,
+        hair: (h) => { def.hair = h; }, // costume hair worn on bangsMesh, see COS_HAIR
         onUpdate: (fn) => updates.push(fn),
         onEquip: (fn) => equips.push(fn)
       };
@@ -13881,6 +13885,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         });
         group.parent && group.parent.remove(group);
       });
+      if (def.hair) { def.hair.geo.dispose(); def.hair = null; }
       def.parts = null;
       def.slotGroups = [];
       def.updates = [];
@@ -13967,8 +13972,50 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         A.needsUpdate = true;
       });
     }
+    // Costume hair that follows the texture but not the color studio (Dracula, Frankenstein; user decision 2026-12-23).
+    // bangsMesh wears the costume's geometry (dark vertex colours) instead of bangsGeo, so clay, fur, bricks, glass, jelly and
+    // hologram handle it like the default forelock; color themes only repaint bangsGeo. Crochet, terrazzo, galaxy and chrome put a
+    // theme-coloured material on bangsMesh, so there a dark sibling from the same module replaces it. Runs every frame
+    // (updateTexture), so texture, theme and costume may change in any order.
+    const COS_HAIR = { cur: null, mat: null, mode: '' };
+    function costumeHairMaterial(mode, h) {
+      const neutral = ['#0f0d10', '#4a454c', '#77717a', '#A9A4AB', '#FAF6EE'];
+      if (mode === 'crochet') return window.ChibionCrochet.createCrochetMaterial(THREE, { part: 'forelock', color: h.light, sheenColor: '#7d7480', repeatX: 2.9, repeatY: 2.7, bumpScale: 0.062, roughness: 0.96, sheen: 0.32, sheenRoughness: 0.86, projection: 'triplanar', stitchesPerUnit: 15 });
+      if (mode === 'terrazzo') return window.ChibionTerrazzo.createTerrazzoMaterial(THREE, { baseColor: h.light, seed: 1210, repeatX: 1.15, repeatY: 1.15, roughness: .32, metalness: .02, clearcoat: .42, clearcoatRoughness: .24, bumpScale: .008, chipCount: 280, chipColors: neutral, chipWeights: [.22, .26, .22, .16, .14], chipSizeScale: 1.18, chipOpacity: .87, grainCount: 7800, grainOpacity: .044, tint: '#FFFFFF', envMapIntensity: .34 });
+      if (mode === 'galaxy') return galaxyMaterial({ baseColor: '#08070d', nebulaColors: ['#2b2738', '#3c3450', '#1d1b2b', '#4a4358'], starColors: ['#FFFFFF', '#D9D4EA', '#B8E7FF'], starCount: 700, nebulaCount: 22, repeatX: 1.2, repeatY: 1.0, flowSpeedX: 0.016, flowSpeedY: 0.008, emissiveIntensity: 0.4, size: 768, seed: 28990 });
+      const m = liquidChromeMaterial(matClayVertex, 'gold').clone(); m.color.copy(srgbColor('#45414a')); return m;
+    }
+    function releaseCostumeHairMaterial() {
+      const { mat, mode } = COS_HAIR;
+      if (mat) {
+        if (mode === 'crochet') window.ChibionCrochet.releaseCrochetMaterial(mat);
+        else if (mode === 'terrazzo') window.ChibionTerrazzo.releaseTerrazzoMaterial(mat);
+        else if (mode === 'galaxy') window.ChibionGalaxy.releaseGalaxyMaterial(mat);
+        else mat.dispose();
+      }
+      COS_HAIR.mat = null; COS_HAIR.mode = '';
+    }
+    function syncCostumeHair() {
+      const h = (COS.active && COS.active.hair && cosHead.visible && COS.active.hair) || null, geo = h ? h.geo : bangsGeo;
+      if (bangsMesh.geometry !== geo) {
+        bangsMesh.geometry = geo;
+        FUR.shells.forEach((s) => { if (s.base === bangsMesh) s.mesh.geometry = geo; });
+      }
+      const mode = TEXTURE.mode, S = { crochet: CROCHET_TEXTURE, terrazzo: TERRAZZO_TEXTURE, galaxy: GALAXY_TEXTURE, chrome: LIQUID_CHROME }[mode];
+      const themed = !!(S && S.active);
+      if (COS_HAIR.mat && (h !== COS_HAIR.cur || !themed || mode !== COS_HAIR.mode)) {
+        // back to the texture's own forelock material (another texture has already put its own material there)
+        if (themed && mode === COS_HAIR.mode && bangsMesh.material === COS_HAIR.mat) bangsMesh.material = mode === 'chrome' ? liquidChromeMaterial(matClayVertex, 'gold') : S.materials.forelock;
+        releaseCostumeHairMaterial();
+      }
+      COS_HAIR.cur = h;
+      if (!h || !themed) return;
+      if (!COS_HAIR.mat) { COS_HAIR.mat = costumeHairMaterial(mode, h); COS_HAIR.mode = mode; }
+      bangsMesh.material = COS_HAIR.mat;
+    }
     function applyTailVisibility() {
       syncCostumeLook();
+      syncCostumeHair();
       const hide = !!(COS.active && COS.active.hasTail) && cosBody.visible;
       tailStem.visible = !hide;
       tailTip.visible = !hide;

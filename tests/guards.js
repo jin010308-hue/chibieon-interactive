@@ -2004,6 +2004,33 @@ function serve() {
     }
     await ctx.close();
 
+    console.log('\n[실행 가드] 할로윈 앞머리 — 질감 10종 · 컬러 스튜디오 · 입고 벗는 순서 (사용자 결정 2026-12-23)');
+    {
+      const c = await browser.newContext({ viewport: { width: 300, height: 400 } }), pg = await c.newPage();
+      await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+      await pg.goto(url + '?test=1'); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 20000 });
+      const r = await pg.evaluate(() => {
+        renderer.setAnimationLoop(null); window.requestAnimationFrame = () => 0; stopEmote(); // the per-frame syncs are called by hand (rendering every step took minutes)
+        // hair: zombie = the character's own forelock (theme + texture); Dracula and Frankenstein = own shape and dark colour, texture only
+        const lum = (m) => { const c = m.material.color; return c.r + c.g + c.b; }, col = () => bangsMesh.geometry.attributes.color.array.slice(0, 900).join(), plainHair = () => bangsMesh.visible && bangsMesh.geometry === bangsGeo;
+        const out = {}, tick = () => { applyTailVisibility(); updateTexture(); syncFur(); };
+        out.hair = {}; setCostume('zombie'); tick(); const z0 = col(); applyColorTheme(COLOR_THEMES[3].id); tick(); out.hair.zombie = plainHair() && bangsMesh.material === backManeMesh.material && col() !== z0; applyColorTheme(COLOR_THEMES[0].id);
+        const own4 = { crochet: () => CROCHET_TEXTURE.materials.forelock, terrazzo: () => TERRAZZO_TEXTURE.materials.forelock, galaxy: () => GALAXY_TEXTURE.materials.forelock, chrome: () => liquidChromeMaterial(matClayVertex, 'gold') };
+        for (const id of ['dracula', 'frankenstein']) for (const t of Object.keys(TEX_MODES)) {
+          const bad = []; setCostume(id); setTexture(t, { silent: true }); tick(); const geo = () => COS.active.hair.geo, c0 = col(), dark = () => bangsMesh.visible && bangsMesh.geometry === geo() && geo().attributes.color.array.every((v) => v < 0.12);
+          const inTex = () => (own4[t] ? bangsMesh.material !== own4[t]() && bangsMesh.material !== matClayVertex && (t === 'galaxy' || t === 'terrazzo' || t === 'crochet' || lum(bangsMesh) < 0.4) : t === 'fur' ? FUR.shells.some((s) => s.base === bangsMesh && s.mesh.visible && s.mesh.geometry === geo()) : t === 'brick' ? TEXTURE.bricks.some((b) => b.mesh === bangsMesh && b.inst.count > 100) : t === 'glass' ? 'CHIBI_GLASS' in bangsMesh.material.defines : t === 'clay' ? bangsMesh.material === matClayVertex : bangsMesh.material.defines.CHIBI_STYLE > 0);
+          if (!dark() || !inTex()) bad.push('worn'); applyColorTheme(COLOR_THEMES[3].id); tick(); if (!dark() || !inTex() || col() !== c0) bad.push('theme'); applyColorTheme(COLOR_THEMES[0].id); tick();
+          setCostume(null); tick(); if (!plainHair() || (own4[t] && bangsMesh.material !== own4[t]())) bad.push('off'); setCostume(id); tick(); if (t !== 'brick' && (!dark() || !inTex())) bad.push('texture first');
+          setTexture('clay', { silent: true }); tick(); if (bangsMesh.material !== matClayVertex || !dark() || COS_HAIR.mat) bad.push('back to clay'); setCostume(null); tick(); if (!plainHair()) bad.push('restore'); out.hair[`${id}:${t}`] = !bad.length || bad.join();
+        }
+        setCostume('dracula'); const cap = ACCESSORIES.find((q) => q.slot === 'head' && q.hideBangs).id; equipAccessory(cap); tick(); const h1 = bangsMesh.visible; equipAccessory(cap); tick(); out.hair.hat = (!h1 && bangsMesh.visible) || [cap, h1, bangsMesh.visible, accEquipped.head, COS.active && COS.active.id];
+        return out;
+      });
+      check('앞머리: 좀비 = 기본 앞머리(테마+질감) · 드라큘라·프랑켄 = 검은 머리 그대로 질감 10종 적용, 벗으면 복구', Object.values(r.hair).every((v) => v === true), JSON.stringify(r.hair));
+      await c.close();
+    }
+
     console.log('\n[실행 가드] 유리 질감 = 목 없음 (다른 질감은 목 그대로)');
     {
       const c = await browser.newContext({ viewport: { width: 390, height: 844 } });

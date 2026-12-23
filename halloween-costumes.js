@@ -93,14 +93,14 @@ const HALLOWEEN_COSTUMES = (() => {
     return o;
   }
   // cushion on the base surface z = base(x, y): thickness T, extra height D in the middle, edge radius rho, `carve` = grooves
-  function puff(outline, mat, { T = 0.03, D = 0.02, rho = 0.02, back = 0.03, dome = 0.12, cell = 0.01, base = () => 0, carve = null, H = 0.004, field = null } = {}) {
+  function puff(outline, mat, { T = 0.03, D = 0.02, rho = 0.02, back = 0.03, dome = 0.12, cell = 0.01, base = () => 0, carve = null, H = 0.004, field = null, keep = false } = {}) {
     const d2 = field || outlineField(outline, H), [x0, y0, x1, y1] = d2.box, m = cell * 2;
     let z0 = 1e9, z1 = -1e9; for (let j = 0; j <= 14; j++) for (let i = 0; i <= 14; i++) { const x = mix(x0, x1, i / 14), y = mix(y0, y1, j / 14); if (d2(x, y) > cell * 2) continue; const z = base(x, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     const sdf = (x, y, z) => {
       const d = d2(x, y); if (d > 0.05) return d; const b = base(x, y), s = clamp01(-d / dome), top = b + T + D * s * s * (3 - 2 * s) - (carve ? carve(x, y, d) : 0);
       const qa = d + rho, qb = z - top + rho; return Math.max(Math.hypot(Math.max(qa, 0), Math.max(qb, 0)) + Math.min(Math.max(qa, qb), 0) - rho, b - back - z);
     };
-    return solid(sdf, [x0 - m, y0 - m, z0 - back - m], [x1 + m, y1 + m, z1 + T + D + m], cell, mat);
+    const o = solid(sdf, [x0 - m, y0 - m, z0 - back - m], [x1 + m, y1 + m, z1 + T + D + m], cell, mat); if (keep) o.userData.sdf = sdf; return o;
   }
   // leaf: rays from (cx, cy) to the outline, so the silhouette is exact; veins are pressed into the front
   function leafPatch(outline, [cx, cy], mat, { T = 0.014, D = 0.012, rho = 0.012, base = () => 0, carve = null, rays = 22 } = {}) {
@@ -167,13 +167,20 @@ const HALLOWEEN_COSTUMES = (() => {
     return g;
   }
   // swirl forelock of the photos: outline traced from the photo, carved strands
-  function swirlHair(mat, deep = 0.017) {
+  function swirlHair(deep = 0.017) {
     const HAIR = photo(512, 348, 244), HC = crop(HAIR, 420, 160, 4), L = curve([[370, 60], [480, 75], [590, 130], [655, 205], [667, 265], [655, 320], [620, 370], [603, 393], [620, 420], [655, 437], [667, 454], [650, 480], [590, 515], [500, 545], [400, 557], [300, 545], [200, 500], [125, 430], [85, 350], [72, 280], [82, 215], [120, 150], [190, 100], [270, 70]].map((q) => HC.h(...q)).reverse(), 8), a = groove(line([[0.145, 0.565], [0.105, 0.50], [0.098, 0.42], [0.135, 0.345], [0.200, 0.285], [0.240, 0.268]]), 0.075), b = groove(line([[-0.200, 0.470], [-0.180, 0.385], [-0.120, 0.312], [-0.030, 0.262], [0.075, 0.236]]), 0.060), c = groove(line([[0.205, 0.530], [0.185, 0.455], [0.190, 0.385], [0.215, 0.335]]), 0.045);
-    const m = puff(L, mat, { T: FORELOCK.T, D: FORELOCK.D + 0.006, rho: FORELOCK.rho, back: FORELOCK.back, dome: 0.2, cell: 0.0072, base: forelockBaseZ, carve: (x, y, d) => deep * a(x, y) * sm01(-d / 0.03) + deep * 0.36 * b(x, y) * sm01(-d / 0.03) + deep * 0.5 * c(x, y) * sm01(-d / 0.03), H: 0.0035 });
-    m.name = 'hw_hair'; return m;
+    return puff(L, null, { keep: true, T: FORELOCK.T, D: FORELOCK.D + 0.006, rho: FORELOCK.rho, back: FORELOCK.back, dome: 0.2, cell: 0.0072, base: forelockBaseZ, carve: (x, y, d) => deep * a(x, y) * sm01(-d / 0.03) + deep * 0.36 * b(x, y) * sm01(-d / 0.03) + deep * 0.5 * c(x, y) * sm01(-d / 0.03), H: 0.0035 });
   }
   // costume hair gives way to hats that replace the hair (same rule as the character's own forelock)
   const hairRule = (o) => () => { const hat = accEquipped.head && accessoryWins('head') && ACC_BY_ID[accEquipped.head]; o.visible = !(hat && hat.hideBangs); };
+  // Costume hair that takes the TEXTURE but not the color theme: its shape and colours go onto the character's own forelock mesh
+  // (COS_HAIR in index.html), so fur, bricks, glass, yarn … treat it like the default forelock. Old approach: a separate mesh
+  // with its own vinyl material, which stayed plain in every texture.
+  function wearHair(c, m, dark, light) {
+    const g = m.geometry, N = g.attributes.normal, D = srgbColor(dark), W = srgbColor(light), a = new Float32Array(N.count * 3), q = new THREE.Color();
+    for (let i = 0; i < N.count; i++) { q.copy(D).lerp(W, clamp01(0.3 + N.getY(i) * 0.34 + N.getZ(i) * 0.12)); a.set([q.r, q.g, q.b], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); c.hair({ geo: g, sdf: m.userData.sdf, dark, light });
+  }
   // fang under the mouth line
   const fang = (x, y, len, w, mat) => { const g = blob((X, Y, Z) => { const k = clamp01((y - Y) / len), hw = w * Math.sqrt(Math.max(0.0001, 1 - k * k * 0.98)); return Math.max((Math.hypot(X - x, (Z) / 0.8) - hw) * 0.8, Y - y, y - len - Y); }, [x, y - len * 0.35, 0], mat, { nu: 18, nv: 14, max: 0.12 }); const p = onFace(x, y - len * 0.4, 0.004); g.position.z = p.z; return g; };
   // costume-made expression parts replace the character's own set k while keeping its timing
@@ -229,7 +236,7 @@ const HALLOWEEN_COSTUMES = (() => {
     const F = photo(512, 348, 244), C = crop(F, 270, 500, 3), SKIN = { dark: '#f3c564', light: '#ffe698' };
     LIST.push({
       id: 'dracula', name: '드라큘라', icon: '🧛', group: 'halloween', speech: '오늘 밤은 유난히 달이 붉군요… 크르릉! 🧛',
-      disposeOnUnequip: true, armMax: 1.42, arms: restArms({ z: -0.45, x: 0.04 }, { z: 0.45, x: 0.04 }), hideBangs: true,
+      disposeOnUnequip: true, armMax: 1.42, arms: restArms({ z: -0.45, x: 0.04 }, { z: 0.45, x: 0.04 }),
       look: { skin: SKIN, limb: '#ffe494', cheek: '#f0a3a0', earInner: '#f3bb7c', hides: () => own(browsNormal) },
       build(c) {
         const black = vinyl('#2b2b2e', { rough: 0.58, light: '#5a5a60', seed: 11 }), red = vinyl('#8f1620', { rough: 0.62, dark: '#3a0508', light: '#c8323c', k: 0.14, seed: 12 }), white = vinyl('#f1efee', { rough: 0.7, dark: '#c9c4c4', k: 0.10, seed: 13 }), silk = vinyl('#c4202f', { rough: 0.42, dark: '#8c1220', light: '#f0606a', k: 0.10, seed: 14 });
@@ -263,7 +270,7 @@ const HALLOWEEN_COSTUMES = (() => {
         const arms = armGroups(); ['L', 'R'].forEach((k) => { arms[k].add(sleeve((y) => mix(0.154, 0.112, sm01((y + 0.2) / 0.20)), -0.205, 0.0, white), sleeve((y) => 0.160 + (y < -0.2 ? 0.002 : 0), -0.215, -0.150, white, { t: 0.016, nv: 5 })); fuse(arms[k]); }); c.sleeves(arms);
         c.onUpdate(() => { halves[0].userData.follow(leftArmPivot, 0.48); halves[1].userData.follow(rightArmPivot, 0.48); });
         // head: slicked forelock and fangs
-        const hair = swirlHair(plain('#241f22', 0.56, { envMapIntensity: 0.35 })); c.head(hair); c.onUpdate(hairRule(hair));
+        wearHair(c, swirlHair(), '#1a1618', '#38313a');
         const fangs = new THREE.Group(), ivory = plain('#fbfaf6', 0.35); [-1, 1].forEach((s) => fangs.add(fang(s * 0.103, -0.205, 0.056, 0.0225, ivory))); fangs.name = 'dracula_fangs'; c.head(fangs); c.onUpdate(follow([[fangs, [mouthWGroup, mouthSmileGroup]]]));
       }
     });
@@ -273,7 +280,7 @@ const HALLOWEEN_COSTUMES = (() => {
     const F = photo(512, 368, 240), B = crop(F, 320, 560, 4), H = crop(F, 335, 200, 4), SKIN = { dark: '#5cb394', light: '#a0dfc8' };
     LIST.push({
       id: 'frankenstein', name: '프랑켄슈타인의 괴물', icon: '🧟‍♂️', group: 'halloween', speech: '으어… 무섭지 않아요… 친구 해 줄래요? ⚡',
-      disposeOnUnequip: true, armMax: 1.42, arms: restArms({ z: -0.52, x: 0.04 }, { z: 0.52, x: 0.04 }), hideBangs: true,
+      disposeOnUnequip: true, armMax: 1.42, arms: restArms({ z: -0.52, x: 0.04 }, { z: 0.52, x: 0.04 }),
       look: { skin: SKIN, limb: '#98d9c1', cheek: '#f2a0a4', earInner: '#5fb498', hides: () => own(browsNormal) },
       build(c) {
         const UP = 0.022, coatM = vinyl('#33343a', { rough: 0.56, light: '#666a78', k: 0.12, bump: 0.003, seed: 21 }), shirtM = vinyl('#5a5352', { rough: 0.66, light: '#8a8180', k: 0.14, bump: 0.008, seed: 22 }), pantsM = vinyl('#35353a', { rough: 0.64, light: '#5e5e66', k: 0.12, bump: 0.003, seed: 23 }), bootM = vinyl('#303138', { rough: 0.46, light: '#646874', k: 0.10, bump: 0.002, seed: 24 }), patchM = vinyl('#6b5f59', { rough: 0.78, light: '#94867e', k: 0.16, bump: 0.008, seed: 25 }), thread = plain('#1b1a1c', 0.7), steel = metal('#74787c', 0.40);
@@ -331,11 +338,10 @@ const HALLOWEEN_COSTUMES = (() => {
           g.add(sewnPatch(SA, s * 0.92, -0.075, 0.068, 0.100, s * 0.12, patchM, thread, { lift: 0.011, t: 0.012, seed: 70 + s, rag: 0.12, stitches: [[0, 0], [2, 0.1], [3, -0.55], [3, 0], [3, 0.6], [1, -0.4], [1, 0.4]], tl: 0.032, tr: 0.0045 }));
           fuse(g); g.add(thumb(s)); }); c.sleeves(arms);
         // hair: jagged fringe, side locks behind the ears
-        const hairM = vinyl('#2c2b2e', { rough: 0.55, light: '#5c5a60', k: 0.12, bump: 0.006, seed: 28 }), hair = new THREE.Group(); hair.name = 'hw_hair';
         const O = [[112, 700], [98, 640], [104, 560], [130, 440], [175, 330], [250, 210], [350, 125], [480, 72], [620, 50], [720, 48], [820, 52], [950, 80], [1070, 135], [1170, 220], [1250, 340], [1300, 460], [1318, 560], [1322, 640], [1305, 702]], Z = [[1290, 640], [1262, 540], [1236, 470], [1180, 434], [1070, 326], [1020, 392], [885, 285], [806, 356], [705, 282], [595, 382], [510, 298], [392, 400], [336, 334], [234, 438], [186, 478], [166, 545], [130, 640]];
         const oc = line(O, 5).map((q) => H.h(...q)), zc = Z.map((q) => H.h(...q));
         const jag = groove([[336, 334], [345, 270]].map((q) => H.h(...q)), 0.03), jag2 = groove([[510, 298], [505, 235]].map((q) => H.h(...q)), 0.035), jag3 = groove([[705, 282], [712, 225]].map((q) => H.h(...q)), 0.035), jag4 = groove([[885, 285], [890, 230]].map((q) => H.h(...q)), 0.035), jag5 = groove([[1070, 326], [1068, 268]].map((q) => H.h(...q)), 0.03);
-        hair.add(puff(oc.concat(zc), hairM, { T: 0.040, D: 0.030, rho: 0.030, back: 0.05, dome: 0.12, cell: 0.0095, base: forelockBaseZ, carve: (x, y) => 0.009 * (jag(x, y) + jag2(x, y) + jag3(x, y) + jag4(x, y) + jag5(x, y)) })); c.head(hair); c.onUpdate(hairRule(hair));
+        wearHair(c, puff(oc.concat(zc), null, { keep: true, T: 0.040, D: 0.030, rho: 0.030, back: 0.05, dome: 0.12, cell: 0.0095, base: forelockBaseZ, carve: (x, y) => 0.009 * (jag(x, y) + jag2(x, y) + jag3(x, y) + jag4(x, y) + jag5(x, y)) }), '#201f22', '#403e44');
         // forehead seam, thin brows
         const face = new THREE.Group(), seamM = plain('#4f9f86', 0.8), Fh = (x, y, o) => onFace(x, y, 0.001 + o); face.name = 'franken_seam';
         face.add(faceTube(line([[176, 556], [260, 512], [400, 462], [560, 440], [700, 434], [860, 440], [1000, 466], [1120, 500], [1244, 556]], 4).map((q) => H.h(...q)), 0.0042, seamM, 0.0008, 60));
@@ -453,7 +459,7 @@ const HALLOWEEN_COSTUMES = (() => {
     const F = photo(512, 369, 240), Q = crop(F, 260, 120, 1.648), Z = crop(F, 295, 560, 3.5), UP = 0.022, SKIN = { dark: '#7f9583', light: '#bccdbb' };
     LIST.push({
       id: 'zombie', name: '좀비', icon: '🧟', group: 'halloween', speech: '그어어… 간식… 간식 주세요… 🧟',
-      disposeOnUnequip: true, armMax: 1.42, arms: restArms({ z: -0.74, x: -1.56 }, { z: 0.74, x: -1.56 }), hideBangs: true,
+      disposeOnUnequip: true, armMax: 1.42, arms: restArms({ z: -0.74, x: -1.56 }, { z: 0.74, x: -1.56 }),
       look: { skin: SKIN, limb: '#b3c5b3', cheek: '#dd9a9a', earInner: '#f0a272', hides: () => [...own(browsNormal), ...own(eyesNormal), leftCheek, rightCheek, ...(TEXTURE.mode === 'clay' ? [maneRing] : [])] },
       build(c) {
         const navy = vinyl('#263b4a', { rough: 0.6, dark: '#142029', light: '#4f7084', k: 0.16, bump: 0.007, seed: 41 }), green = vinyl('#53756c', { rough: 0.7, light: '#86a79a', k: 0.14, bump: 0.006, seed: 42 }), gauze = vinyl('#d3c4b2', { rough: 0.85, dark: '#a58e7a', light: '#efe6d8', k: 0.18, bump: 0.008, seed: 43 }), thread = plain('#6b4f58', 0.7), dark = plain('#2b1d18', 0.38);
@@ -524,7 +530,7 @@ const HALLOWEEN_COSTUMES = (() => {
         face.add(strip([612, 300], [588, 362], 0.028, 0.006, pl), strip([570, 302], [628, 372], 0.029, 0.018, pl), strip([592, 328], [606, 346], 0.027, 0.0215, pl2));
         { const ray = new THREE.Raycaster(), par = faceMesh.parent; par.updateWorldMatrix(true, true); const onEar = (x, y, o) => { const a = par.localToWorld(V3(x, y, 2)), b = par.localToWorld(V3(x, y, 0)); ray.set(a, b.sub(a).normalize()); const h = ray.intersectObjects(earGroups, true)[0]; const p = h ? par.worldToLocal(h.point.clone()) : V3(x, y, 0.28); p.z += o + 0.002; return p; }; const e = scar(onEar, Q.h(664, 186), Q.h(646, 224), 3, 0.040, 0.0048, thread); face.add(e); }
         fuse(face); c.head(face);
-        const hair = swirlHair(vinyl('#e07f1a', { rough: 0.52, dark: '#b45c0c', light: '#fbae4c', k: 0.10, seed: 46 }), 0.020); c.head(hair); c.onUpdate(hairRule(hair));
+        // forelock = the character's own (user decision): color studio and textures apply to it like the ring and the back mane
         // ---- chipped ring: full-depth stripes, plaster shows in the breaks ----
         const D2 = PI / 180, wrapA = (d) => Math.atan2(Math.sin(d), Math.cos(d)), CH = [[64, 0.715, 0.062, 1], [203, 0.725, 0.052, 1], [249, 0.715, 0.055, 1], [-44, 0.735, 0.042, 0]], DN = [[303, 122, 0.016], [92, 400, 0.017], [145, 515, 0.019], [145, 660, 0.017], [555, 700, 0.015], [470, 60, 0.012]].map(([X, Y, r]) => { const [x, y] = Q.h(X, Y); return [x, y, r]; }), SL = [[[765, 392], [790, 372]], [[708, 512], [736, 540]], [[712, 540], [734, 514]], [[640, 88], [655, 108]], [[470, 770], [500, 745]]].map((l) => groove(l.map((q) => Q.h(...q)), 0.013));
         const cw = (r, r0, w, i) => w * clamp01((r - r0) / (CHIP_RING.outer - r0)) * (1 + 0.18 * Math.sin(r * 90 + i * 2));
