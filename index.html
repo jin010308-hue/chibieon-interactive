@@ -1643,8 +1643,8 @@
     <button id="btn-bg"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="배경 고르기 (DRAGON · LOTTE · COEX · STUDIO)">
-      <span id="btn-bg-icon">🎰</span>
+            title="배경 고르기 (COEX · DRAGON · LOTTE · STUDIO)">
+      <span id="btn-bg-icon">🏛️</span>
       <span class="hidden sm:inline">배경</span>
     </button>
 
@@ -1820,7 +1820,7 @@
     </div>
   </aside>
 
-  <!-- 배경 선택창: DRAGON · LOTTE · COEX · STUDIO -->
+  <!-- 배경 선택창: COEX · DRAGON · LOTTE · STUDIO (user-chosen order, 12-23) -->
   <aside id="bg-panel"
          class="panel-hidden fixed top-16 right-3 sm:top-20 sm:right-5 z-30 w-[min(92vw,300px)] glass-panel rounded-3xl p-4 shadow-2xl">
     <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-amber-900/10">
@@ -1833,9 +1833,9 @@
               aria-label="배경 닫기">✕</button>
     </div>
     <div class="mt-3 grid grid-cols-2 gap-2">
+      <button type="button" data-bg="coex" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🏙️</span><span class="text-xs font-bold text-amber-950">COEX</span></button>
       <button type="button" data-bg="casino" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🐉</span><span class="text-xs font-bold text-amber-950">DRAGON</span></button>
       <button type="button" data-bg="lotte" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">✨</span><span class="text-xs font-bold text-amber-950">LOTTE</span></button>
-      <button type="button" data-bg="coex" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🏙️</span><span class="text-xs font-bold text-amber-950">COEX</span></button>
       <button type="button" data-bg="studio" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🏛️</span><span class="text-xs font-bold text-amber-950">STUDIO</span></button>
     </div>
   </aside>
@@ -2463,7 +2463,9 @@
     // Lotte·Coex는 테스트 페이지(?test=1)에서만 고를 수 있다.
     const venueHall = (id) => () => window.ChibionHalls.build(id, THREE, CASINO_FLOOR_Y);
     const HALL_BUILDERS = { casino: venueHall('casino'), lotte: venueHall('lotte'), coex: venueHall('coex') };
-    const BG = { mode: 'casino', hall: null, halls: {} };
+    // Default = STUDIO (user decision 12-23; was casino). Someone who picked a background keeps the last pick.
+    // picked: true = tapped a tile, false = never did, undefined = old save holding casino, where the old default and a pick look the same.
+    const BG = { mode: 'studio', picked: false, hall: null, halls: {} };
     function updateBackground() {
       const want = AR.mode ? null : (HALL_BUILDERS[BG.mode] ? BG.mode : null);
       if (want && !BG.halls[want]) { BG.halls[want] = HALL_BUILDERS[want](); scene.add(BG.halls[want]); }
@@ -9845,6 +9847,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       // 실제 표시/숨김은 animate()의 updateBackground()가 매 프레임 처리한다.
       // (진행 복원은 AR 상태가 만들어지기 전에 실행되므로 여기서 AR을 읽으면 안 된다)
       if (!silent) {
+        BG.picked = true;
         if (LAB) {
           showToast(BG_MODES[BG.mode].icon, BG_MODES[BG.mode].toast);
           showSpeech(BG.mode === 'studio' ? '조용한 스튜디오도 좋아요~ ✨' : `${BG_MODES[BG.mode].name}에 오신 걸 환영해요! 🎰`, 2200);
@@ -9871,11 +9874,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (LAB) { toggleBgPanel(); return; }
       setBackground(BG.mode === 'casino' ? 'studio' : 'casino');
     });
-    if (LAB) document.getElementById('btn-bg').title = '배경 고르기 (DRAGON · LOTTE · COEX · STUDIO)';
+    if (LAB) document.getElementById('btn-bg').title = '배경 고르기 (COEX · DRAGON · LOTTE · STUDIO)';
     document.querySelectorAll('#bg-panel .bg-opt').forEach((b) => b.addEventListener('click', () => {
       toggleBgPanel(false);
       setBackground(b.dataset.bg);
     }));
+    setBackground(BG.mode, { silent: true }); // first visit: button icon and selected tile match the default
     document.getElementById('btn-close-bg').addEventListener('click', () => toggleBgPanel(false));
     document.getElementById('btn-fur-shortcut').addEventListener('click', () => toggleTexturePanel(true));
 
@@ -13889,6 +13893,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           furOn: state.bubbleOutfit ? state.bubbleOutfit.tex === 'fur' : FUR.on,
           texture: state.bubbleOutfit ? state.bubbleOutfit.tex : TEXTURE.mode,
           background: BG.mode,
+          backgroundPicked: BG.picked,             // (added field) false = only the default, so a later default may replace it
           luckyPopBest: state.luckyPopBest || 0,   // mini-game best score (added field)
           storeStamps: { ...STORE_STAMPS },        // store visits (added field): dates only, never a position
           badgeVisible: badgeGroup.visible,
@@ -14091,6 +14096,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           renderTextureGrid();
         }],
         ['background', () => {
+          if (saved.backgroundPicked === false) return; // never picked one: use the current default
+          // Saves from before the field: anything but the old default (casino) must have been picked.
+          BG.picked = saved.backgroundPicked === true || (saved.background && saved.background !== 'casino') ? true : undefined;
           if (saved.background === 'studio' || saved.background === 'casino' || (LAB && (saved.background === 'lotte' || saved.background === 'coex'))) setBackground(saved.background, { silent: true });
         }],
         ['badge', () => {

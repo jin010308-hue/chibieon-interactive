@@ -1676,7 +1676,7 @@ function serve() {
     console.log('\n[실행 가드] 배경: 카지노 홀 → 선택창에서 스튜디오 · 저장 유지');
     {
       const r = await page.evaluate(async () => {
-        setBackground('casino', { silent: true }); await new Promise((res) => setTimeout(res, 300));
+        setBackground('casino', { silent: true }); updateBackground(); await new Promise((res) => setTimeout(res, 300));
         const on = !!BG.hall && BG.hall.visible;
         // 배경 버튼 = 선택창(본 서버 정식 반영 2026-12-14) → '스튜디오' 고르기
         document.getElementById('btn-bg').click();
@@ -1688,7 +1688,28 @@ function serve() {
         setBackground('casino', { silent: true });
         return { on, off, saved, tappable };
       });
-      check('카지노 배경 기본 표시 → 배경 버튼 선택창에서 스튜디오 + 저장', r.on && r.off && r.saved === 'studio', JSON.stringify(r));
+      check('카지노 배경 표시 → 배경 버튼 선택창에서 스튜디오 + 저장', r.on && r.off && r.saved === 'studio', JSON.stringify(r));
+    }
+
+    // ---- default background ----
+    console.log('\n[실행 가드] 기본 배경 STUDIO: 첫 방문은 스튜디오 · 저장된 배경은 유지 · 선택창 순서');
+    {
+      const open = async (saved, picked) => {
+        const c = await browser.newContext({ viewport: { width: 390, height: 844 } }), pg = await c.newPage();
+        await pg.route('**/three.min.js', (q) => q.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+        await pg.route(/tailwindcss|cdn\.tailwind/, (q) => q.fulfill({ body: '', contentType: 'application/javascript' }));
+        if (saved) await pg.addInitScript(([bg, pk]) => localStorage.setItem('chibion-progress-v1', JSON.stringify({ format: 'chibion-progress', version: 1, level: 3, affection: 5, background: bg, backgroundPicked: pk })), [saved, picked]);
+        await pg.goto(url); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+        const o = await pg.evaluate(() => { updateBackground(); saveProgress(); const d = JSON.parse(localStorage.getItem('chibion-progress-v1')); return { mode: BG.mode, stored: `${d.background},${d.backgroundPicked}`, halls: Object.keys(BG.halls).join(), icon: document.getElementById('btn-bg-icon').textContent,
+          on: [...document.querySelectorAll('#bg-panel .bg-opt.ring-2')].map((b) => b.dataset.bg).join(), order: [...document.querySelectorAll('#bg-panel .bg-opt')].map((b) => b.dataset.bg).join() }; });
+        await c.close(); return o;
+      };
+      const first = await open(null), back = await open('casino'), lotte = await open('lotte'), unpicked = await open('casino', false), picked = await open('casino', true);
+      check('첫 방문 = 스튜디오(홀을 만들지 않음, 아이콘·선택 표시 일치)', first.mode === 'studio' && !first.halls && first.icon === '🏛️' && first.on === 'studio', JSON.stringify(first));
+      check('저장된 배경(DRAGON)은 그대로 복원', back.mode === 'casino' && back.halls === 'casino' && back.on === 'casino', JSON.stringify(back));
+      check('고른 배경은 유지, 고른 적 없다고 저장된 값은 새 기본(스튜디오)으로', first.stored === 'studio,false' && back.stored === 'casino,undefined'
+        && lotte.stored === 'lotte,true' && unpicked.stored === 'studio,false' && picked.stored === 'casino,true', [first, back, lotte, unpicked, picked].map((x) => x.stored).join(' | '));
+      check('선택창 순서 COEX → DRAGON → LOTTE → STUDIO', first.order === 'coex,casino,lotte,studio', first.order);
     }
 
     // ---- DRAGON · LOTTE · COEX halls (venue-halls.js) ----

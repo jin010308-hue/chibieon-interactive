@@ -345,6 +345,9 @@ async function run(browser, base, viewport, label, mockXR, saved = null) {
   const looping = await page.waitForFunction(() => typeof turntableGroup !== 'undefined' && typeof renderer !== 'undefined' && renderer.info.render.frame > 5, null, { timeout: 15000 }).then(() => true, () => false);
   check(`[${label}] 시작 후 렌더 루프 동작 (진행 복원 오류로 멈추지 않음)`, looping, errors.join(' | '));
   if (!looping) { await ctx.close(); return; }
+  // First visits open in STUDIO (user decision 12-23). Its beige is so close to the cream body that the pixel proof
+  // measures contrast instead of presence, so use the DRAGON hall as before; this also keeps the "hall hidden in AR" check real.
+  if (!saved) { await page.evaluate(() => { setBackground('casino', { silent: true }); updateBackground(); }); await frames(page); }
   await pixelProof(page, `${label}-일반화면`);
   if (saved) {
     const r = await page.evaluate(() => ({ level: state.level, cos: COS.active && COS.active.id, tex: TEXTURE.mode }));
