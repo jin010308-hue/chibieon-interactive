@@ -2022,6 +2022,8 @@ function serve() {
           for (let i = 0; i <= 24; i++) for (const q of [0.60, 0.70, 0.78]) { const t = -Math.PI / 2 + (i / 24 - 0.5) * 1.8; o.set(Math.cos(t) * q, Math.sin(t) * q, 2).applyMatrix4(M); d.set(0, 0, -1).transformDirection(M); rc.set(o, d); rc.far = (2 - CHIP_RING.depth / 2) * maneRing.getWorldScale(v).z; if (rc.intersectObjects(cloth, false).length) n++; } out.ring[id] = n; }
         // one mouth and one pair of eyes at a time (costume-made face parts follow the character's own expression)
         setCostume('zombie'); for (const e of ['normal', 'happy', 'surprised']) { setExpression(e, 9, false); await frame(3); const h = COS.active.parts.head, m = h.getObjectByName('hw_mouth').visible, y = h.getObjectByName('hw_eyes').visible; out.face[e] = m === mouthWGroup.visible && y === eyesNormal.visible; } setExpression('normal', 0, false);
+        // hands = Chibion's own round mitten: no costume part (thumb, finger, claw) at hand level except the broom
+        out.hands = {}; for (const id of own) { setCostume(id); let n = 0; [['armL', cosArmL], ['armR', cosArmR]].forEach(([k, root]) => { root.updateWorldMatrix(true, true); const inv = root.matrixWorld.clone().invert(), v = new THREE.Vector3(), g = COS.active.parts[k]; g.traverse((m) => { if (!m.isMesh) return; for (let q = m; q; q = q.parent) if (q.name === 'witch_broom') return; const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) if (v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv).y < -0.31) n++; }); }); out.hands[id] = n; }
         // masks and Halloween costumes take turns
         state.unlockedAccessories = true; const mask = ACCESSORIES.find((a) => a.slot === 'mask').id; if (accEquipped.mask !== mask) equipAccessory(mask); const m1 = !COS.active && accEquipped.mask === mask; setCostume('dracula'); const m2 = !accEquipped.mask && COS.active.id === 'dracula'; out.mask = [m1, m2];
         for (let k = 0; k < 2; k++) { for (const id of own) { setCostume(null); setCostume(id); await frame(); } out.mem.push([renderer.info.memory.textures, renderer.info.memory.geometries]); }
@@ -2031,6 +2033,7 @@ function serve() {
       check('벗으면 피부·귀·볼·얼굴 부품이 그대로 복구 (테마 2종 × 5벌), 마녀는 몸을 안 바꿈', Object.values(r.look).every(Boolean), JSON.stringify(r.look));
       check('할로윈 옷이 칩 링 앞을 가리지 않음', Object.values(r.ring).every((n) => n === 0), JSON.stringify(r.ring));
       check('좀비 눈·입은 기본 표정일 때만 (입이 두 개로 겹치지 않음)', Object.values(r.face).every(Boolean), JSON.stringify(r.face));
+      check('손은 치비언 기본 동그란 손 (엄지·손가락 없음, 사용자 결정 2026-12-23)', Object.values(r.hands).every((n) => n === 0), JSON.stringify(r.hands));
       check('가면 ↔ 할로윈 코스튬은 서로 벗김', r.mask.every(Boolean), JSON.stringify(r.mask));
       check('할로윈 5종을 돌려 입어도 텍스처·지오메트리가 쌓이지 않음', r.mem[1][0] <= r.mem[0][0] && r.mem[1][1] <= r.mem[0][1], JSON.stringify(r.mem));
       const reload = async (id, level) => { await pg.evaluate(([id, level]) => { saveProgress(); progressStorageReady = false; const raw = JSON.parse(localStorage.getItem('chibion-progress-v1')); raw.costumeId = id; raw.level = level; localStorage.setItem('chibion-progress-v1', JSON.stringify(raw)); }, [id, level]); await boot(); return pg.evaluate(() => [state.level, COS.active ? COS.active.id : null, FACE_PALETTES.normal.light]); };
