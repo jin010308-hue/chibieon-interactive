@@ -1405,9 +1405,10 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         m.position.set(s * 0.585, 0.700, -0.085); m.rotation.y = s * 0.10; head.add(m);
       });
       { // trim: a fur roll on the ring's face, closed under the chin with a small notch
-        const R = 0.588, NA = 160, NB = 18, gap = (a) => 1 - 0.55 * Math.exp(-Math.pow((Math.abs(a) - PI) / 0.035, 2));
-        const g = gridGeo(NA, NB, (u, v) => { const a = -PI + u * 2 * PI, b = -v * PI * 2, k = gap(a), rr = R + 0.004 * Math.sin(a * 9), x = Math.cos(b) * 0.052 * k, z = Math.sin(b) * 0.064 * k; return V3(Math.sin(a) * (rr + x), Math.cos(a) * (rr + x), 0.236 + z); });
-        const I = g.index.array, M = pelt(g, { len: 0.019, comb: (p) => V3(p.x, p.y - 0.25, 0).normalize(), coord: (p, i) => [(i % (NA + 1)) / NA * PI * 2 * R, ((i / (NA + 1)) | 0) / NB * 0.85, 0], colour: () => WHT }); void I; head.add(M);
+        const R = 0.560, NA = 160, NB = 22, gap = (a) => 1 - 0.55 * Math.exp(-Math.pow((Math.abs(a) - PI) / 0.035, 2));
+        const g = gridGeo(NA, NB, (u, v) => { const a = -PI + u * 2 * PI, b = -v * PI * 2, k = gap(a), rr = R + 0.004 * Math.sin(a * 9), x = Math.cos(b) * 0.085 * k, z = Math.sin(b) * 0.080 * k; return V3(Math.sin(a) * (rr + x), Math.cos(a) * (rr + x), 0.236 + z); });
+        const I = g.index.array, M = pelt(g, { len: 0.036, comb: (p) => V3(p.x, p.y - 0.25, 0).normalize(), coord: (p, i) => [(i % (NA + 1)) / NA * PI * 2 * R, ((i / (NA + 1)) | 0) / NB * 0.85, 0], colour: () => WHT }); void I; head.add(M); // fluffier roll (was 0.019 long, 0.588 radius): it now reaches the face edge, no gap
+        
         [-1, 1].forEach((s) => {
           const e = (x, y, z) => { const d = Math.hypot(x / 0.128, y / 0.140, z / 0.080) * 0.10 - 0.10, h = Math.hypot((x + s * 0.045) / 0.052, (y + 0.050) / 0.080, (z - 0.095) / 0.055) * 0.06 - 0.06; return Math.max(d, -h); };
           const m = pelt(blob(e, [0, 0, -0.02], padM, { nu: 44, nv: 28, max: 0.25 }).geometry, { len: 0.026, comb: (p) => V3(p.x, p.y + 0.02, 0).normalize(), coord: (p) => [p.x, p.y * 2.6, p.z], colour: () => WHT });
