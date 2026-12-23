@@ -304,6 +304,15 @@
     #stamp-list small { font-size: 11px; font-weight: 600; color: rgba(120, 53, 15, 0.8); }
     #stamp-list button { min-height: 32px; padding: 4px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; background: #7c3aed; color: #fff; border: 0; }
     .stamp-seal { width: 68px; height: 68px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; border: 2px dashed rgba(120, 53, 15, 0.4); color: rgba(120, 53, 15, 0.5); background: rgba(255, 255, 255, 0.5); }
+    #stamp-list > div { position: relative; }
+    .stamper { position: absolute; top: 0; left: 50%; margin-left: -34px; width: 68px; height: 68px; pointer-events: none; z-index: 2; animation: stamper-press 1.1s cubic-bezier(0.5, 0, 0.3, 1) forwards; }
+    /* a wooden seal drawn in CSS: knob and neck (::before), block with its red rubber face (::after) */
+    .stamper::before { content: ''; position: absolute; left: 19px; top: 0; width: 30px; height: 42px; background: radial-gradient(circle at 40% 35%, #d9a066 0 30%, #92561f 75%) top / 30px 30px no-repeat, linear-gradient(90deg, #92561f, #c98a4b 45%, #7c4517) 50% 26px / 14px 16px no-repeat; }
+    .stamper::after { content: ''; position: absolute; left: 8px; bottom: 6px; width: 52px; height: 22px; border-radius: 8px 8px 5px 5px; background: linear-gradient(#b9793c 0 14px, #b91c1c 14px); box-shadow: 0 4px 8px rgba(69, 26, 3, 0.35); }
+    @keyframes stamper-press { 0% { transform: translateY(-90px) rotate(-14deg) scale(1.35); opacity: 0; } 25% { transform: translateY(-62px) rotate(-10deg) scale(1.3); opacity: 1; } 45% { transform: translateY(-4px) rotate(-8deg) scale(1.05); } 55% { transform: translateY(0) rotate(-8deg) scale(1.1, 0.86); } 70% { transform: translateY(-10px) rotate(-6deg); opacity: 1; } 100% { transform: translateY(-70px) rotate(0deg); opacity: 0; } }
+    .stamp-seal.inked { animation: seal-thud 0.45s ease-out; }
+    @keyframes seal-thud { 0% { transform: rotate(-8deg) scale(1.45); box-shadow: 0 0 0 0 rgba(185, 28, 28, 0.55); } 40% { transform: rotate(-8deg) scale(0.92); } 70% { transform: rotate(-8deg) scale(1.06); } 100% { transform: rotate(-8deg) scale(1); box-shadow: 0 0 0 18px rgba(185, 28, 28, 0); } }
+    @media (prefers-reduced-motion: reduce) { .stamper { display: none; } .stamp-seal.inked { animation: none; } }
     .stamp-seal.on { color: #451a03; border: 3px double #b91c1c; background: #fff7ed; transform: rotate(-8deg); }
     #reward-icon { align-self: center; width: 92px; height: 92px; font-size: 44px; }
     #stamp-status { font-size: 13px; line-height: 1.5; font-weight: 700; min-height: 20px; white-space: pre-line; }
@@ -532,7 +541,6 @@
         width: 100%;
         justify-content: center;
       }
-      #top-controls > #btn-walk { grid-column: 2; } /* last, odd one: right column, off Chibion's chip ring */
       #top-controls > #btn-toggle-modes,
       #top-controls > #btn-ar {
         grid-column: 1 / -1;
@@ -554,7 +562,7 @@
     @media (max-width: 639px) {
       /* Phones: the grid folds into two rows at the top (13 buttons, the mode toggle is two cells wide), the panel sits below. */
       body.menu-open #hud-profile { visibility: hidden; }
-      body.menu-open #top-controls { left: 12px; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px !important; }
+      body.menu-open #top-controls { left: 12px; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px !important; }
       body.menu-open #top-controls > button { grid-column: auto; height: 38px; min-height: 0; padding: 0; white-space: nowrap; }
       body.menu-open #top-controls > #btn-toggle-modes { grid-column: span 2; }
       body.menu-open #top-controls > #btn-ar, body.menu-open #top-controls > #btn-walk { grid-column: auto; }
@@ -1666,6 +1674,13 @@
       <span>🎮</span>
       <span class="hidden sm:inline">게임</span>
     </button>
+    <button id="btn-stamp"
+            type="button"
+            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
+            title="매장 스탬프" aria-label="매장 스탬프: 위치를 확인하고 시크릿 보상 받기">
+      <span>🎫</span>
+      <span class="hidden sm:inline">스탬프</span>
+    </button>
     <button id="btn-walk"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
@@ -1736,7 +1751,7 @@
   <!-- Store stamps (GPS) and the secret reward popup -->
   <div id="stamp-modal" class="secret-modal" role="dialog" aria-modal="true" aria-labelledby="stamp-title">
     <div class="secret-card glass-panel">
-      <h2 id="stamp-title" class="font-cute">📍 매장 스탬프</h2>
+      <h2 id="stamp-title" class="font-cute">📍 매장 스탬프 <span id="store-stamp-count">0/3</span></h2>
       <p class="secret-sub">세븐럭 매장에 도착하면 스탬프와 시크릿 보상을 받아요.</p>
       <div id="stamp-list"></div>
       <p id="stamp-status" role="status" aria-live="polite"></p>
@@ -1891,9 +1906,7 @@
     </div>
     <div id="costume-grid" class="studio-scroll mt-3 grid grid-cols-4 gap-2 overflow-y-auto pr-0.5">
     </div>
-    <div class="mt-3 pt-2.5 border-t border-amber-900/10 flex justify-between gap-2">
-      <button id="btn-store-stamps" type="button"
-              class="action-btn rounded-xl px-3 py-1.5 text-xs font-bold bg-white/85 text-amber-950 border border-amber-300/70">📍 매장 스탬프 <span id="store-stamp-count">0/3</span></button>
+    <div class="mt-3 pt-2.5 border-t border-amber-900/10 flex justify-end">
       <button id="btn-cos-clear" type="button"
               class="action-btn rounded-xl px-3 py-1.5 text-xs font-bold bg-white/85 text-amber-950 border border-amber-300/70">👕 코스튬 벗기</button>
     </div>
@@ -14115,7 +14128,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // ==========================================================================
     const STORE_RADIUS_M = 200, STORE_SLACK_M = 100, STORE_ACCURACY_MAX_M = 300; // so 300 m from the pin at the very most
     const STORE_FAR_M = 3000, STORE_FAR_WAIT_MS = 5 * 60 * 1000;                 // far away: look again every 5 min (battery)
-    const GEO = { watch: null, timer: 0, status: 'idle', near: null, queue: [] };
+    const GEO = { watch: null, timer: 0, status: 'idle', near: null, queue: [], stamping: null };
+    const STAMP_HIT_MS = 600, STAMP_DONE_MS = 1700; // stamper touches the paper · popup follows
     const stampModalEl = document.getElementById('stamp-modal'), rewardModalEl = document.getElementById('reward-modal');
     const storesLeft = () => SECRET_STORES.filter((s) => !STORE_STAMPS[s.id]);
 
@@ -14177,10 +14191,33 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       renderStamps();
       showSecretReward();
     }
+    // 도장 찍히는 모션 (user 12-23): the stamp sheet opens, a stamper presses the store's slot, then the popup.
+    // renderStamps() leaves the list alone meanwhile, so a position update cannot restart the motion.
+    function playStamp(store) {
+      stampModalEl.classList.add('open');
+      renderStamps();
+      GEO.stamping = store.id;
+      const i = SECRET_STORES.indexOf(store), cell = document.getElementById('stamp-list').children[i];
+      const seal = cell.querySelector('.stamp-seal'), def = COS_BY_ID[store.costume];
+      const date = cell.querySelector('small'), stamped = date.textContent;
+      seal.className = 'stamp-seal'; seal.textContent = '?'; date.textContent = '아직이에요';
+      document.getElementById('stamp-status').textContent = `${store.name} 도착! 도장을 찍는 중…`;
+      const tool = document.createElement('span');
+      tool.className = 'stamper'; tool.setAttribute('aria-hidden', 'true');
+      cell.append(tool);
+      setTimeout(() => {
+        seal.className = 'stamp-seal on inked'; seal.textContent = def ? def.icon : '🎁';
+        date.textContent = stamped;
+        SoundFX.squish(); SoundFX.pop();
+        try { Haptic.play('good'); } catch (e) { /* no vibration */ }
+      }, STAMP_HIT_MS);
+      setTimeout(() => { GEO.stamping = null; store.inked = true; showSecretReward(); }, STAMP_DONE_MS);
+    }
     function showSecretReward() {
-      if (!GEO.queue.length || rewardModalEl.classList.contains('open')) return;
+      if (!GEO.queue.length || GEO.stamping || rewardModalEl.classList.contains('open')) return;
       if (MINI_DEALER.on) return; // undressMiniDealer() calls this again when the game ends
       const store = GEO.queue[0], def = COS_BY_ID[store.costume];
+      if (!store.inked) { playStamp(store); return; }
       document.getElementById('reward-icon').textContent = def ? def.icon : '🎁';
       document.getElementById('reward-sub').textContent = `${store.name} 스탬프${def ? ` · '${def.name}' 코스튬` : ''}`;
       document.getElementById('btn-reward-wear').hidden = !def;
@@ -14207,14 +14244,15 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         case 'weak': return "위치가 아직 정확하지 않아요.\n건물 입구나 창가로 옮기거나, 휴대폰 설정에서 '정확한 위치'를 켜 주세요.";
         case 'nosignal': return '위치 신호를 찾지 못했어요.\n휴대폰의 위치 서비스와 와이파이를 켜고 입구 쪽에서 다시 확인해 주세요.';
         case 'denied': return IN_APP_BROWSER ? '이 앱 안의 브라우저에서는 위치를 쓸 수 없어요.\n기본 브라우저로 열어 주세요.'
-          : '위치 권한이 꺼져 있어요.\n브라우저의 사이트 설정에서 위치를 허용한 뒤 다시 눌러 주세요.';
+          : IS_IOS ? "위치 권한이 꺼져 있어요.\n주소창의 '가가' 메뉴 → 웹사이트 설정 → 위치 → 허용.\n안 보이면 휴대폰 설정 → 개인정보 보호 → 위치 서비스를 켜 주세요."
+          : '위치 권한이 꺼져 있어요.\n주소창 왼쪽 아이콘 → 권한 → 위치 → 허용으로 바꾼 뒤 다시 확인해 주세요.';
         case 'unsupported': return '이 브라우저에서는 위치를 쓸 수 없어요.\n크롬이나 사파리로 열어 주세요.';
         default: return IN_APP_BROWSER ? '앱 안의 브라우저에서는 위치가 막히거나 스탬프가 사라질 수 있어요.\n기본 브라우저로 여는 게 안전해요.' : '';
       }
     }
     function renderStamps() {
       document.getElementById('store-stamp-count').textContent = `${SECRET_STORES.length - storesLeft().length}/${SECRET_STORES.length}`;
-      if (!stampModalEl.classList.contains('open')) return;
+      if (!stampModalEl.classList.contains('open') || GEO.stamping) return;
       const list = document.getElementById('stamp-list');
       list.innerHTML = '';
       SECRET_STORES.forEach((s) => {
@@ -14239,7 +14277,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       check.textContent = GEO.status === 'idle' ? '내 위치로 확인하기' : '다시 확인하기';
       document.getElementById('btn-stamp-external').hidden = !IN_APP_BROWSER || !storesLeft().length;
     }
-    document.getElementById('btn-store-stamps').addEventListener('click', () => { stampModalEl.classList.add('open'); renderStamps(); });
+    document.getElementById('btn-stamp').addEventListener('click', () => {
+      stampModalEl.classList.add('open');
+      if (GEO.watch === null && storesLeft().length) startStoreWatch(); // the tap is the permission request
+      renderStamps();
+    });
     document.getElementById('btn-stamp-check').addEventListener('click', () => { GEO.status = 'searching'; startStoreWatch(); });
     document.getElementById('btn-stamp-external').addEventListener('click', openInExternalBrowser);
     document.getElementById('btn-stamp-close').addEventListener('click', () => stampModalEl.classList.remove('open'));
