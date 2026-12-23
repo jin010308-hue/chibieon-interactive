@@ -1665,15 +1665,15 @@ function serve() {
       check('카지노 배경 기본 표시 → 배경 버튼 선택창에서 스튜디오 + 저장', r.on && r.off && r.saved === 'studio', JSON.stringify(r));
     }
 
-    // ---- LOTTE · COEX halls (venue-halls.js) ----
-    console.log('\n[실행 가드] 배경 홀 LOTTE·COEX: 처음 고를 때 생성 · 바닥/천장 구성 · 그리기 예산 · 카메라 한계 · 치비언이 안 가림 · AR에서 숨김');
+    // ---- DRAGON · LOTTE · COEX halls (venue-halls.js) ----
+    console.log('\n[실행 가드] 배경 홀 DRAGON·LOTTE·COEX: 처음 고를 때 생성 · 바닥/천장 구성 · 그리기 예산 · 카메라 한계 · 치비언이 안 가림 · AR에서 숨김');
     {
       const h = await page.evaluate(async () => {
         const o = { lazy: !BG.halls.lotte && !BG.halls.coex }, real = renderer.render, st = clock.getDelta;
         const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
         const seen = (q) => { for (let p = q; p; p = p.parent) if (!p.visible) return false; return true; };
         renderer.render = () => {}; clock.getDelta = () => 0.05;     // moves only; drawing is checked once below
-        for (const id of ['lotte', 'coex']) {
+        for (const id of ['casino', 'lotte', 'coex']) {
           setBackground(id, { silent: true }); updateBackground();
           const g = BG.halls[id], r = o[id] = { calls: 0, pieces: 0, tris: 0, tap: false, bad: 0, over: 0, side: 0, low: 0, blocked: [], shared: false };
           const kind = new Map();
@@ -1705,16 +1705,16 @@ function serve() {
         renderer.render = real; clock.getDelta = st;
         const keep = AR.mode; AR.mode = 'camera'; updateBackground();
         o.ar = Object.values(BG.halls).every((g) => !g.visible);
-        AR.mode = keep; updateBackground(); o.back = BG.halls.coex.visible && !BG.halls.lotte.visible;
+        AR.mode = keep; updateBackground(); o.back = BG.halls.coex.visible && !BG.halls.lotte.visible && !BG.halls.casino.visible;
         await frames(3); setBackground('casino', { silent: true });
         return o;
       });
-      const each = (f) => ['lotte', 'coex'].every((k) => f(h[k])), say = JSON.stringify(h);
+      const each = (f) => ['casino', 'lotte', 'coex'].every((k) => f(h[k])), say = JSON.stringify(h);
       check('LOTTE·COEX 홀은 고르기 전엔 만들지 않음', h.lazy);
-      check('LOTTE·COEX: 조각 800개 이상을 그리기 호출 110회 · 삼각형 36만 개 안에서 그림, 좌표 오류 없음', each((r) => r.pieces >= 800 && r.calls <= 110 && r.tris <= 360000 && !r.bad && !r.shared), say);
-      check('LOTTE·COEX: 어느 방향·높이·확대에서도 카메라가 천장 아래 · 벽 안 · 바닥 위', each((r) => r.over <= 0 && r.side <= 0.01 && r.low >= 0), say);
-      check('LOTTE·COEX: 어느 방향에서도 가구·천장이 치비언 얼굴을 가리지 않음', each((r) => !r.blocked.length), say);
-      check('LOTTE·COEX: 탭에 안 걸림 · AR에서 숨김 · 나오면 고른 홀만 다시 보임', each((r) => !r.tap) && h.ar && h.back, say);
+      check('DRAGON·LOTTE·COEX: 조각 800개 이상을 그리기 호출 110회 · 삼각형 36만 개 안에서 그림, 좌표 오류 없음', each((r) => r.pieces >= 800 && r.calls <= 110 && r.tris <= 360000 && !r.bad && !r.shared), say);
+      check('DRAGON·LOTTE·COEX: 어느 방향·높이·확대에서도 카메라가 천장 아래 · 벽 안 · 바닥 위', each((r) => r.over <= 0 && r.side <= 0.01 && r.low >= 0), say);
+      check('DRAGON·LOTTE·COEX: 어느 방향에서도 가구·천장이 치비언 얼굴을 가리지 않음', each((r) => !r.blocked.length), say);
+      check('DRAGON·LOTTE·COEX: 탭에 안 걸림 · AR에서 숨김 · 나오면 고른 홀만 다시 보임', each((r) => !r.tap) && h.ar && h.back, say);
     }
 
     // ---- 사원증 이름 ----
