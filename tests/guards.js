@@ -867,6 +867,15 @@ function serve() {
             [].concat(o.material).forEach((mt) => { if (mt.map && mt.map.image && mt.normalMap) atlas = true; });
           });
           out.built.push(ready() && tris > 20000 && atlas && accEquipped.mask === 'pk_' + m.id);
+          // the black hood behind the parts must run down into the head: its back edge lies under the head's front surface
+          let under = 0, all = 0;
+          g.traverse((o) => {
+            if (o.name !== 'cap-side') return;
+            const p = o.geometry.attributes.position, l = o.geometry.index;
+            const seen = new Set(); for (let i = 0; i < l.count; i += 6) seen.add(l.getX(i + 1)); // back vertex below each wall step
+            seen.forEach((v) => { const q = Math.max(0.105 + 0.375 * Math.sqrt(Math.max(0, 1 - (p.getX(v) ** 2 + p.getY(v) ** 2) / 0.36)), 0.215); all++; if (p.getZ(v) <= q - 0.03) under++; });
+          });
+          (out.seated = out.seated || []).push(all > 50 && under === all);
         }
         // headless runs at a few fps: wait for the pop to finish instead of a fixed sleep
         for (let i = 0; i < 60 && MASK_POP.def; i++) await new Promise((res) => setTimeout(res, 100));
@@ -889,6 +898,7 @@ function serve() {
       check('가면을 쓰면 모자·안경·KF-94가 벗겨짐', r.cleared, JSON.stringify(r));
       check('가면을 쓴 동안 모자(십이지 포함)·눈·얼굴 소품은 착용 안 됨', r.blocked, JSON.stringify(r));
       check('8종 모두 3D 모델(면 2만 개 이상 · 색/요철 지도)로 만들어져 착용됨', r.built.length === 8 && r.built.every(Boolean), JSON.stringify(r.built));
+      check('아래에서 봐도 틈이 없음: 부품 뒤 검은 두건이 머리까지 닿음 (8종)', r.seated.length === 8 && r.seated.every(Boolean), JSON.stringify(r.seated));
       check('가면 착용 중 앞머리 숨김 · 변검 튀어나오기 끝나면 배율 1', r.bangsHidden && Math.abs(r.scale - 1) < 1e-6, JSON.stringify(r));
       check('가면이 납작한 판이 아니라 입체 (앞뒤 깊이 > 폭의 15%)', r.depth > 0.15, JSON.stringify(r));
       check('변검 랜덤은 지금 가면과 다른 가면', r.randomSame === 0, JSON.stringify(r));

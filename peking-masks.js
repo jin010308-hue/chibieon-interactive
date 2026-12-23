@@ -36,6 +36,9 @@
     });
     return head;
   }
+  // Front surface of the bare head (face ball, then chip ring). The black hood behind the parts (layer 'cap', seat = 1) runs
+  // down to it, so nothing floats when the mask is seen from below (old: thin lining at a fixed depth, gaps on every side).
+  const headFront = (x, y) => Math.max(0.105 + 0.375 * Math.sqrt(Math.max(0, 1 - (x * x + y * y) / 0.36)), 0.215);
   // front = relief lit by the normal atlas; side = the silhouette pushed back, plus a flat back
   function partGeometries(l, win) {
     const pos = new Float32Array(l.nv * 3), uv = new Float32Array(l.nv * 2);
@@ -61,6 +64,7 @@
     const backZ = (i) => {
       const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
       if (mirrored) return 2 * l.mirror - z;
+      if (l.seat) return Math.min(z - 0.01, headFront(x, y) - 0.04);
       let d = swell * swell;
       for (let k = 0; k < rim.length; k++) { const e = pos[rim[k] * 3] - x, f = pos[rim[k] * 3 + 1] - y, q = e * e + f * f; if (q < d) d = q; }
       const t = 1 - Math.sqrt(d) / swell;
