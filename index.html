@@ -4451,6 +4451,36 @@
     const faceSkinTarget = { dark: faceSkin.dark.clone(), light: faceSkin.light.clone() };
     let faceSkinDirty = false;
 
+    // Face / ear skin palette (pale shock, flushed anger, costume skin) eases in and out.
+    // Every path that draws a frame must run this. It used to sit inline near the end of animate(), which clay mode never
+    // reaches (it returns early), so Frankenstein's green face and ears stayed on the plain body for the whole clay mode.
+    function updateFaceSkin(dt) {
+      if (!faceSkinDirty) return;
+      const k = 1 - Math.exp(-6 * dt);
+      faceSkin.dark.lerp(faceSkinTarget.dark, k);
+      faceSkin.light.lerp(faceSkinTarget.light, k);
+      const shades = faceGeo.userData.shadeFactors;
+      const colAttr = faceGeo.attributes.color;
+      const tmp = new THREE.Color();
+      for (let i = 0; i < shades.length; i++) {
+        tmp.copy(faceSkin.dark).lerp(faceSkin.light, shades[i]);
+        colAttr.setXYZ(i, tmp.r, tmp.g, tmp.b);
+      }
+      colAttr.needsUpdate = true;
+      // Ears follow the same skin shift relative to the normal light tone
+      const normLight = SKIN_LIGHT; // the character's own skin: a costume's skin tone (COS_LOOK) tints the ears as well
+      matEarOuter.color.setRGB(
+        EAR_BASE_COLOR.r * faceSkin.light.r / normLight.r,
+        EAR_BASE_COLOR.g * faceSkin.light.g / normLight.g,
+        EAR_BASE_COLOR.b * faceSkin.light.b / normLight.b
+      );
+      if (faceSkin.dark.equals(faceSkinTarget.dark) ||
+          (Math.abs(faceSkin.light.r - faceSkinTarget.light.r) + Math.abs(faceSkin.light.g - faceSkinTarget.light.g) +
+           Math.abs(faceSkin.light.b - faceSkinTarget.light.b)) < 0.002) {
+        faceSkinDirty = false;
+      }
+    }
+
     // Full face control: eyes / mouth / brows / skin tint
     function setFace({ eyes = 'normal', mouth = 'w', brows = 'normal', tint = null } = {}, duration = 1.6) {
       // 웃는 표정(눈 happy·wink)의 열린 입은 그림 속 ω + 분홍 혀 입(사용자 요청 2026-12-15). 놀람·화남은 동그란 'open' 그대로.
@@ -13123,6 +13153,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       FACE_PALETTES.normal = skin;
       [faceSkin, faceSkinTarget].forEach((f) => { f.dark.copy(srgbColor(skin.dark)); f.light.copy(srgbColor(skin.light)); });
       faceSkinDirty = true;
+      updateFaceSkin(0); // now, not next frame: clay and bubble mode rebuild the lego bricks from these colours right away
       recolorSDFGeometry(torsoGeo, skin.dark, skin.light);
       if (look && look.limb) matYellow.color.copy(srgbColor(look.limb)); else matYellow.color.copy(b.limb);
       if (look && look.cheek) matCheek.color.copy(srgbColor(look.cheek)); else matCheek.color.copy(b.cheek);
@@ -15217,6 +15248,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       resetTouchGain();
       // 레고: 옷이 숨겨졌으니 옷 밑 몸 브릭을 바로 다시 조립(기다리면 잠깐 몸통이 비어 보인다)
       if (TEXTURE.mode === 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
+      updateFurCover(true); // fur: same reason, the spot under the clothes stayed bald for up to 0.8 s
       document.documentElement.classList.add('clay-mode');
       SoundFX.squish();
       showSpeech('찰흙 모드! 꾹 누르면 뭉쳐져요~ 나가면 원래대로 돌아와요 🪨', 3000);
@@ -15247,6 +15279,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       }
       CLAY.undo.length = 0;
       if (TEXTURE.mode === 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
+      updateFurCover(true);
       showSpeech('다시 원래 모습으로 돌아왔어요! ✨', 2400);
     }
 
@@ -18322,6 +18355,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       // Clay mode: the figure is a frozen lump of clay; only sculpt operations change it
       if (state.clayMode) {
         updateClay(dt);
+        updateFaceSkin(dt);
         syncFur();
         updateTexture();   // 레고: 찰흙 모드에서 옷이 숨겨지거나 모양을 빚으면 브릭을 다시 조립
         updateStyle(dt);
@@ -18547,32 +18581,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       tailPivot.rotation.y = Math.sin(t * tailSpeed) * tailAmp;
       tailPivot.rotation.x = Math.cos(t * tailSpeed * 0.5) * 0.08;
 
-      // Face / ear skin palette (pale shock, flushed anger) eases in and out
-      if (faceSkinDirty) {
-        const k = 1 - Math.exp(-6 * dt);
-        faceSkin.dark.lerp(faceSkinTarget.dark, k);
-        faceSkin.light.lerp(faceSkinTarget.light, k);
-        const shades = faceGeo.userData.shadeFactors;
-        const colAttr = faceGeo.attributes.color;
-        const tmp = new THREE.Color();
-        for (let i = 0; i < shades.length; i++) {
-          tmp.copy(faceSkin.dark).lerp(faceSkin.light, shades[i]);
-          colAttr.setXYZ(i, tmp.r, tmp.g, tmp.b);
-        }
-        colAttr.needsUpdate = true;
-        // Ears follow the same skin shift relative to the normal light tone
-        const normLight = SKIN_LIGHT; // the character's own skin: a costume's skin tone (COS_LOOK) tints the ears as well
-        matEarOuter.color.setRGB(
-          EAR_BASE_COLOR.r * faceSkin.light.r / normLight.r,
-          EAR_BASE_COLOR.g * faceSkin.light.g / normLight.g,
-          EAR_BASE_COLOR.b * faceSkin.light.b / normLight.b
-        );
-        if (faceSkin.dark.equals(faceSkinTarget.dark) ||
-            (Math.abs(faceSkin.light.r - faceSkinTarget.light.r) + Math.abs(faceSkin.light.g - faceSkinTarget.light.g) +
-             Math.abs(faceSkin.light.b - faceSkinTarget.light.b)) < 0.002) {
-          faceSkinDirty = false;
-        }
-      }
+      updateFaceSkin(dt);
 
       // 12. Update 2D Speech Bubble Anchor & Render Frame
       if (speechBubbleEl.classList.contains('visible')) {
