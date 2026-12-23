@@ -1952,7 +1952,8 @@
       </div>
       <div class="flex items-center gap-2 text-[11px] font-bold text-amber-950">
         <span class="shrink-0">뭉치는 속도</span>
-        <input id="clay-speed" class="clay-range flex-1" type="range" min="1" max="100" value="45" />
+        <input id="clay-speed" class="clay-range flex-1 min-w-0" type="range" min="1" max="100" value="45" />
+        <span class="touch-gain shrink-0 text-rose-600">❤️ 친밀도 +0.0%</span>
       </div>
       <div class="flex gap-1.5">
         <button id="btn-clay-undo" type="button" class="clay-seg flex-1 rounded-xl py-1.5 text-xs font-bold">↩ 되돌리기</button>
@@ -1967,7 +1968,10 @@
       <div class="text-[11px] font-bold text-sky-900/90 text-center">
         🫧 뽁뽁이를 눌러 하나씩 톡! 터뜨려요 · 문지르면 연달아 · 빈 곳 드래그 = 회전
       </div>
-      <div id="bubble-count" class="text-xs font-bold text-sky-950 text-center">터뜨린 뽁뽁이 0 / 0</div>
+      <div class="flex items-center justify-center gap-3 text-xs font-bold">
+        <span id="bubble-count" class="text-sky-950">터뜨린 뽁뽁이 0 / 0</span>
+        <span class="touch-gain text-rose-600">❤️ 친밀도 +0.0%</span>
+      </div>
       <div class="flex gap-1.5">
         <button id="btn-bubble-reset" type="button" class="clay-seg flex-1 rounded-xl py-1.5 text-xs font-bold">🔄 원래대로</button>
         <button id="btn-bubble-photo" type="button" class="clay-seg flex-1 rounded-xl py-1.5 text-xs font-bold">📸 사진</button>
@@ -5437,11 +5441,34 @@
     const GAME_LEVELS = { duel: 6, hoop: 6, link: 6, pang: 10, 'russian-blackjack': 10 };
     function gameName(id) { return document.querySelector(`#game-picker .gp-item[data-game="${id}"] b`).textContent; }
 
+    // Clay and bubble-wrap play (user 12-23: both modes build affection). Rate limit, not a total cap (the user wants none on
+    // touch): head petting is 26 points per 360 ms, and these modes never pay faster. Old: no limit, so scrubbing bubble wrap
+    // paid +53 % per 10 s against +36 % for petting.
+    const TOUCH_PLAY = { rate: 26 / 0.36, burst: 26, left: 26, at: 0, gain: 0 };   // points per second · points
+    function touchPlaying() { return state.clayMode || BUBBLE.on; }
+    function showTouchGain() {
+      document.querySelectorAll('.touch-gain').forEach((el) => { el.textContent = `❤️ 친밀도 +${TOUCH_PLAY.gain.toFixed(1)}%`; });
+    }
+    function resetTouchGain() { TOUCH_PLAY.gain = 0; showTouchGain(); }
+    function addTouchAffection(amount, x, y) {
+      const now = performance.now();
+      TOUCH_PLAY.left = Math.min(TOUCH_PLAY.burst, TOUCH_PLAY.left + Math.max(0, now - TOUCH_PLAY.at) / 1000 * TOUCH_PLAY.rate);
+      TOUCH_PLAY.at = now;
+      const paid = Math.min(amount, TOUCH_PLAY.left);
+      if (!(paid > 0)) return;
+      TOUCH_PLAY.left -= paid;
+      TOUCH_PLAY.gain += paid * AFFECTION_RATE;
+      showTouchGain();
+      addAffection(paid, x, y);
+    }
+
     // Update Affection & Check for Lv.7 Studio Unlock
     function addAffection(amount, screenX, screenY) {
       state.affection += amount * AFFECTION_RATE;
       const prevLevel = state.level;
       let leveledUp = false;
+      // Opening a menu leaves clay / bubble-wrap mode and throws the sculpture away, so a level-up there only shows its toast.
+      const openPanel = (toggle) => { if (!touchPlaying()) toggle(true); };
       while (state.affection >= 100) {
         state.affection -= 100;
         state.level += 1;
@@ -5450,7 +5477,7 @@
       if (TEST_MODE) { state.level = TEST_LEVEL; leveledUp = false; } // 테스트 모드는 항상 Lv.40
 
       levelLabelEl.textContent = `Lv. ${state.level}`;
-      affectionBarEl.style.width = `${Math.min(100, Math.round(state.affection))}%`;
+      affectionBarEl.style.width = `${Math.min(100, state.affection).toFixed(1)}%`;
 
       if (leveledUp) {
         const newGames = Object.keys(GAME_LEVELS).filter((id) => GAME_LEVELS[id] > prevLevel && GAME_LEVELS[id] <= state.level);
@@ -5465,7 +5492,7 @@
           showToast('🍮', `친밀도 Lv.${STYLE_TEX_LEVEL} 달성! 질감 '젤리'·'홀로그램'이 해금되었어요!`, 4200);
           showSpeech(`Lv.${STYLE_TEX_LEVEL} 달성! 탱글탱글 젤리, 반짝이는 홀로그램 치비언이 될 수 있어요~ 💠`, 3600);
           renderColorStudioGrid();
-          toggleTexturePanel(true);
+          openPanel(toggleTexturePanel);
         } else if (state.level >= UNLOCK_LEVEL && !state.unlockedStudio) {
           state.unlockedStudio = true;
           studioLockEmojiEl.textContent = '🎨';
@@ -5473,7 +5500,7 @@
           showToast('🎨', '친밀도 Lv.7 달성! 8종 컬러 스튜디오가 해금되었어요!', 4200);
           showSpeech('우와~ Lv.7 달성! 이제 8가지 컬러로 변신할 수 있어요! 🎨✨', 3800);
           renderColorStudioGrid();
-          toggleColorStudio(true);
+          openPanel(toggleColorStudio);
         } else if (state.level >= FUR_UNLOCK_LEVEL && !state.unlockedFur) {
           unlockFur();
           showToast('🧱', `친밀도 Lv.${FUR_UNLOCK_LEVEL} 달성! 질감 5종(기본·털·레고·유리·코바늘 니트)이 해금되었어요!`, 4200);
@@ -5484,13 +5511,13 @@
           showToast('🎒', `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성! 소품 26종이 해금되었어요!`, 4200);
           showSpeech(`Lv.${ACCESSORY_UNLOCK_LEVEL} 달성! 모자랑 안경, 자전거까지 써볼 수 있어요~ 🎒`, 3600);
           renderColorStudioGrid();
-          toggleAccessoryPanel(true);
+          openPanel(toggleAccessoryPanel);
         } else if (state.level >= EMOTE_UNLOCK_LEVEL && !state.unlockedEmotes) {
           unlockEmotes();
           showToast('😊', `친밀도 Lv.${EMOTE_UNLOCK_LEVEL} 달성! 감정표현 13종이 해금되었어요!`, 4200);
           showSpeech(`Lv.${EMOTE_UNLOCK_LEVEL} 달성! 이제 13가지 감정을 보여줄 수 있어요~ 😊`, 3600);
           renderColorStudioGrid();
-          toggleEmotePanel(true);
+          openPanel(toggleEmotePanel);
         } else {
           showToast('⭐', `치비언과 더 친해졌어요! 친밀도 Lv.${state.level} 달성!`);
           renderColorStudioGrid();
@@ -14196,7 +14223,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         renderAccessoryGrid();
         showToast('🐯', `친밀도 Lv.${lv} 달성! '십이지 수호단' 모자 12종이 소품에 생겼어요!`, 4200);
         showSpeech(`Lv.${lv} 달성! 띠 동물 모자 12종을 써볼 수 있어요~ 🐯`, 3600);
-        toggleAccessoryPanel(true);
+        if (!touchPlaying()) toggleAccessoryPanel(true);
         return true;
       }
       const grp = COS_GROUPS.find((g) => g.level === lv);
@@ -14206,7 +14233,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const n = COSTUMES.filter((d) => d.group === grp.key).length;
       showToast('👘', `친밀도 Lv.${lv} 달성! '${grp.title}' 코스튬 ${n}종이 해금되었어요!`, 4200);
       showSpeech(`Lv.${lv} 달성! 새 코스튬 ${n}벌이 생겼어요~ 갈아입어 볼까요? 👘`, 3600);
-      toggleCostumePanel(true);
+      if (!touchPlaying()) toggleCostumePanel(true);
       return true;
     }
     document.getElementById('btn-costume').addEventListener('click', () => toggleCostumePanel());
@@ -14857,7 +14884,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           state.unlockedStudio = !!saved.unlockedStudio || state.level >= UNLOCK_LEVEL;
 
           levelLabelEl.textContent = `Lv. ${state.level}`;
-          affectionBarEl.style.width = `${Math.min(100, Math.round(state.affection))}%`;
+          affectionBarEl.style.width = `${Math.min(100, state.affection).toFixed(1)}%`;
           studioProgressPillEl.textContent = state.unlockedStudio
             ? `✨ Lv.${state.level} 해금 완료`
             : `현재 Lv.${state.level} / Lv.${UNLOCK_LEVEL}`;
@@ -16010,6 +16037,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       press: null,       // { point, normal, p, depth }  knead step progress 0..1 + dent depth so far
       dentRadius: 0.20,  // fingertip size (model units; Chibion is ~2.5 tall)
       dentMax: 0.15,     // deepest a single press can sink
+      kneadMove: 0,      // farthest any point travels in the current knead step (model units)
+      kneadMin: 0.06,    // below this the lump is practically finished (about 35 s of holding at the default speed)
       pressSquash: 0,    // visual squish of the lump while pressed
       lastSoundTime: 0
     };
@@ -16118,6 +16147,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       });
 
       state.clayMode = true;
+      resetTouchGain();
       // 레고: 옷이 숨겨졌으니 옷 밑 몸 브릭을 바로 다시 조립(기다리면 잠깐 몸통이 비어 보인다)
       if (TEXTURE.mode === 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
       document.documentElement.classList.add('clay-mode');
@@ -16287,6 +16317,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const S = Math.cbrt(h.x * h.y * h.z) * (cube ? 0.95 : 1.06);
       const c2 = new THREE.Vector3(c.x, Math.max(0, box.min.y) + S, c.z);
       const reach = Math.max(h.x, h.y, h.z) * 1.3;
+      let move2 = 0;   // how far this step still moves the clay
 
       CLAY.entries.forEach((e) => {
         const a = e.sculpt;
@@ -16294,6 +16325,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const w = new Float32Array(a.length / 3);
         for (let i = 0, j = 0; i < a.length; i += 3, j++) {
           v.set(a[i], a[i + 1], a[i + 2]).applyMatrix4(e.M);
+          const vx = v.x, vy = v.y, vz = v.z;
           const dp = v.distanceTo(pressPoint) / reach;
           w[j] = 0.35 + 0.65 * Math.exp(-dp * dp * 4.0); // pressed area first
 
@@ -16305,7 +16337,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             const k = Math.pow(m, 0.45) / m;
             qx *= k; qy *= k; qz *= k;
           }
-          v.set(c2.x + qx * S, c2.y + qy * S, c2.z + qz * S).applyMatrix4(e.Minv);
+          v.set(c2.x + qx * S, c2.y + qy * S, c2.z + qz * S);
+          move2 = Math.max(move2, (v.x - vx) ** 2 + (v.y - vy) ** 2 + (v.z - vz) ** 2);
+          v.applyMatrix4(e.Minv);
           to[i] = v.x; to[i + 1] = v.y; to[i + 2] = v.z;
         }
         e.from = a.slice();
@@ -16313,6 +16347,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         e.w = w;
         e.dirty = true;
       });
+      CLAY.kneadMove = Math.sqrt(move2);
     }
 
     function applyKnead(p) {
@@ -16346,6 +16381,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         pr.depth += dd;
         deepenDent(dd);
       }
+      // Holding is the main way to play here, but it used to pay only the first press (0.6 %). Now one more press' worth per
+      // second, only while the clay really changes shape: a finished cube or ball pays nothing, so a finger left on it can't farm.
+      if (CLAY.kneadMove > CLAY.kneadMin) {
+        pr.held += dt;
+        if (pr.held >= 1) { pr.held -= 1; addTouchAffection(12, pr.x, pr.y); spawnParticles(['💛', '🫶'], pr.x, pr.y, 1); }
+      }
       pr.p = Math.min(1, pr.p + dt * CLAY.speed * 0.6);
       applyKnead(pr.p);
       if (pr.p >= 1) {
@@ -16369,14 +16410,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         pushUndo();
         CLAY.pressing = true;
         CLAY.orbiting = false;
-        CLAY.press = { point: hit.point, normal: hit.normal, p: 0, depth: 0 };
+        CLAY.press = { point: hit.point, normal: hit.normal, p: 0, depth: 0, held: 0, x, y };
         buildDentSet(hit);
         buildKneadTargets(hit.point);
 
         // Reward affection once per new clay press (not every animation frame).
-        // This keeps repeated kneading rewarding without allowing a held press
-        // to rapidly farm affection.
-        addAffection(12, x, y);
+        // Holding pays slowly in updateClay, so a held press cannot rapidly farm affection.
+        addTouchAffection(12, x, y);
         spawnParticles(['💛', '✨', '🫶'], x, y, 3);
 
         container.style.cursor = 'grabbing';
@@ -16697,6 +16737,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (!BUBBLE.sets) buildBubbles();
       setBubblesVisible(true);
       BUBBLE.on = true;
+      resetTouchGain();
       if (TEXTURE.mode === 'brick') { buildBricks(); TEXTURE.key = textureKey(); }
       document.documentElement.classList.add('bubble-mode');
       updateBubbleCount();
@@ -16811,7 +16852,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const now = performance.now();
         if (now - BUBBLE.soundAt > 30) { BUBBLE.soundAt = now; SoundFX.bubblePop(); }
         if (Math.random() < 0.35) spawnParticles(['💥', '✨'], x, y, 1);
-        addAffection(4, x, y);
+        addTouchAffection(4, x, y);
       }
       return true;
     }
