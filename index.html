@@ -304,6 +304,10 @@
     #stamp-list small { font-size: 11px; font-weight: 600; color: rgba(120, 53, 15, 0.8); }
     #stamp-list button { min-height: 32px; padding: 4px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; background: #7c3aed; color: #fff; border: 0; }
     .stamp-seal { width: 68px; height: 68px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; border: 2px dashed rgba(120, 53, 15, 0.4); color: rgba(120, 53, 15, 0.5); background: rgba(255, 255, 255, 0.5); }
+    /* Chrome draws <geolocation> itself and refuses clicks on see-through or gradient styles: keep it solid */
+    #stamp-modal .secret-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: #fffaf0; } /* the glass blur made the button unclickable */
+    #stamp-reask[hidden] { display: none; }
+    #stamp-reask geolocation { width: 100%; min-height: 44px; border-radius: 16px; border: 1px solid #92400e; background: #92400e; color: #ffffff; font-size: 14px; font-weight: 700; }
     #stamp-list > div { position: relative; }
     .stamper { position: absolute; top: 0; left: 50%; margin-left: -34px; width: 68px; height: 68px; pointer-events: none; z-index: 2; animation: stamper-press 1.1s cubic-bezier(0.5, 0, 0.3, 1) forwards; }
     /* a wooden seal drawn in CSS: knob and neck (::before), block with its red rubber face (::after) */
@@ -1755,6 +1759,8 @@
       <p class="secret-sub">세븐럭 매장에 도착하면 스탬프와 시크릿 보상을 받아요.</p>
       <div id="stamp-list"></div>
       <p id="stamp-status" role="status" aria-live="polite"></p>
+      <div id="stamp-reask" hidden></div>
+      <button id="btn-stamp-reload" type="button" class="secret-main" hidden>📍 다시 권한 요청하기</button>
       <button id="btn-stamp-check" type="button" class="secret-main">내 위치로 확인하기</button>
       <button id="btn-stamp-external" type="button" class="secret-plain" hidden>🌐 기본 브라우저로 열기</button>
       <p class="secret-note">위치는 이 기기에서 매장과의 거리를 잴 때만 쓰고, 저장하거나 보내지 않아요. 스탬프는 지금 쓰는 브라우저에 저장돼요.</p>
@@ -14275,11 +14281,27 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         case 'weak': return "위치가 아직 정확하지 않아요.\n건물 입구나 창가로 옮기거나, 휴대폰 설정에서 '정확한 위치'를 켜 주세요.";
         case 'nosignal': return '위치 신호를 찾지 못했어요.\n휴대폰의 위치 서비스와 와이파이를 켜고 입구 쪽에서 다시 확인해 주세요.';
         case 'denied': return IN_APP_BROWSER ? '이 앱 안의 브라우저에서는 위치를 쓸 수 없어요.\n기본 브라우저로 열어 주세요.'
-          : IS_IOS ? "위치 권한이 꺼져 있어요.\n주소창의 '가가' 메뉴 → 웹사이트 설정 → 위치 → 허용.\n안 보이면 휴대폰 설정 → 개인정보 보호 → 위치 서비스를 켜 주세요."
-          : '위치 권한이 꺼져 있어요.\n주소창 왼쪽 아이콘 → 권한 → 위치 → 허용으로 바꾼 뒤 다시 확인해 주세요.';
+          : HAS_GEO_ELEMENT ? '위치 권한이 꺼져 있어요.\n아래 위치 버튼을 누르면 다시 허용할 수 있어요.'
+          : IS_IOS ? "위치 권한이 꺼져 있어요. 아래 버튼을 눌러 주세요.\n그래도 묻지 않으면\n주소창의 '가가' 메뉴 → 웹사이트 설정 → 위치 → 허용.\n안 보이면 휴대폰 설정 → 개인정보 보호 → 위치 서비스를 켜 주세요."
+          : '위치 권한이 꺼져 있어요. 아래 버튼을 눌러 주세요.\n그래도 묻지 않으면 주소창 왼쪽 아이콘 → 권한 → 위치 → 허용으로 바꾼 뒤 다시 확인해 주세요.';
         case 'unsupported': return '이 브라우저에서는 위치를 쓸 수 없어요.\n크롬이나 사파리로 열어 주세요.';
         default: return IN_APP_BROWSER ? '앱 안의 브라우저에서는 위치가 막히거나 스탬프가 사라질 수 있어요.\n기본 브라우저로 여는 게 안전해요.' : '';
       }
+    }
+    // <geolocation> (Chrome 144+): a browser-drawn button that can ask again after a refusal. It only opens from a
+    // real tap on itself, so the 🎫 button cannot trigger it.
+    const HAS_GEO_ELEMENT = 'HTMLGeolocationElement' in window;
+    function makeGeoButton() {
+      const g = document.createElement('geolocation');
+      g.setAttribute('accuracymode', 'precise');
+      g.addEventListener('location', () => {
+        if (!g.position) return;
+        const { coords } = g.position;
+        startStoreWatch();
+        onStorePosition(coords);
+      });
+      g.addEventListener('promptaction', () => { if (g.permissionStatus === 'granted') startStoreWatch(); });
+      return g;
     }
     function renderStamps() {
       document.getElementById('store-stamp-count').textContent = `${SECRET_STORES.length - storesLeft().length}/${SECRET_STORES.length}`;
@@ -14307,6 +14329,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       check.disabled = GEO.status === 'searching' && GEO.watch !== null;
       check.textContent = GEO.status === 'idle' ? '내 위치로 확인하기' : '다시 확인하기';
       document.getElementById('btn-stamp-external').hidden = !IN_APP_BROWSER || !storesLeft().length;
+      // refused before (user 12-23 "keep asking"): the old API no longer shows a prompt, so offer the two ways a page has
+      const refused = GEO.status === 'denied' && !!storesLeft().length && !IN_APP_BROWSER;
+      const reask = document.getElementById('stamp-reask');
+      if (refused && HAS_GEO_ELEMENT && !reask.firstChild) reask.append(makeGeoButton());
+      reask.hidden = !(refused && HAS_GEO_ELEMENT);
+      document.getElementById('btn-stamp-reload').hidden = !(refused && !HAS_GEO_ELEMENT);
+      if (refused) check.hidden = true;
     }
     document.getElementById('btn-stamp').addEventListener('click', () => {
       stampModalEl.classList.add('open');
@@ -14322,8 +14351,17 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') stopStoreWatch(); else autoStoreWatch();
     });
+    // Safari and older browsers forget a refusal when the page is loaded again: reload, reopen the sheet and ask
+    const STAMP_REASK_KEY = 'chibion-stamp-reask';
+    document.getElementById('btn-stamp-reload').addEventListener('click', () => {
+      try { sessionStorage.setItem(STAMP_REASK_KEY, '1'); } catch (error) { /* private mode: reload only */ }
+      saveProgress();
+      location.reload();
+    });
     renderStamps();
-    autoStoreWatch();
+    let reask = false;
+    try { reask = sessionStorage.getItem(STAMP_REASK_KEY) === '1'; sessionStorage.removeItem(STAMP_REASK_KEY); } catch (error) { /* no storage */ }
+    if (reask) { stampModalEl.classList.add('open'); startStoreWatch(); } else autoStoreWatch();
 
     document.getElementById('btn-color-studio').addEventListener('click', () => toggleColorStudio());
     document.getElementById('btn-studio-shortcut').addEventListener('click', () => toggleColorStudio(true));

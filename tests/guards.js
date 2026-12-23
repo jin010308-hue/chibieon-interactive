@@ -2143,7 +2143,13 @@ function serve() {
       // permission refused, then the test server
       const c2 = await browser.newContext({ viewport: { width: 390, height: 844 } }); pg = await boot(c2); const before = await look(pg);
       await click(pg, 'btn-stamp'); await pg.waitForFunction(() => GEO.status !== 'searching', null, { timeout: 25000 }); const no = await look(pg);
-      check('허락 전엔 스스로 위치를 묻지 않고, 거부하면 안내만', before.status === 'idle' && !before.watch && no.status === 'denied' && !no.watch && !no.stamps, JSON.stringify([before, no])); await pg.close();
+      check('허락 전엔 스스로 위치를 묻지 않고, 거부하면 안내만', before.status === 'idle' && !before.watch && no.status === 'denied' && !no.watch && !no.stamps, JSON.stringify([before, no]));
+      const el = await pg.evaluate(async () => { if (!HAS_GEO_ELEMENT) return null; await new Promise((q) => setTimeout(q, 900)); const g = document.querySelector('#stamp-reask geolocation'); return g && { valid: g.isValid, why: g.invalidReason, h: g.getBoundingClientRect().height, reload: !document.getElementById('btn-stamp-reload').hidden }; });
+      check('거부 뒤: 브라우저 위치 버튼(<geolocation>)이 눌릴 수 있는 상태로 나옴', el === null || (el.valid && el.h > 30 && !el.reload), JSON.stringify(el)); await pg.close();
+      const c3 = await browser.newContext({ viewport: { width: 390, height: 844 } }); await c3.addInitScript(() => { delete window.HTMLGeolocationElement; });
+      pg = await boot(c3); await click(pg, 'btn-stamp'); await pg.waitForFunction(() => GEO.status === 'denied', null, { timeout: 25000 });
+      await Promise.all([pg.waitForNavigation(), click(pg, 'btn-stamp-reload')]); await pg.waitForFunction(() => typeof GEO !== 'undefined' && stampModalEl.classList.contains('open') && GEO.status !== 'idle', null, { timeout: 30000 });
+      check('거부 뒤(그 버튼이 없는 브라우저): 다시 권한 요청 버튼 → 새로고침 후 시트가 열리고 다시 물음', true); await c3.close();
       pg = await boot(c2, '?test=1'); const t0 = await look(pg); await click(pg, 'btn-stamp');
       const sim = await pg.evaluate(async () => { document.querySelector('[data-sim-store="dragon"]').click(); await new Promise((q) => setTimeout(q, STAMP_DONE_MS + 600)); return rewardModalEl.classList.contains('open') && !!STORE_STAMPS.dragon; });
       check('테스트 서버: 시크릿 전부 열림 · 도착 체험 버튼으로 팝업', t0.head && t0.ids === await pg.evaluate(() => SECRET_STORES.filter((s) => COS_BY_ID[s.costume]).map((s) => s.id).join()) && sim, JSON.stringify([t0, sim]));
