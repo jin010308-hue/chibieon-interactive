@@ -7711,7 +7711,7 @@
         if (def.mask) {
           const m = def.mask;
           startMaskPop(def);
-          showToast('🎭', `${pekingMaskLabel(m).slice(3)}${maskRemoved.length ? ` · ${maskRemoved.join('·')} 벗음` : ''}`, 3400);
+          showToast(def.icon, `${maskLabel(def).slice(def.icon.length + 1)}${maskRemoved.length ? ` · ${maskRemoved.join('·')} 벗음` : ''}`, 3400);
         } else if (prev) showToast(def.icon, `${prev.name} 대신 ${def.name}(으)로 바꿨어요 (${ACC_SLOTS[def.slot]}는 하나만!)`);
         showSpeech(def.speech, 2400);
       }
@@ -7735,7 +7735,7 @@
     }
     // 변검 pop: the new mask springs out 0.2 → 1.08 → 1.0 in ~0.3 s
     const MASK_POP = { def: null, t: 0 };
-    function startMaskPop(def) { MASK_POP.def = def; MASK_POP.t = 0; def.group.scale.setScalar(0.2); }
+    function startMaskPop(def) { MASK_POP.def = def; MASK_POP.t = 0; def.group.scale.setScalar(0.2); MASK_STEP.def = def; MASK_STEP.t = 0; }
     function updateMaskPop(dt) {
       const def = MASK_POP.def;
       if (!def) return;
@@ -7745,12 +7745,25 @@
       def.group.scale.setScalar(s);
       if (k >= 1) { def.group.scale.setScalar(1); MASK_POP.def = null; }
     }
-    // Pick a mask at random, never the one already worn (변검 tile).
-    function pickRandomPekingMask() {
-      const cur = accEquipped.mask;
-      const pool = PEKING_MASKS.filter((m) => 'pk_' + m.id !== cur);
-      return 'pk_' + pool[Math.floor(Math.random() * pool.length)].id;
+    // A mask family (or a single mask) may add a short body or head move when its mask goes on:
+    // step: { seconds, apply(k, mask) }, k = 0 → 1, called each frame after the normal pose has been set.
+    const MASK_STEP = { def: null, t: 0 };
+    function updateMaskStep(dt) {
+      const def = MASK_STEP.def;
+      if (!def) return;
+      const step = def.mask.step || MASK_FAMILIES[def.section].step;
+      if (!step || accEquipped.mask !== def.id) { MASK_STEP.def = null; return; }
+      MASK_STEP.t = Math.min(1, MASK_STEP.t + Math.min(dt, 0.05) / step.seconds);
+      step.apply(MASK_STEP.t, def.mask);
+      if (MASK_STEP.t >= 1) MASK_STEP.def = null;
     }
+    // Pick a mask of one family at random, never the one already worn.
+    function pickRandomMask(key) {
+      const { prefix, masks } = MASK_FAMILIES[key];
+      const pool = masks.filter((m) => prefix + m.id !== accEquipped.mask);
+      return prefix + pool[Math.floor(Math.random() * pool.length)].id;
+    }
+    const pickRandomPekingMask = () => pickRandomMask('peking');
 
     function clearAccessories() {
       Object.keys(accEquipped).forEach((slot) => {
@@ -7851,11 +7864,26 @@
 
     const ACC_UI = { maskMenu: null };
     // picker tile icon: a render of the mask's 3D model
-    function pekingMaskIcon(m) {
-      return `<img src="${PK_THUMB(m.id)}" alt="" width="34" height="34" style="width:34px;height:34px;object-fit:contain" loading="lazy" decoding="async">`;
+    function maskIcon(src) {
+      return `<img src="${src}" alt="" width="34" height="34" style="width:34px;height:34px;object-fit:contain" loading="lazy" decoding="async">`;
     }
 
-    const pekingMaskLabel = (m) => `🎭 ${m.name} (${m.hanja}) · ${m.colorLabel} — ${m.meaning}`;
+    // Mask families (경극 · 봉산탈춤 · …) share the 'mask' slot, so wearing any mask takes the other off and frees it.
+    // One entry gives a family its button in 소품 › 가면 and its picker: 뒤로 · 해제 bar, badge, 랜덤 + its masks.
+    //   key, label, icon, prefix (accessory id = prefix + mask.id, also what gets saved), masks: [{ id, name, colorLabel, meaning, … }],
+    //   thumb(id) → image url, build(mask) → THREE.Group, title(mask) → 'name (…)', speech(mask), randomSub, step (see MASK_STEP; optional)
+    const MASK_FAMILIES = {};
+    function registerMaskFamily(fam) {
+      MASK_FAMILIES[fam.key] = fam;
+      fam.masks.forEach((spec) => {
+        registerAccessory({
+          id: fam.prefix + spec.id, name: spec.name, icon: fam.icon, slot: 'mask', section: fam.key, mask: spec,
+          hideBangs: true, lazy: true, disposeOnUnequip: true, build: () => fam.build(spec), speech: fam.speech(spec)
+        });
+      });
+    }
+    const maskMenuIcon = (def) => maskIcon(MASK_FAMILIES[def.section].thumb(def.mask.id));
+    const maskLabel = (def) => `${def.icon} ${MASK_FAMILIES[def.section].title(def.mask)} · ${def.mask.colorLabel} — ${def.mask.meaning}`;
 
     function renderAccessoryGrid() {
       updateItemActionButton();
@@ -7864,7 +7892,7 @@
         ? '날개·KF-94·텀블러는 각각 독립적으로 착용할 수 있어요.'
         : `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성 시 소품이 해금돼요! (현재 Lv.${state.level})`;
       accGridEl.innerHTML = '';
-      accGridEl.style.gridTemplateColumns = ACC_UI.maskMenu === 'peking' ? 'repeat(3, minmax(0, 1fr))' : ''; // 9 mask tiles = 3 × 3
+      accGridEl.style.gridTemplateColumns = ACC_UI.maskMenu ? 'repeat(3, minmax(0, 1fr))' : ''; // 9 mask tiles = 3 × 3
       const ACC_SECTIONS = { zodiac: { title: `🐯 십이지 수호단 모자 · Lv.${ZODIAC_HAT_LEVEL}` } };
       const addHeader = (text) => {
         const head = document.createElement('div');
@@ -7903,7 +7931,7 @@
         });
         accGridEl.appendChild(btn);
       };
-      // 🎭 가면 › 경극: second-level picker with the 8 masks + a random 변검 tile
+      // 🎭 가면 › 경극 / 봉산탈춤: second-level picker with the family's 8 masks + a random tile
       const addTile = ({ key, iconHtml, label, sub, on, onClick, aria }) => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -7924,7 +7952,8 @@
         });
         accGridEl.appendChild(btn);
       };
-      if (ACC_UI.maskMenu === 'peking') {
+      if (ACC_UI.maskMenu) {
+        const menu = MASK_FAMILIES[ACC_UI.maskMenu];
         // Header row carries 뒤로 and × 해제 so the grid below is exactly the 9 buttons the user asked for.
         const worn = accEquipped.mask && ACC_BY_ID[accEquipped.mask];
         const bar = document.createElement('div');
@@ -7941,22 +7970,22 @@
         barBtn('mask-back', '↩️ 뒤로', '소품 목록으로 돌아가기', () => { ACC_UI.maskMenu = null; SoundFX.pop(); renderAccessoryGrid(); });
         const title = document.createElement('div');
         title.className = 'min-w-0 text-center text-[10px] font-bold text-amber-800/80';
-        title.textContent = '가면 › 경극';
+        title.textContent = `가면 › ${menu.label}`;
         bar.appendChild(title);
         barBtn('mask-off', '✕ 해제', '가면 벗기', () => equipAccessory(accEquipped.mask), !worn);
         accGridEl.appendChild(bar);
         const badge = document.createElement('div');
-        badge.id = 'peking-mask-badge';
+        badge.id = `${menu.key}-mask-badge`;
         badge.style.gridColumn = '1 / -1';
         badge.className = 'rounded-xl bg-amber-50 px-2 py-1 text-center text-[10px] font-bold text-amber-950';
-        badge.textContent = worn ? pekingMaskLabel(worn.mask) : '하나를 고르세요 (모자·안경·얼굴 소품은 함께 못 써요)';
+        badge.textContent = worn ? maskLabel(worn) : '하나를 고르세요 (모자·안경·얼굴 소품은 함께 못 써요)';
         accGridEl.appendChild(badge);
-        addTile({ key: 'mask-random', iconHtml: '<span class="text-2xl leading-none">🎲</span>', label: '랜덤', sub: '변검', aria: '랜덤 · 8종 중 지금 가면이 아닌 하나',
-          onClick: () => equipAccessory(pickRandomPekingMask()) });
-        PEKING_MASKS.forEach((m) => {
-          const id = 'pk_' + m.id, on = accEquipped.mask === id;
-          addTile({ key: id, iconHtml: pekingMaskIcon(m), label: m.name, sub: m.colorLabel, on,
-            aria: `${m.name} (${m.hanja}) · ${m.meaning} · ${on ? '착용 중, 다시 누르면 해제' : '미착용, 누르면 착용'}`,
+        addTile({ key: 'mask-random', iconHtml: '<span class="text-2xl leading-none">🎲</span>', label: '랜덤', sub: menu.randomSub, aria: '랜덤 · 8종 중 지금 가면이 아닌 하나',
+          onClick: () => equipAccessory(pickRandomMask(menu.key)) });
+        menu.masks.forEach((m) => {
+          const id = menu.prefix + m.id, on = accEquipped.mask === id;
+          addTile({ key: id, iconHtml: maskMenuIcon(ACC_BY_ID[id]), label: m.name, sub: m.colorLabel, on,
+            aria: `${menu.title(m)} · ${m.meaning} · ${on ? '착용 중, 다시 누르면 해제' : '미착용, 누르면 착용'}`,
             onClick: () => equipAccessory(id) });
         });
         return;
@@ -7965,9 +7994,12 @@
         if (slot === 'mask') {
           const worn = accEquipped.mask && ACC_BY_ID[accEquipped.mask];
           addHeader('가면');
-          addTile({ key: 'mask-peking', iconHtml: worn ? pekingMaskIcon(worn.mask) : '<span class="text-2xl leading-none">🎭</span>', label: '경극',
-            sub: worn ? worn.name : '8종', on: !!worn, aria: `경극 가면 고르기${worn ? ` · ${worn.name} 착용 중` : ''}`,
-            onClick: () => { ACC_UI.maskMenu = 'peking'; SoundFX.pop(); renderAccessoryGrid(); } });
+          Object.entries(MASK_FAMILIES).forEach(([key, menu]) => {
+            const mine = worn && worn.section === key ? worn : null;
+            addTile({ key: `mask-${key}`, iconHtml: mine ? maskMenuIcon(mine) : `<span class="text-2xl leading-none">${menu.icon}</span>`, label: menu.label,
+              sub: mine ? mine.name : '8종', on: !!mine, aria: `${menu.label} 가면 고르기${mine ? ` · ${mine.name} 착용 중` : ''}`,
+              onClick: () => { ACC_UI.maskMenu = key; SoundFX.pop(); renderAccessoryGrid(); } });
+          });
           return;
         }
         const items = ACCESSORIES.filter((d) => d.slot === slot && !d.section);
@@ -12226,12 +12258,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     ];
     // The models themselves live in peking-masks.js (geometry) and assets/peking/ (baked parts).
     const PK_THUMB = (id) => `assets/peking/${id}-thumb.jpg`; // renders of the 3D model
-    PEKING_MASKS.forEach((spec) => {
-      registerAccessory({
-        id: 'pk_' + spec.id, name: spec.name, icon: '🎭', slot: 'mask', section: 'peking', mask: spec,
-        hideBangs: true, lazy: true, disposeOnUnequip: true, build: () => buildPekingMask(spec),
-        speech: `${spec.name}(${spec.hanja}) 가면! ${spec.meaning} 🎭`
-      });
+    registerMaskFamily({
+      key: 'peking', label: '경극', icon: '🎭', prefix: 'pk_', masks: PEKING_MASKS, thumb: PK_THUMB, build: (m) => buildPekingMask(m),
+      title: (m) => `${m.name} (${m.hanja})`, speech: (m) => `${m.name}(${m.hanja}) 가면! ${m.meaning} 🎭`, randomSub: '변검'
     });
 
     // ---------- 🎰 세븐럭 크루 (Lv.4): casino dealer uniform ----------
@@ -18868,6 +18897,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       }
       headPivot.rotation.set(headRotX + emoteBlend.headX, headRotY + emoteBlend.headY, headRotZ + emoteBlend.headZ);
       headPivot.scale.set(headScaleXZ, headScaleY, headScaleXZ);
+      updateMaskStep(dt);
 
       // 8. Casino-Chip Mane Spin Animation
       state.maneSpinAngle += (state.maneSpinTarget - state.maneSpinAngle) * (1 - Math.exp(-7.5 * dt));
