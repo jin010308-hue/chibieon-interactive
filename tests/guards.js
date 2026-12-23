@@ -2279,31 +2279,49 @@ function serve() {
       check('젤리: 컬러 스튜디오 테마 색이 칩 링에 반영 (오리지널 → 코발트는 파랑↑, 클로버는 초록↑)',
         jc.b[2] - jc.b[0] > (jc.a[2] - jc.a[0]) + 40 && jc.c[1] - jc.c[0] > (jc.a[1] - jc.a[0]) + 30, JSON.stringify(jc));
 
-      // 홀로그램: 착용 소품·코스튬 장식·손 소품·바닥 소품까지 전부 같은 화풍(Basic·Lambert 재질 포함)
+      // 젤리·홀로그램은 치비언의 몸에만(사용자 결정 2026-12-23): 코스튬·소품·바닥 소품은 기본 질감일 때와 같은 재질 값을 유지한다.
+      // 예전엔 옷·소품까지 같은 화풍으로 칠했다. 젤리에서 입은 것은 몸을 따라 출렁이기만 한다(CHIBI_WOBBLE, 없으면 몸이 옷을 뚫는다).
       const hv = await pg.evaluate(async () => {
         const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
         const res = {};
-        ['head', 'hand', 'eyes', 'neck'].forEach((slot) => { const a = ACCESSORIES.find((x) => x.slot === slot); if (a && accEquipped[slot] !== a.id) equipAccessory(a.id); });
-        for (const cos of ['dealer', 'songpyeon', 't_kpop']) {
-          setCostume(cos);
-          setTexture('holo', { silent: true }); STYLE.checkAt = 0; await frames(4);
-          const shown = (q) => { for (let p = q; p; p = p.parent) if (!p.visible) return false; return true; };
-          let total = 0, styled = 0, kinds = new Set(); const miss = [];
+        const shown = (q) => { for (let p = q; p; p = p.parent) if (!p.visible) return false; return true; };
+        const snap = (m) => JSON.stringify([m.transparent, m.opacity, m.depthWrite, m.roughness, m.metalness, m.envMapIntensity, m.color && m.color.getHex(), m.map && m.map.uuid]);
+        const scan = () => { const own = new Map(), body = new Set(), floor = new Set(), figure = [];
           styleRoots().forEach((root) => root.traverse((q) => {
             if (!q.isMesh || !shown(q) || q.userData.isFurShell || q.userData.isBrick || q.userData.isBubble) return;
-            [].concat(q.material).forEach((m) => {
-              if (!m || m === HIDDEN_MAT || m.userData.noStyle || m.visible === false) return;
-              total++; kinds.add(m.type);
-              if (m.defines && m.defines.CHIBI_STYLE === 3) styled++; else if (miss.length < 3) miss.push(`${q.name || q.parent && q.parent.name}:${m.type}`);
-            });
+            let fig = false; for (let p = q; p; p = p.parent) if (p.userData.notBody) fig = true;
+            [].concat(q.material).forEach((m) => { if (!m || m === HIDDEN_MAT || m.visible === false) return;
+              if (fig) figure.push(m); else if (FUR_SKIN.has(m) || !isAccessoryOrProp(q)) body.add(m); else { own.set(m, snap(m)); if (root === cosFloor) floor.add(m); } });
           }));
-          res[cos] = { total, styled, kinds: [...kinds].join('/'), miss };
+          return { own, body, floor, figure }; };
+        const strip = () => { setCostume(null); Object.keys(accEquipped).forEach((sl) => { if (accEquipped[sl]) equipAccessory(accEquipped[sl]); }); };
+        const cases = { t_soccer: [], songpyeon: ['glasses'], t_kpop: [], ref_pan: [], none: ['hat', 'sunglasses', 'scarf', 'hammer'], mask: ['pk_guanyu'] };
+        for (const [cos, acc] of Object.entries(cases)) {
+          strip(); setTexture('clay', { silent: true }); acc.forEach((id) => equipAccessory(id)); if (COSTUMES.some((d) => d.id === cos)) setCostume(cos);
+          await frames(6);
+          const before = scan();
+          for (const [tex, id] of [['jelly', 1], ['holo', 3]]) {
+            setTexture(tex, { silent: true }); STYLE.checkAt = 0; await frames(4);
+            const now = scan(), r = { own: now.own.size, painted: 0, changed: 0, still: 0, bodyMiss: 0, figurePainted: 0 };
+            now.own.forEach((v, m) => { const d = m.defines || {};
+              if ('CHIBI_STYLE' in d) r.painted++;
+              if (before.own.has(m) && before.own.get(m) !== v) r.changed++;
+              if (m.isMeshStandardMaterial && !now.floor.has(m) && !STYLE_SKIP.has(m) && ('CHIBI_WOBBLE' in d) !== (id === 1)) r.still++; });
+            now.body.forEach((m) => { if (styleable({ userData: {} }, m) && (m.defines || {}).CHIBI_STYLE !== id) r.bodyMiss++; });
+            r.figure = now.figure.length; now.figure.forEach((m) => { if ('CHIBI_STYLE' in (m.defines || {})) r.figurePainted++; });
+            res[`${cos}/${tex}`] = r;
+          }
           setTexture('clay', { silent: true }); await frames(2);
+          const back = scan(); let left = 0;
+          back.own.forEach((v, m) => { if (['CHIBI_STYLE', 'CHIBI_WOBBLE'].some((k) => k in (m.defines || {})) || (before.own.has(m) && before.own.get(m) !== v)) left++; });
+          res[`${cos}/jelly`].left = left; res[`${cos}/jelly`].figureBack = before.figure.length === back.figure.length && before.figure.every((m, i) => m === back.figure[i]);
         }
-        setCostume(null);
+        strip();
         return res;
       });
-      check('홀로그램: 코스튬·착용/손 소품·바닥 소품 재질 전부 홀로그램 (Basic·Lambert 포함)', Object.values(hv).every((r) => r.total > 20 && r.styled === r.total), JSON.stringify(hv));
+      check('젤리·홀로그램: 코스튬·소품·가면은 원래 재질 그대로, 몸(맨손 포함)만 화풍 적용', Object.values(hv).every((r) => r.own > 0 && !r.painted && !r.changed && !r.bodyMiss), JSON.stringify(hv));
+      check('젤리: 입은 것은 몸과 같이 출렁임(홀로그램은 아님), 기본으로 돌아오면 흔적 없음', Object.values(hv).every((r) => !r.still && !r.left && r.figureBack !== false), JSON.stringify(hv));
+      check('피터팬의 요정은 몸이 아니므로 젤리·홀로그램에서도 원래 재질', hv['ref_pan/jelly'].figure > 0 && !hv['ref_pan/jelly'].figurePainted && !hv['ref_pan/holo'].figurePainted, JSON.stringify([hv['ref_pan/jelly'], hv['ref_pan/holo']]));
 
       // 시점 자유 이동은 롤백(사용자 요청 2026-12-14): 테스트 페이지도 원래 조작 — 두 손가락 벌리기 = 확대,
       // 두 손가락 위아래 = 시선 높이(발끝 ~ 정수리 2.45), 한 손가락 = 탭·회전. 옆 이동·천장까지 시선 없음.
