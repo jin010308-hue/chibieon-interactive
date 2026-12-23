@@ -1653,11 +1653,23 @@ function serve() {
           out.tail[id] = n; const box = new THREE.Box3().setFromObject(P.body).applyMatrix4(new THREE.Matrix4().copy(turntableGroup.matrixWorld).invert()); out.floor[id] = +(box.min.y - characterRoot.position.y + getAccessoryLift()).toFixed(3);
           tailPivot.rotation.copy(keep[0]); characterRoot.rotation.copy(keep[1]);
         }
+        // the lower half of the chip ring must stay whole: nothing of these costumes in front of its front or back face
+        out.ring = {}; const o = new THREE.Vector3(), d = new THREE.Vector3(), half = CHIP_RING.depth / 2;
+        for (const id of ['ref_hanfu', 'ref_pinocchio']) {
+          setCostume(id); await new Promise((res) => requestAnimationFrame(res)); scene.updateMatrixWorld(true);
+          const M = maneRing.matrixWorld, cloth = []; let n = 0; [COS.active.parts.body, COS.active.parts.head].forEach((g) => g.traverse((m) => { if (m.isMesh) cloth.push(m); }));
+          for (const s of [1, -1]) for (let i = 0; i <= 24; i++) for (const r of [0.60, 0.70, 0.78]) {
+            const t = -Math.PI / 2 + (i / 24 - 0.5) * 1.8; o.set(Math.cos(t) * r, Math.sin(t) * r, s * 2).applyMatrix4(M); d.set(0, 0, -s).transformDirection(M);
+            rc.set(o, d); rc.far = (2 - half) * maneRing.getWorldScale(v).z; if (rc.intersectObjects(cloth, false).length) n++; rc.far = Infinity;
+          }
+          out.ring[id] = n;
+        }
         for (let k = 0; k < 2; k++) { for (const id of Object.keys(want)) { setCostume(id); renderer.render(scene, camera); } out.mem.push(renderer.info.memory.textures); }
         setCostume(null); return out;
       });
       check('사진 의상 8종 부위·선택창 버튼 있음', r.missing.length === 0, r.missing.join(' '));
       check('꼬리가 의상을 뚫지 않음 (흔들림 5자세)', Object.values(r.tail).every((n) => n === 0), JSON.stringify(r.tail));
+      check('한푸·피노키오 깃이 칩 링 앞뒤를 가리지 않음', Object.values(r.ring).every((n) => n === 0), JSON.stringify(r.ring));
       check('신발·옷자락이 받침대에 묻히거나 뜨지 않음', Object.values(r.floor).every((y) => y > -0.02 && y < 0.03), JSON.stringify(r.floor));
       check('8종을 돌려 입어도 텍스처가 쌓이지 않음', r.mem[1] <= r.mem[0], r.mem.join(' → '));
     }

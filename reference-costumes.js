@@ -622,12 +622,16 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       const MINT = '#b9cfbe', MID = '#79a698', TEAL = '#4b7a74', DARK = '#416b69', RUST = '#8f3a2e', GOLDP = '#ad8a52', BEIGE = '#b8916e', SKIRT = '#83b3a2';
       // a1 = front close-up of the sheet (4.1667 px per sheet px, origin 125, 385), a3 = back close-up
       const X1 = (X) => (125 + X / 4.16667 - 303) / U, Y1 = (Y) => K.y(385 + Y / 4.16667);
+      // The sheet draws the collar over the chip ring, up to the chin. On the real body everything must end below the ring
+      // (its lowest point is y 0.79), so the front pieces are moved down: sheet height → body height, and back (user request)
+      const WK = [[0.20, 0.20], [Y1(543), 0.555], [Y1(395), 0.655], [1.13, 0.790]], lerpK = (i, o) => (y) => { let k = 0; while (k < 2 && y > WK[k + 1][i]) k++; if (y < WK[0][i]) return y; const A = WK[k], B = WK[k + 1]; return A[o] + (y - A[i]) * (B[o] - A[o]) / (B[i] - A[i]); };
+      const wr = lerpK(0, 1), un = lerpK(1, 0), W1 = (Y) => wr(Y1(Y));
       const sdf = columnSdf({ pad: 0.055, k: 0.05,
         n: 2.4,
         a: profile([[0.05, 0.570], [0.30, 0.520], [0.50, 0.455], [0.70, 0.408], [0.82, 0.415], [0.96, 0.375], [1.14, 0.340]]),
-        // chest and collar pass in front of the ring (its lower front face reaches z 0.25), the neck band behind it
-        b: profile([[0.05, 0.440], [0.18, 0.425], [0.30, 0.395], [0.44, 0.350], [0.57, 0.315], [0.70, 0.298], [0.84, 0.292], [1.14, 0.288]]),
-        bb: profile([[0.05, 0.470], [0.18, 0.450], [0.30, 0.415], [0.44, 0.360], [0.57, 0.320], [0.70, 0.296], [0.84, 0.300], [1.14, 0.310]]) });
+        // chest, collar and shoulders slope back into the ring from below; nothing may stand in front of or behind it
+        b: profile([[0.05, 0.440], [0.18, 0.425], [0.30, 0.392], [0.44, 0.340], [0.57, 0.292], [0.68, 0.250], [0.79, 0.180], [0.92, 0.120]]),
+        bb: profile([[0.05, 0.470], [0.18, 0.450], [0.30, 0.415], [0.44, 0.356], [0.57, 0.306], [0.68, 0.262], [0.79, 0.200], [0.92, 0.130]]) });
       const S = surfaceOf(sdf, 0.0, 1.16, 168, 56), body = new THREE.Group();
       const T0 = 0.25, T1 = 1.16, HEM = Y1(950);
       const inner = profile([[Y1(945), 0.335], [Y1(750), 0.288], [Y1(540), 0.256], [Y1(400), 0.232], [Y1(250), 0.206], [Y1(75), 0.180]]); // opening edge of the robe
@@ -662,9 +666,9 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       const silk = (map, rough = 0.55) => clothMat(map, rough, { envMapIntensity: 0.38 });
       const robeMat = silk(robeMap), side = 1.62;
       const fold = (a, y) => 0.010 * sm01((0.5 - y) / 0.25) * Math.cos(a * 11); // gentle drape near the hem
-      const robeOpts = { y1: 1.13, nv: 40, mat: robeMat, ty0: T0, ty1: T1 };
+      const robeOpts = { y1: 0.92, nv: 40, mat: robeMat, ty0: T0, ty1: T1 };
       const slit = (y) => 0.05 * clamp01((0.42 - y) / 0.16);
-      const back = drape(S, { ...robeOpts, y0: HEM + 0.028, y1: (u) => mix(1.02, 1.10, Math.sin(u * PI)), nu: 90, lift: fold, aL: (y) => side + slit(y) * 0.5, aR: (y) => 2 * PI - side - slit(y) * 0.5 });
+      const back = drape(S, { ...robeOpts, y0: HEM + 0.028, y1: (u) => mix(0.90, 0.92, Math.sin(u * PI)), nu: 90, lift: fold, aL: (y) => side + slit(y) * 0.5, aR: (y) => 2 * PI - side - slit(y) * 0.5 });
       back.name = 'hanfu_robe_back'; body.add(back);
       [-1, 1].forEach((s) => {
         const e = (y) => S.at(s * inner(y), y), f = (y) => s * (side - slit(y) * 0.5);
@@ -708,36 +712,36 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         const q = (pts) => { ctx.beginPath(); ctx.moveTo(x + pts[0] * kx, y + pts[1] * ky); ctx.quadraticCurveTo(x + pts[2] * kx, y + pts[3] * ky, x + pts[4] * kx, y + pts[5] * ky); ctx.stroke(); };
         [-1, 1].forEach((s) => { q([s * 6, 16, s * 26, -8, s * 3, -34]); q([s * 12, 16, s * 38, -2, s * 30, -26]); q([s * 18, 18, s * 46, 10, s * 50, -8]); q([s * 4, 18, s * 30, 22, s * 60, 14]); });
       }
-      const planar = (x, y) => [(x + FX) / (2 * FX), (y - F0) / (F1 - F0)], fm = silk(frontMap, 0.58);
+      const planar0 = (x, y) => [(x + FX) / (2 * FX), (y - F0) / (F1 - F0)], planar = (x, y) => planar0(x, un(y)), fm = silk(frontMap, 0.58);
       const FP = (o) => { const m = frontPiece(S, { uvOf: planar, mat: fm, ...o }); body.add(m); return m; };
-      FP({ xL: (y) => -inner(y) - 0.03, xR: (y) => inner(y) + 0.03, y0: Y1(420), y1: 1.14, lift: -0.014, nu: 24, nv: 26 });               // chest
+      FP({ xL: (y) => -inner(y) - 0.03, xR: (y) => inner(y) + 0.03, y0: W1(420), y1: 0.92, lift: -0.014, nu: 24, nv: 26 });               // chest
       const band = (pts, w, off, tuck = 0) => { // collar strip through close-up points
         const cu = new THREE.CatmullRomCurve3(pts.map(([X, Y]) => V3(X1(X), Y1(Y), 0)), false, 'centripetal'), prof = [[-1, -0.012], [-1, 0.004], [-0.9, 0.009], [0, 0.011], [0.9, 0.009], [1, 0.004], [1, -0.012]];
         body.add(mesh(gridGeo(prof.length - 1, 36, (u, v) => {
           const [k, h] = prof[Math.round(u * (prof.length - 1))], p = cu.getPoint(v), t = cu.getTangent(v), x = p.x - t.y * k * w / 2, y = p.y + t.x * k * w / 2;
-          return S.p(S.at(x, y), y, off + h - tuck * sm01((v - 0.75) / 0.25));
-        }, (u, v) => { const k = prof[Math.round(u * (prof.length - 1))][0], p = cu.getPoint(v), t = cu.getTangent(v); return planar(p.x - t.y * k * w / 2, p.y + t.x * k * w / 2); }), fm));
+          return S.p(S.at(x, wr(y)), wr(y), off + h - tuck * sm01((v - 0.75) / 0.25));
+        }, (u, v) => { const k = prof[Math.round(u * (prof.length - 1))][0], p = cu.getPoint(v), t = cu.getTangent(v); return planar0(p.x - t.y * k * w / 2, p.y + t.x * k * w / 2); }), fm));
       };
-      band([[606, 106], [622, 135], [665, 195], [705, 245]], 0.096, -0.012); band([[884, 106], [872, 126], [800, 215], [640, 385]], 0.104, -0.004, 0.010);
-      FP({ xL: (y) => -inner(y) - 0.035, xR: (y) => inner(y) + 0.035, y0: Y1(543), y1: Y1(395), lift: -0.002, thick: 0.02, nu: 26, nv: 8 }).name = 'hanfu_obi';
+      band([[588, 40], [622, 135], [665, 195], [705, 245]], 0.096, -0.012); band([[925, 30], [872, 126], [800, 215], [640, 385]], 0.104, -0.004, 0.010);
+      FP({ xL: (y) => -inner(y) - 0.035, xR: (y) => inner(y) + 0.035, y0: W1(543), y1: W1(395), lift: -0.002, thick: 0.02, nu: 26, nv: 8 }).name = 'hanfu_obi';
       // obi all the way round (the back shows between robe and scarf)
       const plain = accMat(RUST, 0.6, 0, { side: THREE.DoubleSide }), goldTrim = accMat('#b58a4e', 0.45, 0.25);
-      body.add(drape(S, { aL: 2.0, aR: 2 * PI - 2.0, y0: Y1(543), y1: Y1(395), lift: (a) => 0.012 - 0.03 * sm01((Math.abs(a - PI) - 0.9) / 0.24), nu: 30, nv: 6, mat: plain, ty0: 0, ty1: 1 }));
-      [Y1(402), Y1(536)].forEach((y) => { const p = []; for (let i = 0; i <= 20; i++) { const a = PI - 1.1 + i / 20 * 2.2; p.push(S.p(a, y, 0.013 - 0.03 * sm01((Math.abs(a - PI) - 0.9) / 0.2))); } body.add(tube(p, 0.007, goldTrim, 40, 6)); });
-      const panel = FP({ xL: (y) => X1(mix(635, 598, clamp01((Y1(545) - y) / (Y1(545) - Y1(1035))))), xR: (y) => X1(mix(848, 886, clamp01((Y1(545) - y) / (Y1(545) - Y1(1035))))),
-        y0: (u) => Y1(1106 - 70 * Math.abs(u * 2 - 1)), y1: Y1(540), lift: (x, y) => -0.020 + 0.018 * clamp01((0.7 - y) / 0.5), thick: 0.014, nu: 20, nv: 26 });
+      body.add(drape(S, { aL: 2.0, aR: 2 * PI - 2.0, y0: W1(543), y1: W1(395), lift: (a) => 0.012 - 0.03 * sm01((Math.abs(a - PI) - 0.9) / 0.24), nu: 30, nv: 6, mat: plain, ty0: 0, ty1: 1 }));
+      [W1(402), W1(536)].forEach((y) => { const p = []; for (let i = 0; i <= 20; i++) { const a = PI - 1.1 + i / 20 * 2.2; p.push(S.p(a, y, 0.013 - 0.03 * sm01((Math.abs(a - PI) - 0.9) / 0.2))); } body.add(tube(p, 0.007, goldTrim, 40, 6)); });
+      const panel = FP({ xL: (y) => X1(mix(635, 598, clamp01((W1(545) - y) / (W1(545) - W1(1035))))), xR: (y) => X1(mix(848, 886, clamp01((W1(545) - y) / (W1(545) - W1(1035))))),
+        y0: (u) => W1(1106 - 70 * Math.abs(u * 2 - 1)), y1: W1(540), lift: (x, y) => -0.020 + 0.018 * clamp01((0.545 - y) / 0.3), thick: 0.014, nu: 20, nv: 26 });
       panel.name = 'hanfu_panel';
 
       // ---- lapel bands: traced vine, continuing around the neck at the back ----
       const LM = wafukuTexture(256, 2048, (ctx, w, h) => {
-        const y0 = HEM, y1 = 1.15; ctx.fillStyle = DARK; ctx.fillRect(0, 0, w, h);
+        const y0 = HEM, y1 = 0.92; ctx.fillStyle = DARK; ctx.fillRect(0, 0, w, h);
         const m = (p) => { const y = K.dy(p[1]), x = -p[0] / U, i = inner(y), o = outer(y); return [clamp01((x - i) / (o - i)) * w, (y1 - y) / (y1 - y0) * h]; };
         fillArt(ctx, lines('hfLapel'), m, '#b3925b', { edge: 'rgba(20,48,46,0.45)', w: 1.2 });
         ctx.fillStyle = 'rgba(16,44,42,0.35)'; ctx.fillRect(0, 0, 6, h); ctx.fillRect(w - 6, 0, 6, h);
       });
       const lm = silk(LM, 0.6);
       [-1, 1].forEach((s) => {
-        const m = frontPiece(S, { xL: (y) => s * inner(y), xR: (y) => s * outer(y), y0: HEM - 0.004, y1: 1.15, lift: (x, y) => 0.011 + fold(S.at(x, y), y), thick: 0.016, nu: 6, nv: 52, mat: lm, uvOf: null });
+        const m = frontPiece(S, { xL: (y) => s * inner(y), xR: (y) => s * outer(y), y0: HEM - 0.004, y1: 0.92, lift: (x, y) => 0.011 + fold(S.at(x, y), y), thick: 0.016, nu: 6, nv: 52, mat: lm, uvOf: null });
         if (s < 0) { const idx = m.geometry.index.array; for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } m.geometry.computeVertexNormals(); }
         m.name = 'hanfu_lapel'; body.add(m);
       });
@@ -746,7 +750,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         const m = (p) => { const y = K.dy(p[1]), x = -p[0] / U, i = inner(y), o = outer(y); return [((1.12 - y) / 0.62) * w, clamp01((x - i) / (o - i)) * h]; };
         fillArt(ctx, lines('hfLapel').filter((p) => K.dy(p[0][1]) > 0.5), m, '#b3925b', { edge: 'rgba(20,48,46,0.5)', w: 2 });
       });
-      { const o = { aL: 2.30, aR: 2 * PI - 2.30, y0: (u) => mix(1.015, 1.035, Math.sin(u * PI)), y1: (u) => mix(1.085, 1.105, Math.sin(u * PI)), lift: 0.012, nu: 40, nv: 5, mat: silk(neckMap, 0.6), ty0: 0, ty1: 1 }, m = drape(S, o), V = m.geometry.attributes.uv, W = 41;
+      { const o = { aL: 1.95, aR: 2 * PI - 1.95, y0: (u) => mix(0.880, 0.728, Math.pow(Math.sin(u * PI), 0.55)), y1: (u) => mix(0.945, 0.786, Math.pow(Math.sin(u * PI), 0.55)), lift: 0.012, nu: 40, nv: 5, mat: silk(neckMap, 0.6), ty0: 0, ty1: 1 }, m = drape(S, o), V = m.geometry.attributes.uv, W = 41;
         for (let i = 0; i < V.count; i++) V.setXY(i, (i % W) / 40, clamp01((Math.floor(i / W) - 3) / 5)); body.add(m); }
 
       // ---- skirts: mint pleats below, dark tier with lotus band above it ----
@@ -782,18 +786,18 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       });
       const jade = new THREE.MeshPhysicalMaterial({ color: srgbColor('#8dc0a4'), roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 0.6 });
       const carved = new THREE.MeshStandardMaterial({ map: jadeTex, bumpMap: jadeTex, bumpScale: 0.004, roughness: 0.42, envMapIntensity: 0.5 });
-      body.add(frontPiece(S, { xL: (y) => -inner(y) - 0.03, xR: (y) => inner(y) + 0.03, y0: Y1(492), y1: Y1(441), lift: (x, y) => 0.000 + 0.0022 * Math.sin((y - Y1(492)) * 330), thick: 0.012, nu: 26, nv: 14, mat: sashMat }));
-      const buckle = mesh(new THREE.SphereGeometry(1, 32, 20), carved); { const h = new THREE.Group(); buckle.scale.set(0.066, 0.0445, 0.017); h.add(buckle); const r = mesh(new THREE.TorusGeometry(0.0615, 0.0052, 8, 48), jade); r.scale.y = 0.68; r.position.z = 0.004; h.add(r); pinTo(h, S, 0, Y1(470), 0.006); body.add(h); }
-      const knotY = Y1(468), kx = X1(606);
+      body.add(frontPiece(S, { xL: (y) => -inner(y) - 0.03, xR: (y) => inner(y) + 0.03, y0: W1(492), y1: W1(441), lift: (x, y) => 0.000 + 0.0022 * Math.sin((y - W1(492)) * 330), thick: 0.012, nu: 26, nv: 14, mat: sashMat }));
+      const buckle = mesh(new THREE.SphereGeometry(1, 32, 20), carved); { const h = new THREE.Group(); buckle.scale.set(0.066, 0.0445, 0.017); h.scale.setScalar(0.88); h.add(buckle); const r = mesh(new THREE.TorusGeometry(0.0615, 0.0052, 8, 48), jade); r.scale.y = 0.68; r.position.z = 0.004; h.add(r); pinTo(h, S, 0, W1(470), 0.006); body.add(h); }
+      const knotY = W1(468), kx = X1(606);
       const strip = (pts, w0, w1, lift, puff) => { // pts: close-up centre line, top → bottom
-        const cu = new THREE.CatmullRomCurve3(pts.map(([X, Y]) => V3(X1(X), Y1(Y), 0)), false, 'centripetal');
+        const cu = new THREE.CatmullRomCurve3(pts.map(([X, Y]) => V3(X1(X), W1(Y), 0)), false, 'centripetal');
         return mesh(gridGeo(8, 30, (u, v) => { const p = cu.getPoint(v), k = u * 2 - 1, w = mix(w0, w1, sm01(v * 1.6)), x = p.x + k * w / 2, y = p.y + (v > 0.98 ? k * -0.012 : 0); return S.p(S.at(x, y), y, lift(v) + 0.005 * (1 - k * k) + (puff ? puff(v) : 0)); }), sashMat);
       };
       const drop = new THREE.Group(); drop.name = 'hanfu_bow';
       drop.add(strip([[612, 470], [600, 640], [578, 800], [545, 975]], 0.030, 0.066, (v) => mix(0.004, 0.024, sm01(v * 3)) - 0.012 * sm01((v - 0.6) / 0.4)));
       drop.add(strip([[606, 470], [588, 560], [574, 664]], 0.030, 0.072, () => 0.012, (v) => 0.034 * Math.sin(Math.min(1, v * 1.02) * PI) ** 0.8));
       drop.add(strip([[612, 470], [606, 560], [590, 662]], 0.026, 0.060, () => 0.008));
-      const knot = sphere(0.0265, sashMat, [0, 0, 0], [0.78, 1.15, 0.7]); pinTo(knot, S, S.at(kx, knotY), knotY, 0.010); drop.add(knot); body.add(drop);
+      const knot = sphere(0.0235, sashMat, [0, 0, 0], [0.78, 1.15, 0.7]); pinTo(knot, S, S.at(kx, knotY), knotY, 0.010); drop.add(knot); body.add(drop);
       const pend = new THREE.Group(), pcord = accMat('#b0735a', 0.7), pthread = accMat('#c08a6e', 0.75, 0, { side: THREE.DoubleSide }); pend.name = 'hanfu_pendant';
       const PY = (Y) => (Y1(Y) - Y1(455));
       [-1, 0, 1].forEach((k) => pend.add(tube([[k * 0.004, 0.004, 0], [k * 0.006, PY(500), 0.018], [0.004, PY(565), 0.020]], 0.0034, pcord, 14, 6)));
@@ -805,7 +809,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         const m = mesh(geo, carved); m.position.set(0.016, PY(690), 0.014); pend.add(m); }
       pend.add(tube([[0.018, PY(738), 0.020], [0.024, PY(752), 0.026], [0.024, PY(768), 0.020]], 0.0042, pcord, 12, 6), sphere(0.020, jade, [0.024, PY(780), 0.020]), sphere(0.018, accMat('#c58d72', 0.4), [0.025, PY(811), 0.020]));
       const pt = tassel(0.186, 0.031, pthread, pcord, { cap: 0.10 }); pt.position.set(0.026, PY(822), 0.020); pend.add(pt);
-      fuse(pend); { const a = S.at(X1(884), Y1(455)); pend.position.copy(S.p(a, Y1(455), 0.004)); pend.rotation.x = -0.24; }
+      fuse(pend); { const a = S.at(X1(884), W1(455)); pend.position.copy(S.p(a, W1(455), 0.004)); pend.rotation.x = -0.20; pend.scale.setScalar(0.80); }
       body.add(pend); c.onUpdate((t) => { pend.rotation.z = Math.sin(t * 1.9) * 0.035; });
       body.userData.sdf = (x, y, z) => Math.max(sdf(x, y, z), 0.05 - y, y - 1.0);
       body.name = 'hanfu_body'; c.body(body);
@@ -860,7 +864,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       c.sleeves(arms);
       // back of the scarf: hangs in a curve between the arms, in front of the tail
       const bz = (y) => ZC - S.r(PI, y) - 0.022;
-      const bk = [joints.L, ...[[-0.34, 0.795, 0.090], [-0.18, 0.705, 0.088], [0, 0.672, 0.086], [0.18, 0.705, 0.088], [0.34, 0.795, 0.090]].map(([x, y, h]) => [[x, y, Math.min(bz(y), bz(y - 0.07)) - 0.004 + 0.02 * sm01((Math.abs(x) - 0.2) / 0.14)], [x * 0.14, -h, -0.012]]), joints.R];
+      const bk = [joints.L, ...[[-0.34, 0.760, 0.088], [-0.18, 0.650, 0.084], [0, 0.612, 0.082], [0.18, 0.650, 0.084], [0.34, 0.760, 0.088]].map(([x, y, h]) => [[x, y, Math.min(bz(y), bz(y - 0.07)) - 0.004 + 0.02 * sm01((Math.abs(x) - 0.2) / 0.14)], [x * 0.14, -h, -0.012]]), joints.R];
       const scarf = new THREE.Group(); scarf.name = 'hanfu_scarf'; scarf.add(ribbon(bk, gauze, { nu: 22, nv: 70, fold: foldF(0.0075) })); edges(scarf, bk); c.body(scarf);
 
       // ---- shoes: tan cloth, white sole and toe ----
@@ -1433,7 +1437,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       const K = sheet({ r: 167, cy: 340, foot: 666 }), U = K.u, q1 = 1 / 2.7907 / U, q2 = 1 / 3.4286 / U, H = (X, Y) => [(X - 583) * q1, (781 - Y) * q1], X2 = (X) => (X - 579.5) * q2, Y2 = (Y) => K.y(470 + Y / 3.4286);
       const rub = (hex, dark, light, seed, o = {}) => leather(hex, Object.assign({ dark, light, k: 0.10, rough: 0.50, bump: 0.003, seed }, o));
       const yellow = rub('#dcb41f', '#a67c0c', '#f2d552', 3), red = rub('#bd2329', '#7c1015', '#d9484a', 4), white = rub('#ebe9e6', '#bdb8b2', '#ffffff', 5), black = rub('#24282a', '#0e1011', '#454b4d', 6, { rough: 0.45 }), blue = rub('#1e5bab', '#10386f', '#4484d2', 7, { rough: 0.42 }), brown = rub('#7d431f', '#43200d', '#a9683c', 8, { rough: 0.36, k: 0.2 }), brownD = rub('#4c2513', '#28110a', '#6d3b22', 9), wood = grainMat('#d3a970', '#8a5a2c'), woodD = accMat('#8d6135', 0.7), ink = accMat('#1b1614', 0.5);
-      const bodyS = columnSdf({ pad: 0.010, k: 0.04, n: 2.3, a: profile([[0.30, 0.330], [0.55, 0.330], [0.80, 0.325], [0.95, 0.27], [1.04, 0.18]]), b: profile([[0.30, 0.255], [0.45, 0.272], [0.60, 0.262], [0.80, 0.222], [0.95, 0.19], [1.04, 0.16]]) }), S = surfaceOf(bodyS, 0.25, 1.06, 144, 40);
+      const bodyS = columnSdf({ pad: 0.010, k: 0.04, n: 2.3, a: profile([[0.30, 0.330], [0.55, 0.330], [0.80, 0.325], [0.95, 0.27], [1.04, 0.18]]), b: profile([[0.30, 0.255], [0.45, 0.272], [0.60, 0.258], [0.70, 0.232], [0.75, 0.206], [0.80, 0.148], [0.92, 0.110], [1.04, 0.10]]) }), S = surfaceOf(bodyS, 0.25, 1.06, 144, 40);
       const uvT = (g, ku, kv) => { const T = g.geometry.attributes.uv; for (let i = 0; i < T.count; i++) T.setXY(i, T.getX(i) * ku, T.getY(i) * kv); return g; };
       // ---- shirt, shorts, braces, waistcoat ----
       const top = new THREE.Group(); top.name = 'pino_clothes';
@@ -1474,14 +1478,15 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         [-0.056, 0, 0.056].forEach((z) => { const pts = [-0.300, -0.325, -0.355].map((y) => { let x = 0.3; while (x > 0 && fist(s * x, y, z) > 0) x -= 0.002; return [s * (x + 0.001), y, z, y === -0.325 ? 0.0085 : 0.004]; }); g.add(limb(pts, ink, { seg: 12, rad: 8 })); });
         fuse(g); g.name = `pino_arm_${k}`; });
       c.sleeves(arms);
-      // ---- collar on the ring, front and back, blue bow ----
+      // ---- white collar and blue bow, lying on the shirt just below the chip ring ----
+      // (the sheet lays them over the ring; the user wants the ring whole, so they follow the real body: ring bottom = y 0.79)
       const col = new THREE.Group(); col.name = 'pino_collar';
-      const flap = (s) => { const P = [[583, 1068], [545, 1062], [500, 1052], [455, 1040], [418, 1028], [380, 1080], [346, 1133], [396, 1190], [452, 1236], [505, 1254], [541, 1256], [572, 1225], [585, 1180]].map(([X, Y]) => H(X, Y)).map(([x, y]) => [s * x, y]); const m = plate(s > 0 ? P.map(([x, y]) => [-x, y]) : P.map(([x, y]) => [-x, y]), white, { depth: 0.010, bevel: 0.007 }); m.position.z = 0.222; return m; };
-      col.add(flap(1), flap(-1));
-      { const B = (X, Y) => [(490 - X) / 2.439 / U, (678 - Y) / 2.439 / U], b = plate([[385, 943], [440, 955], [490, 958], [545, 955], [605, 943], [640, 975], [671, 1003], [620, 1036], [560, 1054], [490, 1060], [420, 1054], [360, 1036], [309, 1003], [345, 975]].map(([X, Y]) => B(X, Y)), white, { depth: 0.012, bevel: 0.008 }); b.position.z = -0.264; col.add(b); }
+      const lk = [[0, 0.742], [0.60, 0.664], [0.68, 0.664], [1.22, 0.758], [1.60, 0.766], [2.10, 0.732], [2.60, 0.708], [PI, 0.700]], low = (a) => { let i = 0; while (i < lk.length - 2 && a > lk[i + 1][0]) i++; const [p, q] = [lk[i], lk[i + 1]]; return mix(p[1], q[1], clamp01((a - p[0]) / (q[0] - p[0]))); };
+      [-1, 1].forEach((s) => { const A0 = 0.015, a = (u) => (s > 0 ? mix(A0, PI, u) : mix(-PI, -A0, u)); // front flap with its point, crescent at the back
+        col.add(drape(S, { aL: a(0), aR: a(1), y0: (u) => low(Math.abs(a(u))), y1: 0.86, nu: 150, nv: 14, lift: 0.045, mat: white, ty0: 0, ty1: 1, hem: 0.016 })); });
       const bow = puffBow(blue, null, { reach: 0.252, hh: 0.126, d: 0.060 });
       [-1, 1].forEach((s) => { const P = [[560, 1172], [525, 1205], [464, 1243], [500, 1250], [522, 1262], [541, 1284], [562, 1235], [586, 1180]].map(([X, Y]) => [s * (X - 583) * q1, (1135 - Y) * q1]), m = plate(P, blue, { depth: 0.014, bevel: 0.012 }); m.position.z = -0.012; m.rotation.x = 0.10; bow.add(m); });
-      const tilt = new THREE.Group(); tilt.rotation.x = -0.05; while (col.children.length) tilt.add(col.children[0]); col.add(tilt); fuse(bow); at(bow, 0, (781 - 1135) * q1, 0.350, 0.04); bow.name = 'pino_bow'; col.add(bow); fuse(col); c.head(col, 'neck');
+      fuse(bow); bow.scale.setScalar(0.62); pinTo(bow, S, 0, 0.694, 0.074); bow.name = 'pino_bow'; col.add(bow); c.body(col, 'neck');
       // ---- branch nose with twig and leaf, faint wood grain on the face ----
       const nose = new THREE.Group(), bark = clothMat(wafukuTexture(512, 512, (x) => { const r = seeded(6); x.fillStyle = '#a97c4f'; x.fillRect(0, 0, 512, 512); x.lineCap = 'round'; const knots = [[150, 330], [380, 180], [400, 430]]; for (let i = 0; i < 64; i++) { const X = i * 8 + r() * 6; x.strokeStyle = r() < 0.6 ? 'rgba(92,58,30,0.55)' : 'rgba(206,164,116,0.5)'; x.lineWidth = 1.2 + r() * 3; x.beginPath(); for (let y = -8; y <= 520; y += 10) { let q = X + Math.sin(y * 0.02 + i) * 3; knots.forEach(([a, b]) => { const dy = (y - b) / 52; q += Math.sign(X - a) * 24 * Math.exp(-dy * dy) * Math.exp(-Math.abs(X - a) / 34); }); if (y < 0) x.moveTo(q, y); else x.lineTo(q, y); } x.stroke(); } knots.forEach(([a, b]) => [18, 11, 5].forEach((k) => { x.strokeStyle = 'rgba(92,58,30,0.7)'; x.lineWidth = 2; x.beginPath(); x.ellipse(a, b, k * 0.75, k * 2.1, 0, 0, 7); x.stroke(); })); }, true), 0.75); nose.name = 'pino_nose';
       const RN = (v) => mix(0.086, 0.071, sm01(v * 3)) + 0.004 * Math.sin(v * 9 + 1) + 0.004 * sm01((v - 0.9) / 0.1), NP = (a, v, k = 1) => { const r = RN(v) * (1 + 0.030 * Math.sin(a * 5 + v * 2) + 0.018 * Math.sin(a * 11 - v * 5)) * k; return V3(Math.sin(a) * r, -0.074 + 0.050 * v + Math.cos(a) * r, 0.395 + 0.61 * v); };
