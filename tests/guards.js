@@ -729,6 +729,32 @@ function serve() {
       check('코바늘 질감 전환 중 콘솔 예외 없음', errors.length === 0, errors.slice(0, 4).join(' | '));
     }
 
+    console.log('\n[실행 가드] 찰흙 모드: 코스튬이 바꾼 얼굴·귀 색이 남지 않음 (사용자 보고 2026-12-23)');
+    {
+      const c = await browser.newContext({ viewport: { width: 300, height: 400 } }), pg = await c.newPage();
+      await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+      await pg.goto(url + '?test=1'); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 20000 });
+      const r = await pg.evaluate(() => {
+        renderer.setAnimationLoop(null); renderer.render = () => {}; stopEmote(); // frames are stepped by hand, nothing is drawn
+        const tick = (n = 3) => { for (let i = 0; i < n; i++) animate(performance.now()); }, hex = (c) => c.getHexString();
+        const parts = [faceMesh, torsoMesh, maneRing, backManeMesh, bangsMesh, leftCheek, rightCheek, faceFeatures, ...browsNormal.children, ...eyesNormal.children, ...earGroups];
+        const body = () => JSON.stringify([Array.from(faceGeo.attributes.color.array.slice(0, 600)), Array.from(torsoGeo.attributes.color.array.slice(0, 600)), hex(matEarOuter.color), hex(matYellow.color), hex(matCheek.color), parts.map((o) => o.visible)]);
+        const out = { stuck: [], lost: [], same: [] };
+        setCostume(null); tick(); enterClayMode(); tick(); const plain = body(); exitClayMode(); tick();
+        COSTUMES.filter((d) => { buildCostume(d); return d.look; }).map((d) => d.id).forEach((id) => {
+          setCostume(id); tick(); const worn = body(); if (worn === plain) out.same.push(id);
+          enterClayMode(); tick(); if (body() !== plain) out.stuck.push(id);
+          exitClayMode(); tick(); if (!COS.active || COS.active.id !== id || body() !== worn) out.lost.push(id);
+          setCostume(null); tick();
+        });
+        return out;
+      });
+      check('찰흙 모드에 들어가면 몸을 바꾸는 모든 코스튬의 얼굴·귀·몸·숨긴 부품이 기본 치비언으로', !r.stuck.length && !r.same.length, JSON.stringify(r));
+      check('찰흙 모드를 나가면 코스튬과 그 몸 색이 그대로 돌아옴', !r.lost.length, JSON.stringify(r));
+      await c.close();
+    }
+
     console.log('\n[실행 가드] 찰흙 모드: 질감을 바꿔도 칩 링이 눌림 (사용자 보고 2026-12-23)');
     {
       // Crochet/galaxy swap the ring geometry; the press must reshape the geometry the ring is wearing, in any texture order.
