@@ -1008,6 +1008,39 @@ function serve() {
       check('✕ 해제로 벗으면 가부키 모델 해제', r.off, JSON.stringify(r));
     }
 
+    // ---- 가면 소리 (사용자 요청 2026-12-23): 나라별 타격음 0.3~0.6초 · 직전 소리 정지 · 재생 속도 0.95~1.05 ----
+    console.log('\n[실행 가드] 가면 소리: 나라별 타격음 · 0.3~0.6초 · 겹침 방지 · 재생 속도 흔들기');
+    {
+      const r = await page.evaluate(async () => {
+        state.unlockedAccessories = true;
+        if (accEquipped.mask) equipAccessory(accEquipped.mask);
+        const out = { fam: {}, rates: [], secs: [] }, live = new Set();
+        const pop = SoundFX.pop; let pops = 0; SoundFX.pop = function () { pops++; };
+        const start = AudioBufferSourceNode.prototype.start, stop = AudioBufferSourceNode.prototype.stop;
+        AudioBufferSourceNode.prototype.start = function (...a) { live.add(this); return start.apply(this, a); };
+        AudioBufferSourceNode.prototype.stop = function (...a) { live.delete(this); return stop.apply(this, a); };
+        out.overlap = 0;
+        for (const [key, prefix, list] of [['peking', 'pk_', PEKING_MASKS], ['bongsan', 'bs_', BONGSAN_MASKS], ['kabuki', 'kb_', KABUKI_MASKS]]) {
+          for (let i = 0; i < 6; i++) {
+            MaskSounds.last = null; equipAccessory(prefix + list[i % 2].id);
+            const l = MaskSounds.last; out.fam[key] = (out.fam[key] || 0) + (l && l.family === key ? 1 : 0);
+            if (l) { out.rates.push(l.rate); out.secs.push(l.seconds); }
+            out.overlap = Math.max(out.overlap, live.size);
+          }
+        }
+        out.pops = pops;
+        const silent = SoundFX.enabled; SoundFX.enabled = false; MaskSounds.last = null; equipAccessory('pk_guanyu'); out.muted = MaskSounds.last === null; SoundFX.enabled = silent;
+        AudioBufferSourceNode.prototype.start = start; AudioBufferSourceNode.prototype.stop = stop; SoundFX.pop = pop;
+        const d = MaskSounds.buffer(SoundFX.ctx, 'peking', 0).getChannelData(0); out.tail = Math.max(...Array.from(d.slice(-200)).map(Math.abs));
+        if (accEquipped.mask) equipAccessory(accEquipped.mask);
+        return out;
+      });
+      check('가면마다 자기 나라 타격음이 남 (공통 뽁 소리 대신)', r.fam.peking === 6 && r.fam.bongsan === 6 && r.fam.kabuki === 6 && r.pops === 0, JSON.stringify(r));
+      check('소리 길이 0.3~0.6초 · 끝이 끊기지 않음', r.secs.every((s) => s >= 0.3 && s <= 0.6) && r.tail < 0.01, JSON.stringify(r.secs));
+      check('재생 속도 0.95~1.05 사이에서 매번 다름', r.rates.every((v) => v >= 0.95 && v <= 1.05) && new Set(r.rates).size > 10, JSON.stringify(r.rates));
+      check('연속으로 눌러도 한 번에 한 소리만 · 소리 끔이면 재생 안 함', r.overlap === 1 && r.muted, JSON.stringify(r));
+    }
+
     // ---- 딜러 유니폼 (사용자 결정 2026-12-21): 포인트 배틀·러시안 블랙잭 = 기본 질감 + 딜러 코스튬, 나가면 원래대로 ----
     console.log('\n[실행 가드] 딜러 유니폼: 모든 미니게임(포인트 배틀·러시안 블랙잭 등) 중 기본 질감 + 딜러 코스튬 · 소품 벗김 · 저장값은 원래 옷차림 · 나가면 복원');
     {

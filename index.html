@@ -1945,6 +1945,7 @@
   <script src="peking-masks.js"></script>
   <script src="bongsan-masks.js"></script>
   <script src="kabuki-masks.js"></script>
+  <script src="mask-sounds.js"></script>
   <script src="src/games/chibieonRussianBlackjack/russianBlackjackEngine.js"></script>
   <script src="src/games/chibieonRussianBlackjack/heartbeatAudio.js"></script>
   <script src="src/games/chibieonRussianBlackjack/chibieonRussianBlackjack.js"></script>
@@ -2125,6 +2126,11 @@
         osc.connect(og); og.connect(out); osc.start(now); osc.stop(now + 0.08);
         const n = 2 + (Math.random() < 0.5 ? 1 : 0);                 // ④ 바스락
         for (let i = 0; i < n; i++) burst(now + 0.025 + Math.random() * 0.07, 0.012, 0.05 + Math.random() * 0.05, 'highpass', 3500, 0.7);
+      },
+      // Mask families have their own hit (mask-sounds.js); false = no sound for this family
+      mask(family) {
+        const ctx = this.ensure();
+        return !!ctx && MaskSounds.play(ctx, family);
       },
       boing() {
         this.playTone(320, 580, 0.14, 'sine', 0.13);
@@ -7709,7 +7715,7 @@
         accEquipped[def.slot] = id;
         ACC_TIME[def.slot] = ++COS.seq;
         def.group.visible = true;
-        SoundFX.pop();
+        if (!def.mask || !SoundFX.mask(def.section)) SoundFX.pop();
         if (def.mask) {
           const m = def.mask;
           startMaskPop(def);
@@ -8000,7 +8006,7 @@
             const mine = worn && worn.section === key ? worn : null;
             addTile({ key: `mask-${key}`, iconHtml: mine ? maskMenuIcon(mine) : `<span class="text-2xl leading-none">${menu.icon}</span>`, label: menu.label,
               sub: mine ? mine.name : '8종', on: !!mine, aria: `${menu.label} 가면 고르기${mine ? ` · ${mine.name} 착용 중` : ''}`,
-              onClick: () => { ACC_UI.maskMenu = key; SoundFX.pop(); renderAccessoryGrid(); } });
+              onClick: () => { ACC_UI.maskMenu = key; SoundFX.pop(); MaskSounds.prepare(SoundFX.ctx, key); renderAccessoryGrid(); } });
           });
           return;
         }
