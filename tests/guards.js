@@ -3586,6 +3586,27 @@ function serve() {
         LP.slots.forEach((s) => [-w, w].forEach((dx) => { const p = s.pos.clone(); p.x += dx; p.z += w * 0.4; p.project(camera); min = Math.min(min, p.x); max = Math.max(max, p.x); }));
         o.trays = [min, max].map((n) => +n.toFixed(2)); lpExit(); o.tie = BC_BETS.tie.pay; return o; });
       check('럭키 팝: 세로 화면에서 통 9개가 화면 안', g.trays[0] >= -1 && g.trays[1] <= 1, JSON.stringify(g));
+
+      // costumes that reach where a hat, a scarf or a bike goes: nothing may stick through, and all of it comes back
+      const w = await a.evaluate(() => { const o = {}; renderer.setAnimationLoop(null); const draw = renderer.render; renderer.render = () => {};
+        const step = (n) => { for (let i = 0; i < n; i++) animate(performance.now()); };
+        const named = (n) => { let r = null; COS_CONTAINERS.forEach((c) => c.traverse((m) => { if (!r && m.name === n) r = m; })); return r; };
+        const shown = (m) => { for (let q = m; q; q = q.parent) if (!q.visible) return false; return true; };
+        // drawn corners of a fur group: [all, above the hat's edge, front ones below the ring]
+        const fur = (root) => { const c = [0, 0, 0]; root.traverse((m) => { if (!m.isMesh || !shown(m)) return; const I = m.geometry.index, P = m.geometry.attributes.position; for (let i = 0; i < I.count; i++) { const k = I.getX(i), y = P.getY(k); c[0]++; if (y > 0.03) c[1]++; if (P.getZ(k) > 0.1 && y < -0.87) c[2]++; } }); return c; };
+        const wear = (id) => { setCostume(null); clearAccessories(); setCostume(id); step(3); };
+        wear('ref_lion'); const mane = named('lion_mane'), full = fur(mane);
+        equipAccessory('zh_tiger'); step(2); o.maneHat = fur(mane)[1]; equipAccessory('scarf'); step(2); const both = fur(mane); o.maneBoth = [both[1], both[2]];
+        clearAccessories(); step(2); o.maneBack = full[1] > 1000 && full[2] > 100 && fur(mane).join() === full.join();
+        wear('t_vlog'); const eyes = () => COS.active.slotGroups.filter((g) => g.slot === 'eyes').some((g) => shown(g.group.children[0])); o.vlog = [eyes()];
+        equipAccessory('zh_pig'); step(2); o.vlog.push(eyes()); equipAccessory('hat'); step(2); o.vlog.push(eyes());
+        wear('ref_panda'); const ear = named('panda_ear'); o.panda = [shown(ear)]; ['hat', 'zh_dog'].forEach((h) => { equipAccessory(h); step(2); o.panda.push(shown(ear)); }); clearAccessories(); step(2); o.panda.push(shown(ear));
+        wear('t_soccer'); let ball = null; COS.active.parts.floor.traverse((m) => { if (m.isMesh) ball = ball || m; }); const y = () => { scene.updateMatrixWorld(true); return ball.getWorldPosition(new THREE.Vector3()).y; };
+        o.ball = [!!ball]; if (ball) { const y0 = y(); ['bike', 'moto'].forEach((r) => { equipAccessory(r); step(40); o.ball.push(Math.abs(y() - y0) < 0.01); }); }
+        setCostume(null); clearAccessories(); renderer.render = draw; return o; });
+      check('사자 갈기: 십이지 모자 위로 0 · 목도리를 덮는 수염 0 · 벗으면 그대로 돌아옴', w.maneHat === 0 && w.maneBoth.every((n) => n === 0) && w.maneBack, JSON.stringify(w));
+      check('브이로거 선글라스는 십이지 모자에서만, 판다 귀는 모든 모자에서 숨음', w.vlog.join() === 'true,false,true' && w.panda.join() === 'true,false,false,true', JSON.stringify(w));
+      check('축구공은 자전거·오토바이를 타도 받침대 위에 남음', w.ball.join() === 'true,true,true', JSON.stringify(w));
       await actx.close();
     }
   } finally { await browser.close(); srv.close(); }

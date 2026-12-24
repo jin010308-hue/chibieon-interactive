@@ -374,6 +374,28 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     };
     const o = mesh(g, m); o.castShadow = false; return o;
   }
+  // Leaves out the triangles of a fur group that `drop(centre, yMin, yMax)` names, so fur does not poke through something worn over it.
+  // The full index stays on the mesh: `key` picks a cut made earlier, '' brings all the fur back.
+  function furCut(root, key, drop) {
+    if (root.userData.furCut === key || (!key && root.userData.furCut === undefined)) return;
+    root.userData.furCut = key;
+    root.traverse((o) => {
+      if (!o.isMesh || !o.geometry.index) return;
+      const cuts = o.userData.furCuts || (o.userData.furCuts = { '': o.geometry.index });
+      if (!cuts[key]) {
+        const I = cuts[''], P = o.geometry.attributes.position, out = [], c = V3();
+        for (let i = 0; i < I.count; i += 3) {
+          const a = I.getX(i), b = I.getX(i + 1), d = I.getX(i + 2), y0 = P.getY(a), y1 = P.getY(b), y2 = P.getY(d);
+          c.set((P.getX(a) + P.getX(b) + P.getX(d)) / 3, (y0 + y1 + y2) / 3, (P.getZ(a) + P.getZ(b) + P.getZ(d)) / 3);
+          if (!drop(c, Math.min(y0, y1, y2), Math.max(y0, y1, y2))) out.push(a, b, d);
+        }
+        cuts[key] = new THREE.BufferAttribute(new Uint32Array(out), 1);
+      }
+      o.geometry.setIndex(cuts[key]);
+    });
+  }
+  // an animal hat that wraps the upper half of the ring is on (the straw hat only sits on top)
+  const wrapHatOn = () => { const h = accEquipped.head && accessoryWins('head') && ACC_BY_ID[accEquipped.head]; return !!(h && h.hideEars); };
   const furCount = (n) => Math.round(n * (FUR_IS_MOBILE ? 0.7 : 1));
   // area weighted random points of a mesh geometry → [{ p, n }]
   function sprinkle(geo, count, seed = 5) {
@@ -1155,6 +1177,9 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         sprinkle(geo, furCount(420), 71).filter((t) => t.p.z < -0.26).forEach(({ p, n, r, r2 }) => B.push(Object.assign({ p, n, d: V3(p.x + (r - 0.5) * 0.3, p.y - 0.12 + (r2 - 0.5) * 0.3 - 0.25, 0), len: 0.20 + r * 0.07, w: 0.13 + r2 * 0.03, rise: 0.05 + r * 0.03, curl: (r2 - 0.5) * 0.09, sag: 0.04 }, pick(BR))));
         mane.add(furMesh(B, fur, { nu: 2, nv: 4 }), blob(sd, [0, 0.02, -0.24], accMat('#6f3b18', 0.95), { nu: 40, nv: 24, max: 0.9 })); mane.children[2].scale.set(0.99, 0.99, 0.985); }
       c.head(mane, 'mane');
+      // under an animal hat only the lower half of the mane shows; with a scarf the beard stops at the ring, or it would bury the scarf
+      c.onUpdate(() => { const hat = wrapHatOn(), scarf = !!accEquipped.neck && accessoryWins('neck');
+        furCut(mane, (hat ? 'hat' : '') + (scarf ? 'scarf' : ''), (p, y0, y1) => (hat && y1 > 0.02) || (scarf && p.z > 0 && y0 < -0.86)); });
       // ---- forelock: Chibion's own outline in the fur of the back of the head (user decision), so colour themes and textures leave it alone ----
       { const g = new THREE.Group(), F = [], geo = new THREE.BufferGeometry(); geo.setAttribute('position', bangsGeo.attributes.position.clone()); geo.setAttribute('normal', bangsGeo.attributes.normal.clone()); if (bangsGeo.index) geo.setIndex(bangsGeo.index.clone());
         const flow = (p) => { const dx = 0.30 - p.x, dy = 0.24 - p.y, q = Math.hypot(dx, dy) || 1; return V3(dx / q * 0.95, dy / q * 0.75 - 0.45, 0.05); }; // all hair sweeps to the point on the viewer's right
@@ -1402,7 +1427,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       [-1, 1].forEach((s) => {
         const e = (x, y, z) => { const d = Math.hypot(x / 0.215, y / 0.215, z / 0.125) * 0.125 - 0.125, h = Math.hypot((x - s * -0.02) / 0.115, (y + 0.03) / 0.115, (z - 0.13) / 0.085) * 0.09 - 0.09; return Math.max(d, -smin(h, h, 0.001)); };
         const g = blob(e, [0, 0, -0.04], padM, { nu: 48, nv: 32, max: 0.3 }).geometry, m = pelt(g, { len: (p) => (p.z > 0.02 && Math.hypot(p.x, p.y) < 0.10 ? 0.010 : 0.036), comb: (p) => V3(p.x, p.y, 0).normalize(), coord: (p) => [p.x, p.y * 2.6, p.z], colour: (p) => (p.z > 0.0 && Math.hypot(p.x, p.y) < 0.11 ? ['#060505', '#171414'] : BLK) });
-        m.position.set(s * 0.585, 0.700, -0.085); m.rotation.y = s * 0.10; head.add(m);
+        m.position.set(s * 0.585, 0.700, -0.085); m.rotation.y = s * 0.10; m.name = 'panda_ear'; head.add(m);
       });
       { // trim: a fur roll on the ring's face, closed under the chin with a small notch
         const R = 0.560, NA = 160, NB = 22, gap = (a) => 1 - 0.55 * Math.exp(-Math.pow((Math.abs(a) - PI) / 0.035, 2));
@@ -1415,6 +1440,10 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
           m.position.set(s * 0.468, 0.392, 0.275); m.rotation.set(-0.05, s * 0.16, -s * 0.30); head.add(m);
         }); }
       c.head(head, 'mane');
+      // the ears stand where every hat sits (they came through the animal hats and the straw brim)
+      // and an animal hat has its muzzle where the top of the fur trim is, so only the lower half of the trim stays
+      { const ears = head.children.filter((o) => o.name === 'panda_ear'), trim = head.children.filter((o) => o.name !== 'panda_ear');
+        c.onUpdate(() => { const hat = !!accEquipped.head && accessoryWins('head'), wrap = wrapHatOn(); ears.forEach((o) => { o.visible = !hat; }); trim.forEach((o, i) => { if (i) o.visible = !wrap; else furCut(o, wrap ? 'hat' : '', (p, y0, y1) => y1 > 0.01); }); }); }
       // ---- bamboo sprig on the ring ----
       { const g = new THREE.Group(), P = (X, Y, z) => [...H(X, Y), z]; g.add(limb([[...P(760, 258, 0.222), 0.011], [...P(778, 232, 0.235), 0.010], [...P(792, 206, 0.238), 0.008], [...P(800, 188, 0.236), 0.005]], greenL, { seg: 14, rad: 10 }));
         g.add(bambooLeaf(P(788, 212, 0.240), P(754, 100, 0.262), 0.032, greenL), bambooLeaf(P(792, 222, 0.240), P(894, 170, 0.290), 0.030, greenL), bambooLeaf(P(780, 230, 0.236), P(870, 260, 0.268), 0.025, greenL)); fuse(g); g.name = 'panda_sprig'; c.head(g, 'head'); }
