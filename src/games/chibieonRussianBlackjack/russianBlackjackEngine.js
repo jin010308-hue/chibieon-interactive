@@ -107,14 +107,25 @@
     return amount * 2;
   }
 
-  function settle(playerCards, dealerCards) {
+  // Double up: one more card, but a card that takes the hand over 21 is thrown away; the price is that a tie loses (settle below).
+  // With a plain extra card doubling lost chips on every total (-0.7 to -1.5 bets), so nobody had a reason to pick it. Now the
+  // best last move depends on the hand: swap up to 18, double on 19-20, stay on 21 (or to risk only one bet).
+  function doubleDraw(playerCards, deck) {
+    const card = drawCard(deck);
+    playerCards.push(card);
+    if (!scoreHand(playerCards).bust) return { card, burned: false };
+    playerCards.pop();
+    return { card, burned: true };
+  }
+
+  function settle(playerCards, dealerCards, doubled) {
     const player = scoreHand(playerCards);
     const dealer = scoreHand(dealerCards);
     let result = 'draw';
     if (player.bust) result = 'lose';
     else if (dealer.bust) result = 'win';
     else if (player.total > dealer.total) result = 'win';
-    else if (player.total < dealer.total) result = 'lose';
+    else if (player.total < dealer.total || doubled) result = 'lose';
     return { result, player, dealer };
   }
 
@@ -130,6 +141,7 @@
     createRound,
     exchangeWithDealerHole,
     doubleBet,
+    doubleDraw,
     settle
   });
 });

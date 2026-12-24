@@ -1413,7 +1413,8 @@
           <li>베팅은 50칩 단위로 선택하고, 베팅 확정 후 카드가 배분돼요. 매치 칩은 게임 전용 가상 칩이에요.</li>
           <li>처음 두 장 중 내 비공개 카드는 쪼기(Squeeze)로 확인해요.</li>
           <li>Hit은 한 장 추가, Stand는 카드 받기를 멈춰요.</li>
-          <li>마지막 턴에 더블 업(판돈 2배 + 한 장), 강제 교환(내 카드 한 장과 딜러의 비공개 카드 교환), 그대로 승부 중 하나를 골라요. 시간이 끝나면 그대로 승부해요.</li>
+          <li>마지막 턴에 더블 업, 강제 교환(내 카드 한 장과 딜러의 비공개 카드 교환), 그대로 승부 중 하나를 골라요. 시간이 끝나면 그대로 승부해요.</li>
+          <li>더블 업은 판돈이 2배가 되고 한 장을 더 뽑아요. 21점을 넘기는 카드는 버리지만, 비기면 딜러가 이겨요.</li>
           <li>딜러는 17점 이상에서 멈춰요. 21 초과는 버스트, 동점은 무승부예요.</li>
           <li>심장 박동 사운드는 우측 상단 버튼으로 끌 수 있어요.</li>
         </ul>
@@ -6362,6 +6363,11 @@
         }
       });
 
+      // The long feathers cut up to 5 cm into the back of the chip ring: slide what is inside (or closer than 5 cm) straight back.
+      // Rest pose of the head. Its idle sway takes up to 3.6 cm of that at the feather tips (2.5 cm still touched the ring now and then).
+      [featherPositions, shaftPositions, barbPositions].forEach((P) => {
+        for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 80 && chipRingSdf(P[i], P[i + 1] - HEAD_BASE_Y, P[i + 2] - 0.02) < 0.05; k++) P[i + 2] -= 0.004;
+      });
       const featherGeo = new THREE.BufferGeometry();
       featherGeo.setAttribute('position', new THREE.Float32BufferAttribute(featherPositions, 3));
       featherGeo.setAttribute('color', new THREE.Float32BufferAttribute(featherColors, 3));
@@ -8010,6 +8016,47 @@ float furHash(vec3 p) {
     // 털 가닥은 피부 메시마다 한 번 만든다. 레고 중이면 피부 재질이 HIDDEN_MAT로 바뀌어 있으므로 원래 재질(texOrig)로 판단한다.
     // 예전엔 레고 → 털로 처음 켜면 피부를 하나도 못 찾은 채 FUR.built = true가 돼 새로고침 전까지 털이 안 나왔다(2026-12-14).
     // 이미 만든 메시는 건너뛰므로 다시 불러도 빠진 부위만 채운다.
+    // Fur shells draw each part 9-13 more times, so they use a lighter INDEX over the same vertices: vertices within FUR_CELL share one
+    // representative. The attribute table is the base's own object, so squish, recolouring and aFurCut keep working with no copy.
+    // Old: the ears had a light copy (EAR_LOD_GEO) but syncFur put the 192x144 ears back every frame: 1.8 M of the 2.0 M triangles were shells.
+    const FUR_CELL = 0.022, FUR_SHELL_GEO = new WeakMap();
+    function furShellGeo(geo) {
+      const pos = geo.attributes.position, old = FUR_SHELL_GEO.get(geo);
+      if (old && old.index === geo.index && old.count === pos.count) return old.geo;
+      const n = geo.index ? geo.index.count : pos.count, src = geo.index ? geo.index.array : null;
+      let out = geo;
+      if (n > 6000 && geo.attributes.normal && !Object.keys(geo.morphAttributes).length) {
+        const nrm = geo.attributes.normal, uv = geo.attributes.uv, cells = new Map(), rep = new Uint32Array(pos.count);
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), nx = nrm.getX(i), ny = nrm.getY(i), nz = nrm.getZ(i);
+          const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
+          const side = ax > ay && ax > az ? (nx > 0 ? 0 : 1) : ay > az ? (ny > 0 ? 2 : 3) : (nz > 0 ? 4 : 5);   // thin parts keep both faces
+          const cx = Math.floor(x / FUR_CELL), cy = Math.floor(y / FUR_CELL), cz = Math.floor(z / FUR_CELL);
+          const k = `${cx},${cy},${cz},${side},${uv && uv.getX(i) > 0.5 ? 1 : 0}`;   // the u seam stays a seam
+          const d = (x / FUR_CELL - cx - 0.5) ** 2 + (y / FUR_CELL - cy - 0.5) ** 2 + (z / FUR_CELL - cz - 0.5) ** 2;
+          let c = cells.get(k);
+          if (!c) cells.set(k, c = { i, d }); else if (d < c.d) { c.i = i; c.d = d; }
+          (c.list = c.list || []).push(i);
+        }
+        cells.forEach((c) => c.list.forEach((i) => { rep[i] = c.i; }));
+        const idx = [], seen = new Set();
+        for (let t = 0; t < n; t += 3) {
+          const a = rep[src ? src[t] : t], b = rep[src ? src[t + 1] : t + 1], c = rep[src ? src[t + 2] : t + 2];
+          if (a === b || b === c || a === c) continue;
+          const m = Math.min(a, b, c), key = m === a ? `${a},${b},${c}` : m === b ? `${b},${c},${a}` : `${c},${a},${b}`;
+          if (seen.has(key)) continue;
+          seen.add(key); idx.push(a, b, c);
+        }
+        if (idx.length < n * 0.8) {
+          out = new THREE.BufferGeometry();
+          out.attributes = geo.attributes;
+          out.setIndex(idx);
+          geo.addEventListener('dispose', () => out.dispose());
+        }
+      }
+      FUR_SHELL_GEO.set(geo, { geo: out, index: geo.index, count: pos.count });
+      return out;
+    }
     function buildFur() {
       FUR.built = true;
       const targets = [];
@@ -8042,7 +8089,7 @@ float furHash(vec3 p) {
         const masked = skin === matFace;
         for (let i = 1; i <= FUR.layers; i++) {
           const L = i / FUR.layers;
-          const shell = new THREE.Mesh(EAR_LOD_GEO.get(base.geometry) || base.geometry, makeFurMaterial(skin, L, len, masked));
+          const shell = new THREE.Mesh(furShellGeo(base.geometry), makeFurMaterial(skin, L, len, masked));
           shell.userData.isFurShell = true;
           shell.renderOrder = 10 + i;
           shell.castShadow = false;
@@ -8181,7 +8228,9 @@ float furHash(vec3 p) {
       for (let i = 0; i < FUR.shells.length; i++) {
         const s = FUR.shells[i];
         const bm = s.base.userData.texOrig || s.base.material, sm = s.mesh.material;
-        if (s.mesh.geometry !== s.base.geometry) s.mesh.geometry = s.base.geometry;
+        const sg = furShellGeo(s.base.geometry);
+        if (s.mesh.geometry !== sg) s.mesh.geometry = sg;
+        if (sg !== s.base.geometry) sg.boundingSphere = s.base.geometry.boundingSphere;
         if (sm.map !== bm.map) { sm.map = bm.map; sm.needsUpdate = true; }
         if (!sm.color.equals(bm.color)) sm.color.copy(bm.color);
         s.mesh.visible = s.base.visible && !FUR.suppressed;
@@ -11762,7 +11811,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     Object.entries(ZODIAC_DEFS).forEach(([id, spec]) => {
       registerAccessory({
         id: 'zh_' + id, name: spec.name, icon: spec.icon, slot: 'head', section: 'zodiac', level: ZODIAC_HAT_LEVEL,
-        hideEars: true, hideBangs: true, lazy: true, build: () => buildHood(spec),
+        hideEars: true, hideBangs: true, lazy: true, disposeOnUnequip: true, build: () => buildHood(spec),
         speech: `${spec.name} 수호대 출동! ${spec.icon}`
       });
     });
@@ -13256,6 +13305,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         },
         lastSdf: () => lastTopSdf,
         hair: (h) => { def.hair = h; }, // costume hair worn on bangsMesh, see COS_HAIR
+        face: (h) => { def.face = h; }, // costume head on faceMesh: its colours in the textures that bring their own material, see COS_FACE
+        wear: (w) => { (def.wears = def.wears || []).push(w); }, // see syncWornGeometry
         onUpdate: (fn) => updates.push(fn),
         afterArms: (fn) => { def.afterArms = fn; }, // runs once the arms have their pose of this frame (capes that lie on the arms)
         onEquip: (fn) => equips.push(fn)
@@ -13270,9 +13321,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
     // The yukata opts into explicit disposal when it is unequipped. Geometry,
     // materials and generated canvas textures are deduplicated before release.
-    // Older catalogue entries keep their existing cached-model behavior.
-    function disposeCostumeDefinition(def) {
-      if (!def || !def.disposeOnUnequip || !def.parts) return;
+    // Older catalogue entries stay built for quick switching, but only the last two (see retireCostume).
+    function disposeCostumeDefinition(def, force) {
+      if (!def || !(def.disposeOnUnequip || force) || !def.parts) return;
       const geometries = new Set();
       const materials = new Set();
       const textures = new Set();
@@ -13299,12 +13350,28 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         group.parent && group.parent.remove(group);
       });
       if (def.hair) { def.hair.geo.dispose(); def.hair = null; }
+      if (def.wears) { def.wears.forEach((w) => { const g = w.own; if (g) g.dispose(); }); def.wears = null; }
+      def.face = null;
       def.parts = null;
       def.slotGroups = [];
       def.updates = [];
       def.equips = [];
       def.slots = new Set();
       def.hasTail = false;
+    }
+
+    // Old: every older costume ever worn stayed in GPU memory (73 -> 1,309 geometries after trying them all on), which can lose the
+    // WebGL context on phones with little memory. A costume that comes back after that is simply built again.
+    const COS_KEPT = [], COS_KEEP = 2;
+    function retireCostume(prev) {
+      if (!prev) return;
+      if (prev.disposeOnUnequip) { disposeCostumeDefinition(prev); return; }
+      if (COS_KEPT.includes(prev)) COS_KEPT.splice(COS_KEPT.indexOf(prev), 1);
+      COS_KEPT.push(prev);
+      for (let i = 0; i < COS_KEPT.length && COS_KEPT.length > COS_KEEP;) {
+        if (COS_KEPT[i] === COS.active) { i++; continue; }
+        disposeCostumeDefinition(COS_KEPT.splice(i, 1)[0], true);
+      }
     }
 
     function costumeUnlocked(def) {
@@ -13329,7 +13396,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (prev) {
           SoundFX.pop();
           showToast(prev.icon, `${prev.name} 코스튬을 벗었어요`);
-          disposeCostumeDefinition(prev);
+          retireCostume(prev);
         }
         saveProgress();
         return;
@@ -13340,7 +13407,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       buildCostume(def);
       Object.values(def.parts).forEach((g) => { g.visible = true; });
       COS.active = def;
-      if (prev && prev !== def) disposeCostumeDefinition(prev);
+      if (prev && prev !== def) retireCostume(prev);
       COS.time = ++COS.seq;
       if (ITEM_ACT.id) resetItemAction();
       applyTailVisibility();
@@ -13394,40 +13461,64 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // theme-coloured material on bangsMesh, so there a dark sibling from the same module replaces it. Runs every frame
     // (updateTexture), so texture, theme and costume may change in any order.
     const COS_HAIR = { cur: null, mat: null, mode: '' };
+    // The pumpkin head of Jack-o'-lantern does the same with faceMesh (user request 2026-12-24: head and hair ignored the texture).
+    const COS_FACE = { cur: null, mat: null, mode: '' };
     function costumeHairMaterial(mode, h) {
-      const neutral = ['#0f0d10', '#4a454c', '#77717a', '#A9A4AB', '#FAF6EE'];
-      if (mode === 'crochet') return window.ChibionCrochet.createCrochetMaterial(THREE, { part: 'forelock', color: h.light, sheenColor: '#7d7480', repeatX: 2.9, repeatY: 2.7, bumpScale: 0.062, roughness: 0.96, sheen: 0.32, sheenRoughness: 0.86, projection: 'triplanar', stitchesPerUnit: 15 });
+      const neutral = h.chips || ['#0f0d10', '#4a454c', '#77717a', '#A9A4AB', '#FAF6EE'];
+      if (mode === 'crochet') return window.ChibionCrochet.createCrochetMaterial(THREE, { part: h.part || 'forelock', color: h.light, sheenColor: h.sheen || '#7d7480', repeatX: 2.9, repeatY: 2.7, bumpScale: 0.062, roughness: 0.96, sheen: 0.32, sheenRoughness: 0.86, projection: 'triplanar', stitchesPerUnit: h.stitches || 15 });
       if (mode === 'terrazzo') return window.ChibionTerrazzo.createTerrazzoMaterial(THREE, { baseColor: h.light, seed: 1210, repeatX: 1.15, repeatY: 1.15, roughness: .32, metalness: .02, clearcoat: .42, clearcoatRoughness: .24, bumpScale: .008, chipCount: 280, chipColors: neutral, chipWeights: [.22, .26, .22, .16, .14], chipSizeScale: 1.18, chipOpacity: .87, grainCount: 7800, grainOpacity: .044, tint: '#FFFFFF', envMapIntensity: .34 });
-      if (mode === 'galaxy') return galaxyMaterial({ baseColor: '#08070d', nebulaColors: ['#2b2738', '#3c3450', '#1d1b2b', '#4a4358'], starColors: ['#FFFFFF', '#D9D4EA', '#B8E7FF'], starCount: 700, nebulaCount: 22, repeatX: 1.2, repeatY: 1.0, flowSpeedX: 0.016, flowSpeedY: 0.008, emissiveIntensity: 0.4, size: 768, seed: 28990 });
-      const m = liquidChromeMaterial(matClayVertex, 'gold').clone(); m.color.copy(srgbColor('#45414a')); return m;
+      if (mode === 'galaxy') return galaxyMaterial({ baseColor: h.space || '#08070d', nebulaColors: h.nebula || ['#2b2738', '#3c3450', '#1d1b2b', '#4a4358'], starColors: ['#FFFFFF', '#D9D4EA', '#B8E7FF'], starCount: 700, nebulaCount: 22, repeatX: 1.2, repeatY: 1.0, flowSpeedX: 0.016, flowSpeedY: 0.008, emissiveIntensity: 0.4, size: 768, seed: 28990 });
+      const m = liquidChromeMaterial(matClayVertex, 'gold').clone(); m.color.copy(srgbColor(h.metal || '#45414a')); return m;
     }
-    function releaseCostumeHairMaterial() {
-      const { mat, mode } = COS_HAIR;
+    function releaseCostumeHairMaterial(slot) {
+      const { mat, mode } = slot;
       if (mat) {
         if (mode === 'crochet') window.ChibionCrochet.releaseCrochetMaterial(mat);
         else if (mode === 'terrazzo') window.ChibionTerrazzo.releaseTerrazzoMaterial(mat);
         else if (mode === 'galaxy') window.ChibionGalaxy.releaseGalaxyMaterial(mat);
         else mat.dispose();
       }
-      COS_HAIR.mat = null; COS_HAIR.mode = '';
+      slot.mat = null; slot.mode = '';
     }
-    function syncCostumeHair() {
-      const h = (COS.active && COS.active.hair && cosHead.visible && COS.active.hair) || null, geo = h ? h.geo : bangsGeo;
-      if (bangsMesh.geometry !== geo) {
-        bangsMesh.geometry = geo;
-        FUR.shells.forEach((s) => { if (s.base === bangsMesh) s.mesh.geometry = geo; });
-      }
+    // `own(mode, set)` = the material the texture itself gives this mesh
+    function syncWornMaterial(slot, mesh, h, own) {
       const mode = TEXTURE.mode, S = { crochet: CROCHET_TEXTURE, terrazzo: TERRAZZO_TEXTURE, galaxy: GALAXY_TEXTURE, chrome: LIQUID_CHROME }[mode];
       const themed = !!(S && S.active);
-      if (COS_HAIR.mat && (h !== COS_HAIR.cur || !themed || mode !== COS_HAIR.mode)) {
-        // back to the texture's own forelock material (another texture has already put its own material there)
-        if (themed && mode === COS_HAIR.mode && bangsMesh.material === COS_HAIR.mat) bangsMesh.material = mode === 'chrome' ? liquidChromeMaterial(matClayVertex, 'gold') : S.materials.forelock;
-        releaseCostumeHairMaterial();
+      if (slot.mat && (h !== slot.cur || !themed || mode !== slot.mode)) {
+        // back to the texture's own material (another texture has already put its own material there)
+        if (themed && mode === slot.mode && mesh.material === slot.mat) mesh.material = own(mode, S);
+        releaseCostumeHairMaterial(slot);
       }
-      COS_HAIR.cur = h;
+      slot.cur = h;
       if (!h || !themed) return;
-      if (!COS_HAIR.mat) { COS_HAIR.mat = costumeHairMaterial(mode, h); COS_HAIR.mode = mode; }
-      bangsMesh.material = COS_HAIR.mat;
+      if (!slot.mat) { slot.mat = costumeHairMaterial(mode, h); slot.mode = mode; }
+      mesh.material = slot.mat;
+    }
+    // Body meshes that wear a costume's geometry: `def.wears` = [{ mesh, geo() → geometry or null, pose: Object3D or none }].
+    // Fur, bricks and stitches live on the character's own meshes, so a costume part put there gets every texture for free.
+    const WORN = new Map();
+    function syncWornGeometry() {
+      const want = new Map();
+      if (COS.active && COS.active.wears && cosHead.visible) COS.active.wears.forEach((w) => { const geo = w.geo(); if (geo) want.set(w.mesh, { geo, pose: w.pose }); });
+      WORN.forEach((base, mesh) => {
+        if (want.has(mesh)) return;
+        mesh.geometry = base.geo; mesh.position.copy(base.pos); mesh.quaternion.copy(base.quat); mesh.scale.copy(base.scale); WORN.delete(mesh);
+      });
+      want.forEach(({ geo, pose }, mesh) => {
+        if (!WORN.has(mesh)) WORN.set(mesh, { geo: mesh.geometry, pos: mesh.position.clone(), quat: mesh.quaternion.clone(), scale: mesh.scale.clone() });
+        if (mesh.geometry !== geo) mesh.geometry = geo;
+        if (pose) { mesh.position.copy(pose.position); mesh.quaternion.copy(pose.quaternion); mesh.scale.copy(pose.scale); }
+      });
+    }
+    function syncCostumeHair() {
+      const def = cosHead.visible ? COS.active : null, h = (def && def.hair) || null, geo = h ? h.geo : bangsGeo;
+      syncWornGeometry();
+      if (bangsMesh.geometry !== geo) {
+        bangsMesh.geometry = geo;
+        FUR.shells.forEach((s) => { if (s.base === bangsMesh) s.mesh.geometry = furShellGeo(geo); });
+      }
+      syncWornMaterial(COS_HAIR, bangsMesh, h, (mode, S) => (mode === 'chrome' ? liquidChromeMaterial(matClayVertex, 'gold') : S.materials.forelock));
+      syncWornMaterial(COS_FACE, faceMesh, (def && def.face) || null, (mode, S) => (mode === 'chrome' ? liquidChromeMaterial(matFace, 'silver') : S.materials.face));
     }
     // Crochet, terrazzo and galaxy replace the skin materials with fixed cream or night-blue ones, so a costume's skin colour was
     // lost there (the zombie kept green feet only). Tint them with the costume's skin hue. Runs every frame like syncCostumeHair.
@@ -18793,7 +18884,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     csEl('cs-close').addEventListener('click', csExit);
 
     function animate(time, frame) {
-      const dt = Math.min(clock.getDelta(), 0.05);
+      const rawDt = clock.getDelta(), dt = Math.min(rawDt, 0.05);
+      // The figure's motion may slow down below 20 frames a second, a game clock may not: with the 0.05 s cap a 60 s game lasted
+      // 100 s at 12 fps, and those scores went to the same ranking. 0.25 s still keeps a pause (app switch) from eating the time.
+      const gameDt = Math.min(rawDt, 0.25), gameSteps = Math.ceil(gameDt / 0.05);
       const t = clock.elapsedTime;
       if (TEXTURE.mode === 'galaxy') window.ChibionGalaxy.updateGalaxyAnimation(dt, t);
 
@@ -18850,14 +18944,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (tMax < state.camRadius) camera.position.set(tx + dx * tMax, ty + dy * tMax, tz + dz * tMax);
       }
       camera.lookAt(0, state.camTargetY, 0);
-      if (LP.on) luckyPopFrame(dt);   // mini-game: own camera, stage and game loop
-      if (CS.on) cupShuffleFrame(dt);
-      if (CF.on) cardFlipFrame(dt);
-      if (BC.on) bcFrame(dt);
-      if (HP.on) hoopFrame(dt);
-      if (LL.on) luckyLinkFrame(dt);
+      for (let i = 0; i < gameSteps && LP.on; i++) luckyPopFrame(gameDt / gameSteps);   // mini-game: own camera, stage and game loop
+      for (let i = 0; i < gameSteps && CS.on; i++) cupShuffleFrame(gameDt / gameSteps);
+      if (CF.on) cardFlipFrame(gameDt);
+      if (BC.on) bcFrame(gameDt);
+      if (HP.on) hoopFrame(gameDt);   // steps its own ball at 120 Hz
+      if (LL.on) luckyLinkFrame(gameDt);
       if (window.ChibieonRussianBlackjack && window.ChibieonRussianBlackjack.isActive()) {
-        window.ChibieonRussianBlackjack.update(dt, t);
+        window.ChibieonRussianBlackjack.update(gameDt, t);
       }
 
       // 2. 360° Turntable Auto-Rotation

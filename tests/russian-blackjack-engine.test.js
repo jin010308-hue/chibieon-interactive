@@ -34,9 +34,15 @@ assert.equal(swapped.dealerHoleCard.rank, 'A');
 assert.equal(Engine.doubleBet(100), 200);
 assert.throws(() => Engine.doubleBet(0), RangeError);
 assert.throws(() => Engine.exchangeWithDealerHole(player, dealer, 10), RangeError);
+// double up: a card over 21 is thrown away, a tie loses
+let twenty = [c('10'), c('10')];
+assert.deepEqual([Engine.doubleDraw(twenty, [c('5')]).burned, twenty.length], [true, 2]);
+assert.deepEqual([Engine.doubleDraw(twenty, [c('A')]).burned, twenty.length], [false, 3]);
+assert.equal(Engine.settle([c('10'), c('8')], [c('10'), c('8')]).result, 'draw');
+assert.equal(Engine.settle([c('10'), c('8')], [c('10'), c('8')], true).result, 'lose');
 const deterministic = Engine.createRound(() => 0.5);
 assert.equal(deterministic.player.length, 2);
 assert.equal(deterministic.dealer.length, 2);
 assert.equal(deterministic.deck.length, 48);
 assert.equal(deterministic.bet, 100);
-console.log('✅ Russian Blackjack engine: 30 assertions passed');
+console.log('✅ Russian Blackjack engine: 34 assertions passed');

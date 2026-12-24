@@ -100,7 +100,7 @@ const SECRET_COSTUMES = (() => {
       disposeOnUnequip: true, armMax: 1.28, arms: () => (busy() ? null : { l: { z: -REST, x: -0.10 }, r: { z: REST, x: -0.10 } }),
       // floats above the lamp, slow bob as in the user's sample (±0.042)
       lift: (t) => (cosBody.visible ? LIFT + Math.sin(t * 2.4) * 0.042 : 0),
-      look: { hides: () => [...(legsShown() ? [] : [torsoMesh]), ...(bentOk() ? armMeshes() : [])] },
+      look: { hides: () => [...(legsShown() ? [] : [torsoMesh]), ...(bentOk() ? armMeshes() : [])] }, // see c.wear below for the other textures
       // entrance: rises out of the spout, scale 0.2 → 1.06 → 1.0
       rootFx(root, t) {
         const k = (t - fx.at) / ENTER; if (k >= 1 || k < 0 || legsShown()) return;
@@ -241,7 +241,10 @@ vec3 sfx(vec3 p, vec3 n) { float s = sin(uT * 2.0 + p.x * 5.0 + p.z * 3.0), h = 
         const shape = (k, b) => { const { s, sl, cuff, hand } = parts[k]; E1.set(-0.10, 0, s * REST); const up = V3(s * 0.62, 0.78, 0.20).normalize().applyQuaternion(q1.setFromEuler(E1).invert()); q1.setFromUnitVectors(Y0, up); ax.set(q1.x, q1.y, q1.z).normalize(); const full = 2 * Math.acos(Math.min(1, q1.w)), P = sl.geometry.attributes.position, N = NV * 4, ds = S1 / N; pos.set(0, 0.012, 0);
           for (let i = 0, j = 0; i <= N; i++) { const a = full * b * sm01((i / N * S1 - 0.06) / 0.20); q2.setFromAxisAngle(ax, a); dir.copy(Y0).applyQuaternion(q2); if (i) pos.addScaledVector(dir, ds); if (i % 4 === 0) { const v = i / N, r = RAD(v * S1) + 0.0035 * Math.sin(v * 21) * Math.sin(v * PI); for (let u = 0; u <= NU; u++) { const A = u / NU * PI * 2, w = 1 + 0.018 * Math.sin(A * 7 + 1) * sm01((v - 0.55) / 0.4); vv.set(Math.sin(A) * r * w, 0, Math.cos(A) * r * 0.92 * w).applyQuaternion(q2).add(pos); P.setXYZ(j++, vv.x, vv.y, vv.z); } } }
           P.needsUpdate = true; sl.geometry.computeVertexNormals(); weldSeam(sl, NU); sl.geometry.attributes.normal.needsUpdate = true; cuff.position.copy(pos); cuff.quaternion.copy(q2); hand.quaternion.copy(q2); hand.position.copy(pos).sub(vv.set(0, -(S1 - 0.012), 0).applyQuaternion(q2)); };
-        c.onUpdate(() => { const ok = bentOk(); [['L', leftArmPivot], ['R', rightArmPivot]].forEach(([k, p]) => { const s = parts[k].s, b = ok ? sm01(1 - (Math.abs(p.rotation.z - s * REST) + Math.abs(p.rotation.x + 0.10)) / 0.62) : 0; parts[k].hand.visible = ok; if (Math.abs(b - bend[k]) > 0.004 || (b !== bend[k] && (b === 0 || b === 1))) { bend[k] = b; shape(k, b); } }); });
+        // fur, bricks and stitches belong to the character's own arm: it wears the short hand piece and moves to the bent wrist
+        // (old: these textures got the straight arm, so the genie dropped the open-palm pose there)
+        armMeshes().forEach((m, i) => { const g = armG.clone(), h = parts[i ? 'R' : 'L'].hand; c.wear({ mesh: m, own: g, geo: () => (bentOk() ? null : g), pose: h }); });
+        c.onUpdate(() => { const ok = bentOk(); [['L', leftArmPivot], ['R', rightArmPivot]].forEach(([k, p]) => { const s = parts[k].s, b = sm01(1 - (Math.abs(p.rotation.z - s * REST) + Math.abs(p.rotation.x + 0.10)) / 0.62); parts[k].hand.visible = ok; if (Math.abs(b - bend[k]) > 0.004 || (b !== bend[k] && (b === 0 || b === 1))) { bend[k] = b; shape(k, b); } }); });
 
         // ---- turban ----
         const hat = new THREE.Group(); hat.name = 'genie_turban';

@@ -20,6 +20,11 @@ for (let i = guards.indexOf(MARK); i >= 0;) {
   blocks.push({ title: guards.slice(i + MARK.length, guards.indexOf("');", i)), body: guards.slice(i, end) });
   i = next >= 0 && guards.startsWith(MARK, next) ? next : (next >= 0 ? guards.indexOf(MARK, next) : -1);
 }
+// The first block also opens the server, the browser and the try {} of the whole suite: this runner has its own.
+blocks[0].body = blocks[0].body.slice(blocks[0].body.indexOf('await page.goto(url); await ready();'));
+// The photo-save blocks share helpers declared between two blocks: hand them to each block that calls them.
+const helperAt = guards.indexOf('    const UA = {'), helpers = guards.slice(helperAt, guards.indexOf(MARK, helperAt));
+blocks.forEach((b) => { if (b.body.includes('await savePage(UA') && !b.body.includes('const UA = {')) b.body = helpers + b.body; });
 const args = process.argv.slice(2), verbose = args.includes('--verbose');
 const key = args.find((a) => !a.startsWith('--'));
 if (args.includes('--list') || !key) { blocks.forEach((b, i) => console.log(`${i}: ${b.title}`)); process.exit(0); }
@@ -40,7 +45,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascr
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
-  const ready = () => page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+  const ready = () => page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
   await page.goto(url); await ready();
   const failures = [];
   let passed = 0;

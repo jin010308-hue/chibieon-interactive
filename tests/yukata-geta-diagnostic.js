@@ -22,7 +22,7 @@ const srv = http.createServer((req, res) => {
   // collar = two real cloth bands, left over right; seigaiha arcs are drawn y-up (the first version hung upside down)
   const collarArtworkValid = src.includes("'collar_under', 'collar'") && src.includes("'collar_over', 'collar'");
   const patternArtworkValid = src.includes('ctx.arc(x, y, r * k, 0, Math.PI); ctx.stroke()')
-    && src.includes('drawSeigaihaBand(ctx, -girth.half, girth.half, 0.092, SCALE)');
+    && /drawSeigaihaBand\(ctx, -girth\.half, girth\.half, /.test(src) // the band still runs round the whole hem; its height was tuned later;
     page.on('pageerror', e => errors.push(e.message));
     await page.route('**/three.min.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
     await page.route(/tailwindcss|cdn\\.tailwind|fonts\\.googleapis/, r => r.fulfill({ body: '', contentType: 'text/plain' }));
@@ -163,10 +163,10 @@ const srv = http.createServer((req, res) => {
       && fit.hanaoStraps === 4 && fit.hanaoEndCaps === 4 && fit.toePosts === 2
       && fit.deckNormals.every(n => n.meanY > 0.999 && n.minY > 0.999 && n.maxY > 0.999)
       && fit.deckUvRanges.every(uv => uv.hasWoodMap && uv.minU >= -0.01 && uv.maxU <= 1.01 && uv.minV >= -0.01 && uv.maxV <= 1.01)
-      && fit.boardFootprints.every(box => box.width >= 0.30 && box.length >= 0.33 && box.thickness >= 0.057)
+      && fit.boardFootprints.every(box => box.width >= 0.30 && box.length >= 0.33 && box.thickness >= 0.038)
       && fit.bounds.minY >= -0.006 && fit.bounds.minY <= 0.006
       && fit.minStrapClearance !== null && fit.minStrapClearance > 0.001
-      && fit.boardThickness.every(h => h >= 0.054)
+      && fit.boardThickness.every(h => h >= 0.038) // 0.040 since the yukata polish the user approved (12-23); was 0.054
       && fit.haHeights.every(h => h >= 0.054)
       // the character is lifted by standLift: the deck now meets the sole (y = 0) instead of cutting through the ankle
       && fit.deckHeights.every(y => y >= 0.004 && y <= 0.02)

@@ -183,9 +183,9 @@
       const canDouble = !!match && match.bankroll >= game.bet;
       html = '<div class="rbj-final-title">마지막 심리전 · 선택은 한 번뿐</div>' +
         '<button type="button" class="rbj-action rbj-primary" data-rbj-action="double" ' + (canDouble ? '' : 'disabled') + '>✦ DOUBLE UP <small>' +
-        (canDouble ? '추가 ' + game.bet.toLocaleString('ko-KR') + '칩 · 판돈 2배' : '추가 베팅 칩 부족') + '</small></button>' +
+        (canDouble ? '추가 ' + game.bet.toLocaleString('ko-KR') + '칩 · 판돈 2배 + 한 장 · 비기면 져요' : '추가 베팅 칩 부족') + '</small></button>' +
         '<button type="button" class="rbj-action rbj-danger" data-rbj-action="swap">⇄ 강제 교환 <small>내 카드 한 장과 딜러 비공개 카드 교환</small></button>' +
-        // Keeping the hand is usually the best move; it used to happen only when the 8 seconds ran out, and nothing said so.
+        // It used to happen only when the 8 seconds ran out, and nothing said so.
         '<button type="button" class="rbj-action rbj-secondary rbj-keep" data-rbj-action="keep">✓ 그대로 승부 <small>지금 패로 대결 · 시간이 끝나도 같아요</small></button>';
     } else if (game.phase === 'swap-select') {
       html = '<div class="rbj-final-title">교환할 내 카드를 선택하세요.</div>' +
@@ -218,6 +218,7 @@
     else if (game.phase === 'player') setMessage('Hit으로 한 장 더 받거나 Stand로 멈추세요.', '');
     else if (game.phase === 'final-choice') setMessage('더블 업, 강제 교환, 그대로 승부 중 하나를 고르세요.', 'red');
     else if (game.phase === 'swap-select') setMessage('교환할 카드 한 장을 눌러주세요.', 'red');
+    else if (game.phase === 'dealer' && game.burned) setMessage('뽑은 카드가 21점을 넘어 버렸어요. 원래 패로 대결합니다.', 'red');
     else if (game.phase === 'dealer') setMessage('딜러가 17점 이상이 될 때까지 카드를 받습니다.', '');
     else if (game.phase === 'result') setMessage('라운드 ' + match.round + '/5 정산 완료 · 보유 칩 ' + match.bankroll.toLocaleString('ko-KR'), 'gold');
     else if (game.phase === 'match-result') setMessage('5판 매치 종료 · 월드 랭킹에 최종 칩을 등록하세요.', 'gold');
@@ -731,19 +732,13 @@
     match.totalWagered += additionalBet;
     game.bet = Engine.doubleBet(game.bet);
     game.doubleUsed = true;
-    game.player.push(Engine.drawCard(game.deck));
-    const score = Engine.scoreHand(game.player);
+    game.burned = Engine.doubleDraw(game.player, game.deck).burned;
     mood('tease', 1.8);
     focus('chips');
     dealerMotion.dealPulse = 0.7;
     heartbeat.setIntensity(0.96);
     render();
-    if (score.bust) {
-      game.playerBust = true;
-      beginShowdown(true);
-    } else {
-      beginShowdown(false);
-    }
+    beginShowdown(false);
   }
 
   function keepHand() {
@@ -867,7 +862,7 @@
     if (!game || game.phase === 'result' || game.phase === 'match-result' || !match) return;
     game.dealerHoleRevealed = true;
     game.phase = 'result';
-    const settled = Engine.settle(game.player, game.dealer);
+    const settled = Engine.settle(game.player, game.dealer, game.doubleUsed);
     game.result = settled.result;
     game.playerBust = settled.player.bust;
     game.dealerBust = settled.dealer.bust;
@@ -903,6 +898,7 @@
       (settled.player.bust ? ' · 플레이어 버스트' : '') +
       (settled.dealer.bust ? ' · 딜러 버스트' : '') +
       (game.doubleUsed ? ' · 더블 업 적용' : '') +
+      (game.doubleUsed && settled.player.total === settled.dealer.total ? ' · 비겨서 딜러 승리' : '') +
       (game.swapUsed ? ' · 강제 교환 적용' : '') +
       ' · 판돈 ' + wager.toLocaleString('ko-KR') + '칩';
     // A line of its own: glued to the sentence above, no translation pattern matched and the whole text stayed Korean.
@@ -1117,9 +1113,9 @@
 
   function update(dt, time) {
     if (!active || !game) return;
-    const delta = clamp(Number(dt) || 0, 0, 0.06);
+    const delta = clamp(Number(dt) || 0, 0, 0.25); // real time, so the countdown is right on slow phones too
     elapsed += delta;
-    updateDealer(delta);
+    updateDealer(Math.min(delta, 0.06));
 
     if (squeeze && pointer && game.phase === 'squeeze') {
       squeeze.progress = clamp(squeeze.progress + delta * 0.29, 0, 1);
@@ -1251,6 +1247,7 @@
       dealerScore: Engine.scoreHand(game.dealer),
       bet: game.bet,
       doubleUsed: game.doubleUsed,
+      burned: !!game.burned,
       swapUsed: game.swapUsed,
       playerHoleRevealed: game.playerHoleRevealed,
       dealerHoleRevealed: game.dealerHoleRevealed,

@@ -1357,7 +1357,8 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         [[977, 350, 0.050], [992, 461, 0.052], [1045, 492, 0.046], [1100, 467, 0.044], [1126, 437, 0.038], [938, 267, 0.044], [1148, 261, 0.052], [1147, 378, 0.040]].forEach(([x, y, s]) => it.push([...W(x, y, 0.02), s, 1, rnd() * 6]));
         const gl = glitter(it, '#e3bb62'); sky.add(gl);
         // a phone held upright cuts the fairy off at the photo's distance: bring her closer there
-        c.onUpdate((t) => { gl.userData.time.value = t; const near = camera.aspect < 0.7 ? 1 : 0; sky.position.set(-0.13 * near, 0, 0.16 * near); fy.position.y = home[1] + Math.sin(t * 1.7) * 0.022; fy.rotation.z = Math.sin(t * 1.3) * 0.03; const f = Math.sin(t * 9) * 0.10; fy.userData.wings[0].rotation.set(0, 0.10 + f, 0); fy.userData.wings[1].rotation.set(0, -1.05 + f, -0.55); });
+        c.onUpdate((t) => { gl.userData.time.value = t; const near = camera.aspect < 0.7 ? 1 : 0, side = accEquipped.hand === 'net' && accessoryWins('hand') ? -1 : 1; // the insect net stands where she flies: she changes sides
+          sky.scale.x = side; sky.rotation.y = -0.33 * side; sky.position.set(-0.13 * near * side, 0, 0.16 * near); fy.position.y = home[1] + Math.sin(t * 1.7) * 0.022; fy.rotation.z = Math.sin(t * 1.3) * 0.03; const f = Math.sin(t * 9) * 0.10; fy.userData.wings[0].rotation.set(0, 0.10 + f, 0); fy.userData.wings[1].rotation.set(0, -1.05 + f, -0.55); });
       }
       c.floor(sky);
     }

@@ -170,15 +170,13 @@ const HALLOWEEN_COSTUMES = (() => {
     const HAIR = photo(512, 348, 244), HC = crop(HAIR, 420, 160, 4), L = curve([[370, 60], [480, 75], [590, 130], [655, 205], [667, 265], [655, 320], [620, 370], [603, 393], [620, 420], [655, 437], [667, 454], [650, 480], [590, 515], [500, 545], [400, 557], [300, 545], [200, 500], [125, 430], [85, 350], [72, 280], [82, 215], [120, 150], [190, 100], [270, 70]].map((q) => HC.h(...q)).reverse(), 8), a = groove(line([[0.145, 0.565], [0.105, 0.50], [0.098, 0.42], [0.135, 0.345], [0.200, 0.285], [0.240, 0.268]]), 0.075), b = groove(line([[-0.200, 0.470], [-0.180, 0.385], [-0.120, 0.312], [-0.030, 0.262], [0.075, 0.236]]), 0.060), c = groove(line([[0.205, 0.530], [0.185, 0.455], [0.190, 0.385], [0.215, 0.335]]), 0.045);
     return puff(L, null, { keep: true, T: FORELOCK.T, D: FORELOCK.D + 0.006, rho: FORELOCK.rho, back: FORELOCK.back, dome: 0.2, cell: 0.0072, base: forelockBaseZ, carve: (x, y, d) => deep * a(x, y) * sm01(-d / 0.03) + deep * 0.36 * b(x, y) * sm01(-d / 0.03) + deep * 0.5 * c(x, y) * sm01(-d / 0.03), H: 0.0035 });
   }
-  // costume hair gives way to hats that replace the hair (same rule as the character's own forelock)
-  const hairRule = (o) => () => { const hat = accEquipped.head && accessoryWins('head') && ACC_BY_ID[accEquipped.head]; o.visible = !(hat && hat.hideBangs); };
   // Costume hair that takes the TEXTURE but not the color theme: its shape and colours go onto the character's own forelock mesh
   // (COS_HAIR in index.html), so fur, bricks, glass, yarn … treat it like the default forelock. Old approach: a separate mesh
   // with its own vinyl material, which stayed plain in every texture.
-  function wearHair(c, m, dark, light) {
+  function wearHair(c, m, dark, light, look = {}) {
     const g = m.geometry, N = g.attributes.normal, D = srgbColor(dark), W = srgbColor(light), a = new Float32Array(N.count * 3), q = new THREE.Color();
     for (let i = 0; i < N.count; i++) { q.copy(D).lerp(W, clamp01(0.3 + N.getY(i) * 0.34 + N.getZ(i) * 0.12)); a.set([q.r, q.g, q.b], i * 3); }
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); c.hair({ geo: g, sdf: m.userData.sdf, dark, light });
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); c.hair({ geo: g, sdf: m.userData.sdf, dark, light, ...look });
   }
   // fang under the mouth line
   const fang = (x, y, len, w, mat) => { const g = blob((X, Y, Z) => { const k = clamp01((y - Y) / len), hw = w * Math.sqrt(Math.max(0.0001, 1 - k * k * 0.98)); return Math.max((Math.hypot(X - x, (Z) / 0.8) - hw) * 0.8, Y - y, y - len - Y); }, [x, y - len * 0.35, 0], mat, { nu: 18, nv: 14, max: 0.12 }); const p = onFace(x, y - len * 0.4, 0.004); g.position.z = p.z; return g; };
@@ -407,8 +405,8 @@ vec3 sfx(vec3 p, vec3 n) {
     const F = photo(512, 363, 240), J = crop(F, 335, 150, 4), B = crop(F, 320, 560, 4), SKIN = { dark: '#efc063', light: '#ffe494' };
     LIST.push({
       id: 'jackolantern', name: '잭오랜턴', icon: '🎃', group: 'halloween', speech: '트릭 오어 트릿! 사탕 안 주면 간지럽힐 거예요~ 🎃',
-      disposeOnUnequip: true, armMax: 1.42, arms: restArms({ z: -0.62, x: 0.04 }, { z: 0.62, x: 0.04 }), hideBangs: true,
-      look: { skin: SKIN, limb: '#ffe293', cheek: '#f0a3a0', earInner: '#ee9d92', hides: () => [faceMesh, leftCheek, rightCheek, faceFeatures, ...(TEXTURE.mode === 'clay' ? [maneRing] : [])] },
+      disposeOnUnequip: true, armMax: 1.42, arms: restArms({ z: -0.62, x: 0.04 }, { z: 0.62, x: 0.04 }),
+      look: { skin: SKIN, limb: '#ffe293', cheek: '#f0a3a0', earInner: '#ee9d92', hides: () => [...(TEXTURE.mode === 'clay' ? [faceMesh] : []), leftCheek, rightCheek, faceFeatures, ...(TEXTURE.mode === 'clay' ? [maneRing] : [])] },
       build(c) {
         // carved openings in head coordinates. Each set answers one of the character's own expressions
         const mir = (p) => p.map(([x, y, k]) => [-x, y, k]).reverse();
@@ -472,25 +470,44 @@ vec3 sfx(vec3 p, vec3 n) {
             gx.lineJoin = 'round'; gx.filter = 'blur(6px)'; gx.strokeStyle = '#c4590e'; gx.lineWidth = w; path(); gx.stroke(); gx.filter = 'none'; gx.restore(); void i; });
           glowT.needsUpdate = skinT.needsUpdate = true;
         };
+        // Every other texture lives on the character's own face mesh, so there the face wears this pumpkin and the texture does the rest.
+        // The openings stay lit: a mask of the same canvas lies on the rind. Bricks cannot show a mask, they read the glow as colour.
+        const flat = new THREE.BufferGeometry(), rimN = 160, nP = Z0.length, FP = new Float32Array((nP + (rimN + 1) * 2) * 3), FI = Array.from(geo.index.array);
+        for (let i = 0; i < nP; i++) { FP[i * 3] = xy[i * 2]; FP[i * 3 + 1] = xy[i * 2 + 1]; FP[i * 3 + 2] = Z0[i]; }
+        for (let i = 0; i <= rimN; i++) { const a = i / rimN * PI * 2, R = OUT(Math.asin(Math.sin(a))); for (let j = 0; j < 2; j++) FP.set([Math.cos(a) * R, Math.sin(a) * R, j ? 0.215 : 0.03], (nP + i * 2 + j) * 3); if (i < rimN) { const k = nP + i * 2; FI.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } }
+        flat.setAttribute('position', new THREE.BufferAttribute(FP, 3)); flat.setIndex(FI); flat.computeVertexNormals(); posUV(flat);
+        const RIND = Float32Array.from({ length: FP.length }), FN = flat.attributes.normal, cD = srgbColor('#9c3a08'), cL = srgbColor('#ff9a3c'), cq = new THREE.Color();
+        for (let i = 0; i < FN.count; i++) { cq.copy(cD).lerp(cL, clamp01(0.28 + FN.getY(i) * 0.24 + FN.getZ(i) * 0.36)); RIND.set([cq.r, cq.g, cq.b], i * 3); }
+        flat.setAttribute('color', new THREE.BufferAttribute(RIND.slice(), 3));
+        const litM = new THREE.MeshStandardMaterial({ map: skinT, emissive: 0xffffff, emissiveMap: glowT, alphaMap: glowT, transparent: true, alphaTest: 0.05, roughness: 0.56, envMapIntensity: 0.3 }), lit = mesh(geo.clone(), litM);
+        litM.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\ndiffuseColor.a = smoothstep(0.06, 0.24, diffuseColor.a);'); }; litM.customProgramCacheKey = () => 'jack-glow'; litM.userData.noStyle = true; lit.renderOrder = 40;
+        { const P = lit.geometry.attributes.position; for (let i = 0; i < nP; i++) P.setZ(i, Z0[i]); }
+        lit.castShadow = false; lit.name = 'jack_glow'; head.add(lit); let litKey = '';
+        const paintBricks = (list) => { const k = TEXTURE.mode === 'brick' ? shown : ''; if (k === litKey) return; litKey = k; const C = flat.attributes.color, fs = k ? list().map(field) : [], g = srgbColor('#ffb030'); C.array.set(RIND);
+          for (let i = 0; i < nP; i++) { const x = xy[i * 2], y = xy[i * 2 + 1]; if (fs.some((f) => x > f.box[0] && x < f.box[2] && y > f.box[1] && y < f.box[3] && f(x, y) < 0)) C.setXYZ(i, g.r, g.g, g.b); } C.needsUpdate = true; flat.attributes.position.needsUpdate = true; };
+        c.wear({ mesh: faceMesh, own: flat, geo: () => (TEXTURE.mode === 'clay' ? null : flat) });
+        c.face({ part: 'face', light: '#f08a35', sheen: '#ffc58a', stitches: 21, chips: ['#7a2f08', '#ffd9a8', '#c4590e', '#fff1dc', '#5b7a34'], space: '#3a1405', nebula: ['#d9620d', '#a8400a', '#f59233', '#6a2408'], metal: '#e8862e' });
         let shown = ''; const pick = (sets) => Object.keys(sets).find((k) => sets[k].visible);
         c.onUpdate((t) => {
           let e = pick(EYE_SETS) || 'normal'; const m = pick(MOUTH_SETS) || 'w'; if (e === 'normal' && eyeLeftNormal.scale.y < 0.5) e = 'flat';
           if (e + m !== shown) { shown = e + m; carveFace(EYES[e] || EYES.normal, MOUTHS[m] || MOUTHS.w); }
           // candle: slow flicker; redder when angry, bluish when pale
           const mood = browsAngry.visible ? [1, 0.55, 0.35] : e === 'blank' ? [0.75, 0.95, 1.25] : [1, 1, 1], k = 1.16 + 0.07 * Math.sin(t * 5.3) * Math.sin(t * 2.1) + 0.03 * Math.sin(t * 11); face.emissive.setRGB(k * mood[0], k * mood[1], k * mood[2]);
-          const s = leftCheek.scale.x; chk.forEach((q) => q.scale.set(s, s, 1)); nose.visible = true;
+          const own = TEXTURE.mode === 'clay', brick = TEXTURE.mode === 'brick', raise = TEXTURE.mode === 'fur' ? 0.021 : brick ? 0.016 : 0;
+          pump.visible = side.visible = own; lit.visible = !own && !brick; litM.emissive.copy(face.emissive); lit.position.z = raise + 0.003; extra.position.z = raise; paintBricks(() => [...(EYES[e] || EYES.normal), MOUTHS[m] || MOUTHS.w]);
+          const s = leftCheek.scale.x; chk.forEach((q) => { q.scale.set(s, s, 1); q.position.z = q.userData.z + raise; }); nose.visible = true;
         });
         carveFace(EYES.normal, GRIN); shown = 'normalw';
         // nose, mouth crease, cheeks
         const nz = (X, Y, o) => { const [x, y] = J.h(X, Y); return V3(x, y, headZ(x, y) + o); }, extra = new THREE.Group(), brown = plain('#6e3f28', 0.42);
         const nose = puff(curve([[708, 978], [770, 995], [768, 1022], [735, 1055], [708, 1062], [680, 1055], [648, 1022], [644, 995]].map((q) => J.h(...q)), 6), brown, { T: 0.016, D: 0.016, rho: 0.013, back: 0.02, dome: 0.04, cell: 0.0062, base: headZ }); extra.add(nose);
         extra.add(limb([[706, 1062], [707, 1100], [706, 1142]].map(([X, Y]) => [...nz(X, Y, 0.0005).toArray(), 0.0036]), plain('#9c4a12', 0.7), { seg: 10, rad: 7 })); head.add(extra);
-        const pink = plain('#e58f9f', 0.62), chk = [[297, 1114], [1118, 1114]].map(([X, Y]) => { const [x, y] = J.h(X, Y), z = headZ(x, y), m = mesh(gridGeo(40, 8, (u, v) => { const a = u * PI * 2, p = x + Math.cos(a) * 0.082 * v, q = y + Math.sin(a) * 0.092 * v; return V3(p - x, q - y, headZ(p, q) - z + 0.007 * (1 - v ** 6) + 0.0025); }), pink); m.geometry.index.array.reverse(); m.geometry.computeVertexNormals(); weldSeam(m, 40); m.position.set(x, y, z); head.add(m); return m; });
+        const pink = plain('#e58f9f', 0.62), chk = [[297, 1114], [1118, 1114]].map(([X, Y]) => { const [x, y] = J.h(X, Y), z = headZ(x, y), m = mesh(gridGeo(40, 8, (u, v) => { const a = u * PI * 2, p = x + Math.cos(a) * 0.082 * v, q = y + Math.sin(a) * 0.092 * v; return V3(p - x, q - y, headZ(p, q) - z + 0.007 * (1 - v ** 6) + 0.0025); }), pink); m.geometry.index.array.reverse(); m.geometry.computeVertexNormals(); weldSeam(m, 40); m.position.set(x, y, z); m.userData.z = z; head.add(m); return m; });
         // side wall down to the ring
-        head.add((() => { const m = mesh(gridGeo(160, 3, (u, v) => { const a = u * PI * 2, R = OUT(Math.asin(Math.sin(a))); return V3(Math.cos(a) * R, Math.sin(a) * R, mix(0.06, 0.225, v)); }), rind); return m; })());
+        const side = (() => { const m = mesh(gridGeo(160, 3, (u, v) => { const a = u * PI * 2, R = OUT(Math.asin(Math.sin(a))); return V3(Math.cos(a) * R, Math.sin(a) * R, mix(0.06, 0.225, v)); }), rind); return m; })(); head.add(side);
         c.head(head);
-        // forelock in pumpkin colour
-        const hair = puff(curve([[700, 334], [790, 350], [858, 420], [905, 520], [958, 572, 1], [935, 605], [880, 615], [815, 598], [832, 650], [826, 676, 1], [770, 684], [690, 662], [625, 610], [617, 646], [606, 655, 1], [555, 632], [515, 575], [495, 490], [510, 410], [580, 350]].map(([X, Y, k]) => [...J.h(X, Y), k]).reverse(), 7), vinyl('#dd6a12', { rough: 0.56, dark: '#a4440c', light: '#f79a3e', k: 0.12, seed: 33 }), { T: 0.040, D: 0.034, rho: 0.034, back: 0.03, dome: 0.10, cell: 0.0072, base: (x, y) => headZ(0, Math.min(0.40, y)) - 0.10 * x * x, carve: (() => { const a = groove(line([[588, 480], [598, 560], [614, 625]].map((q) => J.h(...q))), 0.026), b = groove(line([[770, 440], [785, 530], [812, 600]].map((q) => J.h(...q))), 0.030); return (x, y) => 0.016 * a(x, y) + 0.018 * b(x, y); })() }); hair.name = 'hw_hair'; c.head(hair); c.onUpdate(hairRule(hair));
+        // forelock in pumpkin colour, worn on the character's forelock so it follows the texture
+        wearHair(c, puff(curve([[700, 334], [790, 350], [858, 420], [905, 520], [958, 572, 1], [935, 605], [880, 615], [815, 598], [832, 650], [826, 676, 1], [770, 684], [690, 662], [625, 610], [617, 646], [606, 655, 1], [555, 632], [515, 575], [495, 490], [510, 410], [580, 350]].map(([X, Y, k]) => [...J.h(X, Y), k]).reverse(), 7), null, { keep: true, T: 0.040, D: 0.034, rho: 0.034, back: 0.03, dome: 0.10, cell: 0.0072, base: (x, y) => headZ(0, Math.min(0.40, y)) - 0.10 * x * x, carve: (() => { const a = groove(line([[588, 480], [598, 560], [614, 625]].map((q) => J.h(...q))), 0.026), b = groove(line([[770, 440], [785, 530], [812, 600]].map((q) => J.h(...q))), 0.030); return (x, y) => 0.016 * a(x, y) + 0.018 * b(x, y); })() }), '#a4440c', '#f79a3e', { sheen: '#ffc58a', chips: ['#7a2f08', '#ffd9a8', '#c4590e', '#fff1dc', '#5b7a34'], space: '#3a1405', nebula: ['#d9620d', '#a8400a', '#f59233', '#6a2408'], metal: '#c96a1c' });
         // stem with a curl and a leaf
         const stem = new THREE.Group(), sg = green; stem.name = 'jack_stem';
         const SP = [[724, 335, 0.080, 0.30], [716, 290, 0.055, 0.30], [722, 215, 0.040, 0.31], [752, 140, 0.033, 0.32], [805, 92, 0.029, 0.33], [862, 92, 0.026, 0.335], [905, 130, 0.0235, 0.335], [910, 185, 0.0205, 0.335], [878, 220, 0.0175, 0.340], [845, 208, 0.0150, 0.345], [842, 175, 0.0125, 0.350], [866, 160, 0.0100, 0.352], [884, 178, 0.0070, 0.352]];
@@ -575,7 +592,7 @@ vec3 sfx(vec3 p, vec3 n) {
         const strip = (A, B, w, o, m) => { const a = Q.h(...A), b = Q.h(...B), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), n = [-dy / l * w, dx / l * w], out = []; [[a, 1], [b, -1]].forEach(([p, s]) => { for (let i = 0; i <= 10; i++) { const t = PI / 2 * s + PI * i / 10, C = Math.cos(t), q = Math.sin(t); out.push([p[0] + dx / l * C * w + n[0] * q, p[1] + dy / l * C * w + n[1] * q]); } }); const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], dense = []; out.forEach((p, i) => { const q = out[(i + 1) % out.length]; for (let k = 0; k < 2; k++) dense.push([mix(p[0], q[0], k / 2), mix(p[1], q[1], k / 2)]); }); return leafPatch(dense, mid, m, { T: 0.013, D: 0, rho: 0.010, rays: 10, base: (x, y) => { const R0 = Math.min(1, 0.548 / Math.hypot(x, y)); return onFace(x * R0, y * R0).z + o; } }); };
         const pl = vinyl('#dfb898', { rough: 0.75, light: '#f3d9c4', k: 0.10, bump: 0.004, seed: 47 }), pl2 = vinyl('#ead0b8', { rough: 0.8, light: '#fbeee0', k: 0.10, bump: 0.006, seed: 48 });
         face.add(strip([612, 300], [588, 362], 0.028, 0.006, pl), strip([570, 302], [628, 372], 0.029, 0.018, pl), strip([592, 328], [606, 346], 0.027, 0.0215, pl2));
-        { const ray = new THREE.Raycaster(), par = faceMesh.parent; par.updateWorldMatrix(true, true); const onEar = (x, y, o) => { const a = par.localToWorld(V3(x, y, 2)), b = par.localToWorld(V3(x, y, 0)); ray.set(a, b.sub(a).normalize()); const h = ray.intersectObjects(earGroups, true)[0]; const p = h ? par.worldToLocal(h.point.clone()) : V3(x, y, 0.28); p.z += o + 0.002; return p; }; const e = scar(onEar, Q.h(664, 186), Q.h(646, 224), 3, 0.040, 0.0048, thread); face.add(e); }
+        { const ray = new THREE.Raycaster(), par = faceMesh.parent; par.updateWorldMatrix(true, true); const onEar = (x, y, o) => { const a = par.localToWorld(V3(x, y, 2)), b = par.localToWorld(V3(x, y, 0)); ray.set(a, b.sub(a).normalize()); const h = ray.intersectObjects(earGroups, true)[0]; const p = h ? par.worldToLocal(h.point.clone()) : V3(x, y, 0.28); p.z += o + 0.002; return p; }; const e = scar(onEar, Q.h(664, 186), Q.h(646, 224), 3, 0.040, 0.0048, thread); e.name = 'zombie_ear_stitch'; c.head(e); c.onUpdate(() => { e.visible = earGroups[1].visible; }); } // hats that hide the ears hide their stitch too
         fuse(face); c.head(face);
         // forelock = the character's own (user decision): color studio and textures apply to it like the ring and the back mane
         // ---- chipped ring: full-depth stripes, plaster shows in the breaks ----
