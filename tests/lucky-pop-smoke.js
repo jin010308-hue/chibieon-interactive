@@ -117,11 +117,15 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     // Real tap on a visible target goes through hit-testing (not just lpHit).
     const tapped = await page.evaluate(() => {
       const t = LP.targets.find((x) => !x.hit && x.age > 0.2) || LP.targets[0];
-      const s = lpScreenOf(lpTargetCenter(t)); return { x: s.x, y: s.y, type: t.type, score0: LP.score };
+      const s = lpScreenOf(lpTargetCenter(t)), out = { x: s.x, y: s.y, type: t.type, score0: LP.score };
+      // tap in the same tick: the targets run on real time, so on a slow machine they were gone before a second call arrived
+      const el = document.elementFromPoint(s.x, s.y);
+      out.inGame = !!(el && el.closest('#lucky-pop'));
+      if (el) el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: s.x, clientY: s.y, pointerId: 1, isPrimary: true }));
+      return out;
     });
-    await page.mouse.click(tapped.x, tapped.y);
     const afterTap = await page.evaluate(() => ({ score: LP.score, combo: LP.combo, hammer: LP.hammer.visible }));
-    check('실제 탭으로 타깃 판정 + 뿅망치 휘두름', afterTap.hammer && (tapped.type === 'trap' ? afterTap.combo === 0 : afterTap.score > tapped.score0), { tapped, afterTap });
+    check('실제 탭으로 타깃 판정 + 뿅망치 휘두름', tapped.inGame && afterTap.hammer && (tapped.type === 'trap' ? afterTap.combo === 0 : afterTap.score > tapped.score0), { tapped, afterTap });
 
     const logic = await page.evaluate(() => {
       const mk = (type) => ({ type, hit: false, out: 0, slot: LP.slots[0], obj: new THREE.Group(), item: { busy: true } });
