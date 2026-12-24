@@ -6365,8 +6365,13 @@
 
       // The long feathers cut up to 5 cm into the back of the chip ring: slide what is inside (or closer than 5 cm) straight back.
       // Rest pose of the head. Its idle sway takes up to 3.6 cm of that at the feather tips (2.5 cm still touched the ring now and then).
+      // The inner tips also ran 5 cm into the back hair: slide those outwards until they are 4 cm clear.
       [featherPositions, shaftPositions, barbPositions].forEach((P) => {
-        for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 80 && chipRingSdf(P[i], P[i + 1] - HEAD_BASE_Y, P[i + 2] - 0.02) < 0.05; k++) P[i + 2] -= 0.004;
+        for (let i = 0; i < P.length; i += 3) {
+          const y = P[i + 1] - HEAD_BASE_Y, side = Math.sign(P[i]) || 1;
+          for (let k = 0; k < 80 && chipRingSdf(P[i], y, P[i + 2] - 0.02) < 0.05; k++) P[i + 2] -= 0.004;
+          for (let k = 0; k < 60 && backManeSdf(P[i], y, P[i + 2] - 0.02) < 0.04; k++) P[i] += side * 0.004;
+        }
       });
       const featherGeo = new THREE.BufferGeometry();
       featherGeo.setAttribute('position', new THREE.Float32BufferAttribute(featherPositions, 3));

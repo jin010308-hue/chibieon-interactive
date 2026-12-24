@@ -2963,8 +2963,9 @@ function serve() {
       const same = await pg.evaluate(() => BUBBLE.popped); // 이미 터진 방울을 다시 누르면 옆 방울이 대신 터지지 않음
       await pg.mouse.click(tap2[0], tap2[1]); await pg.waitForTimeout(80);
       const two = await pg.evaluate(() => BUBBLE.popped);
-      await pg.mouse.move(u.cx - 70, u.cy + 30); await pg.mouse.down();
-      for (let i = 0; i < 24; i++) await pg.mouse.move(u.cx - 70 + i * 6, u.cy + 30);
+      // start on the bubble checked above: the old start point (70 px left) lies under a button when the page has no Tailwind
+      await pg.mouse.move(tap[0], tap[1]); await pg.mouse.down();
+      for (let i = 1; i <= 24; i++) await pg.mouse.move(tap[0] + Math.sin(i / 4) * 45, tap[1] + i);
       await pg.mouse.up(); await pg.waitForTimeout(100);
       const rub = await pg.evaluate(() => ({ n: BUBBLE.popped, label: document.getElementById('bubble-count').textContent }));
       check('탭 한 번에 방울 하나씩 터짐 (터진 자리 다시 눌러도 그대로)', one === 1 && same === 1 && two === 2, `${one}, ${same}, ${two}`);
