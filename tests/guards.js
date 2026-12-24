@@ -2120,6 +2120,11 @@ function serve() {
           cape.children[0].material.onBeforeCompile(sh); characterRoot.updateMatrixWorld(true);
           for (let y = 0.26; y < 0.66; y += 0.04) for (let x = -0.10; x <= 0.101; x += 0.04) { ray.set(characterRoot.localToWorld(new THREE.Vector3(x, y, -3)), new THREE.Vector3(0, 0, 1).transformDirection(characterRoot.matrixWorld)); if (!ray.intersectObject(cape, true).length) q.holes++; }
           for (const yaw of [-0.5, 0, 0.5]) { tailPivot.rotation.set(0.05, yaw, 0); tailPivot.updateMatrix(); cape.children[0].onBeforeRender(); const w = sh.uniforms.uLift.value.clone().applyMatrix4(tailPivot.matrix.clone().invert()); q.off.push(+Math.min(...tailCurve.getPoints(60).map((p) => p.distanceTo(w))).toFixed(3)); } }
+        // Dracula's arms hang under the cape: seen from behind while petting, no sleeve or hand pixel may show through it
+        { setCostume(null); setCostume('dracula'); stopEmote(); step(30); for (let i = 0; i < 14; i++) { state.pettingStrength = 1; step(1); } out.armOut = [leftArmPivot.rotation.z];
+          const mark = new THREE.MeshBasicMaterial({ color: 0x00ff00, toneMapped: false }), olds = []; [leftArmPivot, rightArmPivot].forEach((P) => P.traverse((o) => { if (o.isMesh) { olds.push([o, o.material]); o.material = mark; } }));
+          for (const a of [2.75, Math.PI, 3.53]) { const rt = new THREE.WebGLRenderTarget(300, 300), px = new Uint8Array(360000), cam = new THREE.PerspectiveCamera(11, 1, 0.1, 50); cam.position.set(10 * Math.sin(a), 1.6, 10 * Math.cos(a)); cam.lookAt(0, 0.6, 0); renderer.setRenderTarget(rt); real(scene, cam); renderer.readRenderTargetPixels(rt, 0, 0, 300, 300, px); renderer.setRenderTarget(null); rt.dispose(); let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i + 1] > 200 && px[i] < 60 && px[i + 2] < 60) n++; out.armOut.push(n); }
+          olds.forEach(([o, m]) => { o.material = m; }); mark.dispose(); state.pettingStrength = 0; }
         setCostume(null); step(60); out.after = look().join();
         draw(true); for (let k = 0; k < 3; k++) { for (const id of ['secret_genie', 'secret_poseidon', null]) { setCostume(id); step(2); } out.mem.push([renderer.info.memory.geometries, renderer.info.memory.textures]); }
         return out;
@@ -2130,6 +2135,7 @@ function serve() {
       check('연기·별 / 물결·물방울이 실제로 움직임 (화면 픽셀)', Object.values(r.moves).every((n) => n > 60), JSON.stringify(r.moves));
       check('팔과 소매가 칩 링을 뚫지 않음 (0.03 이내)', Object.values(r.ring).every((d) => d > -0.03), JSON.stringify(r.ring));
       check('포세이돈: 인사하는 동안에도 삼지창을 쥐고 있음', r.trident === true);
+      check('드라큘라: 쓰다듬을 때 소매·손이 망토를 뚫고 뒤로 보이지 않음', r.armOut[0] < -0.65 && r.armOut.slice(1).every((n) => n === 0), JSON.stringify(r.armOut));
       check('드라큘라·마녀·포세이돈 망토: 꼬리 구멍 없는 한 장이고, 들린 밑단이 꼬리를 흔들어도 꼬리 줄기 위에 얹혀 있음', Object.values(r.cape).every((q) => q.holes === 0 && q.off.length === 3 && q.off.every((d) => d > 0.036 && d < 0.062)), JSON.stringify(r.cape));
       check('손은 치비언 기본 둥근 손 (손가락·엄지 부품 없음)', r.fingers.length === 0, r.fingers.join());
       check('번갈아 입고 벗어도 텍스처·지오메트리가 쌓이지 않음 · 셰이더 오류 없음', r.mem[2].join() === r.mem[0].join() && !errs.length, JSON.stringify([r.mem, errs]));
