@@ -41,16 +41,26 @@
 
     /* Languages other than Korean: Jua has no accented Latin, Cyrillic, kana or simplified Chinese, so words would mix two fonts */
     html:not(:lang(ko)):not(:lang(en)) .font-cute { font-family: 'Inter', system-ui, sans-serif; font-weight: 700; }
-    /* Translated messages run longer than the Korean ones, so the toast wraps instead of leaving the screen */
-    html:not(:lang(ko)) #toast-banner { white-space: normal; width: max-content; max-width: 92vw; border-radius: 1.25rem; }
-    html:not(:lang(ko)) #toast-text { white-space: normal !important; }
+    /* Long messages wrap instead of leaving the screen, in Korean too (the texture lock notice was 511px wide on a 390px phone) */
+    html #toast-banner { white-space: normal; width: max-content; max-width: 92vw; border-radius: 1.25rem; }
+    #toast-text { white-space: pre-line; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
     /* ...and names in the tiles take two lines: cut to one, "Hanbok ..." read the same on five tiles */
     html:not(:lang(ko)) :is(#costume-panel, #accessory-panel, #emote-panel, #color-studio-panel, #hud-profile) .truncate:not(h1) {
       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; hyphens: auto; line-height: 1.15; }
     html:not(:lang(ko)) :is(#costume-panel, #accessory-panel, #emote-panel) .truncate { font-size: 9px; }
+    /* Narrow phones, every language: the colour names were cut to "클로버 그" and sliced at the top */
+    @media (max-width: 639px) {
+      #hud-profile .truncate:not(h1) { font-size: 9.5px; letter-spacing: -0.02em; }
+      #color-studio-panel .theme-card { padding: 7px; gap: 6px; min-height: 56px; overflow: visible; }
+      #color-studio-panel .theme-card .chip-preview { flex: none; width: 34px; height: 34px; }
+      #color-studio-panel .theme-card .truncate { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.15; }
+    }
     /* The longer greeting would cover the folded phone buttons */
     html:not(:lang(ko)) body.menu-open #speech-bubble { visibility: hidden; }
     /* Mini-games: the hint pill wraps, the blackjack title and Lucky Link's tile count shrink to stay clear of their neighbours */
+    :is(#cf-say, #bc-say, #hp-say) { white-space: normal !important; word-break: keep-all; }
+    #hp-say { font-size: 12px !important; line-height: 1.25; }
+    .rk-list li:only-child span { white-space: normal !important; word-break: keep-all; } /* "no records yet" is a sentence, not a name */
     html:not(:lang(ko)) :is(#cf-say, #bc-say, #hp-say) { white-space: normal; font-size: 12px; line-height: 1.2; }
     html:not(:lang(ko)) .rbj-header h1 { font-size: clamp(11px, 3.1vw, 21px); white-space: normal; }
     html:not(:lang(ko)) #ll-hud #ll-left { font-size: 11px; white-space: normal; }
@@ -617,6 +627,12 @@
       body.menu-open #top-controls > #btn-ar > span:first-child { display: none; }
       body.menu-open #top-controls.collapsed > button:not(#btn-toggle-modes) { display: flex !important; }
     }
+    /* A phone held sideways: the menu starts right of the status card, and the volume dial scrolls into reach */
+    @media (max-height: 500px) and (orientation: landscape) {
+      #top-controls { max-width: calc(100vw - 250px); }
+      #sound-panel { overflow-y: auto; }
+      body.menu-open #sound-panel { max-height: calc(100dvh - var(--menu-bottom, 80px) - 8px); z-index: 40; }
+    }
     /* Mask pickers (경극 · 봉산탈춤 · 가부키): a small popup at the bottom right, above the action dock, so the mask being tried on
        stays in view (user 12-23). --dock-top is set by syncMaskPicker(); frameMaskView() keeps the head clear of the popup.
        Old: 3 × 3 cards inside the full accessory panel, which covered Chibion completely on phones. */
@@ -774,6 +790,7 @@
     #cf-say { flex: 1; min-width: 0; padding: 5px 10px; border-radius: 12px; background: rgba(255, 248, 232, 0.94); color: #4a2410; font-size: 13px; font-weight: 800;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 2px solid #e8b730; }
     #cf-hand { padding: 4px 9px; border-radius: 999px; background: #ffd166; color: #1b132b; font-size: 11px; font-weight: 900; white-space: nowrap; }
+    #cf-mode.sure, #ll-restart.sure { background: #e11d48; border-color: #fff; color: #fff; }
     #cf-mode { padding: 4px 9px; border-radius: 999px; border: 2px solid #e8b730; background: rgba(24, 8, 36, 0.8); color: #fff; font-size: 12px; font-weight: 900; }
     #cf-exit { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; width: 38px; height: 38px; border-radius: 50%;
       border: 2px solid #e8b730; background: rgba(24, 8, 36, 0.78); color: #fff; font-size: 18px; font-weight: 900; }
@@ -782,6 +799,11 @@
       background: rgba(20, 12, 34, 0.72); border: 2px solid rgba(232, 183, 48, 0.6); box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
     #cf-grid[data-count="16"] { width: min(86vw, 360px); gap: 6px; }
     @media (max-height: 700px) { #cf-grid[data-count="16"] { width: min(76vw, 300px); } }
+    @media (max-height: 500px) and (orientation: landscape) { /* cards on the right half, scores and Chibion on the left (the cards covered the scores) */
+      #cf-top { right: 50%; }
+      #cf-grid { left: auto; right: 58px; transform: none; bottom: 12px; width: min(calc(100dvh - 24px), 44vw); }
+      #cf-grid[data-count="16"] { width: min(calc((100dvh - 24px) * 0.77), 44vw); }
+    }
     .cf-card { aspect-ratio: 3 / 4; perspective: 600px; padding: 0; border: 0; background: none; cursor: pointer; }
     .cf-inner { position: relative; display: block; width: 100%; height: 100%; transition: transform 0.3s ease; transform-style: preserve-3d; }
     .cf-card.flipped .cf-inner, .cf-card.matched .cf-inner { transform: rotateY(180deg); }
@@ -1246,6 +1268,42 @@
       .rbj-card { height:clamp(70px,17vh,92px); }
       #rbj-player-cards { min-height:clamp(72px,12vh,88px); }
     }
+
+    /* The table is one column: title, Chibion (canvas behind everything), comment, dealer cards, bet, player.
+       Old: every block sat at its own percentage of the table height, so on short screens the hands overlapped by 32-40px
+       and the chips lay on the player's name. */
+    .rbj-table { display:flex; flex-direction:column; }
+    .rbj-dealer-zone { position:static; perspective:none; /* a perspective would shrink the canvas to this box */ display:flex; flex-direction:column; flex:1 1 0; min-height:0; }
+    .rbj-dealer-title { position:relative; top:auto; left:auto; right:auto; flex:none; width:auto; margin:8px 10px 0; }
+    #rbj-dealer-reaction { position:relative; top:auto; left:auto; right:auto; flex:none; align-self:center; max-width:calc(100% - 20px); margin:auto 0 5px; }
+    #rbj-dealer-cards { position:relative; top:auto; left:auto; right:auto; flex:none; z-index:3; }
+    .rbj-middle-zone { position:relative; top:auto; left:auto; right:auto; flex:none; margin:5px 12%; }
+    .rbj-player-zone { position:relative; left:auto; right:auto; bottom:auto; flex:none; margin:0 7px 7px; }
+    #rbj-game[data-phase="betting"] :is(#rbj-dealer-cards, #rbj-player-cards) { min-height:0; height:0; }
+    .rbj-action.rbj-keep { grid-column:1/-1; }
+    #rbj-result-gain { margin-top:-6px; color:#a0401f; font-size:14px; font-weight:1000; }
+    #rbj-result-gain:empty { display:none; }
+    /* .rbj-dialog button is full width, which left 24px for the ranking name and pushed 등록 out of the dialog */
+    .rbj-dialog .rk-form button { width:auto; min-height:0; margin-top:0; padding:7px 14px; border:2px solid #c98600; border-radius:12px; background:linear-gradient(#ffd166,#f0a21a); color:#5a2a00; }
+    @media (max-height:700px) {
+      .rbj-player-zone { margin-bottom:3px; }
+      .rbj-dealer-title { margin-top:5px; }
+      #rbj-game[data-phase="betting"] .rbj-action-note { display:none; }
+      #rbj-dealer-cards { min-height:0; }
+      body.menu-open #speech-bubble { visibility:hidden; } /* it lay across the folded menu buttons */
+    }
+    @media (max-height:620px) {
+      .rbj-middle-zone, #rbj-game[data-phase="final-choice"] .rbj-final-title { display:none; } /* the bet is also in the MY CHIPS line, the prompt in the bar on top */
+      #rbj-game[data-phase="final-choice"] #rbj-actions { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+      #rbj-game[data-phase="final-choice"] .rbj-action { grid-column:auto; padding:4px 3px; font-size:12px; }
+      #rbj-game[data-phase="final-choice"] #rbj-squeeze-meter-wrap { display:none; }
+    }
+    @media (max-height:500px) and (orientation:landscape) {
+      .rbj-table { flex-direction:row; }
+      .rbj-dealer-zone, .rbj-player-zone { flex:1 1 50%; min-width:0; }
+      .rbj-player-zone { align-self:flex-end; margin:0 6px 4px 0; }
+      #rbj-dealer-cards { margin-bottom:6px; }
+    }
 </style>
 </head>
 <body>
@@ -1348,14 +1406,14 @@
     <div id="rbj-rules-modal" role="dialog" aria-modal="true" aria-label="치비언 러시안 블랙잭 규칙">
       <div class="rbj-dialog">
         <h2>치비언 러시안 블랙잭</h2>
-        <p>약 30초 동안 맞은편 치비언 딜러와 한 판 승부를 펼쳐요.</p>
+        <p>맞은편 치비언 딜러와 최대 5판을 겨뤄요. 매 판 카드를 고르는 시간은 30초, 마지막 선택은 8초예요.</p>
         <ul class="rbj-rules-list">
           <li>2~10은 액면가, J/Q/K는 10점, A는 11점 또는 1점으로 계산해요.</li>
           <li>매치는 최대 5판 연속 진행하며, 시작 칩 1,000개로 매 판 베팅해요.</li>
           <li>베팅은 50칩 단위로 선택하고, 베팅 확정 후 카드가 배분돼요. 매치 칩은 게임 전용 가상 칩이에요.</li>
           <li>처음 두 장 중 내 비공개 카드는 쪼기(Squeeze)로 확인해요.</li>
           <li>Hit은 한 장 추가, Stand는 카드 받기를 멈춰요.</li>
-          <li>마지막 턴에 더블 업(판돈 2배 + 한 장) 또는 강제 교환(내 카드 한 장과 딜러의 비공개 카드 교환)을 선택해요.</li>
+          <li>마지막 턴에 더블 업(판돈 2배 + 한 장), 강제 교환(내 카드 한 장과 딜러의 비공개 카드 교환), 그대로 승부 중 하나를 골라요. 시간이 끝나면 그대로 승부해요.</li>
           <li>딜러는 17점 이상에서 멈춰요. 21 초과는 버스트, 동점은 무승부예요.</li>
           <li>심장 박동 사운드는 우측 상단 버튼으로 끌 수 있어요.</li>
         </ul>
@@ -1367,6 +1425,7 @@
         <div class="rbj-result-mark">🃏</div>
         <h2 id="rbj-result-title">쇼다운</h2>
         <p id="rbj-result-text">승부가 끝났어요.</p>
+        <p id="rbj-result-gain"></p>
         <div class="rbj-reward">
           <div><span id="rbj-result-label-chips">이번 판 반환</span><b id="rbj-result-chips">+0</b></div>
           <div><span id="rbj-result-label-aff">현재 보유</span><b id="rbj-result-aff">1,000 칩</b></div>
@@ -1428,7 +1487,7 @@
       <div id="bc-picks" role="group" aria-label="베팅 고르기">
         <button type="button" data-pick="player">플레이어<small>치비언 · 1:1 +100</small></button>
         <button type="button" data-pick="banker">뱅커<small>딜러 · 0.95:1 +95</small></button>
-        <button type="button" data-pick="tie">타이<small>8:1 +800</small></button>
+        <button type="button" data-pick="tie">타이<small>4:1 +400</small></button>
       </div>
       <button id="bc-draw" type="button" disabled>베팅을 먼저 고르세요</button>
     </div>
@@ -1620,7 +1679,7 @@
                 class="action-btn w-full min-w-0 rounded-2xl px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between border border-amber-400/50 bg-amber-100/70 hover:bg-amber-200/70 text-amber-950">
           <span class="flex items-center gap-1 truncate min-w-0">
             <span id="costume-lock-emoji">🔒</span>
-            <span id="costume-shortcut-text" class="truncate">Lv.4 코스튬 (Lv.4·10·12)</span>
+            <span id="costume-shortcut-text" class="truncate">Lv.4 코스튬</span>
           </span>
           <span class="text-amber-700 text-xs">›</span>
         </button>
@@ -1671,7 +1730,7 @@
     <button id="btn-costume"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="코스튬 20종 갈아입기">
+            title="코스튬 갈아입기">
       <span>👘</span>
       <span class="hidden sm:inline">코스튬</span>
     </button>
@@ -1935,7 +1994,7 @@
       <div>
         <h2 class="font-cute text-lg text-amber-950 flex items-center gap-1.5 leading-tight">
           <span>🎒</span>
-          <span>치비언 소품 26종</span>
+          <span id="acc-panel-title">치비언 소품</span>
         </h2>
         <p id="accessory-status-desc" class="text-[11px] font-semibold text-amber-800/80 mt-0.5">
           친밀도 Lv.5 달성 시 소품이 해금돼요!
@@ -1956,17 +2015,17 @@
     </div>
   </aside>
 
-  <!-- Costume Floating Panel (Lv.9 / Lv.10 / Lv.12) -->
+  <!-- Costume Floating Panel (levels: COS_GROUPS) -->
   <aside id="costume-panel"
          class="panel-hidden fixed top-16 right-3 sm:top-20 sm:right-5 z-30 w-[min(92vw,340px)] max-h-[calc(100vh-155px)] flex flex-col glass-panel rounded-3xl p-4 shadow-2xl">
     <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-amber-900/10">
       <div>
         <h2 class="font-cute text-lg text-amber-950 flex items-center gap-1.5 leading-tight">
           <span>👘</span>
-          <span>치비언 코스튬 20종</span>
+          <span id="cos-panel-title">치비언 코스튬</span>
         </h2>
         <p id="costume-status-desc" class="text-[11px] font-semibold text-amber-800/80 mt-0.5">
-          친밀도 Lv.9부터 코스튬이 열려요!
+          친밀도 Lv.4부터 코스튬이 열려요!
         </p>
       </div>
       <button id="btn-close-costume"
@@ -4500,10 +4559,6 @@
     function showToast(icon, message, duration = 3000) {
       toastIconEl.textContent = icon;
       toastTextEl.textContent = message;
-      // 줄바꿈(\n)이 있는 안내만 여러 줄로(가운데 정렬). 나머지 토스트는 예전처럼 한 줄.
-      const multi = message.includes('\n');
-      toastTextEl.style.whiteSpace = multi ? 'pre' : ''; // pre: 정해 둔 줄바꿈에서만 나눔(폭이 좁아도 단어 중간에서 안 끊김) toastTextEl.style.textAlign = multi ? 'center' : '';
-      toastBannerEl.style.borderRadius = multi ? '1.25rem' : '';
       toastBannerEl.classList.remove('toast-hidden');
       if (toastTimeout) clearTimeout(toastTimeout);
       toastTimeout = setTimeout(() => {
@@ -4561,10 +4616,12 @@
         EAR_BASE_COLOR.g * faceSkin.light.g / normLight.g,
         EAR_BASE_COLOR.b * faceSkin.light.b / normLight.b
       );
+      if (TEXTURE.mode === 'brick') tintEarBricks();
       if (faceSkin.dark.equals(faceSkinTarget.dark) ||
           (Math.abs(faceSkin.light.r - faceSkinTarget.light.r) + Math.abs(faceSkin.light.g - faceSkinTarget.light.g) +
            Math.abs(faceSkin.light.b - faceSkinTarget.light.b)) < 0.002) {
         faceSkinDirty = false;
+        faceSkin.light.copy(faceSkinTarget.light); // exact, so faceKey() can tell that the tint has settled
       }
     }
 
@@ -4673,7 +4730,7 @@
           renderColorStudioGrid();
         } else if (prevLevel < STYLE_TEX_LEVEL && state.level >= STYLE_TEX_LEVEL && furUnlocked()) {
           renderTextureGrid();
-          showToast('🍮', `친밀도 Lv.${STYLE_TEX_LEVEL} 달성! 질감 '젤리'·'홀로그램'이 해금되었어요!`, 4200);
+          showToast('🍮', `친밀도 Lv.${STYLE_TEX_LEVEL} 달성! 질감 4종이 해금되었어요!\n젤리·홀로그램·크롬·은하수 레진`, 4200);
           showSpeech(`Lv.${STYLE_TEX_LEVEL} 달성! 탱글탱글 젤리, 반짝이는 홀로그램 치비언이 될 수 있어요~ 💠`, 3600);
           renderColorStudioGrid();
           openPanel(toggleTexturePanel);
@@ -4687,12 +4744,12 @@
           openPanel(toggleColorStudio);
         } else if (state.level >= FUR_UNLOCK_LEVEL && !state.unlockedFur) {
           unlockFur();
-          showToast('🧱', `친밀도 Lv.${FUR_UNLOCK_LEVEL} 달성! 질감 5종(기본·털·레고·유리·코바늘 니트)이 해금되었어요!`, 4200);
+          showToast('🧱', `친밀도 Lv.${FUR_UNLOCK_LEVEL} 달성! 질감 6종이 해금되었어요!\n기본·털·레고·유리·코바늘 니트·테라조 스톤`, 4200);
           showSpeech('Lv.6 달성! 🧱 질감 버튼으로 털·레고·유리 치비언이 될 수 있어요~', 3600);
           renderColorStudioGrid();
         } else if (state.level >= ACCESSORY_UNLOCK_LEVEL && !state.unlockedAccessories) {
           unlockAccessories();
-          showToast('🎒', `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성! 소품 26종이 해금되었어요!`, 4200);
+          showToast('🎒', `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성! 소품 ${ACCESSORIES.filter(accessoryItemUnlocked).length}종이 해금되었어요!`, 4200);
           showSpeech(`Lv.${ACCESSORY_UNLOCK_LEVEL} 달성! 모자랑 안경, 자전거까지 써볼 수 있어요~ 🎒`, 3600);
           renderColorStudioGrid();
           openPanel(toggleAccessoryPanel);
@@ -5273,6 +5330,43 @@
       propHeart.scale.setScalar(1.25);
     }
 
+    // Clothes, beards, cameras and bicycle wheels came through the heart, the cake and the peek wall, which stood at fixed
+    // depths. When the emote starts, its prop moves just in front of whatever is worn inside its outline.
+    const PROP_FRONT = [[propHeart, 0.3], [propCake, 0.3], [propWall, 1.1]].map(([prop, most]) => ({ prop, most, z: prop.position.z }));
+    const _frontV = new THREE.Vector3(), _frontM = new THREE.Matrix4(), _frontBox = new THREE.Box3();
+    function placePropInFront(prop, armsUp = false) {
+      const rule = PROP_FRONT.find((f) => f.prop === prop);
+      if (!rule) return;
+      const from = prop.position.z;
+      prop.position.z = rule.z;
+      turntableGroup.updateMatrixWorld(true);
+      const space = prop.parent, inverse = new THREE.Matrix4().copy(space.matrixWorld).invert();
+      _frontBox.setFromObject(prop).applyMatrix4(inverse); // the turntable only turns around y, so this stays a tight box in depth and height
+      const wide = prop === propWall ? 0.6 : 0.03, x0 = _frontBox.min.x - wide, x1 = _frontBox.max.x + wide, y0 = _frontBox.min.y - 0.03, y1 = _frontBox.max.y + 0.03;
+      let front = -Infinity;
+      const scan = (o) => {
+        if (!o.visible) return;
+        const pos = o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position;
+        if (pos) {
+          _frontM.multiplyMatrices(inverse, o.matrixWorld);
+          for (let i = 0, step = Math.max(1, Math.floor(pos.count / 3000)); i < pos.count; i += step) {
+            _frontV.fromBufferAttribute(pos, i).applyMatrix4(_frontM);
+            if (_frontV.z > front && _frontV.x > x0 && _frontV.x < x1 && _frontV.y > y0 && _frontV.y < y1) front = _frontV.z;
+          }
+        }
+        o.children.forEach(scan);
+      };
+      [cosHead, cosBody, accHeadGroup, accBodyGroup, accFaceGroup, ...(armsUp ? [cosArmL, cosArmR] : [])].forEach((g) => { if (g.parent && g.parent.visible) scan(g); });
+      rule.to = Math.min(rule.z + rule.most, Math.max(rule.z, front + (prop === propWall ? 0.12 : 0.02)));
+      prop.position.z = armsUp ? from : rule.to;
+    }
+    // Shawls and pouches hang from the arms: measured again once the arms are up, then the prop glides there.
+    function easePropInFront(em, dt) {
+      if (!em.def.props || em.def.id === 'peek') return;
+      if (!em.armsUp && em.t > 0.35) { em.armsUp = true; em.def.props.forEach((m) => placePropInFront(m, true)); }
+      if (em.armsUp) PROP_FRONT.forEach((f) => { if (em.def.props.includes(f.prop)) f.prop.position.z += (f.to - f.prop.position.z) * (1 - Math.exp(-10 * dt)); });
+    }
+
     function setMood(mood) {
       emoteBackdropEl.className = mood ? `show mood-${mood}` : '';
     }
@@ -5291,7 +5385,7 @@
 
       state.emote = { def, t: 0, symbolTimer: 0.15 };
       setFace(def.face, def.duration + 0.3);
-      (def.props || []).forEach((m) => { m.visible = true; });
+      (def.props || []).forEach((m) => { m.visible = true; placePropInFront(m); });
       setMood(def.mood || null);
       if (def.sfx && SoundFX[def.sfx]) SoundFX[def.sfx]();
       showSpeech(typeof def.speech === 'function' ? def.speech() : def.speech, Math.min(3200, def.duration * 1000));
@@ -5319,6 +5413,7 @@
         rootY: null, squashY: null, squashXZ: null, arms: null, tail: 0
       };
       em.def.pose(p, em.t, T);
+      easePropInFront(em, dt);
 
       const sym = em.def.symbols;
       if (sym) {
@@ -7016,7 +7111,13 @@
         if (COS.active && COS.active.group === 'halloween') { const off = COS.active.name; setCostume(null); maskRemoved.push(off); }
         maskRemoved = takeOffMaskBlocked().concat(maskRemoved);
       }
-      if (accEquipped[def.slot] === id) {
+      if (accEquipped[def.slot] === id && !accessoryWins(def.slot)) {
+        // Hidden under a newer costume: bring it out. It used to come off, so showing it again took two taps.
+        ACC_TIME[def.slot] = ++COS.seq;
+        def.group.visible = true;
+        SoundFX.pop();
+        showSpeech(def.speech, 2400);
+      } else if (accEquipped[def.slot] === id) {
         accEquipped[def.slot] = null;
         def.group.visible = false;
         disposeAccessoryModel(def);
@@ -7210,8 +7311,9 @@
       updateItemActionButton();
       const unlocked = accessoriesUnlocked();
       accStatusEl.textContent = unlocked
-        ? '날개·KF-94·텀블러는 각각 독립적으로 착용할 수 있어요.'
+        ? '자리마다 하나씩 고르세요. 자리가 다르면 함께 착용할 수 있어요.'
         : `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성 시 소품이 해금돼요! (현재 Lv.${state.level})`;
+      document.getElementById('acc-panel-title').textContent = `치비언 소품 ${ACCESSORIES.length}종`;
       accGridEl.innerHTML = '';
       accGridEl.style.gridTemplateColumns = ACC_UI.maskMenu ? 'repeat(5, minmax(0, 1fr))' : ''; // 랜덤 + 8 masks + 해제 = 5 × 2
       accPanelEl.classList.toggle('mask-mini', !!ACC_UI.maskMenu);
@@ -7226,21 +7328,23 @@
       const addItem = (def) => {
         const open = accessoryItemUnlocked(def);
         const isOn = accEquipped[def.slot] === def.id;
+        const covered = isOn && !accessoryWins(def.slot); // worn, but a newer costume has this place
         const maskBlocked = !isOn && !!accEquipped.mask && MASK_BLOCKED_SLOTS.includes(def.slot);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.dataset.acc = def.id;
         btn.className = `emote-card rounded-2xl py-2 px-1 border flex flex-col items-center gap-0.5 ${
-          isOn ? 'active border-amber-500' : 'border-amber-900/10 bg-white/75 hover:bg-white'
+          isOn && !covered ? 'active border-amber-500' : 'border-amber-900/10 bg-white/75 hover:bg-white'
         } ${open ? '' : 'locked opacity-55'} ${maskBlocked ? 'opacity-45' : ''}`;
-        btn.setAttribute('aria-pressed', String(isOn));
+        btn.setAttribute('aria-pressed', String(isOn && !covered));
         if (maskBlocked) btn.setAttribute('aria-disabled', 'true');
-        btn.setAttribute('aria-label', `${def.name} · ${isOn ? '착용 중, 다시 누르면 해제' : '미착용, 누르면 착용'}`);
+        btn.setAttribute('aria-label', `${def.name} · ${covered ? '옷에 가려짐, 누르면 다시 보임' : isOn ? '착용 중, 다시 누르면 해제' : '미착용, 누르면 착용'}`);
         btn.innerHTML = `
           <span class="text-2xl leading-none">${open ? def.icon : '🔒'}</span>
           <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>${
           def.grip ? `<span class="text-[9px] font-bold ${def.grip === 'one' ? 'text-sky-700' : 'text-rose-700'}">${def.grip === 'one' ? '✋ 한 손' : '🙌 두 손'}</span>` : ''}${
           def.level && !open && accessoriesUnlocked() ? `<span class="text-[9px] font-bold text-amber-700">Lv.${def.level}</span>` : ''}${
+          covered ? '<span class="text-[9px] font-bold text-amber-700">👘 옷에 가려짐</span>' : ''}${
           maskBlocked && open ? '<span class="text-[9px] font-bold text-rose-700">🎭 가면 중</span>' : ''}`;
         btn.addEventListener('click', () => {
           if (!accessoryItemUnlocked(def)) {
@@ -7416,7 +7520,7 @@
     };
     // 🔍 the lens comes up in front of the right eye: arm pose + handle direction found by search
     // (lens 0.2 in front of the eye, handle passing in front of the chin: head-pierce check 0%)
-    const MAG_PEEK = { z: -0.2, x: -2.05 }, MAG_PEEK_UP = V3(-0.02, 0.93, 0.37);
+    const MAG_PEEK = { z: 0.05, x: -2.24 }, MAG_PEEK_UP = V3(-0.02, 0.93, 0.37);
     // arm direction for Euler(x, 0, z) on a hanging arm = (sin z, -cos z·cos x, -cos z·sin x)
     // hammer: raised forward over the head, then a quick bonk out in front with a bounce
     const HAMMER_SWING = { // wind up out to the side (clear of the head), bonk forward, bounce
@@ -8247,7 +8351,18 @@ float furHash(vec3 p) {
         m.multiplyMatrices(inv, o.matrixWorld);
         const e = m.elements;
         return [0, 1, 2, 4, 5, 6, 12, 13, 14].map((i) => Math.round(e[i] * 40)).join(',') + ((o.material.color && o.material.color.getHexString()) || '');
-      }).join('|');
+      }).join('|') + (faceSkin.light.getHexString() === faceSkinTarget.light.getHexString() ? '' : '~'); // rebuilt once more when a skin tint has settled
+    }
+    // The ear bricks follow the skin tint at once. They used to wait for a full rebuild (their colour was part of textureKey),
+    // so the ears stayed red or pale about a second longer than the face.
+    function tintEarBricks() {
+      TEXTURE.bricks.forEach((b) => {
+        const built = b.inst.userData.tint;
+        if (!built || !b.inst.instanceColor) return;
+        const c = matEarOuter.color, a = b.inst.instanceColor.array, kr = c.r / built.r, kg = c.g / built.g, kb = c.b / built.b;
+        for (let i = 0; i < a.length; i += 3) { a[i] *= kr; a[i + 1] *= kg; a[i + 2] *= kb; }
+        b.inst.instanceColor.needsUpdate = true; built.copy(c);
+      });
     }
     // 옷이 덮는 자리 판정: 코스튬·착용 소품의 천(SDF 메시)·소매(회전체)·구형 파츠 안쪽이면 그 자리 몸 브릭은
     // 만들지 않는다(얇은 옷 밖으로 브릭이 삐져나오던 문제). 손에 든 소품·탈것은 몸을 덮는 옷이 아니므로 제외.
@@ -8295,6 +8410,7 @@ float furHash(vec3 p) {
       }));
       return tests;
     }
+    const LEGS_COVERED = new Set(['ref_nutcracker', 'frankenstein']);
     function brickifyMesh(mesh, geoB) {
       const isFace = (mesh.userData.texOrig || mesh.material) === matFace;
       const mat = mesh.userData.texOrig || mesh.material, geo = mesh.geometry, pos = geo.attributes.position;
@@ -8389,6 +8505,16 @@ float furHash(vec3 p) {
           if ((bangsOn && hairSdf(x, y, z) < B * hairGap) || (maneOn && backManeSdf(x, y, z) < B * 1.2)) cells.delete(key);
         });
       }
+      // Trousers and boots of these costumes are plain meshes the cover test cannot read, and their legs are slimmer than a brick:
+      // body bricks came through them. Nothing of the legs shows there, so the bricks below the coat are left out.
+      if (mat === matTorso && COS.active && LEGS_COVERED.has(COS.active.id) && shownInChain(cosBody)) {
+        const w = new THREE.Vector3();
+        cells.forEach((e, key) => {
+          const [ix, iy, iz] = key.split(',').map(Number);
+          characterRoot.worldToLocal(mesh.localToWorld(w.set(ix * B, iy * B, iz * B)));
+          if (w.y < 0.6) cells.delete(key);
+        });
+      }
       if (TEXTURE.covers && TEXTURE.covers.length) {
         const wB = BRICK * BK; // brick size in character units (the clothes' own units)
         const w = new THREE.Vector3(), lp = new THREE.Vector3(), box = new THREE.Box3();
@@ -8415,6 +8541,7 @@ float furHash(vec3 p) {
         k++;
       });
       inst.instanceMatrix.needsUpdate = true; if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      if (mat === matEarOuter) inst.userData.tint = mat.color.clone();
       inst.userData.isBrick = true; inst.castShadow = true; inst.raycast = () => {};
       // three r128은 InstancedMesh를 브릭 하나 크기의 경계구(부위 원점)로 화면 밖 판정을 해서, 원점이 화면 밖이면
       // 부위 브릭 전체가 사라졌다(팔을 들었을 때 손 쪽이 비는 현상). 브릭 수가 적어 판정을 끈다.
@@ -8445,7 +8572,7 @@ float furHash(vec3 p) {
     // rebuild bricks when the skin changes (colour theme, clay sculpting, emote tint)
     function textureKey() {
       const parts = [];
-      FUR_SKIN.forEach((m) => parts.push(m.color ? m.color.getHexString() : '', m.map ? m.map.uuid : ''));
+      FUR_SKIN.forEach((m) => parts.push(m.color && m !== matEarOuter ? m.color.getHexString() : '', m.map ? m.map.uuid : ''));
       textureTargets().forEach((o) => parts.push(o.geometry.uuid, o.geometry.attributes.position.version, shownInChain(o) ? 1 : 0));
       // what is worn decides which body bricks are covered
       parts.push(COS.active ? COS.active.id : '-', Object.entries(accEquipped).map(([k, v]) => `${k}:${v || ''}`).join(','));
@@ -8980,6 +9107,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function updateTexture() {
       syncCostumeHair();
+      syncCostumeSkinTint();
       if (TEXTURE.mode !== 'brick') return;
       if (state.clayMode) { refreshSculptedBricks(); return; }
       const now = performance.now();
@@ -13195,6 +13323,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         COS.active = null;
         applyTailVisibility();
         renderCostumeGrid();
+        if (accessoriesUnlocked()) renderAccessoryGrid(); // the hand prop and its action button come back with it
         if (prev) {
           SoundFX.pop();
           showToast(prev.icon, `${prev.name} 코스튬을 벗었어요`);
@@ -13219,7 +13348,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       showSpeech(def.speech, 2600);
       def.equips.forEach((fn) => fn());
       renderCostumeGrid();
-      updateItemActionButton();
+      if (accessoriesUnlocked()) renderAccessoryGrid(); // also updates the item action button
       saveProgress();
     }
     // Halloween costumes change the character's own body (skin tone, ears, cheeks, hidden face parts). `def.look`:
@@ -13298,6 +13427,27 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (!COS_HAIR.mat) { COS_HAIR.mat = costumeHairMaterial(mode, h); COS_HAIR.mode = mode; }
       bangsMesh.material = COS_HAIR.mat;
     }
+    // Crochet, terrazzo and galaxy replace the skin materials with fixed cream or night-blue ones, so a costume's skin colour was
+    // lost there (the zombie kept green feet only). Tint them with the costume's skin hue. Runs every frame like syncCostumeHair.
+    const COS_SKIN_TINT = { materials: null, look: null };
+    function syncCostumeSkinTint() {
+      const mode = TEXTURE.mode, set = { crochet: CROCHET_TEXTURE, terrazzo: TERRAZZO_TEXTURE, galaxy: GALAXY_TEXTURE }[mode];
+      const materials = (set && set.active && set.materials) || null, look = COS_LOOK.cur;
+      if (materials === COS_SKIN_TINT.materials && look === COS_SKIN_TINT.look) return;
+      COS_SKIN_TINT.materials = materials; COS_SKIN_TINT.look = look;
+      if (!materials) return;
+      // the textures' own colours are near neutral: keep the skin's hue only (stronger on the dark galaxy, where a pale hue is lost)
+      const skin = look && look.skin ? srgbColor(look.skin.light) : new THREE.Color(1, 1, 1);
+      const top = Math.max(skin.r, skin.g, skin.b), ratio = [skin.r, skin.g, skin.b].map((v) => Math.pow(v / top, mode === 'galaxy' ? 2.2 : 1.6));
+      new Set([materials.torso, materials.body, materials.face, materials.limbs, materials.ears]).forEach((m) => {
+        if (!m) return;
+        ['color', 'emissive'].forEach((key) => {
+          if (!m[key]) return;
+          const base = m.userData[`skin_${key}`] || (m.userData[`skin_${key}`] = m[key].clone());
+          m[key].setRGB(base.r * ratio[0], base.g * ratio[1], base.b * ratio[2]);
+        });
+      });
+    }
     function applyTailVisibility() {
       syncCostumeLook();
       syncCostumeHair();
@@ -13356,9 +13506,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const cosStatusEl = document.getElementById('costume-status-desc');
     function renderCostumeGrid() {
       if (!cosGridEl) return;
-      cosStatusEl.textContent = state.level >= 9
+      const first = COS_GROUPS[0].level;
+      // secrets not earned yet are left out of the count, or the number would give them away
+      document.getElementById('cos-panel-title').textContent = `치비언 코스튬 ${COSTUMES.filter((d) => d.group !== 'secret' || costumeUnlocked(d)).length}종`;
+      cosStatusEl.textContent = state.level >= first
         ? '코스튬은 한 번에 하나만 입을 수 있어요. 다시 누르면 벗어요!'
-        : `친밀도 Lv.9부터 코스튬이 열려요! (현재 Lv.${state.level})`;
+        : `친밀도 Lv.${first}부터 코스튬이 열려요! (현재 Lv.${state.level})`;
       cosGridEl.innerHTML = '';
       COS_GROUPS.forEach((grp) => {
         const secret = grp.key === 'secret';
@@ -14003,12 +14156,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // ==========================================================================
     const PROGRESS_STORAGE_KEY = 'chibion-progress-v1';
     let progressStorageReady = false;
+    // Two tabs share one save. progressSeen = the stored text this tab last read or wrote, progressLook = its own look at that time.
+    let progressSeen = null, progressLook = '';
+    const PROGRESS_EARNED = ['savedAt', 'level', 'affection', 'unlockedStudio', 'unlockedEmotes', 'unlockedAccessories', 'unlockedFur', 'luckyPopBest', 'storeStamps'];
+    const lookOf = (data) => { const look = { ...data }; PROGRESS_EARNED.forEach((key) => delete look[key]); return look; };
 
-    function saveProgress() {
-      if (!progressStorageReady || TEST_MODE) return;
-      try {
+    function progressSnapshot() {
         const accessorySnapshot = state.bubbleOutfit ? state.bubbleOutfit.acc : accEquipped;
-        const snapshot = {
+        return {
           format: 'chibion-progress',
           version: 1,
           savedAt: new Date().toISOString(),
@@ -14037,11 +14192,46 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           badgeVisible: badgeGroup.visible,
           badgeName
         };
-        localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(snapshot));
+    }
+
+    function saveProgress() {
+      if (!progressStorageReady || TEST_MODE) return;
+      try {
+        // Another tab saved since: keep what was earned there, and its look too unless this tab changed its own.
+        // Old: the whole snapshot was written, so just hiding an old tab put back its lower level and lost new stamps.
+        const other = localStorage.getItem(PROGRESS_STORAGE_KEY) !== progressSeen ? readProgress() : null;
+        if (other) adoptEarned(other);
+        let data = progressSnapshot();
+        const look = JSON.stringify(lookOf(data));
+        if (other && look === progressLook) data = { ...data, ...lookOf(other) };
+        else progressLook = look;
+        progressSeen = JSON.stringify(data);
+        localStorage.setItem(PROGRESS_STORAGE_KEY, progressSeen);
       } catch (error) {
         console.warn('Chibion progress could not be saved on this browser:', error);
       }
     }
+
+    // Takes over level, unlocks, best score and stamps from another tab's save where they are further than here.
+    function adoptEarned(other) {
+      const level = Math.floor(Number(other.level)) || 1, affection = Math.max(0, Math.min(99.999, Number(other.affection) || 0));
+      const ahead = level * 100 + affection > state.level * 100 + state.affection;
+      state.luckyPopBest = Math.max(state.luckyPopBest || 0, Math.floor(Number(other.luckyPopBest) || 0));
+      const stamps = readStamps(other), fresh = Object.keys(stamps).filter((id) => !STORE_STAMPS[id]);
+      fresh.forEach((id) => { STORE_STAMPS[id] = stamps[id]; });
+      if (ahead) {
+        state.level = level; state.affection = affection;
+        reconcileUnlocks(other); showUnlocks();
+        renderColorStudioGrid(); renderTextureGrid();
+        if (state.unlockedAccessories) renderAccessoryGrid();
+        if (state.unlockedEmotes) renderEmoteGrid();
+      }
+      if (ahead || fresh.length) { renderCostumeGrid(); renderStamps(); }
+    }
+    window.addEventListener('storage', (e) => {
+      if (e.key !== PROGRESS_STORAGE_KEY || !e.newValue || !progressStorageReady || TEST_MODE) return;
+      const other = readProgress(); if (other) adoptEarned(other); // progressSeen stays: the next save still sees the other tab's look
+    });
 
     function readProgress() {
       try {
@@ -14121,7 +14311,38 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // 저장 복원은 항목별로 나눠 실행한다. 한 항목(예: 코스튬)이 오류를 내도 나머지(소품·컬러·질감…)는 복원되고,
     // 오류 난 항목은 스크립트가 끝난 뒤(모든 선언이 끝난 시점) 한 번 더 시도한다.
     // 예전에는 복원 중 오류 하나로 저장이 세션 내내 꺼져, 그 뒤에 바꾼 소품·컬러가 새로고침하면 사라졌다.
+    function readStamps(saved) {
+      const from = saved.storeStamps && typeof saved.storeStamps === 'object' ? saved.storeStamps : {}, stamps = {};
+      SECRET_STORES.forEach((s) => { if (typeof from[s.id] === 'string' && from[s.id]) stamps[s.id] = from[s.id].slice(0, 10); });
+      return stamps;
+    }
+    // Unlocks are restored explicitly and also reconciled with their level thresholds.
+    function reconcileUnlocks(saved) {
+      state.unlockedEmotes = !!saved.unlockedEmotes || state.level >= EMOTE_UNLOCK_LEVEL;
+      state.unlockedAccessories = !!saved.unlockedAccessories || state.level >= ACCESSORY_UNLOCK_LEVEL;
+      state.unlockedFur = !!saved.unlockedFur || state.level >= FUR_UNLOCK_LEVEL;
+      state.unlockedStudio = !!saved.unlockedStudio || state.level >= UNLOCK_LEVEL;
+    }
+    function showLevel() {
+      levelLabelEl.textContent = `Lv. ${state.level}`;
+      affectionBarEl.style.width = `${Math.min(100, state.affection).toFixed(1)}%`;
+      studioProgressPillEl.textContent = state.unlockedStudio
+        ? `✨ Lv.${state.level} 해금 완료`
+        : `현재 Lv.${state.level} / Lv.${UNLOCK_LEVEL}`;
+    }
+    function showUnlocks() {
+      showLevel();
+      if (state.unlockedEmotes) unlockEmotes();
+      if (state.unlockedAccessories) unlockAccessories();
+      if (state.unlockedFur) unlockFur();
+      if (state.unlockedStudio) {
+        studioLockEmojiEl.textContent = '🎨';
+        studioShortcutTextEl.textContent = '컬러 스튜디오';
+      }
+      refreshCostumeShortcut();
+    }
     function restoreProgress() {
+      try { progressSeen = localStorage.getItem(PROGRESS_STORAGE_KEY); } catch (error) { /* storage blocked */ }
       const saved = TEST_MODE ? {
         format: 'chibion-progress', version: 1, level: TEST_LEVEL, affection: 20,
         unlockedStudio: true, unlockedEmotes: true, unlockedAccessories: true, unlockedFur: true, activeThemeId: 'original'
@@ -14134,30 +14355,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           state.affection = Number.isFinite(parsedAffection) ? Math.max(0, Math.min(99.999, parsedAffection)) : 20;
           state.luckyPopBest = Math.max(0, Math.floor(Number(saved.luckyPopBest) || 0));
           // before the 'costume' section: a saved secret outfit is only worn again when its stamp is there
-          const stamps = saved.storeStamps && typeof saved.storeStamps === 'object' ? saved.storeStamps : {};
-          SECRET_STORES.forEach((s) => { if (typeof stamps[s.id] === 'string' && stamps[s.id]) STORE_STAMPS[s.id] = stamps[s.id].slice(0, 10); });
-
-          // Unlocks are restored explicitly and also reconciled with their level thresholds.
-          state.unlockedEmotes = !!saved.unlockedEmotes || state.level >= EMOTE_UNLOCK_LEVEL;
-          state.unlockedAccessories = !!saved.unlockedAccessories || state.level >= ACCESSORY_UNLOCK_LEVEL;
-          state.unlockedFur = !!saved.unlockedFur || state.level >= FUR_UNLOCK_LEVEL;
-          state.unlockedStudio = !!saved.unlockedStudio || state.level >= UNLOCK_LEVEL;
-
-          levelLabelEl.textContent = `Lv. ${state.level}`;
-          affectionBarEl.style.width = `${Math.min(100, state.affection).toFixed(1)}%`;
-          studioProgressPillEl.textContent = state.unlockedStudio
-            ? `✨ Lv.${state.level} 해금 완료`
-            : `현재 Lv.${state.level} / Lv.${UNLOCK_LEVEL}`;
+          Object.assign(STORE_STAMPS, readStamps(saved));
+          reconcileUnlocks(saved);
+          showLevel();
         }],
         ['unlocks', () => {
-          if (state.unlockedEmotes) unlockEmotes();
-          if (state.unlockedAccessories) unlockAccessories();
-          if (state.unlockedFur) unlockFur();
-          if (state.unlockedStudio) {
-            studioLockEmojiEl.textContent = '🎨';
-            studioShortcutTextEl.textContent = '컬러 스튜디오';
-          }
-          refreshCostumeShortcut();
+          showUnlocks();
         }],
         ['costume', () => {
           // Restore the costume first, then accessories with their saved slot priority.
@@ -14643,8 +14846,15 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       sc.updateProjectionMatrix();
     }
 
+    // The camera answers late (permission prompt). Until then AR.mode is empty, so a second tap opened a second camera that
+    // stayed on after leaving, and a game started meanwhile was covered by the AR screen.
     async function enterAR() {
-      if (AR.mode) return;
+      if (AR.mode || AR.opening) return;
+      AR.opening = true;
+      try { await openAR(); } finally { AR.opening = false; }
+    }
+    const arBlocked = () => state.clayMode || BUBBLE.on || gameOpen();
+    async function openAR() {
       if (state.clayMode) exitClayMode();
       if (BUBBLE.on) exitBubbleMode();
       // AR은 늘 치비언 전체가 보이는 시선 높이로 (옮긴 시선 높이는 AR에서 쓰지 않음)
@@ -14980,6 +15190,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         console.warn('Camera preview could not start immediately:', e);
       }
 
+      if (arBlocked()) {
+        if (AR.stream) AR.stream.getTracks().forEach((tr) => tr.stop());
+        AR.stream = null; arVideoEl.srcObject = null;
+        return;
+      }
       AR.mode = 'camera';
       AR.prevZoom = state.zoomLevel;
       setZoomLevel(Math.min(state.zoomLevel, fitZoomLevel() - 4), false);
@@ -16123,7 +16338,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const MINI_DEALER = { on: false };
     function dressMiniDealer() {
       if (MINI_DEALER.on || state.bubbleOutfit) return;
-      MINI_DEALER.on = true;
+      MINI_DEALER.on = true; syncGameBack();
       stripForBubble();
       const def = COS_BY_ID.dealer;
       buildCostume(def);
@@ -16133,7 +16348,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function undressMiniDealer() {
       if (!MINI_DEALER.on) return;
-      MINI_DEALER.on = false;
+      MINI_DEALER.on = false; syncGameBack();
       if (COS.active) { Object.values(COS.active.parts).forEach((g) => { g.visible = false; }); COS.active = null; }
       dressAfterBubble();
       saveProgress();
@@ -16844,7 +17059,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const LP_LOOK = new THREE.Vector3(0, 0.7, 1.75), LP_DIR = new THREE.Vector3(0, 0.6, 0.8).normalize();
     function luckyPopFrame(dt) {
       for (const k in BG.halls) BG.halls[k].visible = false;     // the game has its own stage
-      const dist = 7.4 * Math.max(1, 0.78 / camera.aspect);
+      const dist = 7.4 * Math.max(1, 0.94 / camera.aspect);   // 0.78 cut the outer trays of the front row off on phones
       camera.position.copy(LP_LOOK).addScaledVector(LP_DIR, dist);
       camera.lookAt(LP_LOOK);
       if (LP.hammerT >= 0) {
@@ -16892,7 +17107,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // Bonus rounds (user 12-16): a perfect 1-5 unlocks round 6, and every further correct pick unlocks the next one
     // (no end); from round 6 a wrong pick ends the game. Scaling stays x1.5 per round (user decision), so round 6 swaps
     // in 0.068 s, round 7 in 0.046 s and from ~round 9 several swaps land inside one 60 fps frame: past that it is luck.
-    const CS_ROUNDS = 5, CS_SCALE = 1.5, CS_REVEAL_SEC = 1.2, CS_BASE_MOVES = 5, CS_BASE_SWAP = 0.52;
+    const CS_ROUNDS = 5, CS_SCALE = 1.5, CS_REVEAL_SEC = 1.2, CS_BASE_MOVES = 5, CS_BASE_SWAP = 0.52, CS_TOP_ROUND = 6;
     const CS_X = [-1.0, 0, 1.0], CS_Z = 1.6, CS_LIFT = 0.8, CS_CUP_S = 0.85, CS_CUP_H = 0.64 * 0.85, CS_CHIP_S = 0.72;
     const CS = {
       on: false, phase: 'IDLE', currentRound: 1, chipSlotIndex: 0, correctCount: 0, correctStreak: 0, bestStreak: 0,
@@ -16900,8 +17115,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       stage: null, picked: -1, saved: null
     };
     function csShuffleSpec(round) {
-      const k = Math.pow(CS_SCALE, round - 1);
-      const swaps = Math.round(CS_BASE_MOVES * k), swapDur = CS_BASE_SWAP / k;
+      // The bonus rounds are endless, the speed-up is not: from CS_TOP_ROUND on each round adds swaps at the same speed.
+      // Old: x1.5 for ever, so round 12 did 442 swaps in 6.6 s, one per screen frame, and only luck was left.
+      const k = Math.pow(CS_SCALE, Math.min(round, CS_TOP_ROUND) - 1);
+      const swaps = Math.round(CS_BASE_MOVES * k) + Math.max(0, round - CS_TOP_ROUND) * 4, swapDur = CS_BASE_SWAP / k;
       const feints = Math.max(0, round - 2);
       const target = round >= 3 ? 2.5 + (round - 1) * 0.375 : swaps * swapDur;     // 3.25 / 3.625 / 4.0 s
       const feintDur = feints ? Math.max(swapDur, (target - swaps * swapDur) / feints) : 0;
@@ -17274,6 +17491,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       Object.assign(CF, { on: true, phase: 'wait', deck: cfBuildDeck(CF.count), open: [], lock: false, matched: 0, score: 0, combo: 0, maxCombo: 0,
         time: CF_MODES[CF.count].sec, hand: 0, bestHand: 0, affection: 0, wait: 0, firstFlipDone: false });
       document.body.classList.add('lp-on');
+      cfEl('cf-banner').classList.remove('show'); // a leftover banner animated again whenever the screen reopened
       cfEl('card-flip').classList.add('open'); cfEl('cf-result').classList.remove('open');
       cfRender(); cfHud(); cfSay('행운의 카드를 찾아봐!'); SoundFX.boing();
       miniStartShow('럭키 카드 플립', '게임 시작을 누르면 제한 시간이 시작돼요.', () => { CF.phase = 'play'; cfHud(); }, cfExit);
@@ -17356,9 +17574,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const toN = (py) => 1 - 2 * (py - r.top) / r.height;
       const top = toN(hud.bottom + 6), bot = toN(grid.top - 4), T = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
       const Y0 = 0.3;
-      if (top - bot > 0.15) {
-        const d = Math.min(maxD, (Y1 - Y0) / ((top - bot) * T)), yt = Y1 - top * d * T;
-        camera.position.set(0, yt, d); camera.lookAt(0, yt, 0);
+      // The bottom element sits beside the top one (phone held sideways): use the full height below the HUD, under its middle.
+      const beside = grid.left > hud.right - 4, low = beside ? -0.97 : bot;
+      if (top - low > 0.15) {
+        const d = Math.min(maxD, (Y1 - Y0) / ((top - low) * T)), yt = Y1 - top * d * T;
+        const x = beside ? -(((hud.left + hud.right) / 2 - r.left) / r.width * 2 - 1) * d * T * camera.aspect : 0;
+        camera.position.set(x, yt, d); camera.lookAt(x, yt, 0);
       }
     }
     function cardFlipFrame(dt) {
@@ -17372,7 +17593,19 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
     cfEl('cf-grid').addEventListener('pointerdown', (e) => { const el = e.target.closest('.cf-card'); if (el) { e.preventDefault(); cfFlip(Number(el.dataset.i)); } });
     cfEl('cf-exit').addEventListener('click', cfExit);
-    cfEl('cf-mode').addEventListener('click', () => cfStart(CF.count === 12 ? 16 : 12));
+    // A tap that throws a running round away asks once: the button turns red for 2.5 s and only a second tap goes on.
+    // `ask` shows the question in the game's own message line.
+    function sureTap(button, running, go, ask) {
+      let timer = 0;
+      const calm = () => { clearTimeout(timer); timer = 0; button.classList.remove('sure'); };
+      return () => {
+        if (!running() || timer) { calm(); go(); return; }
+        button.classList.add('sure'); ask();
+        timer = setTimeout(calm, 2500);
+      };
+    }
+    cfEl('cf-mode').addEventListener('click', sureTap(cfEl('cf-mode'), () => CF.phase === 'play' && (CF.matched > 0 || CF.firstFlipDone),
+      () => cfStart(CF.count === 12 ? 16 : 12), () => cfSay('한 번 더 누르면 카드 수를 바꾸고 새로 시작해요')));
     cfEl('cf-replay').addEventListener('click', () => cfStart());
     cfEl('cf-close').addEventListener('click', cfExit);   // user 12-16: exit next to replay
     cfEl('cf-aegyo').addEventListener('click', () => { cfExit(); triggerAegyo(); });
@@ -17390,7 +17623,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // Bet before every draw, like real baccarat (user 12-16): Player = Chibion team, Banker = dealer team. Bonus on a hit uses
     // the real payout ratios on a 100-point stake: Player 1:1 +100, Banker 0.95:1 +95, Tie 8:1 +800. A tie pushes Player and
     // Banker bets (0). A missed bet costs nothing (the spec keeps the game stress-free).
-    const BC_BETS = { player: { name: '플레이어', pay: 100 }, banker: { name: '뱅커', pay: 95 }, tie: { name: '타이', pay: 800 } };
+    const BC_BETS = { player: { name: '플레이어', pay: 100 }, banker: { name: '뱅커', pay: 95 }, tie: { name: '타이', pay: 400 } };
     const BC_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
     const BC = { on: false, phase: 'off', round: 1, score: 0, streak: 0, maxStreak: 0, wins: 0, hits: 0, pick: null, cur: null, shown: 0, t: 0, saved: null, affection: 0 };
     const bcEl = (id) => document.getElementById(id);
@@ -17448,12 +17681,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       try { stopEmote(); } catch (e) { /* none */ }
       Object.assign(BC, { on: true, phase: 'wait', round: 1, score: 0, streak: 0, maxStreak: 0, wins: 0, hits: 0, cur: null, shown: 0, t: 0, affection: 0 });
       document.body.classList.add('lp-on');
+      bcEl('bc-banner').classList.remove('show');
       bcEl('baccarat').classList.add('open'); bcEl('bc-result').classList.remove('open');
       bcRenderCards(null); bcEl('bc-outcome').textContent = '플레이어 · 뱅커 · 타이 중 하나에 베팅하세요.';
       bcSetPick(null);
       bcSay('시작 버튼을 누르면 베팅할 수 있어요.'); bcHud(); SoundFX.boing();
       miniStartShow('포인트 배틀', '게임 시작을 누른 다음 플레이어·뱅커·타이 중 하나에 베팅하세요.', () => {
-        BC.phase = 'ready'; bcSetPick(null); bcHud(); bcSay('어디에 걸래? 이번 판은 치비언 쪽!');
+        BC.phase = 'ready'; bcSetPick(null); bcHud(); bcSay('어디에 걸래? 마음 가는 곳을 골라 봐!');
       }, bcExit);
     }
     function bcExit() {
@@ -17488,7 +17722,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       BC.phase = 'reveal'; BC.t = 0; BC.shown = 0;
       bcEl('bc-draw').disabled = true; document.querySelectorAll('#bc-picks button').forEach((x) => { x.disabled = true; });   // lock until the next round
       bcEl('bc-outcome').textContent = '';
-      csEmote(BC_EMOTES.cheerOn); bcSay('이번 판은 치비언 쪽! 두근두근…'); SoundFX.purr();
+      csEmote(BC_EMOTES.cheerOn); bcSay('카드를 뒤집는 중… 두근두근…'); SoundFX.purr();
       return BC.cur;
     }
     function bcResolve() {
@@ -17509,7 +17743,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const b = bcEl('bc-banner'); b.textContent = 'TIE BONUS'; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
       } else {
         BC.streak = 0; gain = BC_LOSE;
-        bcEl('bc-outcome').textContent = `딜러 팀 근소 우세 (+${gain} 위로 포인트)`;
+        bcEl('bc-outcome').textContent = `${c.bp - c.pp <= 2 ? '딜러 팀 근소 우세' : '딜러 팀 승리'} (+${gain} 위로 포인트)`;
         bcSay('아쉽지만 괜찮아! 다음 판에 꼭 이기자!');
         csEmote(BC_EMOTES.comfort); SoundFX.sad();
       }
@@ -17519,7 +17753,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       Haptic.play(hit ? 'good' : 'bad');   // judged by the bet (a push is not a hit: it also ends the bonus run)
       if (hit) {
         BC.hits++;
-        const b = bcEl('bc-banner'); b.textContent = pick === 'tie' ? 'TIE 8:1 !!' : `${pick === 'player' ? 'PLAYER' : 'BANKER'} WIN`;
+        const b = bcEl('bc-banner'); b.textContent = pick === 'tie' ? 'TIE 4:1 !!' : `${pick === 'player' ? 'PLAYER' : 'BANKER'} WIN`;
         b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
       }
       bcEl('bc-outcome').textContent += hit ? ` · 베팅 적중 +${bet}` : res === 'tie' && pick !== 'tie' ? ' · 타이라 베팅은 무승부' : ' · 베팅 빗나감';
@@ -17824,6 +18058,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         drag: null, parts: [], texts: [], affection: 0, rimY: 0, rimV: 0, net: 0, trail: [] });
       hpResetBall();
       document.body.classList.add('lp-on');
+      hpEl('hp-banner').classList.remove('show');
       hpEl('hoop').classList.add('open'); hpEl('hp-result').classList.remove('open');
       hpSay('시작 버튼을 누르면 60초가 시작돼요.'); hpHud(); SoundFX.boing();
       miniStartShow('골든 볼 농구', '시작 버튼을 누르면 60초 동안 슛을 시도할 수 있어요.', () => {
@@ -17851,7 +18086,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       hpEl('hp-resaff').textContent = paid;
       hpEl('hp-result').classList.add('open');
       rankShow(document.querySelector('[data-rk="hoop"]'), 'hoop60', HP.score);   // new board: 60 s scores don't compare with 35 s
-      hpSay('오늘 골든 볼 슛 정말 멋졌어!');
+      hpSay(HP.score > 0 ? '오늘 골든 볼 슛 정말 멋졌어!' : '괜찮아, 다음엔 꼭 들어갈 거야!');
       if (HP.bestCombo >= 3) { SoundFX.fanfare(); csEmote(CF_EMOTES.cheer); } else csEmote(CF_EMOTES.wave);
       if (typeof window.onHoopComplete === 'function') window.onHoopComplete({ score: HP.score, bestCombo: HP.bestCombo, affectionGain: HP.affection, coinGain: coins });
     }
@@ -18235,7 +18470,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     llEl('ll-exit').addEventListener('click', llExit);
     llEl('ll-hint').addEventListener('click', llHint);
     llEl('ll-shuffle').addEventListener('click', llShuffleButton);
-    llEl('ll-restart').addEventListener('click', llStart);
+    llEl('ll-restart').addEventListener('click', sureTap(llEl('ll-restart'), () => LL.phase === 'play' && LL.score > 0, llStart, () => {
+      llEl('ll-restart').textContent = '한 번 더 누르기';
+      setTimeout(() => { llEl('ll-restart').textContent = '🔄 다시하기'; }, 2500);
+    }));
     llEl('ll-replay').addEventListener('click', llStart);
     llEl('ll-close').addEventListener('click', llExit);
     llEl('ll-aegyo').addEventListener('click', () => { llExit(); triggerAegyo(); });
@@ -18248,6 +18486,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // pollutes the live TOP 10. Card Flip has a board per mode (12 / 16 cards), since 16 cards always score more.
     const RANK_KEY = 'chibion-rank-v1';
     let rankApi = '/api/rank';
+    const RANK_WAIT_MS = 8000;
     function rankMe() {
       let me = null;
       try { me = JSON.parse(localStorage.getItem(RANK_KEY) || 'null'); } catch (e) { me = null; }
@@ -18263,10 +18502,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // Board scores are packed numbers for some games; this turns them back into what the player cares about.
     function rankFmt(game, v) {
       v = Number(v);
+      // The blackjack board stores final stack + 1 to make zero-chip matches rankable.
       if (game === 'blackjack5') return `${Math.max(0, v - 1).toLocaleString()}칩`;
-
-  // The blackjack five-round board stores final stack + 1 to make zero-chip matches rankable.
-  if (game === 'blackjack5') return `${Math.max(0, v - 1).toLocaleString()}칩`;
       if (game === 'cup2') return `${Math.floor(v / 100000)}라운드 · ${(v % 100000).toLocaleString()}칩`;
       if (/^card\d+t$/.test(game)) {
         if (v < 100000000) return `${v.toLocaleString()}점 · 시간 초과`;
@@ -18278,13 +18515,15 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function rankEsc(t) { return String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
     async function rankCall(body) {
       const ns = TEST_MODE ? 'test' : 'live';
+      // A server that never answers left "loading" and a dead button; give up after 8 s and let the visitor retry.
+      const abort = new AbortController(), timer = setTimeout(() => abort.abort(), RANK_WAIT_MS);
       try {
         const r = body
-          ? await fetch(rankApi, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ns }) })
-          : await fetch(`${rankApi}?game=${encodeURIComponent(RANK_UI.game)}&device=${rankMe().device}&ns=${ns}`);
+          ? await fetch(rankApi, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ns }), signal: abort.signal })
+          : await fetch(`${rankApi}?game=${encodeURIComponent(RANK_UI.game)}&device=${rankMe().device}&ns=${ns}`, { signal: abort.signal });
         const j = await r.json().catch(() => ({ ok: false, reason: 'offline' }));
         return j && typeof j === 'object' ? j : { ok: false, reason: 'offline' };
-      } catch (e) { return { ok: false, reason: 'offline' }; }
+      } catch (e) { return { ok: false, reason: 'offline' }; } finally { clearTimeout(timer); }
     }
     const RANK_UI = { host: null, game: '', score: 0, sent: false, seq: 0 };
     function rankDraw(data, msg) {
@@ -18332,13 +18571,40 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const gate = document.getElementById('mini-start-gate');
       if (gate) gate.classList.remove('open');
       MINI_START_ACTION = MINI_START_CANCEL = null;
+      syncGameBack();
     }
+    // The phone's back button closes the open game (it used to leave the site). A game holds one extra history entry.
+    // Checked after the current tap is done, so replaying or switching games (exit, then start) keeps the same entry.
+    function gameOpen() { return MINI_DEALER.on || document.getElementById('mini-start-gate').classList.contains('open'); }
+    const GAME_BACK = { held: false, dropping: false, timer: 0 };
+    function syncGameBack() {
+      clearTimeout(GAME_BACK.timer);
+      GAME_BACK.timer = setTimeout(() => {
+        const open = gameOpen();
+        if (GAME_BACK.dropping || open === GAME_BACK.held) return;
+        GAME_BACK.held = open;
+        if (open) history.pushState({ chibionGame: true }, '');
+        else { GAME_BACK.dropping = true; history.back(); }
+      }, 0);
+    }
+    function closeOpenGame() {
+      if (MINI_START_CANCEL) { document.getElementById('mini-start-cancel').click(); return; }
+      if (window.ChibieonRussianBlackjack && window.ChibieonRussianBlackjack.isActive()) window.ChibieonRussianBlackjack.exit();
+      [[LP, lpExit], [CS, csExit], [CF, cfExit], [BC, bcExit], [HP, hpExit], [LL, llExit]].forEach(([game, exit]) => { if (game.on) exit(); });
+    }
+    window.addEventListener('popstate', () => {
+      if (GAME_BACK.dropping) { GAME_BACK.dropping = false; syncGameBack(); return; } // our own step back after a normal exit
+      if (!GAME_BACK.held) return;
+      GAME_BACK.held = false;
+      closeOpenGame();
+    });
     function miniStartShow(title, description, onStart, onCancel) {
       document.getElementById('mini-start-title').textContent = title;
       document.getElementById('mini-start-description').textContent = description;
       MINI_START_ACTION = onStart;
       MINI_START_CANCEL = onCancel;
       document.getElementById('mini-start-gate').classList.add('open');
+      syncGameBack();
     }
     document.getElementById('mini-start-begin').addEventListener('click', () => {
       const action = MINI_START_ACTION; miniStartHide(); if (action) action();

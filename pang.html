@@ -66,11 +66,11 @@
     .line-beam{position:absolute;pointer-events:none;z-index:28;background:linear-gradient(90deg,rgba(239,68,68,0),rgba(251,113,133,.95),rgba(254,240,138,1),rgba(251,113,133,.95),rgba(239,68,68,0));border-radius:9999px;animation:beamFade .35s ease-out forwards}
     .line-beam-col{background:linear-gradient(180deg,rgba(239,68,68,0),rgba(251,113,133,.95),rgba(254,240,138,1),rgba(251,113,133,.95),rgba(239,68,68,0))}
     @keyframes beamFade{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.25)}}
-      /* Phone header: translated labels are longer than the Korean ones, so these two buttons keep only their icon */
+      /* Phone header: these two buttons keep only their icon (with the Korean label the text broke into a vertical column at 390px) */
     @media (max-width: 639px) {
-      html:not(:lang(ko)) :is(#hintBtn, #restartBtn) { font-size: 0; }
-      html:not(:lang(ko)) #hintBtn::before { content: '💡'; font-size: 14px; }
-      html:not(:lang(ko)) #restartBtn::before { content: '↻'; font-size: 16px; }
+      html :is(#hintBtn, #restartBtn) { font-size: 0; }
+      html #hintBtn::before { content: '💡'; font-size: 14px; }
+      html #restartBtn::before { content: '↻'; font-size: 16px; }
     }
 </style>
 </head>
@@ -85,8 +85,8 @@
       <div class="flex items-center gap-1.5 sm:gap-2">
         <button id="soundToggleBtn" type="button" class="px-2.5 py-2 rounded-xl bg-white/90 border border-[#eed7bc] text-[#6d4528] text-xs font-bold shadow-sm hover:bg-amber-50 active:scale-95 transition flex items-center gap-1" aria-label="효과음 전환"><span id="soundIcon">🔊</span><span class="hidden sm:inline" id="soundLabel">효과음 ON</span></button>
         <button id="hapticToggleBtn" type="button" class="px-2.5 py-2 rounded-xl bg-white/90 border border-[#eed7bc] text-[#6d4528] text-xs font-bold shadow-sm hover:bg-amber-50 active:scale-95 transition flex items-center gap-1" aria-label="진동 전환"><span id="hapticIcon">📳</span><span class="hidden sm:inline" id="hapticLabel">진동 ON</span></button>
-        <button id="hintBtn" type="button" class="px-2.5 py-2 rounded-xl bg-white/90 border border-[#eed7bc] text-[#6d4528] text-xs font-bold shadow-sm hover:bg-amber-50 active:scale-95 transition">💡 힌트</button>
-        <button id="restartBtn" type="button" class="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs sm:text-sm font-bold shadow-md hover:brightness-105 active:scale-95 transition">↻ 다시 시작</button>
+        <button id="hintBtn" type="button" aria-label="힌트" class="px-2.5 py-2 rounded-xl bg-white/90 border border-[#eed7bc] text-[#6d4528] text-xs font-bold shadow-sm hover:bg-amber-50 active:scale-95 transition">💡 힌트</button>
+        <button id="restartBtn" type="button" aria-label="다시 시작" class="px-3 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs sm:text-sm font-bold shadow-md hover:brightness-105 active:scale-95 transition">↻ 다시 시작</button>
       </div>
     </header>
 
@@ -114,6 +114,7 @@
             <li class="flex items-start gap-2.5 bg-[#fff7eb] p-2 rounded-xl border border-[#f2e2cb]"><span class="text-xl leading-none shrink-0 mt-0.5">♦️</span><div><div class="font-bold text-[#4a2e1f]">4×1 / 1×4 일렬 → 다이아 레이저</div><div class="text-[11px] text-[#7c563a]">터치/밀기 즉시 <strong>세로(↕)</strong> 또는 <strong>가로(↔) 9개</strong> 제거!</div></div></li>
             <li class="flex items-start gap-2.5 bg-[#fff7eb] p-2 rounded-xl border border-[#f2e2cb]"><span class="text-xl leading-none shrink-0 mt-0.5">♠️</span><div><div class="font-bold text-[#4a2e1f]">5×1 이상 → 스페이드 컬러밤</div><div class="text-[11px] text-[#7c563a]">터치/밀면 아래 블록 색을 <strong>전체 제거!</strong></div></div></li>
             <li class="flex items-start gap-2.5 bg-[#fff7eb] p-2 rounded-xl border border-[#f2e2cb]"><span class="text-xl leading-none shrink-0 mt-0.5">❤️</span><div><div class="font-bold text-[#4a2e1f]">2×2 사각형 → 하트 타임</div><div class="text-[11px] text-[#7c563a]">터치/밀기 즉시 남은 시간 <strong>+5초</strong> 추가!</div></div></li>
+            <li id="speedRule" class="flex items-start gap-2.5 bg-[#fff7eb] p-2 rounded-xl border border-[#f2e2cb]"><span class="text-xl leading-none shrink-0 mt-0.5">⚡</span><div><div class="font-bold text-[#4a2e1f]">2초 안에 연속으로 터뜨리기 → 스피드 보너스</div><div class="text-[11px] text-[#7c563a]">3번째부터 +200점, 한 번마다 +100점씩 커져 최대 +1,000점!</div></div></li>
           </ul>
         </div>
       </aside>
@@ -125,6 +126,7 @@
       <div class="text-4xl mb-2">💥</div><h2 class="font-jua text-2xl text-[#4a2e1f] mb-2">치비언 팡! 준비 완료</h2>
       <p class="text-sm text-[#8a6346] mb-5">시작하기를 누르는 순간부터 60초가 시작돼요.</p>
       <button id="startBtn" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-jua text-xl shadow-lg active:scale-95 transition">게임 시작하기</button>
+      <a data-pang-exit href="./" class="block w-full mt-2 py-3 rounded-2xl bg-white border-2 border-[#eed7bc] text-[#6d4528] font-jua text-lg active:scale-95 transition">나가기</a>
     </div>
   </div>
   <div id="gameOverModal" class="hidden fixed inset-0 z-50 bg-[#3a2214]/55 backdrop-blur-sm flex items-center justify-center p-4">
@@ -139,6 +141,7 @@
       <div class="rk" data-rk="pang"></div>
       <div id="newRecordBadge" class="hidden mb-4 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-100 text-rose-600 text-xs font-black">🏆 최고 기록 갱신!</div>
       <button id="playAgainBtn" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-jua text-xl shadow-lg hover:brightness-105 active:scale-95 transition">다시 플레이</button>
+      <a data-pang-exit href="./" class="block w-full mt-2 py-3 rounded-2xl bg-white border-2 border-[#eed7bc] text-[#6d4528] font-jua text-lg active:scale-95 transition">나가기</a>
     </div>
   </div>
 
@@ -148,13 +151,20 @@
       const TEST_MODE = new URLSearchParams(location.search).get('test') === '1';
       // Opens at Lv.10 (user 12-23). A direct link below that goes back to Chibion, which explains the lock.
       if(!TEST_MODE){let level=1;try{level=Number((JSON.parse(localStorage.getItem('chibion-progress-v1')||'null')||{}).level)||1;if(level<10)sessionStorage.setItem('chibion-pang-locked','1')}catch(_){}if(level<10){location.replace('./');return}}
-      // Reward in gauge percent. Scores grow by multiplication (speed streaks), so it follows the digits: 3K = 10, 30K = 20, 300K = 30.
+      // Reward in gauge percent. It follows the digits: 3K = 10, 30K = 20, 300K = 30 (a good 60 s run).
       const pangReward=(points)=>points>0?Math.max(1,Math.min(50,Math.floor(10*Math.log10(points/300)))):0;
-      const STORAGE_KEY_BEST = 'chibion_pang_best_v1';
+      // v2 and the ranking board 'pang2' belong to the additive scoring below; v1 scores (up to billions) can't be compared with it.
+      const STORAGE_KEY_BEST = 'chibion_pang_best_v2', RANK_GAME = 'pang2';
       const RANK_KEY = 'chibion-rank-v1';
       const pangHomeLink = document.getElementById('pang-home-link');
-      if (pangHomeLink) pangHomeLink.href = TEST_MODE ? './?test=1' : './';
-      const STREAK_WINDOW_MS = 2000, STREAK_BASE = 1.25;
+      [pangHomeLink, ...document.querySelectorAll('[data-pang-exit]')].forEach((a) => { if (a) a.href = TEST_MODE ? './?test=1' : './'; });
+      // Scoring as in 60-second match-3 games (user 12-24): tiles x combo step, the step capped at x8, plus a flat speed bonus
+      // from the third fast pop in a row (+200, then +100 each, cap +1,000).
+      // Failed: score x 1.25^streak. It had no ceiling, so a steady 60 s run passed the ranking's 100M limit and was refused.
+      const STREAK_WINDOW_MS = 2000, COMBO_CAP = 8;
+      const speedBonus = (streak) => streak < 2 ? 0 : Math.min(1000, 200 + (streak - 2) * 100);
+      const popScore = (tiles, perTile, combo, bonus) => tiles * perTile * Math.min(combo, COMBO_CAP) + bonus;
+      let runId = 0;
       // Tiles = 8 Chibion faces, identical shape and basic (clay) material, told apart by Color Studio color theme only (user decision 12-21).
       // Failed/rejected: per-tile materials (lego, crochet, chrome, terrazzo, galaxy, holo, jelly: 73f664a, too busy); before that 7 flat SVG chips (★♣▲…). Images: assets/pang/*.jpg, made with the app renderer
       // (front view, chip ring cropped to a circle; JPEG + CSS circle clip, no alpha). Re-render them if the head/chip changes.
@@ -220,7 +230,7 @@
           cell.addEventListener('pointerdown',onCellPointerDown);boardGrid.appendChild(cell);
         }
       }
-      function formatCompactScore(rawScore){const num=Math.max(0,Number(rawScore)||0);if(num>=1000000)return (num/1000000).toFixed(1)+'M';if(num>=1000)return (num/1000).toFixed(1)+'K';return String(Math.floor(num))}
+      const formatScore=rawScore=>Math.floor(Math.max(0,Number(rawScore)||0)).toLocaleString('en-US');
       // Shared world ranking contract from index.html (TOP 10, common device ID, name form, best score).
       function rankMe(){
         let me=null;
@@ -239,13 +249,15 @@
       function rankEsc(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
       async function rankCall(body){
         const ns=TEST_MODE?'test':'live';
+        // A server that never answers left "loading" and a dead button; give up after 8 s and let the visitor retry.
+        const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),8000);
         try{
           const response=body
-            ? await fetch('/api/rank',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,ns})})
-            : await fetch('/api/rank?game='+encodeURIComponent(RANK_UI.game)+'&device='+encodeURIComponent(rankMe().device)+'&ns='+ns,{cache:'no-store'});
+            ? await fetch('/api/rank',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,ns}),signal:abort.signal})
+            : await fetch('/api/rank?game='+encodeURIComponent(RANK_UI.game)+'&device='+encodeURIComponent(rankMe().device)+'&ns='+ns,{cache:'no-store',signal:abort.signal});
           const data=await response.json().catch(()=>({ok:false,reason:'offline'}));
           return data&&typeof data==='object'?data:{ok:false,reason:'offline'};
-        }catch(_){return {ok:false,reason:'offline'}}
+        }catch(_){return {ok:false,reason:'offline'}}finally{clearTimeout(timer)}
       }
       const RANK_UI={host:null,game:'',score:0,sent:false,seq:0};
       function rankDraw(data,message){
@@ -290,9 +302,9 @@
         return data;
       }
       function formatTime(sec){const s=Math.max(0,Math.floor(sec)),m=String(Math.floor(s/60)).padStart(2,'0'),rem=String(s%60).padStart(2,'0');return m+':'+rem}
-      function updateHUD(){timerDisplay.textContent=formatTime(timeLeft);timerDisplay.classList.toggle('timer-danger',timeLeft<=15);timerBar.style.width=Math.min(100,Math.max(0,timeLeft/INITIAL_TIME*100))+'%';scoreDisplay.textContent=formatCompactScore(score);if(score>bestScore){bestScore=score;localStorage.setItem(STORAGE_KEY_BEST,String(bestScore))}bestScoreDisplay.textContent=formatCompactScore(bestScore)}
+      function updateHUD(){timerDisplay.textContent=formatTime(timeLeft);timerDisplay.classList.toggle('timer-danger',timeLeft<=15);timerBar.style.width=Math.min(100,Math.max(0,timeLeft/INITIAL_TIME*100))+'%';scoreDisplay.textContent=formatScore(score);if(score>bestScore){bestScore=score;localStorage.setItem(STORAGE_KEY_BEST,String(bestScore))}bestScoreDisplay.textContent=formatScore(bestScore)}
       function showComboBadge(combo){if(combo<2){comboBadge.classList.add('hidden');return}comboBadge.textContent=combo+'x COMBO!';comboBadge.classList.remove('hidden','combo-pop');void comboBadge.offsetWidth;comboBadge.classList.add('combo-pop')}
-      function registerPopAndGetMultiplier(){const now=performance.now();if(lastPopTime>0&&now-lastPopTime<=STREAK_WINDOW_MS)speedStreak++;else speedStreak=0;lastPopTime=now;maxSpeedStreak=Math.max(maxSpeedStreak,speedStreak);const multiplier=Math.pow(STREAK_BASE,speedStreak);updateStreakHUD(speedStreak,1);startStreakGaugeLoop();return multiplier}
+      function registerPopAndGetBonus(){const now=performance.now();if(lastPopTime>0&&now-lastPopTime<=STREAK_WINDOW_MS)speedStreak++;else speedStreak=0;lastPopTime=now;maxSpeedStreak=Math.max(maxSpeedStreak,speedStreak);updateStreakHUD(speedStreak,1);startStreakGaugeLoop();return speedBonus(speedStreak)}
       function updateStreakHUD(streakCount=speedStreak,remainRatio=0){const activeCount=remainRatio>0?streakCount:0;streakMultiplierDisplay.textContent=activeCount+'회';streakBar.style.width=Math.max(0,Math.min(100,remainRatio*100))+'%';streakCard.classList.toggle('streak-active',activeCount>0)}
       function startStreakGaugeLoop(){if(streakRafId)cancelAnimationFrame(streakRafId);const tick=()=>{if(isGameOver){streakRafId=null;return}const elapsed=performance.now()-lastPopTime;if(elapsed>=STREAK_WINDOW_MS){speedStreak=0;lastPopTime=0;updateStreakHUD(0,0);streakRafId=null;return}updateStreakHUD(speedStreak,1-elapsed/STREAK_WINDOW_MS);streakRafId=requestAnimationFrame(tick)};streakRafId=requestAnimationFrame(tick)}
       function stopStreakGaugeLoop(){if(streakRafId){cancelAnimationFrame(streakRafId);streakRafId=null}}
@@ -300,7 +312,8 @@
       function spawnPopup(r,c,text,color='#ea580c',sizeClass='text-base sm:text-lg'){const p=getCellCenterPercent(r,c),el=document.createElement('div');el.className='float-popup '+sizeClass;el.style.left=p.x+'%';el.style.top=p.y+'%';el.style.color=color;el.textContent=text;fxLayer.appendChild(el);setTimeout(()=>el.remove(),980)}
       function spawnBlastRing(r,c){const p=getCellCenterPercent(r,c),el=document.createElement('div');el.className='blast-ring';el.style.left=p.x+'%';el.style.top=p.y+'%';el.style.width='28%';el.style.height='28%';fxLayer.appendChild(el);setTimeout(()=>el.remove(),440)}
       function spawnLineBeam(r,c,dir){const beam=document.createElement('div');beam.className=dir==='col'?'line-beam line-beam-col':'line-beam';if(dir==='col'){beam.style.left=((c+.15)/SIZE*100)+'%';beam.style.top='0%';beam.style.width=(.7/SIZE*100)+'%';beam.style.height='100%'}else{beam.style.top=((r+.15)/SIZE*100)+'%';beam.style.left='0%';beam.style.height=(.7/SIZE*100)+'%';beam.style.width='100%'}fxLayer.appendChild(beam);setTimeout(()=>beam.remove(),380)}
-      const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+      // A pop in progress stops here for good once its game is over or restarted; it used to add its score to the next game.
+      const sleep=ms=>{const run=runId;return new Promise(resolve=>setTimeout(()=>{if(run===runId)resolve()},ms))};
       function markPopAnimation(keySet){for(const key of keySet){const [r,c]=key.split(',').map(Number),el=boardGrid.querySelector('.cell[data-r="'+r+'"][data-c="'+c+'"] .tile');if(el)el.classList.add('anim-pop')}}
       function onCellPointerDown(e){
         if(!gameStarted||isLocked||isGameOver)return;const r=Number(e.currentTarget.dataset.r),c=Number(e.currentTarget.dataset.c);if(!board[r]?.[c])return;
@@ -324,13 +337,13 @@
       async function activateSpecialDirectly(srcR,srcC,targetR=srcR,targetC=srcC){
         if(isLocked||isGameOver)return;isLocked=true;let r=srcR,c=srcC;
         if(srcR!==targetR||srcC!==targetC){const specialTile=board[srcR][srcC],displacedTile=board[targetR][targetC];if(!specialTile){isLocked=false;return}board[targetR][targetC]=specialTile;board[srcR][srcC]=displacedTile;r=targetR;c=targetC;sfx.swap();renderBoard()}
-        const targetKeys=expandSpecialTargets(new Set([r+','+c])),combo=incrementCombo(),mult=registerPopAndGetMultiplier(),gained=Math.round(targetKeys.size*65*combo*mult);score+=gained;updateHUD();triggerHaptic([35,25,65]);spawnPopup(r,c,'+'+formatCompactScore(gained)+(speedStreak>0?' ('+speedStreak+'회)':''),speedStreak>0?'#e11d48':'#ea580c');markPopAnimation(targetKeys);await sleep(230);const dropSet=applyGravityAndRefill(targetKeys,[]);renderBoard({dropSet});await sleep(220);await resolveCascades();await checkDeadlockAndFinishMove();isLocked=false;
+        const targetKeys=expandSpecialTargets(new Set([r+','+c])),combo=incrementCombo(),bonus=registerPopAndGetBonus(),gained=popScore(targetKeys.size,65,combo,bonus);score+=gained;updateHUD();triggerHaptic([35,25,65]);spawnPopup(r,c,'+'+formatScore(gained)+(speedStreak>0?' ('+speedStreak+'회)':''),speedStreak>0?'#e11d48':'#ea580c');markPopAnimation(targetKeys);await sleep(230);const dropSet=applyGravityAndRefill(targetKeys,[]);renderBoard({dropSet});await sleep(220);await resolveCascades();await checkDeadlockAndFinishMove();isLocked=false;
       }
       async function attemptSwap(r1,c1,r2,c2){
         if(isLocked||isGameOver)return;isLocked=true;selected=null;const t1=board[r1][c1],t2=board[r2][c2];if(!t1||!t2){isLocked=false;return}
         board[r1][c1]=t2;board[r2][c2]=t1;sfx.swap();renderBoard();
         if(t1.special==='spade'||t2.special==='spade'){const isT1Spade=t1.special==='spade',spadePos=isT1Spade?{r:r2,c:c2}:{r:r1,c:c1},otherTile=isT1Spade?t2:t1,toClear=new Set([spadePos.r+','+spadePos.c]);if(otherTile.special===null){const targetColor=otherTile.kind;for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++)if(board[r][c]&&!board[r][c].special&&board[r][c].kind===targetColor)toClear.add(r+','+c);sfx.bomb();spawnPopup(spadePos.r,spadePos.c,'ALL CLEAR!','#4f46e5','text-lg sm:text-xl')}else toClear.add(isT1Spade?r1+','+c1:r2+','+c2);
-          const expanded=expandSpecialTargets(toClear),combo=incrementCombo(),mult=registerPopAndGetMultiplier(),gained=Math.round(expanded.size*80*combo*mult);score+=gained;updateHUD();triggerHaptic([45,25,80]);spawnPopup(r2,c2,'+'+formatCompactScore(gained)+(speedStreak>0?' ('+speedStreak+'회)':''),'#4f46e5');markPopAnimation(expanded);await sleep(260);const dropSet=applyGravityAndRefill(expanded,[]);renderBoard({dropSet});await sleep(230);await resolveCascades();await checkDeadlockAndFinishMove();isLocked=false;return}
+          const expanded=expandSpecialTargets(toClear),combo=incrementCombo(),bonus=registerPopAndGetBonus(),gained=popScore(expanded.size,80,combo,bonus);score+=gained;updateHUD();triggerHaptic([45,25,80]);spawnPopup(r2,c2,'+'+formatScore(gained)+(speedStreak>0?' ('+speedStreak+'회)':''),'#4f46e5');markPopAnimation(expanded);await sleep(260);const dropSet=applyGravityAndRefill(expanded,[]);renderBoard({dropSet});await sleep(230);await resolveCascades();await checkDeadlockAndFinishMove();isLocked=false;return}
         if(!detectMatches(board).hasMatch){await sleep(140);sfx.invalid();board[r1][c1]=t1;board[r2][c2]=t2;renderBoard();isLocked=false;return}
         await resolveCascades({r:r2,c:c2});await checkDeadlockAndFinishMove();isLocked=false;
       }
@@ -342,17 +355,18 @@
           for(const run of [...horizRuns,...vertRuns])if(run.len===4){const pos=pickSpawnCell(run.cells),dir=run.orientation;spawns.push({r:pos.r,c:pos.c,special:'diamond',dir});sfx.specialSpawn();spawnPopup(pos.r,pos.c,dir==='col'?'♦️↕ 생성!':'♦️↔ 생성!','#dc2626')}
           for(const sq of squares){const pos=pickSpawnCell(sq.cells);spawns.push({r:pos.r,c:pos.c,special:'heart',dir:null});sfx.heart();spawnPopup(pos.r,pos.c,'❤️ +5초 아이템!','#e11d48','text-base sm:text-lg')}
           for(const run of [...horizRuns,...vertRuns])for(const p of run.cells)toClear.add(p.r+','+p.c);for(const sq of squares)for(const p of sq.cells)toClear.add(p.r+','+p.c);
-          const mult=registerPopAndGetMultiplier(),gained=Math.round(toClear.size*50*combo*mult);score+=gained;updateHUD();const sampleKey=Array.from(toClear)[0],[sr,sc]=sampleKey.split(',').map(Number);spawnPopup(sr,sc,'+'+formatCompactScore(gained)+(speedStreak>0?' ('+speedStreak+'회)':''),speedStreak>0?'#e11d48':'#ea580c');markPopAnimation(toClear);await sleep(220);const spawnSet=new Set(spawns.map(s=>s.r+','+s.c)),dropSet=applyGravityAndRefill(toClear,spawns);renderBoard({dropSet,spawnSet});await sleep(230);preferredPos=null;
+          const bonus=registerPopAndGetBonus(),gained=popScore(toClear.size,50,combo,bonus);score+=gained;updateHUD();const sampleKey=Array.from(toClear)[0],[sr,sc]=sampleKey.split(',').map(Number);spawnPopup(sr,sc,'+'+formatScore(gained)+(speedStreak>0?' ('+speedStreak+'회)':''),speedStreak>0?'#e11d48':'#ea580c');markPopAnimation(toClear);await sleep(220);const spawnSet=new Set(spawns.map(s=>s.r+','+s.c)),dropSet=applyGravityAndRefill(toClear,spawns);renderBoard({dropSet,spawnSet});await sleep(230);preferredPos=null;
         }scheduleComboReset();
       }
       function applyGravityAndRefill(clearedKeys,spawns=[]){const spawnMap=new Map();for(const s of spawns)spawnMap.set(s.r+','+s.c,s);for(const key of clearedKeys){const [r,c]=key.split(',').map(Number);if(spawnMap.has(key)){const sp=spawnMap.get(key);board[r][c]=createTile(-1,sp.special,sp.dir)}else board[r][c]=null}const dropSet=new Set();for(let c=0;c<SIZE;c++){let writeRow=SIZE-1;for(let r=SIZE-1;r>=0;r--)if(board[r][c]!==null){if(writeRow!==r){board[writeRow][c]=board[r][c];board[r][c]=null;dropSet.add(writeRow+','+c)}writeRow--}while(writeRow>=0){board[writeRow][c]=createTile(randomKind());dropSet.add(writeRow+','+c);writeRow--}}return dropSet}
       async function checkDeadlockAndFinishMove(){if(findAnyValidMove())return;shuffleToast.classList.remove('hidden');await sleep(850);let attempts=0;do{const normals=[];for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++)if(board[r][c]&&!board[r][c].special)normals.push(board[r][c]);for(let i=normals.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[normals[i],normals[j]]=[normals[j],normals[i]]}let idx=0;for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++)if(board[r][c]&&!board[r][c].special)board[r][c]=normals[idx++];attempts++}while((!findAnyValidMove()||detectMatches(board).hasMatch)&&attempts<25);shuffleToast.classList.add('hidden');renderBoard()}
       function startTimer(){stopTimer();timerInterval=setInterval(()=>{if(isGameOver)return;timeLeft-=1;updateHUD();if(timeLeft<=0){timeLeft=0;updateHUD();triggerGameOver()}},1000)}
       function stopTimer(){if(timerInterval){clearInterval(timerInterval);timerInterval=null}}
-      function triggerGameOver(){isGameOver=true;isLocked=true;stopTimer();stopStreakGaugeLoop();sfx.gameOver();const isNewRecord=score>0&&score>=bestScore;document.getElementById('finalScoreText').textContent=formatCompactScore(score);document.getElementById('finalBestText').textContent=formatCompactScore(bestScore);document.getElementById('finalStreakText').textContent=maxSpeedStreak+'회';const reward=pangReward(score);document.getElementById('pangReward').textContent='💛 친밀도 +'+reward+'%';if(reward>0&&!TEST_MODE){try{localStorage.setItem('chibion-pang-reward',String((Number(localStorage.getItem('chibion-pang-reward'))||0)+reward))}catch(_){}}document.getElementById('newRecordBadge').classList.toggle('hidden',!isNewRecord);gameOverModal.classList.remove('hidden');rankShow(document.querySelector('[data-rk="pang"]'),'pang',score)}
+      function triggerGameOver(){runId++;isGameOver=true;isLocked=true;stopTimer();stopStreakGaugeLoop();sfx.gameOver();const isNewRecord=score>0&&score>=bestScore;document.getElementById('finalScoreText').textContent=formatScore(score);document.getElementById('finalBestText').textContent=formatScore(bestScore);document.getElementById('finalStreakText').textContent=maxSpeedStreak+'회';const reward=pangReward(score);document.getElementById('pangReward').textContent='💛 친밀도 +'+reward+'%';if(reward>0&&!TEST_MODE){try{localStorage.setItem('chibion-pang-reward',String((Number(localStorage.getItem('chibion-pang-reward'))||0)+reward))}catch(_){}}document.getElementById('newRecordBadge').classList.toggle('hidden',!isNewRecord);gameOverModal.classList.remove('hidden');rankShow(document.querySelector('[data-rk="pang"]'),RANK_GAME,score)}
       // Browser guard hook is only exposed on the isolated ?test=1 route; it never exists on the normal page.
       if(TEST_MODE)window.__CHIBION_PANG_TEST__={
         state:()=>({started:gameStarted,timeLeft,score,timerRunning:!!timerInterval,rankDevice:rankMe().device}),
+        rules:{speedBonus,popScore},
         finish:(nextScore,nextStreak=0)=>{
           if(!gameStarted||isGameOver)return false;
           score=Math.max(0,Math.floor(Number(nextScore)||0));
@@ -360,7 +374,7 @@
           updateHUD();triggerGameOver();return true;
         }
       };
-      function startGame(){stopTimer();stopStreakGaugeLoop();if(comboResetTimer){clearTimeout(comboResetTimer);comboResetTimer=null}gameStarted=false;activeCombo=0;score=0;timeLeft=INITIAL_TIME;isGameOver=false;isLocked=false;selected=null;hintCells=[];lastPopTime=0;speedStreak=0;maxSpeedStreak=0;fxLayer.innerHTML='';shuffleToast.classList.add('hidden');gameOverModal.classList.add('hidden');showComboBadge(0);updateStreakHUD(0,0);generateInitialBoard();updateHUD();renderBoard();document.getElementById('readyModal').classList.remove('hidden')}
+      function startGame(){runId++;stopTimer();stopStreakGaugeLoop();if(comboResetTimer){clearTimeout(comboResetTimer);comboResetTimer=null}gameStarted=false;activeCombo=0;score=0;timeLeft=INITIAL_TIME;isGameOver=false;isLocked=false;selected=null;hintCells=[];lastPopTime=0;speedStreak=0;maxSpeedStreak=0;fxLayer.innerHTML='';shuffleToast.classList.add('hidden');gameOverModal.classList.add('hidden');showComboBadge(0);updateStreakHUD(0,0);generateInitialBoard();updateHUD();renderBoard();document.getElementById('readyModal').classList.remove('hidden')}
        function beginGame(){if(gameStarted||isGameOver)return;gameStarted=true;document.getElementById('readyModal').classList.add('hidden');updateHUD();startTimer()}
       document.getElementById('restartBtn').addEventListener('click',startGame);
        document.getElementById('startBtn').addEventListener('click',beginGame);

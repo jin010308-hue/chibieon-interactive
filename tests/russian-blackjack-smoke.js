@@ -207,6 +207,10 @@ function serve() {
       }
       await page.waitForFunction(() => document.getElementById('rbj-result').classList.contains('open'), null, {timeout:25000});
     }
+    // the last round shows its own result first; the match result opens from its button
+    check('마지막 판도 그 판의 결과를 먼저 보여 주고 매치 결과 보기로 넘어감', await page.evaluate(() =>
+      window.ChibieonRussianBlackjack.debug().phase === 'result' && document.getElementById('rbj-next-round').textContent.trim() === '매치 결과 보기'));
+    await page.locator('#rbj-next-round').click();
     await page.waitForFunction(() => {
       const d = window.ChibieonRussianBlackjack.debug();
       return d && d.phase === 'match-result' && d.match.finished && d.match.round === 5

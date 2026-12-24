@@ -3523,6 +3523,71 @@ function serve() {
       check('Lv.10이면 pang.html이 열림', gp.url().endsWith('/pang.html') && await gp.locator('#startBtn').count() === 1);
       await gctx.close();
     }
+
+    console.log('\n[실행 가드] 전수 점검에서 고친 것 — 두 탭 저장 · 뒤로가기 · 가려진 소품 · 이모티콘 소품 · 돋보기 · 레고 · 할로윈 피부색');
+    {
+      const actx = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), a = await actx.newPage(), b = await actx.newPage();
+      const up = (p) => p.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 40000 });
+      for (const p of [a, b]) await p.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await a.goto(url); await up(a); await b.goto(url); await up(b);
+      // tab A is older: whatever it saves later must not undo what tab B earned
+      await b.evaluate(() => { state.level = 12; state.affection = 40; saveProgress(); });
+      await a.evaluate(() => { state.affection = 3; saveProgress(); });
+      const lv = await b.evaluate(() => JSON.parse(localStorage.getItem('chibion-progress-v1')).level);
+      check('두 탭: 먼저 연 탭이 나중에 저장해도 다른 탭에서 올린 레벨이 남음', lv === 12, String(lv));
+      await b.close();
+
+      await a.goto(url + '?test=1'); await up(a);
+      await a.evaluate(() => { cfStart(12); });
+      await a.waitForFunction(() => history.state && history.state.chibionGame, null, { timeout: 15000 });
+      await a.goBack().catch(() => {}); await a.waitForTimeout(600);
+      const back = await a.evaluate(() => [typeof gameOpen === 'function' && gameOpen(), location.search]).catch((e) => [String(e)]);
+      check('게임 중 휴대폰 뒤로가기 = 사이트를 떠나지 않고 게임만 닫힘', back[0] === false && back[1] === '?test=1', JSON.stringify(back));
+
+      const r = await a.evaluate(async () => {
+        const o = {}; renderer.setAnimationLoop(null); const draw = renderer.render; renderer.render = () => {}; // poses only: drawing every step takes minutes here
+        const step = (n) => { const d = clock.getDelta; clock.getDelta = () => { clock.elapsedTime += 1 / 30; return 1 / 30; }; for (let i = 0; i < n; i++) animate(performance.now()); clock.getDelta = d; };
+        // love: nothing worn may stand in front of the heart's face
+        o.heart = [null, 't_seoul', 'chuseok', 'ref_hanfu'].map((id) => { setCostume(id); step(8); startEmote('love'); step(36); const z = propHeart.position.z; stopEmote(); return +z.toFixed(2); });
+        setCostume(null); step(8); startEmote('love'); step(4); o.plain = +propHeart.position.z.toFixed(2); stopEmote();
+        // the lens stops on the eye
+        equipAccessory('magnifier'); step(30); document.getElementById('btn-item-action').click(); step(24); scene.updateMatrixWorld(true);
+        const lens = []; ACC_BY_ID.magnifier.group.traverse((m) => { if (m.isMesh && m.geometry.type === 'CircleGeometry' && m.material.transparent) lens.push(m); });
+        const L = lens[0].getWorldPosition(new THREE.Vector3()), E = eyeRightNormal.getWorldPosition(new THREE.Vector3());
+        o.lens = +Math.hypot(L.x - E.x, L.y - E.y).toFixed(3); step(80); clearAccessories();
+        // a hand prop covered by a costume comes back with one tap, and its action button returns with it
+        equipAccessory('hammer'); step(4); const act = () => document.getElementById('btn-item-action').style.display !== 'none';
+        o.act = [act()]; setCostume('chuseok'); step(4); setCostume(null); step(4); o.act.push(act()); clearAccessories();
+        // lego: no body brick through the nutcracker's trousers, ears lose an angry tint without a rebuild
+        setCostume('ref_nutcracker'); setTexture('brick', { silent: true }); step(4);
+        const m4 = new THREE.Matrix4(), v = new THREE.Vector3(); let low = 0;
+        TEXTURE.bricks.filter((k) => (k.mesh.userData.texOrig || k.mesh.material) === matTorso).forEach((k) => { for (let i = 0; i < k.inst.count; i++) { k.inst.getMatrixAt(i, m4); v.setFromMatrixPosition(m4); characterRoot.worldToLocal(k.mesh.localToWorld(v)); if (v.y < 0.55) low++; } });
+        o.legBricks = low; setCostume(null); step(40);
+        const ear = () => Array.from(TEXTURE.bricks.find((k) => k.inst.userData.tint).inst.instanceColor.array.slice(0, 3));
+        const e0 = ear(); startEmote('angry'); step(50); const e1 = ear(); stopEmote(); step(30); const e2 = ear();
+        const far = (p, q) => Math.max(...p.map((x, i) => Math.abs(x - q[i])));
+        o.ear = [+far(e0, e1).toFixed(2), +far(e0, e2).toFixed(2)]; setTexture('clay', { silent: true });
+        // costume skin keeps its hue on the textures that bring their own colours, and leaves nothing behind
+        o.skin = ['crochet', 'terrazzo', 'galaxy'].map((t) => {
+          setTexture(t, { silent: true }); step(2); const mat = { crochet: CROCHET_TEXTURE, terrazzo: TERRAZZO_TEXTURE, galaxy: GALAXY_TEXTURE }[t].materials.face, before = mat.color.clone();
+          setCostume('zombie'); step(2); const g = mat.color.g / before.g > mat.color.r / before.r + 0.03; setCostume(null); step(2);
+          return g && Math.abs(mat.color.r - before.r) < 1e-4; });
+        setTexture('clay', { silent: true }); renderer.render = draw;
+        return o;
+      });
+      check('사랑해: 옷 없으면 하트 제자리(0.34), 앞이 튀어나온 옷이면 하트가 그 앞으로', r.plain === 0.34 && r.heart[0] === 0.34 && r.heart[1] > 0.45 && r.heart[2] > 0.55 && r.heart[3] > 0.55, JSON.stringify(r));
+      check('돋보기 렌즈가 눈앞에서 멈춤(중심 차이 ≤ 0.06)', r.lens <= 0.06, JSON.stringify(r));
+      check('옷을 벗으면 손 소품의 동작 버튼도 돌아옴', r.act.every(Boolean), JSON.stringify(r));
+      check('레고 + 호두까기: 바지 자리 몸 브릭 0 · 화난 귀 색이 1초 안에 풀림', r.legBricks === 0 && r.ear[0] > 0.2 && r.ear[1] < 0.02, JSON.stringify(r));
+      check('좀비 피부색이 코바늘·테라조·은하수에서도 보이고 벗으면 원래 색', r.skin.every(Boolean), JSON.stringify(r));
+
+      const g = await a.evaluate(() => { const o = { cup: [] };
+        lpStart(); const w = 0.42; let min = 1e9, max = -1e9; camera.updateMatrixWorld(true); luckyPopFrame(0.001); camera.updateMatrixWorld(true);
+        LP.slots.forEach((s) => [-w, w].forEach((dx) => { const p = s.pos.clone(); p.x += dx; p.z += w * 0.4; p.project(camera); min = Math.min(min, p.x); max = Math.max(max, p.x); }));
+        o.trays = [min, max].map((n) => +n.toFixed(2)); lpExit(); o.tie = BC_BETS.tie.pay; return o; });
+      check('럭키 팝: 세로 화면에서 통 9개가 화면 안', g.trays[0] >= -1 && g.trays[1] <= 1, JSON.stringify(g));
+      await actx.close();
+    }
   } finally { await browser.close(); srv.close(); }
   console.log(failures.length ? `\n❌ 회귀 가드 실패 ${failures.length}건 — 배포 금지` : '\n✅ 회귀 가드 통과');
   process.exit(failures.length ? 1 : 0);

@@ -13,6 +13,9 @@
   let dealerScene = null;
   let dealerCamera = null;
   let dealerRenderer = null;
+  let dealerHead = null;   // top and bottom of the head in table space
+  let dealerView = null;   // { zoom, x, y } drawn now, easing to dealerTarget
+  let dealerTarget = null;
   let resizeObserver = null;
   let heartbeat = null;
   let listeners = [];
@@ -181,7 +184,9 @@
       html = '<div class="rbj-final-title">마지막 심리전 · 선택은 한 번뿐</div>' +
         '<button type="button" class="rbj-action rbj-primary" data-rbj-action="double" ' + (canDouble ? '' : 'disabled') + '>✦ DOUBLE UP <small>' +
         (canDouble ? '추가 ' + game.bet.toLocaleString('ko-KR') + '칩 · 판돈 2배' : '추가 베팅 칩 부족') + '</small></button>' +
-        '<button type="button" class="rbj-action rbj-danger" data-rbj-action="swap">⇄ 강제 교환 <small>내 카드 한 장과 딜러 비공개 카드 교환</small></button>';
+        '<button type="button" class="rbj-action rbj-danger" data-rbj-action="swap">⇄ 강제 교환 <small>내 카드 한 장과 딜러 비공개 카드 교환</small></button>' +
+        // Keeping the hand is usually the best move; it used to happen only when the 8 seconds ran out, and nothing said so.
+        '<button type="button" class="rbj-action rbj-secondary rbj-keep" data-rbj-action="keep">✓ 그대로 승부 <small>지금 패로 대결 · 시간이 끝나도 같아요</small></button>';
     } else if (game.phase === 'swap-select') {
       html = '<div class="rbj-final-title">교환할 내 카드를 선택하세요.</div>' +
         '<button type="button" class="rbj-action rbj-secondary" data-rbj-action="cancel-swap">취소</button>';
@@ -211,19 +216,26 @@
     if (game.phase === 'betting') setMessage('이번 판 베팅을 선택하세요. 매치 ' + (match.round + 1) + '/5 · 보유 ' + match.bankroll.toLocaleString('ko-KR') + '칩', 'gold');
     else if (game.phase === 'squeeze') setMessage('먼저 내 비공개 카드를 쪼아 확인하세요.', 'gold');
     else if (game.phase === 'player') setMessage('Hit으로 한 장 더 받거나 Stand로 멈추세요.', '');
-    else if (game.phase === 'final-choice') setMessage('더블 업 또는 강제 교환. 마지막 선택입니다.', 'red');
+    else if (game.phase === 'final-choice') setMessage('더블 업, 강제 교환, 그대로 승부 중 하나를 고르세요.', 'red');
     else if (game.phase === 'swap-select') setMessage('교환할 카드 한 장을 눌러주세요.', 'red');
     else if (game.phase === 'dealer') setMessage('딜러가 17점 이상이 될 때까지 카드를 받습니다.', '');
     else if (game.phase === 'result') setMessage('라운드 ' + match.round + '/5 정산 완료 · 보유 칩 ' + match.bankroll.toLocaleString('ko-KR'), 'gold');
     else if (game.phase === 'match-result') setMessage('5판 매치 종료 · 월드 랭킹에 최종 칩을 등록하세요.', 'gold');
-    $('rbj-clock').textContent = game.phase === 'betting'
-      ? (match.round + 1) + '/5'
-      : fmtTime(game.phase === 'final-choice' ? game.choiceLeft : game.timeLeft);
-    $('rbj-timer-label').textContent = game.phase === 'betting' ? 'ROUND' : game.phase === 'final-choice' ? 'FINAL' : 'TIME';
+    renderClock();
+  }
+
+  // Every frame and every phase change use this one: the frame loop had its own copy without the betting case ("TIME 00").
+  function renderClock() {
+    const between = game.phase === 'betting' || game.phase === 'result' || game.phase === 'match-result';
+    $('rbj-clock').textContent = between
+      ? (match.round + (game.phase === 'betting' ? 1 : 0)) + '/5'
+      : fmtTime(game.phase === 'final-choice' || game.phase === 'swap-select' ? game.choiceLeft : game.timeLeft);
+    $('rbj-timer-label').textContent = between ? 'ROUND' : game.phase === 'final-choice' || game.phase === 'swap-select' ? 'FINAL' : 'TIME';
   }
 
   function render() {
     if (!game) return;
+    $('rbj-game').dataset.phase = game.phase;
     renderCards();
     renderActions();
     renderStatus();
@@ -507,6 +519,11 @@
       dealer.root.position.set(0, 0.74, -2.52);
       dealer.root.scale.setScalar(0.94);
       dealerScene.add(dealer.root);
+      if (dealer.head) {
+        dealer.root.updateMatrixWorld(true);
+        const headBox = new THREE.Box3().setFromObject(dealer.head), z = (headBox.min.z + headBox.max.z) / 2;
+        dealerHead = { top: new THREE.Vector3(0, headBox.max.y, z), bottom: new THREE.Vector3(0, headBox.min.y, z) };
+      }
       const sweatMaterial = new THREE.MeshStandardMaterial({
         color: '#83dcff', emissive: '#2b89c4', emissiveIntensity: 0.32, roughness: 0.22
       });
@@ -522,21 +539,15 @@
       };
     }
 
-    const resize = () => {
-      if (!dealerRenderer || !host.isConnected) return;
-      const w = Math.max(1, host.clientWidth || host.parentElement.clientWidth);
-      const h = Math.max(1, host.clientHeight || host.parentElement.clientHeight);
-      dealerCamera.aspect = w / h;
-      dealerCamera.updateProjectionMatrix();
-      dealerRenderer.setSize(w, h, false);
-    };
     if (typeof ResizeObserver !== 'undefined') {
-      resizeObserver = new ResizeObserver(resize);
-      resizeObserver.observe(host.parentElement || host);
+      // the table for its size; the lines around the face because they move with the phase and the language
+      resizeObserver = new ResizeObserver(frameDealer);
+      [host, host.parentElement, $('rbj-dealer-reaction'), $('rbj-dealer-cards')].forEach((el) => { if (el) resizeObserver.observe(el); });
     } else {
-      on(root, 'resize', resize);
+      on(root, 'resize', frameDealer);
     }
-    resize();
+    dealerView = null;
+    frameDealer();
     tableSceneReport = {
       cameraFov: dealerCamera.fov,
       cameraPosition: dealerCamera.position.toArray(),
@@ -576,9 +587,13 @@
     openBetting();
   }
 
+  function matchDecided() {
+    return !!match && (match.round >= match.maxRounds || match.bankroll < MATCH_MIN_BET);
+  }
+
   function openBetting() {
     if (!match || match.finished) return;
-    if (match.round >= match.maxRounds || match.bankroll < MATCH_MIN_BET) {
+    if (matchDecided()) {
       finishMatch();
       return;
     }
@@ -698,7 +713,7 @@
     if (!active || !game || game.phase !== 'player') return;
     game.phase = 'final-choice';
     game.choiceLeft = 8;
-    mood('thinking', 1.1);
+    mood('watch', 1.1); // 'thinking' says the dealer is drawing, which only comes after this choice
     focus('chips');
     heartbeat.setIntensity(0.67);
     render();
@@ -708,7 +723,7 @@
     if (!active || !game || game.phase !== 'final-choice' || game.doubleUsed || !match) return;
     const additionalBet = game.bet;
     if (match.bankroll < additionalBet) {
-      setMessage('더블 업에 필요한 추가 칩이 부족해요. 강제 교환을 선택해 주세요.', 'red');
+      setMessage('더블 업에 필요한 추가 칩이 부족해요. 강제 교환이나 그대로 승부를 선택해 주세요.', 'red');
       renderActions();
       return;
     }
@@ -729,6 +744,11 @@
     } else {
       beginShowdown(false);
     }
+  }
+
+  function keepHand() {
+    if (!active || !game || game.phase !== 'final-choice') return;
+    beginShowdown(false);
   }
 
   function startSwap() {
@@ -813,6 +833,7 @@
       match.round + '판 완료 · ' + match.wins + '승 ' + match.draws + '무 ' + match.losses + '패' +
       ' · 총 베팅 ' + match.totalWagered.toLocaleString('ko-KR') + '칩' +
       ' · 순손익 ' + (net > 0 ? '+' : '') + net.toLocaleString('ko-KR') + '칩';
+    $('rbj-result-gain').textContent = match.totalAffection > 0 ? '친밀도 +' + match.totalAffection + '%' : '';
     $('rbj-result-label-chips').textContent = '최종 보유 칩';
     $('rbj-result-label-aff').textContent = '매치 전적';
     $('rbj-result-label-exp').textContent = '총 베팅';
@@ -884,16 +905,18 @@
       (game.doubleUsed ? ' · 더블 업 적용' : '') +
       (game.swapUsed ? ' · 강제 교환 적용' : '') +
       ' · 판돈 ' + wager.toLocaleString('ko-KR') + '칩';
+    // A line of its own: glued to the sentence above, no translation pattern matched and the whole text stayed Korean.
+    $('rbj-result-gain').textContent = game.affection > 0 ? '친밀도 +' + game.affection + '%' : '';
     $('rbj-result-label-chips').textContent = '이번 판 반환';
     $('rbj-result-label-aff').textContent = '현재 보유';
     $('rbj-result-label-exp').textContent = '매치 전적';
     $('rbj-result-chips').textContent = '+' + game.roundPoints.toLocaleString('ko-KR') + ' 칩 반환';
     $('rbj-result-aff').textContent = match.bankroll.toLocaleString('ko-KR') + ' 칩';
     $('rbj-result-exp').textContent = match.wins + '승 ' + match.draws + '무 ' + match.losses + '패';
-    if (game.affection > 0) $('rbj-result-text').textContent += ' · 친밀도 +' + game.affection + '%';
     $('rbj-new-match').style.display = 'none';
-    const canContinue = match.round < match.maxRounds && match.bankroll >= MATCH_MIN_BET;
-    $('rbj-next-round').style.display = canContinue ? 'block' : 'none';
+    // The last round shows its own result too; the match result used to replace it in the same instant.
+    $('rbj-next-round').textContent = matchDecided() ? '매치 결과 보기' : '다음 판 베팅';
+    $('rbj-next-round').style.display = 'block';
     $('rbj-result').classList.add('open');
 
     if (bridge && typeof bridge.onComplete === 'function') {
@@ -916,7 +939,6 @@
       });
     }
 
-    if (!canContinue) finishMatch();
     focus(game.result === 'win' ? 'player' : 'chips');
   }
 
@@ -935,7 +957,7 @@
     else if (action === 'bet-plus') setBet(game.bet + MATCH_BET_STEP);
     else if (action === 'bet-max' && match) setBet(match.bankroll);
     else if (action === 'bet-confirm') confirmBet();
-    else if (action === 'next-round' && game.phase === 'result') openBetting();
+    else if (action === 'next-round' && game.phase === 'result') openBetting(); // after the last round this opens the match result
     else if (action === 'new-match' && game.phase === 'match-result') startMatch();
     else if (action === 'quick-reveal') revealPlayerHole();
     else if (action === 'hit') hit();
@@ -944,7 +966,9 @@
     else if (action === 'swap') startSwap();
     else if (action === 'cancel-swap') cancelSwap();
     else if (action === 'replay') openBetting();
-    else if (action === 'exit') shutdown();
+    else if (action === 'keep') keepHand();
+    // Leaving from the last round's result still shows the match result once, or its ranking entry would be lost.
+    else if (action === 'exit') { if (matchDecided() && game.phase === 'result') finishMatch(); else shutdown(); }
     else if (action === 'rules') $('rbj-rules-modal').classList.add('open');
     else if (action === 'rules-close') $('rbj-rules-modal').classList.remove('open');
     else if (action === 'heart') {
@@ -1018,15 +1042,32 @@
     });
   }
 
-  function resize() {
-    if (!dealerRenderer || !dealerCamera) return;
+  // Keep Chibion's head in the free space between the dealer title and the comment line. The camera used to be fixed while
+  // the labels sat at percentages of the table, so on short screens the comment covered the mouth.
+  function frameDealer() {
     const host = $('rbj-dealer-view');
-    if (!host) return;
-    const width = Math.max(1, host.clientWidth);
-    const height = Math.max(1, host.clientHeight);
-    dealerCamera.aspect = width / height;
+    if (!dealerRenderer || !dealerCamera || !host || !host.isConnected) return;
+    const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
+    dealerCamera.clearViewOffset();
+    dealerCamera.aspect = w / h;
     dealerCamera.updateProjectionMatrix();
-    dealerRenderer.setSize(width, height, false);
+    dealerRenderer.setSize(w, h, false);
+    if (!dealerHead) return;
+    dealerCamera.updateMatrixWorld();
+    const y = (v) => (1 - dealerHead[v].clone().project(dealerCamera).y) / 2 * h;
+    const x = (1 + dealerHead.top.clone().project(dealerCamera).x) / 2 * w;
+    const box = host.getBoundingClientRect(), title = document.querySelector('.rbj-dealer-title').getBoundingClientRect();
+    const from = title.bottom - box.top + 4, to = $('rbj-dealer-reaction').getBoundingClientRect().top - box.top - 4;
+    const top = y('top'), bottom = y('bottom');
+    const zoom = clamp((to - from) / (bottom - top), 0.3, 1.25);
+    const zone = $('rbj-dealer-reaction').parentElement.getBoundingClientRect(); // half the table on a phone held sideways
+    dealerTarget = { zoom, x: x - (zone.left - box.left + zone.width / 2) / zoom, y: (top + bottom) / 2 - (from + to) / 2 / zoom };
+    if (!dealerView) dealerView = Object.assign({}, dealerTarget);
+    applyDealerView();
+  }
+  function applyDealerView() {
+    const w = dealerRenderer.domElement.clientWidth || 1, h = dealerRenderer.domElement.clientHeight || 1, v = dealerView;
+    dealerCamera.setViewOffset(w, h, v.x, v.y, w / v.zoom, h / v.zoom);
   }
 
   function updateDealer(dt) {
@@ -1066,6 +1107,11 @@
       sweatDrop.position.y = 0.34 + Math.sin(t * 5.4) * 0.035;
       sweatDrop.position.x = 0.48 + Math.sin(t * 3.1) * 0.025;
     }
+    if (dealerView && dealerTarget) {
+      const k = 1 - Math.exp(-9 * dt);
+      ['zoom', 'x', 'y'].forEach((key) => { dealerView[key] += (dealerTarget[key] - dealerView[key]) * k; });
+      applyDealerView();
+    }
     if (dealerRenderer && dealerScene && dealerCamera) dealerRenderer.render(dealerScene, dealerCamera);
   }
 
@@ -1102,8 +1148,7 @@
       heartbeat.setIntensity(clamp(base + (1 - remaining) * 0.18, 0.2, 1));
     }
 
-    $('rbj-clock').textContent = fmtTime(game.phase === 'final-choice' ? game.choiceLeft : game.timeLeft);
-    $('rbj-timer-label').textContent = game.phase === 'final-choice' ? 'FINAL' : 'TIME';
+    renderClock();
   }
 
   function mount(config) {
@@ -1173,6 +1218,9 @@
     dealerRenderer = null;
     dealerScene = null;
     dealerCamera = null;
+    dealerHead = null;
+    dealerView = null;
+    dealerTarget = null;
     dealer = null;
     tableWorld = null;
     sweatDrop = null;
