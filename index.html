@@ -6,6 +6,7 @@
   <title>치비언 (Chibion) - GKL 마스코트 3D 인터랙티브</title>
 
   <!-- Tailwind CSS -->
+  <script src="chibi-settings.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
 
   <!-- Google Fonts: Inter & Jua (Cute Korean Accent) -->
@@ -37,6 +38,49 @@
     .font-cute {
       font-family: 'Jua', 'Inter', sans-serif;
     }
+
+    /* Languages other than Korean: Jua has no accented Latin, Cyrillic, kana or simplified Chinese, so words would mix two fonts */
+    html:not(:lang(ko)):not(:lang(en)) .font-cute { font-family: 'Inter', system-ui, sans-serif; font-weight: 700; }
+    /* Translated messages run longer than the Korean ones, so the toast wraps instead of leaving the screen */
+    html:not(:lang(ko)) #toast-banner { white-space: normal; width: max-content; max-width: 92vw; border-radius: 1.25rem; }
+    html:not(:lang(ko)) #toast-text { white-space: normal !important; }
+    /* ...and names in the tiles take two lines: cut to one, "Hanbok ..." read the same on five tiles */
+    html:not(:lang(ko)) :is(#costume-panel, #accessory-panel, #emote-panel, #color-studio-panel, #hud-profile) .truncate:not(h1) {
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; hyphens: auto; line-height: 1.15; }
+    html:not(:lang(ko)) :is(#costume-panel, #accessory-panel, #emote-panel) .truncate { font-size: 9px; }
+    /* The longer greeting would cover the folded phone buttons */
+    html:not(:lang(ko)) body.menu-open #speech-bubble { visibility: hidden; }
+    /* Mini-games: the hint pill wraps, the blackjack title and Lucky Link's tile count shrink to stay clear of their neighbours */
+    html:not(:lang(ko)) :is(#cf-say, #bc-say, #hp-say) { white-space: normal; font-size: 12px; line-height: 1.2; }
+    html:not(:lang(ko)) .rbj-header h1 { font-size: clamp(11px, 3.1vw, 21px); white-space: normal; }
+    html:not(:lang(ko)) #ll-hud #ll-left { font-size: 11px; white-space: normal; }
+
+    /* Language + volume popup (sound button, user 12-24) */
+    #sound-panel .lang-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    #sound-panel .lang-opt { min-height: 38px; padding: 4px 2px; border-radius: 13px; font-size: 12.5px; font-weight: 700; color: #451a03;
+      background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(120, 53, 15, 0.14); }
+    #sound-panel .lang-opt[aria-checked="true"] { color: #fff; background: linear-gradient(#f9a825, #f07c12); border-color: #e07b14; }
+    #sound-panel .lang-opt[aria-busy="true"] { opacity: 0.5; }
+    #sound-panel .set-label { margin: 10px 0 6px; font-size: 11px; font-weight: 700; color: rgba(120, 53, 15, 0.85); }
+    #sound-panel .vol-row { display: flex; align-items: center; justify-content: center; gap: 16px; }
+    #sound-panel .vol-step { width: 42px; height: 42px; border-radius: 50%; font-size: 20px; font-weight: 800; color: #451a03;
+      background: rgba(255, 255, 255, 0.8); border: 1px solid rgba(120, 53, 15, 0.16); }
+    /* The dial sweeps 270 degrees, 0 at the lower left. --turn = degrees from there. */
+    #volume-dial { position: relative; width: 138px; height: 138px; border-radius: 50%; cursor: grab; touch-action: none; user-select: none;
+      -webkit-user-select: none; outline: none; }
+    #volume-dial:active { cursor: grabbing; }
+    #volume-dial:focus-visible { box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.6); }
+    #volume-dial .dial-arc { position: absolute; inset: 0; border-radius: 50%;
+      background: conic-gradient(from 225deg, #f59e0b 0 var(--turn), rgba(120, 53, 15, 0.16) var(--turn) 270deg, transparent 270deg);
+      -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 10px), #000 calc(100% - 9px));
+      mask: radial-gradient(closest-side, transparent calc(100% - 10px), #000 calc(100% - 9px)); }
+    #volume-dial .dial-knob { position: absolute; inset: 16px; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #fffdf6, #ffe3a3 58%, #f3b84f);
+      box-shadow: 0 5px 12px rgba(120, 53, 15, 0.32), inset 0 0 0 2px rgba(255, 255, 255, 0.7); transform: rotate(calc(var(--turn) - 135deg)); }
+    #volume-dial .dial-knob::after { content: ''; position: absolute; top: 6px; left: 50%; width: 7px; height: 17px; margin-left: -3.5px;
+      border-radius: 4px; background: #c2410c; }
+    #volume-dial .dial-value { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding-top: 10px; pointer-events: none; font-size: 30px; font-weight: 800; line-height: 1; color: #451a03; font-variant-numeric: tabular-nums; }
+    #volume-dial .dial-value small { height: 12px; margin-top: 3px; font-size: 10.5px; font-weight: 700; color: #92400e; }
 
     #canvas-container {
       position: fixed;
@@ -180,11 +224,11 @@
       box-shadow: 0 5px 14px rgba(230, 126, 34, 0.25);
     }
 
-    #color-studio-panel, #emote-panel, #accessory-panel, #costume-panel {
+    #color-studio-panel, #emote-panel, #accessory-panel, #costume-panel, #sound-panel {
       transition: opacity 0.25s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    #color-studio-panel.panel-hidden, #emote-panel.panel-hidden, #accessory-panel.panel-hidden, #costume-panel.panel-hidden, #texture-panel.panel-hidden, #touch-panel.panel-hidden, #bg-panel.panel-hidden {
+    #color-studio-panel.panel-hidden, #emote-panel.panel-hidden, #accessory-panel.panel-hidden, #costume-panel.panel-hidden, #texture-panel.panel-hidden, #touch-panel.panel-hidden, #bg-panel.panel-hidden, #sound-panel.panel-hidden {
       opacity: 0;
       pointer-events: none;
       transform: translateY(-12px) scale(0.96);
@@ -554,7 +598,7 @@
        switches straight to it. --menu-bottom = bottom edge of the buttons, set by syncMenuOpen().
        Old: on phones every panel opened on top of the button grid, so it had to be closed by hand first. */
     body.menu-open #touch-panel, body.menu-open #bg-panel, body.menu-open #texture-panel, body.menu-open #accessory-panel,
-    body.menu-open #costume-panel, body.menu-open #color-studio-panel {
+    body.menu-open #costume-panel, body.menu-open #color-studio-panel, body.menu-open #sound-panel {
       top: var(--menu-bottom, 80px);
       max-height: calc(100vh - var(--menu-bottom, 80px) - 91px);
       max-height: calc(100dvh - var(--menu-bottom, 80px) - 91px);
@@ -1667,8 +1711,8 @@
     <button id="btn-sound"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center justify-center"
-            title="효과음 켜기/끄기"
-            aria-label="효과음 켜기/끄기">
+            title="언어·음량 설정"
+            aria-label="언어·음량 설정">
       🔊
     </button>
     <button id="btn-games"
@@ -1817,6 +1861,28 @@
     <div class="mt-3 grid grid-cols-2 gap-2">
       <button type="button" data-touch="clay" class="touch-opt action-btn rounded-2xl bg-white/70 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🪨</span><span class="text-xs font-bold text-amber-950">찰흙 모드</span></button>
       <button type="button" data-touch="bubble" class="touch-opt action-btn rounded-2xl bg-white/70 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🫧</span><span class="text-xs font-bold text-amber-950">뽁뽁이 모드</span></button>
+    </div>
+  </aside>
+
+  <!-- Language + volume popup, opened by the sound button (user 12-24). Language names stay in their own language. -->
+  <aside id="sound-panel" role="dialog" aria-label="언어·음량 설정"
+         class="panel-hidden fixed top-16 right-3 sm:top-20 sm:right-5 z-30 w-[min(92vw,300px)] glass-panel rounded-3xl p-4 shadow-2xl">
+    <div class="flex items-center justify-between gap-2 pb-2 border-b border-amber-900/10">
+      <h2 class="font-cute text-lg text-amber-950 flex items-center gap-1.5 leading-tight"><span>🔊</span><span>언어·음량</span></h2>
+      <button id="btn-close-sound" type="button"
+              class="w-8 h-8 rounded-full bg-amber-950/10 hover:bg-amber-950/20 flex items-center justify-center text-amber-950 font-bold text-sm"
+              aria-label="설정 닫기">✕</button>
+    </div>
+    <div class="set-label" id="lang-label">언어</div>
+    <div id="lang-grid" class="lang-grid" role="radiogroup" aria-labelledby="lang-label" translate="no"></div>
+    <div class="set-label">음량</div>
+    <div class="vol-row">
+      <button id="btn-volume-down" type="button" class="vol-step action-btn" aria-label="음량 줄이기">−</button>
+      <div id="volume-dial" role="slider" tabindex="0" aria-label="음량" aria-valuemin="0" aria-valuemax="100" title="다이얼을 돌려 보세요">
+        <div class="dial-arc"></div><div class="dial-knob"></div>
+        <div class="dial-value"><span id="volume-value">70</span><small id="volume-note"></small></div>
+      </div>
+      <button id="btn-volume-up" type="button" class="vol-step action-btn" aria-label="음량 키우기">+</button>
     </div>
   </aside>
 
@@ -2211,7 +2277,7 @@
         gain.gain.linearRampToValueAtTime(gainPeak, now + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(ChibiSettings.output(ctx));
         osc.start(now);
         osc.stop(now + duration + 0.02);
       },
@@ -2229,7 +2295,7 @@
           this.noiseBuf = buf;
         }
         const v = 0.82 + Math.random() * 0.36;   // 방울마다 크기·팽팽함이 달라 음높이도 다르게
-        const out = ctx.createGain(); out.gain.value = 0.9; out.connect(ctx.destination);
+        const out = ctx.createGain(); out.gain.value = 0.9; out.connect(ChibiSettings.output(ctx));
         const burst = (t0, dur, peak, type, freq, q) => {
           const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
           const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
@@ -13852,11 +13918,82 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       saveProgress();
     });
 
-    btnSound.addEventListener('click', () => {
-      SoundFX.enabled = !SoundFX.enabled;
-      btnSound.textContent = SoundFX.enabled ? '🔊' : '🔇';
-      if (SoundFX.enabled) SoundFX.cheekPop();
+    // ---------- 🔊 language + volume popup (user 12-24; old: the button only switched sound on and off) ----------
+    const soundPanelEl = document.getElementById('sound-panel'), volumeDialEl = document.getElementById('volume-dial');
+    function toggleSoundPanel(force) {
+      const open = typeof force === 'boolean' ? force : soundPanelEl.classList.contains('panel-hidden');
+      if (open) closeMenuPanels('sound');
+      soundPanelEl.classList.toggle('panel-hidden', !open);
+    }
+    btnSound.addEventListener('click', () => toggleSoundPanel());
+    document.getElementById('btn-close-sound').addEventListener('click', () => toggleSoundPanel(false));
+
+    const langGridEl = document.getElementById('lang-grid');
+    ChibiSettings.LANGUAGES.forEach((l) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'lang-opt action-btn'; b.dataset.lang = l.id; b.lang = l.html; b.textContent = l.name;
+      b.setAttribute('role', 'radio');
+      b.addEventListener('click', () => {
+        b.setAttribute('aria-busy', 'true');
+        ChibiSettings.setLanguage(l.id).then(() => SoundFX.pop(), () => showToast('🌐', '번역을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'))
+          .finally(() => b.removeAttribute('aria-busy'));
+      });
+      langGridEl.appendChild(b);
     });
+    ChibiSettings.onChange(({ lang, volume }) => {
+      SoundFX.enabled = volume > 0;
+      btnSound.textContent = volume === 0 ? '🔇' : volume < 35 ? '🔉' : '🔊';
+      langGridEl.querySelectorAll('.lang-opt').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.lang === lang)));
+      volumeDialEl.style.setProperty('--turn', `${volume * 2.7}deg`);
+      volumeDialEl.setAttribute('aria-valuenow', volume);
+      document.getElementById('volume-value').textContent = volume;
+      document.getElementById('volume-note').textContent = volume === 0 ? '무음' : '';
+    });
+
+    // Turning is relative to where the finger went down, so touching the dial never makes the volume jump; a plain tap goes to that spot.
+    let dialDrag = null, dialTickAt = 0;
+    function changeVolume(v) {
+      const before = ChibiSettings.volume;
+      ChibiSettings.setVolume(v);
+      if (ChibiSettings.volume !== before && performance.now() - dialTickAt > 90) { // hear the new level while turning
+        dialTickAt = performance.now(); SoundFX.playTone(900, 1200, 0.05, 'sine', 0.12);
+      }
+    }
+    const dialAngle = (e) => { // degrees clockwise from the 0 mark
+      const r = volumeDialEl.getBoundingClientRect();
+      return (Math.atan2(e.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - e.clientY) * 180 / Math.PI + 135 + 360) % 360;
+    };
+    volumeDialEl.addEventListener('pointerdown', (e) => {
+      if (dialDrag) return;
+      try { volumeDialEl.setPointerCapture(e.pointerId); } catch (err) { /* synthetic event */ }
+      dialDrag = { id: e.pointerId, angle: dialAngle(e), value: ChibiSettings.volume, x: e.clientX, y: e.clientY, moved: false };
+    });
+    volumeDialEl.addEventListener('pointermove', (e) => {
+      if (!dialDrag || dialDrag.id !== e.pointerId) return;
+      if (!dialDrag.moved && Math.hypot(e.clientX - dialDrag.x, e.clientY - dialDrag.y) < 5) return;
+      dialDrag.moved = true;
+      const angle = dialAngle(e), step = ((angle - dialDrag.angle + 540) % 360) - 180;
+      dialDrag.angle = angle;
+      dialDrag.value = Math.max(0, Math.min(100, dialDrag.value + step / 2.7));
+      changeVolume(dialDrag.value);
+    });
+    const endDial = (e) => {
+      if (!dialDrag || dialDrag.id !== e.pointerId) return;
+      const tap = !dialDrag.moved && e.type === 'pointerup', angle = dialAngle(e);
+      dialDrag = null;
+      if (tap) changeVolume(angle <= 270 ? angle / 2.7 : angle < 315 ? 100 : 0); // the open gap at the bottom goes to the nearer end
+    };
+    volumeDialEl.addEventListener('pointerup', endDial);
+    volumeDialEl.addEventListener('pointercancel', endDial);
+    volumeDialEl.addEventListener('wheel', (e) => { e.preventDefault(); changeVolume(ChibiSettings.volume + (e.deltaY < 0 ? 2 : -2)); }, { passive: false });
+    volumeDialEl.addEventListener('keydown', (e) => {
+      const v = ChibiSettings.volume;
+      const next = { ArrowUp: v + 1, ArrowRight: v + 1, ArrowDown: v - 1, ArrowLeft: v - 1, PageUp: v + 10, PageDown: v - 10, Home: 0, End: 100 }[e.key];
+      if (next === undefined) return;
+      e.preventDefault(); changeVolume(next);
+    });
+    document.getElementById('btn-volume-down').addEventListener('click', () => changeVolume(ChibiSettings.volume - 1));
+    document.getElementById('btn-volume-up').addEventListener('click', () => changeVolume(ChibiSettings.volume + 1));
 
     // ==========================================================================
     // 8-B. DEVICE-LOCAL PROGRESS SAVE
@@ -15018,7 +15155,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const W = canvas.width, H = canvas.height;
       const fs = Math.round(Math.max(18, W * 0.032));
       const d = new Date();
-      const label = `${title} · ${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+      const label = `${ChibiSettings.t(title)} · ${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
       ctx.font = `${fs}px "Jua", "Inter", sans-serif`;
       ctx.textBaseline = 'bottom';
       ctx.textAlign = 'left';
@@ -15098,11 +15235,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       texture: { el: 'texture-panel', close: () => toggleTexturePanel(false) },
       bg: { el: 'bg-panel', close: () => toggleBgPanel(false) },
       studio: { el: 'color-studio-panel', close: () => toggleColorStudio(false) },
+      sound: { el: 'sound-panel', close: () => toggleSoundPanel(false) },
       games: { el: 'game-picker', close: () => closeGamePicker() }
     };
     const MENU_BUTTONS = {
       'btn-clay': 'touch', 'btn-emote': 'emote', 'btn-accessory': 'accessory', 'btn-costume': 'costume', 'btn-fur': 'texture',
-      'btn-bg': 'bg', 'btn-color-studio': 'studio', 'btn-games': 'games',
+      'btn-bg': 'bg', 'btn-color-studio': 'studio', 'btn-games': 'games', 'btn-sound': 'sound',
       'btn-emote-shortcut': 'emote', 'btn-accessory-shortcut': 'accessory', 'btn-costume-shortcut': 'costume',
       'btn-fur-shortcut': 'texture', 'btn-studio-shortcut': 'studio'
     };
@@ -15113,7 +15251,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function closeMenuPanels(keep) {
       Object.keys(MENU_PANELS).forEach((id) => { if (id !== keep && menuPanelOpen(id)) MENU_PANELS[id].close(); });
     }
-    // Capture phase: runs before the button's own handler, so buttons without a panel (mode, AR, badge, sound, walk)
+    // Capture phase: runs before the button's own handler, so buttons without a panel (mode, AR, badge, walk)
     // close the open one too, and a button never closes its own panel here (its toggle does that).
     ['top-controls', 'hud-profile'].forEach((id) => document.getElementById(id).addEventListener('click', (e) => {
       const button = e.target.closest('button');
@@ -15201,7 +15339,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (!blob) return;
       const file = new File([blob], photoSaveEl.download || 'chibion-ar.jpg', { type: 'image/jpeg' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: '치비언 사진' }); } catch (e) {}
+        try { await navigator.share({ files: [file], title: ChibiSettings.t('치비언 사진') }); } catch (e) {}
       } else {
         showToast('💾', '이 브라우저는 공유를 지원하지 않아요. 저장 버튼을 눌러주세요!');
       }
@@ -17655,11 +17793,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       c.beginPath(); c.ellipse(x, ry, HP_RIM_HALF, 7, 0, 0, Math.PI); c.stroke();
       HP.parts.forEach((p) => { c.globalAlpha = Math.max(0, p.life / 0.8); c.fillStyle = p.color; c.beginPath(); c.arc(p.x, p.y, p.size, 0, Math.PI * 2); c.fill(); });
       c.globalAlpha = 1; c.font = '900 20px Arial, sans-serif';
-      HP.texts.forEach((t) => { c.globalAlpha = Math.max(0, t.life); c.fillStyle = t.color; c.fillText(t.text, t.x, t.y); });
+      HP.texts.forEach((t) => { c.globalAlpha = Math.max(0, t.life); c.fillStyle = t.color; c.fillText(ChibiSettings.t(t.text), t.x, t.y); });
       c.globalAlpha = 1;
       if (HP.phase === 'play' && !b.fly && !HP.drag) {                                // hint
         c.fillStyle = 'rgba(255, 247, 220, 0.75)'; c.font = '800 15px Arial, sans-serif';
-        c.fillText('공을 당겼다 놓거나, 공이 꼭대기에 닿을 곳을 톡!', HP_W / 2, HP_H - 8);
+        c.fillText(ChibiSettings.t('공을 당겼다 놓거나, 공이 꼭대기에 닿을 곳을 톡!'), HP_W / 2, HP_H - 8, HP_W - 16);
       }
     }
     function hpPointer(e) {
@@ -18151,7 +18289,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function rankDraw(data, msg) {
       const h = RANK_UI.host; if (!h) return;
       const list = data && data.ok ? (data.top.length ? data.top.map((e, i) =>
-        `<li class="${e.me ? 'me' : ''}"><i>${i + 1}</i><span>${rankEsc(e.name)}${e.me ? ' (나)' : ''}</span><b>${rankFmt(RANK_UI.game, e.score)}</b></li>`).join('')
+        `<li class="${e.me ? 'me' : ''}"><i>${i + 1}</i><span><bdi translate="no">${rankEsc(e.name)}</bdi>${e.me ? ' (나)' : ''}</span><b>${rankFmt(RANK_UI.game, e.score)}</b></li>`).join('')
         : '<li><span>아직 기록이 없어요. 첫 번째 주인공이 되어 보세요!</span></li>') : '';
       const mine = data && data.ok && data.rank && data.rank > 10 ? `내 최고 기록 ${rankFmt(RANK_UI.game, data.best)} · ${data.rank}위` : '';
       h.querySelector('.rk-list').innerHTML = list;
