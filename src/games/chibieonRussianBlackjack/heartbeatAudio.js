@@ -17,7 +17,7 @@
       context = new AudioContextCtor();
       master = context.createGain();
       master.gain.value = 0.0001;
-      master.connect(context.destination);
+      master.connect(root.ChibiSettings ? root.ChibiSettings.output(context) : context.destination);
       return context;
     }
 

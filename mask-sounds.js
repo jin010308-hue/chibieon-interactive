@@ -115,7 +115,7 @@
       src.buffer = bufferFor(ctx, family, variant);
       src.playbackRate.value = 0.95 + Math.random() * 0.10; // same button twice should not sound like a machine
       gain.gain.value = 0.34;
-      src.connect(gain); gain.connect(ctx.destination);
+      src.connect(gain); gain.connect(window.ChibiSettings ? ChibiSettings.output(ctx) : ctx.destination);
       src.start(now);
       const mine = (playing = { src, gain });
       src.onended = () => { gain.disconnect(); if (playing === mine) playing = null; };

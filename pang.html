@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>치비언 팡! - Chibion Pang</title>
+  <script src="chibi-settings.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,6 +14,7 @@
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
     body { margin:0; font-family:'Noto Sans KR',sans-serif; background:radial-gradient(circle at top,#fffcf6 0%,var(--bg-cream) 55%,#f9ebd4 100%); color:var(--text-brown); min-height:100vh; }
     .font-jua { font-family:'Jua','Noto Sans KR',sans-serif; }
+    html:not(:lang(ko)):not(:lang(en)) body, html:not(:lang(ko)):not(:lang(en)) .font-jua { font-family:system-ui,sans-serif; font-weight:700; } /* Jua lacks these scripts */
     .board-frame { background:linear-gradient(145deg,#f7e9d5,#ebd3b4); box-shadow:0 14px 32px rgba(96,56,22,.14),inset 0 2px 4px rgba(255,255,255,.8),inset 0 -3px 8px rgba(133,82,36,.12); }
     .board-grid { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); grid-template-rows:repeat(9,minmax(0,1fr)); gap:2px; touch-action:none; }
     @media(min-width:640px){.board-grid{gap:4px;}}
@@ -64,7 +66,13 @@
     .line-beam{position:absolute;pointer-events:none;z-index:28;background:linear-gradient(90deg,rgba(239,68,68,0),rgba(251,113,133,.95),rgba(254,240,138,1),rgba(251,113,133,.95),rgba(239,68,68,0));border-radius:9999px;animation:beamFade .35s ease-out forwards}
     .line-beam-col{background:linear-gradient(180deg,rgba(239,68,68,0),rgba(251,113,133,.95),rgba(254,240,138,1),rgba(251,113,133,.95),rgba(239,68,68,0))}
     @keyframes beamFade{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.25)}}
-  </style>
+      /* Phone header: translated labels are longer than the Korean ones, so these two buttons keep only their icon */
+    @media (max-width: 639px) {
+      html:not(:lang(ko)) :is(#hintBtn, #restartBtn) { font-size: 0; }
+      html:not(:lang(ko)) #hintBtn::before { content: '💡'; font-size: 14px; }
+      html:not(:lang(ko)) #restartBtn::before { content: '↻'; font-size: 16px; }
+    }
+</style>
 </head>
 <body class="py-3 px-2 sm:py-5 sm:px-4 flex flex-col items-center">
   <div class="w-full max-w-4xl mx-auto">
@@ -165,7 +173,7 @@
       let audioCtx=null, soundEnabled=true, hapticEnabled=true, gameStarted=false;
       const triggerHaptic=(pattern)=>{if(hapticEnabled&&typeof navigator!=='undefined'&&typeof navigator.vibrate==='function'){try{navigator.vibrate(pattern)}catch(_){}}};
       function ensureAudio(){if(!soundEnabled)return null;if(!audioCtx){const Ctx=window.AudioContext||window.webkitAudioContext;if(Ctx)audioCtx=new Ctx()}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});return audioCtx}
-      function playTone(freq,duration=.08,type='sine',gainVal=.07,slideTo=null){try{const ctx=ensureAudio();if(!ctx)return;const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=type;osc.frequency.setValueAtTime(freq,ctx.currentTime);if(slideTo)osc.frequency.exponentialRampToValueAtTime(slideTo,ctx.currentTime+duration);gain.gain.setValueAtTime(gainVal,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+duration);osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+duration)}catch(_){}}
+      function playTone(freq,duration=.08,type='sine',gainVal=.07,slideTo=null){try{const ctx=ensureAudio();if(!ctx)return;const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=type;osc.frequency.setValueAtTime(freq,ctx.currentTime);if(slideTo)osc.frequency.exponentialRampToValueAtTime(slideTo,ctx.currentTime+duration);gain.gain.setValueAtTime(gainVal,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+duration);osc.connect(gain);gain.connect(ChibiSettings.output(ctx));osc.start();osc.stop(ctx.currentTime+duration)}catch(_){}}
       const sfx={
         select:()=>playTone(520,.05,'triangle',.05,620),swap:()=>playTone(380,.06,'sine',.05,480),invalid:()=>playTone(210,.14,'sawtooth',.04,150),
         pop:(combo=1)=>{const base=360+Math.min(combo,8)*58;playTone(base,.09,'sine',.08,base*1.35)},
@@ -243,7 +251,7 @@
       function rankDraw(data,message){
         const host=RANK_UI.host;if(!host)return;
         const list=data&&data.ok?(data.top.length?data.top.map((entry,index)=>
-          '<li class="'+(entry.me?'me':'')+'"><i>'+(index+1)+'</i><span>'+rankEsc(entry.name)+(entry.me?' (나)':'')+'</span><b>'+rankFmt(RANK_UI.game,entry.score)+'</b></li>').join('')
+          '<li class="'+(entry.me?'me':'')+'"><i>'+(index+1)+'</i><span>'+'<bdi translate="no">'+rankEsc(entry.name)+'</bdi>'+(entry.me?' (나)':'')+'</span><b>'+rankFmt(RANK_UI.game,entry.score)+'</b></li>').join('')
           :'<li><span>아직 기록이 없어요. 첫 번째 주인공이 되어 보세요!</span></li>'):'';
         const mine=data&&data.ok&&data.rank&&data.rank>10?'내 최고 기록 '+rankFmt(RANK_UI.game,data.best)+' · '+data.rank+'위':'';
         host.querySelector('.rk-list').innerHTML=list;
@@ -358,7 +366,9 @@
        document.getElementById('startBtn').addEventListener('click',beginGame);
       document.getElementById('playAgainBtn').addEventListener('click',startGame);
       document.getElementById('hintBtn').addEventListener('click',()=>{if(!gameStarted||isLocked||isGameOver)return;const move=findAnyValidMove();if(move){hintCells=move;renderBoard();setTimeout(()=>{hintCells=[];renderBoard()},1800)}});
-      document.getElementById('soundToggleBtn').addEventListener('click',()=>{soundEnabled=!soundEnabled;document.getElementById('soundIcon').textContent=soundEnabled?'🔊':'🔇';document.getElementById('soundLabel').textContent=soundEnabled?'효과음 ON':'효과음 OFF'});
+      document.getElementById('soundToggleBtn').addEventListener('click',()=>ChibiSettings.setVolume(soundEnabled?0:ChibiSettings.lastVolume));
+      // Volume and language come from the main page's sound popup; this button only switches between silent and that volume
+      ChibiSettings.onChange(({volume})=>{soundEnabled=volume>0;document.getElementById('soundIcon').textContent=soundEnabled?'🔊':'🔇';document.getElementById('soundLabel').textContent=soundEnabled?'효과음 ON':'효과음 OFF'});
       document.getElementById('hapticToggleBtn').addEventListener('click',()=>{hapticEnabled=!hapticEnabled;document.getElementById('hapticIcon').textContent=hapticEnabled?'📳':'📴';document.getElementById('hapticLabel').textContent=hapticEnabled?'진동 ON':'진동 OFF';if(hapticEnabled)triggerHaptic(25)});
       startGame();
     })();
