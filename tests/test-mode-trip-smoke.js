@@ -21,7 +21,7 @@ const look = (page) => page.evaluate(() => ({ costume: COS.active && COS.active.
 
 async function trip(browser, query) {
   const name = query ? '테스트 모드' : '일반 주소';
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true })).newPage();
+  const page = await (await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true })).newPage();
   const errors = [], home = `http://127.0.0.1:${server.address().port}/${query}`;
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));

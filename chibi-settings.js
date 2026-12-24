@@ -30,9 +30,17 @@
   const walkLang = (id) => (id === 'ru' || id === 'vi' ? 'en' : id);
 
   const state = { lang: 'ko', volume: DEFAULT_VOLUME, lastVolume: DEFAULT_VOLUME };
+  // First visit: open in the phone's language, English when it is not one of the six (user 12-24; before, everyone got Korean).
+  // Any Chinese gets the Simplified text, the only one there is.
+  function phoneLang() {
+    const id = String(root.navigator.language || 'ko').toLowerCase().split(/[-_]/)[0];
+    return isLang(id) ? id : 'en';
+  }
   function load() {
     let saved = null;
     try { saved = JSON.parse(read(KEY) || 'null'); } catch (e) { saved = null; }
+    const known = !!saved && isLang(saved.lang);
+    if (!known) state.lang = phoneLang();
     if (saved && typeof saved === 'object') {
       if (isLang(saved.lang)) state.lang = saved.lang;
       if (Number.isFinite(saved.volume)) state.volume = clampVolume(saved.volume);
@@ -43,6 +51,7 @@
     if (isLang(wl) && wl !== walkLang(state.lang)) state.lang = wl;
     if (ws === 'off' && state.volume > 0) { state.lastVolume = state.volume; state.volume = 0; }
     if (ws === 'on' && state.volume === 0) state.volume = state.lastVolume;
+    if (!known) save(); // the walk detects on its own but ignores English, so hand it the same language
   }
   function save() {
     write(KEY, JSON.stringify(state));

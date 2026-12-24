@@ -284,7 +284,7 @@ const RETURNING_USER = {
 };
 async function run(browser, base, viewport, label, mockXR, saved = null) {
   console.log(`\n[${label}] ${viewport.width}x${viewport.height}${mockXR ? ' · WebXR 지원 기기(크롬 안드로이드 흉내)' : ''}`);
-  const ctx = await browser.newContext({ viewport, hasTouch: true, permissions: ['camera'] });
+  const ctx = await browser.newContext({ locale: 'ko-KR', viewport, hasTouch: true, permissions: ['camera'] });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

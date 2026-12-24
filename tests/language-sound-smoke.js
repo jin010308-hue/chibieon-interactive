@@ -21,7 +21,7 @@ const LANGS = ['en', 'zh', 'ja', 'ru', 'vi'];
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const browser = await chromium.launch();
   try {
-    const page = await (await browser.newContext({ viewport: { width: 375, height: 548 }, isMobile: true, hasTouch: true })).newPage();
+    const page = await (await browser.newContext({ locale: 'ko-KR', viewport: { width: 375, height: 548 }, isMobile: true, hasTouch: true })).newPage();
     const errors = [], base = `http://127.0.0.1:${server.address().port}`;
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
@@ -122,6 +122,19 @@ const LANGS = ['en', 'zh', 'ja', 'ru', 'vi'];
     await page.evaluate(() => toggleSoundPanel(false));
     const again = await page.evaluate(() => document.body.innerText + document.title);
     check('한국어로 되돌리면 원래 문구', korean.includes('인사') && again.includes('인사') && /치비언/.test(again) && !/[ぁ-んァ-ヶ]/.test(again.replace('日本語', '')), again.slice(0, 300));
+    // First visit: the phone's language, English for any other; a language already picked stays
+    const first = {};
+    for (const [locale, want] of [['ko-KR', 'ko'], ['en-US', 'en'], ['ja-JP', 'ja'], ['zh-TW', 'zh'], ['ru-RU', 'ru'], ['vi-VN', 'vi'], ['fr-FR', 'en']]) {
+      const c = await browser.newContext({ locale, viewport: { width: 375, height: 548 } }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(e.message));
+      await p.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await p.route(/tailwindcss|fonts\.googleapis/, (r) => r.fulfill({ body: '', contentType: 'text/plain' }));
+      await p.goto(`${base}/pang.html`); // the same settings file as the main page, and quicker to open
+      const look = () => p.evaluate(() => ({ lang: ChibiSettings.lang, html: document.documentElement.lang, title: document.title, walk: localStorage.getItem('slw.lang') }));
+      const a = await look();
+      await p.evaluate(() => ChibiSettings.setLanguage('ja')); await p.reload(); const b = await look(); await c.close();
+      first[locale] = a.lang === want && a.html.startsWith(want) && a.walk === (want === 'ru' || want === 'vi' ? 'en' : want) && /[가-힣]/.test(a.title) === (want === 'ko') && b.lang === 'ja' || { a, b };
+    }
+    check('첫 방문 = 폰 언어(그 외는 영어), 직접 고른 언어는 유지', Object.values(first).every((v) => v === true), first);
     check('페이지 오류 없음', !errors.length, errors);
   } finally { await browser.close(); server.close(); }
   process.exit(failed ? 1 : 0);

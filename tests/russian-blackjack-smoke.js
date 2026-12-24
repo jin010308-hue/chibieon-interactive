@@ -27,7 +27,7 @@ function serve() {
   const server = await serve();
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    const context = await browser.newContext({ viewport: { width:390, height:844 }, hasTouch:true });
+    const context = await browser.newContext({ locale: 'ko-KR', viewport: { width:390, height:844 }, hasTouch:true });
     const page = await context.newPage();
     const errors = [];
     const consoleErrors = [];

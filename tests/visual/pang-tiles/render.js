@@ -11,7 +11,7 @@ const srv=http.createServer((req,res)=>{const p=decodeURIComponent(req.url.split
  if(!f.startsWith(ROOT)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){res.writeHead(404);return res.end()}
  res.writeHead(200,{'Content-Type':f.endsWith('.html')?'text/html; charset=utf-8':f.endsWith('.js')?'application/javascript; charset=utf-8':'application/octet-stream'});fs.createReadStream(f).pipe(res)}).listen(0,'127.0.0.1',async()=>{
  const browser=await chromium.launch();const errs=[];
- const page=await (await browser.newContext({viewport:{width:600,height:600}})).newPage();
+ const page=await (await browser.newContext({ locale: 'ko-KR', viewport:{width:600,height:600}})).newPage();
  page.on('pageerror',e=>errs.push(e.message));
  await page.route('**/three.min.js',r=>r.fulfill({body:fs.readFileSync(ROOT+'/node_modules/three/build/three.min.js'),contentType:'application/javascript'}));
  await page.route(/tailwindcss|cdn\.tailwind|fonts\.googleapis/,r=>r.fulfill({body:'',contentType:'text/plain'}));
