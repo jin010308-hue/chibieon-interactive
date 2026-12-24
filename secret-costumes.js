@@ -6,31 +6,12 @@
 const SECRET_COSTUMES = (() => {
   'use strict';
   const { PI, ZC, clamp01, sm01, mix, seeded, columnSdf, surfaceOf, metal, gridGeo, mesh, weldSeam, tube, lathe, armGroups, fuse, limb, skinOf, clothMat } = REFERENCE_COSTUMES.kit;
-  const { vinyl, plain, posUV, solid, sheet, wrap, outlineField, curve, leafPatch, groove, line, sleeve, shoulder, paws, capeHalf, lerpSm, lerpPts, NORMAL_SKIN } = HALLOWEEN_COSTUMES.kit;
+  const { vinyl, plain, posUV, solid, sheet, wrap, outlineField, curve, leafPatch, groove, line, sleeve, shoulder, paws, tailCape, alive, lerpSm, lerpPts, NORMAL_SKIN } = HALLOWEEN_COSTUMES.kit;
   const LIST = [], HEAD_Y = 1.64, col = (hex) => srgbColor(hex);
   const smax = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25; };
   const busy = () => state.jumpTimer > 0 || state.aegyoTimer > 0 || state.pettingStrength > 0.03 || Math.abs(state.bellySquish) > 0.03;
   const gold = (hex = '#c39244', rough = 0.36) => { const m = metal(hex, rough); m.side = THREE.DoubleSide; return m; };
 
-  // ---------- living surfaces ----------
-  // `glsl` defines vec3 sfx(vec3 p, vec3 n) = displacement in object space. Normals follow through the displacement's
-  // gradient, the shadow gets the same motion. Every map entry of `u` is a shared { value } uniform.
-  function alive(m, key, glsl, u) {
-    const patch = (mat, normals) => {
-      mat.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, u);
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + glsl).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += sfx(position, normal);');
-        if (normals) sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-{ vec3 d0 = sfx(position, normal); const float e = 0.012;
-  vec3 jx = sfx(position + vec3(e, 0.0, 0.0), normal) - d0, jy = sfx(position + vec3(0.0, e, 0.0), normal) - d0, jz = sfx(position + vec3(0.0, 0.0, e), normal) - d0;
-  objectNormal = normalize(objectNormal - vec3(dot(jx, objectNormal), dot(jy, objectNormal), dot(jz, objectNormal)) / e); }`);
-      };
-      mat.customProgramCacheKey = () => 'secret-' + key + (normals ? '' : '-depth');
-    };
-    patch(m.material, true);
-    if (m.castShadow) { m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); patch(m.customDepthMaterial, false); }
-    m.frustumCulled = false; m.userData.keep = true; return m;
-  }
   // ---------- strands: smoke and clouds ----------
   // smooth path through [x, y, z, r] keys → many short round cones with a bounding sphere
   function strand(keys, per = 7) {
@@ -349,28 +330,7 @@ vec3 sfx(vec3 p, vec3 n) { float s = sin(uT * 2.0 + p.x * 5.0 + p.z * 3.0), h = 
         const feet = paws(NORMAL_SKIN, { depth: 0.008 }); feet.name = 'poseidon_paws'; c.body(feet);
         // ---- cape ----
         const keys = [[0, 0.20, 0.15, 0.775], [0.12, 0.345, 0.20, 0.800], [0.25, 0.440, 0.245, 0.745], [0.45, 0.505, 0.295, 0.580], [0.7, 0.560, 0.345, 0.390], [0.86, 0.590, 0.370, 0.280], [1, 0.612, 0.390, 0.190]], edge = [[0, 0.185, 0.765, 0.04], [0.12, 0.33, 0.775, 0.02], [0.25, 0.440, 0.715, -0.02], [0.45, 0.512, 0.560, -0.03], [0.7, 0.575, 0.370, -0.035], [0.86, 0.608, 0.255, -0.035], [1, 0.632, 0.160, -0.035]];
-        // One closed cloth that the tail lifts from below. (Old: capeHalf() pair with a round hole for the tail; the user disliked the hole.)
-        const RX = lerpSm(keys.map((k) => [k[0], k[1]])), RZB = lerpSm(keys.map((k) => [k[0], k[2]])), CY = lerpSm(keys.map((k) => [k[0], k[3]])), EDGE = [1, 2, 3].map((i) => lerpSm(edge.map((k) => [k[0], k[i]]))), CZ = -0.045, raise = [0, 0];
-        const cape = sheet((u, v) => {
-          const U = u * 2 - 1, s = U < 0 ? -1 : 1, q0 = Math.abs(U), R = raise[s < 0 ? 0 : 1] * sm01((v - 0.03) / 0.15), a = mix(0, mix(PI, 1.05, R), 0.72 * q0 + 0.28 * q0 * q0 * q0); // columns are denser at the tail
-          const y0 = CY(v), rx = RX(v), w = 0.026 * v * (0.75 + 0.25 * v) * mix(Math.sin(s * a * 6.2 + 0.6), Math.sin(a * 6.2 + 0.6), sm01(a / 0.8)), hem = sm01((v - 0.6) / 0.4) * 0.016 * Math.cos(a * 5);
-          if (a <= PI / 2) return V3(s * Math.sin(a) * (rx + w), y0 + hem, CZ - Math.cos(a) * (RZB(v) + w) - R * 0.05 * sm01((a - 0.5) / 0.5));
-          const q = a - PI / 2, ex = EDGE[0](v), ey = EDGE[1](v), ez = EDGE[2](v);
-          return V3(s * (ex + (rx + w * Math.cos(q) - ex) * Math.cos(q)), mix(y0 + hem, ey, sm01(q / (PI / 2))), CZ + (ez - CZ) * Math.sin(q));
-        }, 128, 44, 0.024, blue.clone(), navy.clone(), { flip: false }); cape.name = 'poseidon_cape'; c.body(cape);
-        // Lift, done on the GPU so it can follow a fast wag every frame: xyz = the point of the cloth's hem that lies on the tail stem.
-        const LIFT = { value: V3(0, 0.476, -0.407) }, tailAt = () => LIFT.value.set(0, 0.076, -0.262).applyQuaternion(tailPivot.quaternion).add(tailPivot.position);
-        cape.children.forEach((m, i) => { alive(m, 'cape-lift', `uniform vec3 uLift;
-vec3 sfx(vec3 p, vec3 n) {
-  vec2 q = vec2(p.x, -0.045 - p.z), l = vec2(uLift.x, -0.045 - uLift.z); float r = max(length(q), 1e-4), a = atan(q.x, q.y), ac = atan(l.x, l.y);
-  float s = abs(a - ac) * 0.37, k = pow(1.0 - smoothstep(0.052, 0.285, s), 1.25) * (1.0 - smoothstep(1.2, 1.5, abs(a)));
-  float h = (0.72 - p.y) / 0.514, t = max(h, 0.0), e = 0.75 * (1.0 - pow(max(1.0 - t, 0.0), 2.2)) + 0.25 * t; // rows bunch up towards the hem
-  float dy = k * (0.72 - (0.72 - uLift.y) * e - min(p.y, 0.72));
-  float m = min(t, 1.05); m *= m;
-  float dr = k * m * (length(l) - 0.395) + m * (0.050 * exp(-pow((s - 0.150) / 0.050, 2.0)) - 0.022 * exp(-pow((s - 0.255) / 0.040, 2.0)) + 0.022 * exp(-pow((s - 0.345) / 0.045, 2.0)));
-  return vec3(q.x / r * dr, dy, -q.y / r * dr); }`, { uLift: LIFT }); m.onBeforeRender = tailAt; });
-        const swing = (i, s, pivot, rest) => { const k = sm01((Math.max(s * pivot.rotation.z, Math.abs(pivot.rotation.x) * 0.9) - rest) / 0.40), n = Math.abs(k - raise[i]); if (n < 0.012 && (k > 0 && k < 1 || n === 0)) return false; raise[i] = k; return true; };
-        c.onUpdate(() => { tailAt(); const l = swing(0, -1, leftArmPivot, 1.30), r = swing(1, 1, rightArmPivot, 1.08); if (l || r) cape.userData.flex(); });
+        tailCape(c, { name: 'poseidon_cape', keys: () => keys, edge: () => edge, rest: [1.30, 1.08], zc: -0.045, t: 0.024, fold: 0.026, outer: blue, inner: navy, hem: (a, v) => sm01((v - 0.6) / 0.4) * 0.016 * Math.cos(a * 5) });
         // ---- arms: key-bordered sleeve on the trident arm, shell armour on the other shoulder ----
         const arms = armGroups(), SR = (y) => mix(0.164, 0.124, sm01((y + 0.20) / 0.21));
         arms.L.add(sleeve(SR, -0.205, 0.02, white, { t: 0.020 }), shoulder(0.126, 0.018, blue)); arms.L.add(sheet((u, v) => { const a = u * PI * 2, y = mix(-0.055, 0.03, v) - 0.03 * Math.cos(a), r = SR(y) + 0.014 + 0.006 * Math.abs(Math.sin(v * 7 + a)); return V3(Math.sin(a) * r, y, Math.cos(a) * r * 0.92); }, 60, 10, 0.014, blue, null, { closedU: true }));
