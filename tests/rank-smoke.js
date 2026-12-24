@@ -65,24 +65,25 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
   check('API: 이름의 꺾쇠·따옴표 제거', xss.body.top[0].name === 'b치비/b', xss.body.top[0]);
   let last = null; for (let i = 0; i < 31; i++) last = await call('POST', { game: 'cup2', score: 100 + i, name: 'spam', device: dev(50) }, '9.9.9.9');
   check('API: 같은 IP·게임·네임스페이스에서 10분 30회 초과 시 429', last.status === 429 && last.body.reason === 'rate', last);
-  const otherGameAfterLimit = await call('POST', { game: 'pang', score: 100, name: '팡테스터', device: dev(51), ns: 'live' }, '9.9.9.9');
+  const otherGameAfterLimit = await call('POST', { game: 'pang2', score: 100, name: '팡테스터', device: dev(51), ns: 'live' }, '9.9.9.9');
   check('API: 다른 게임의 등록 제한은 Pang 등록을 막지 않음', otherGameAfterLimit.status === 200 && otherGameAfterLimit.body.ok, otherGameAfterLimit);
   await call('POST', { game: 'pop60', score: 500, name: '테스터', device: dev(60), ns: 'test' }, '8.8.8.1');
   const live = await call('GET', { game: 'pop60' }), test = await call('GET', { game: 'pop60', ns: 'test' });
   check('API: ?test=1 점수는 테스트 보드에만', live.body.top.length === 0 && test.body.top.length === 1, { live: live.body, test: test.body });
-  const pangHigh = await call('POST', { game: 'pang', score: 20000000, name: '팡테스터', device: dev(70), ns: 'test' }, '8.8.8.8');
-  await call('POST', { game: 'pang', score: 1200, name: '팡테스터', device: dev(70), ns: 'test' }, '8.8.8.8');
-  await call('POST', { game: 'pang', score: 2600, name: '다른기기', device: dev(71), ns: 'test' }, '8.8.8.8');
-  const pangTooHigh = await call('POST', { game: 'pang', score: 100000001, name: '초과점수', device: dev(72), ns: 'test' }, '8.8.8.8');
-  check('API: Pang 1,000만 초과 점수도 등록 가능 · 1억 초과는 비정상 점수로 차단',
+  const pangHigh = await call('POST', { game: 'pang2', score: 20000000, name: '팡테스터', device: dev(70), ns: 'test' }, '8.8.8.8');
+  await call('POST', { game: 'pang2', score: 1200, name: '팡테스터', device: dev(70), ns: 'test' }, '8.8.8.8');
+  await call('POST', { game: 'pang2', score: 2600, name: '다른기기', device: dev(71), ns: 'test' }, '8.8.8.8');
+  const pangTooHigh = await call('POST', { game: 'pang2', score: 20000001, name: '초과점수', device: dev(72), ns: 'test' }, '8.8.8.8');
+  check('API: Pang 2,000만점까지 등록 가능 · 초과는 비정상 점수로 차단',
     pangHigh.status === 200 && pangHigh.body.ok && pangTooHigh.status === 400 && pangTooHigh.body.reason === 'score',
     { accepted: pangHigh.body, rejected: pangTooHigh.body });
-  const pangTest = await call('GET', { game: 'pang', device: dev(70), ns: 'test' });
-  const pangLive = await call('GET', { game: 'pang', device: dev(70), ns: 'live' });
+  const pangTest = await call('GET', { game: 'pang2', device: dev(70), ns: 'test' });
+  const pangLive = await call('GET', { game: 'pang2', device: dev(70), ns: 'live' });
   check('API: Pang TOP 10 등록 · 기기별 최고 점수 유지 · 같은 IP의 별도 기기는 별도 항목 · test/live 분리',
     pangTest.status === 200 && pangTest.body.top.length === 2 && pangTest.body.best === 20000000 &&
     pangTest.body.rank === 1 && pangTest.body.top[0].score === 20000000 && pangTest.body.top[0].me && pangTest.body.top[0].name === '팡테스터' &&
-    pangLive.body.top.length === 0, { pangTest: pangTest.body, pangLive: pangLive.body });
+    // the live board holds only the 100 points posted by the rate-limit check above
+    pangLive.body.top.length === 1 && pangLive.body.top[0].score === 100, { pangTest: pangTest.body, pangLive: pangLive.body });
 
   // ---- browser: real result cards ----
   const server = http.createServer((req, res) => {
@@ -158,7 +159,8 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     // ---- Chibion Pang: same shared world ranking UI; no separate device-history leaderboard ----
     storeOn = true;
     await page.evaluate(() => {
-      localStorage.setItem('chibion_pang_best_v1', '4321');
+      localStorage.setItem('chibion_pang_best_v1', '999999999'); // old scoring rule: must not show up as the best
+      localStorage.setItem('chibion_pang_best_v2', '4321');
       // Legacy Pang-only local TOP 5 data may remain in storage, but it must never be rendered.
       localStorage.setItem('chibion_pang_ranking_v1', JSON.stringify([{ score: 4000, maxStreak: 2 }]));
     });
@@ -173,7 +175,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
       rank: JSON.parse(localStorage.getItem('chibion-rank-v1') || 'null')
     }));
     check('Pang: 시작 버튼 전 60초 타이머 정지 + 공통 월드 랭킹 기기 ID 유지',
-      pangWaiting.time === '01:00' && pangWaiting.best === '4.3K' && pangWaiting.game &&
+      pangWaiting.time === '01:00' && pangWaiting.best === '4,321' && pangWaiting.game &&
       !pangWaiting.game.started && !pangWaiting.game.timerRunning && pangWaiting.rank &&
       pangWaiting.rank.name === '치비팬' && pangWaiting.rank.device === b2.saved.device, pangWaiting);
     await page.click('#startBtn');
@@ -205,7 +207,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     });
     check('Pang: 다른 여섯 게임과 동일한 공통 랭킹 UI · 이름 입력 · 기기별 랭킹 목록 미표시',
       pangFinished && pangBeforeSubmit.form && pangBeforeSubmit.name === '치비팬' && pangBeforeSubmit.commonMarkup &&
-      pangBeforeSubmit.noDeviceLeaderboard && pangBeforeSubmit.best === '20.0M', { pangFinished, pangBeforeSubmit });
+      pangBeforeSubmit.noDeviceLeaderboard && pangBeforeSubmit.best === '20,000,000', { pangFinished, pangBeforeSubmit });
     await page.fill('[data-rk="pang"] .rk-form input', '팡팬');
     await page.click('[data-rk="pang"] .rk-form button');
     await page.waitForSelector('[data-rk="pang"] .rk-list li.me', { timeout: 10000 });
@@ -214,7 +216,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
       me: document.querySelector('[data-rk="pang"] .rk-list li.me')?.textContent || '',
       msg: document.querySelector('[data-rk="pang"] .rk-msg')?.textContent || '',
       localName: JSON.parse(localStorage.getItem('chibion-rank-v1') || 'null')?.name,
-      localBest: localStorage.getItem('chibion_pang_best_v1'),
+      localBest: localStorage.getItem('chibion_pang_best_v2'),
       noDeviceLeaderboard: !document.querySelector('#rankingList') && !document.querySelector('[data-rk="pang"] .pang-rk-list')
     }));
     check('Pang: 공통 TOP 10 등록 · 내 순위 강조 · 닉네임 공통 저장 · 기기 기록 UI 없음',
@@ -227,8 +229,15 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
       noDeviceLeaderboard: !document.querySelector('#rankingList') && !document.querySelector('[data-rk="pang"] .pang-rk-list')
     }));
     check('Pang: 새로고침 후에도 개인 최고 점수와 공통 닉네임 유지 · 기기 랭킹 목록 미표시',
-      pangAfterReload.best === '20.0M' && pangAfterReload.rankName === '팡팬' && pangAfterReload.noDeviceLeaderboard,
+      pangAfterReload.best === '20,000,000' && pangAfterReload.rankName === '팡팬' && pangAfterReload.noDeviceLeaderboard,
       pangAfterReload);
+    // Scoring adopted from similar games (user 12-24): a capped flat speed bonus instead of x1.25 per pop without a limit.
+    const pangRules = await page.evaluate(() => { const r = window.__CHIBION_PANG_TEST__.rules;
+      return { speed: [0, 1, 2, 3, 9, 10, 11, 500].map(r.speedBonus), pop: [r.popScore(3, 50, 1, 0), r.popScore(3, 50, 8, 0), r.popScore(3, 50, 40, 1000)] }; });
+    check('Pang: 스피드 보너스 +200부터 +100씩, 최대 +1,000 · 콤보 배수 최대 ×8',
+      JSON.stringify(pangRules) === '{"speed":[0,0,200,300,900,1000,1000,1000],"pop":[150,1200,2200]}', pangRules);
+    const pangExits = await page.evaluate(() => [...document.querySelectorAll('[data-pang-exit]')].map((a) => [a.closest('[id]').id, a.getAttribute('href')]));
+    check('Pang: 시작 창과 결과 창에 나가기', pangExits.length === 2 && pangExits.every((e) => e[1].startsWith('./')), pangExits);
     check('Pang 페이지 JS 오류 없음', pangErrors.length === 0, pangErrors);
 
     check('페이지 JS 오류 없음', errors.length === 0, errors);

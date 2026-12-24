@@ -271,11 +271,11 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('포인트 배틀: 🎮에서 열림 · 카드 점수(A=1, 10/J/Q/K=0, 합의 일의 자리)', bc.on && bc.overlay && JSON.stringify(bc.points) === '[5,5,0,0,5,5]', bc);
     check('포인트 배틀: 베팅 전·뽑는 동안 잠금 · 승리 +120+연승×25, 타이 +180 연승 유지, 패배 +20 연승 0',
       bc.noPick === null && bc.drawLockedNoPick && bc.lockedDuring === null && bc.drawDisabled, bc);
-    check('포인트 배틀: 베팅 적중 플레이어 +100 · 뱅커 +95 · 타이 +800, 빗나감 0, 타이면 플레이어·뱅커 베팅 무승부',
-      JSON.stringify(bc.rows) === '[[5,4,"win",100,245,1],[9,7,"win",0,170,2],[8,8,"tie",800,980,2],[4,8,"lose",95,115,0],[4,4,"tie",0,180,0]]' && bc.hits === 3, bc.rows);
+    check('포인트 배틀: 베팅 적중 플레이어 +100 · 뱅커 +95 · 타이 +400, 빗나감 0, 타이면 플레이어·뱅커 베팅 무승부',
+      JSON.stringify(bc.rows) === '[[5,4,"win",100,245,1],[9,7,"win",0,170,2],[8,8,"tie",400,580,2],[4,8,"lose",95,115,0],[4,4,"tie",0,180,0]]' && bc.hits === 3, bc.rows);
     check('포인트 배틀: 5라운드 후 정산(친밀도 = 50점당 1% + 3승 이상 +5%) · onBattleComplete · 다시 하기 · 나가기',
-      bc.score === 1690 && bc.wins === 2 && bc.phase === 'summary' && bc.aff === 33 && bc.modal && bc.payload && bc.payload.score === 1690
-      && bc.payload.maxCombo === 2 && bc.payload.affectionGain === 33 && bc.payload.coinGain === 67 && bc.replay && bc.closed, bc);
+      bc.score === 1290 && bc.wins === 2 && bc.phase === 'summary' && bc.aff === 25 && bc.modal && bc.payload && bc.payload.score === 1290
+      && bc.payload.maxCombo === 2 && bc.payload.affectionGain === 25 && bc.payload.coinGain === 51 && bc.replay && bc.closed, bc);
     const bcb = await page.evaluate(() => {            // bonus rounds (user 12-16)
       const run = () => { for (let i = 0; i < 40 && BC.phase !== 'ready' && BC.phase !== 'summary'; i++) bcFrame(0.25); };
       const win = { p: ['9', 'K'], b: ['2', '2'] }, o = { rounds: [] };
