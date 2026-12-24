@@ -10,7 +10,8 @@
 // One entry per device per game (best score kept with ZADD GT), so replays never flood the board.
 // blackjack5 ranks the final five-round chip stack (stored as final chips + 1 so a zero-chip finish can still be recorded).
 // Scores come from the browser and can be forged; the caps below only reject impossible values, and a per-IP
-// rate limit (30 writes / 10 min / game / namespace / IP) slows scripted spam without one game's testing blocking another.
+// rate limit slows scripted spam: 20 writes / 10 min / game per device and 600 per IP. The IP limit used to be 30, but everyone on
+// a store's Wi-Fi (or behind one phone network address) shares an IP, so a busy store would have been locked out of the ranking.
 // Packed scores (user 12-16): cup2 = round reached x 100000 + chips; card12t/card16t = a clear is 1e8 + (9999 - finish
 // centiseconds) x 1e4 + score (faster finish ranks higher), a time-out is the bare score. Duel and cup have open-ended
 // bonus rounds now. hoop60 = the 60 s hoop (35 s scores lived on 'hoop'). pop60 = the 60 s Lucky Pop. Old boards (pop, cup, card12, card16, hoop, pang) retired.
@@ -73,9 +74,9 @@ module.exports = async (req, res) => {
       if (!name) return res.status(400).json({ ok: false, reason: 'name' });
       if (!Number.isInteger(score) || score <= 0 || score > GAMES[game]) return res.status(400).json({ ok: false, reason: 'score' });
       const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
-      const rl = `rl:${ns}:${game}:${ip}:${Math.floor(Date.now() / 600000)}`;
-      const [hits] = await pipeline(db, [['INCR', rl], ['EXPIRE', rl, '660']]);
-      if (Number(hits) > 30) return res.status(429).json({ ok: false, reason: 'rate' });
+      const slot = Math.floor(Date.now() / 600000), rl = `rl:${ns}:${game}:${ip}:${slot}`, rd = `rld:${ns}:${game}:${device}:${slot}`;
+      const [hits, , mine] = await pipeline(db, [['INCR', rl], ['EXPIRE', rl, '660'], ['INCR', rd], ['EXPIRE', rd, '660']]);
+      if (Number(hits) > 600 || Number(mine) > 20) return res.status(429).json({ ok: false, reason: 'rate' });
       await pipeline(db, [['ZADD', `rk:${ns}:${game}`, 'GT', String(score), device], ['HSET', `rkn:${ns}:${game}`, device, name]]);
     } else if (req.method !== 'GET') {
       return res.status(405).json({ ok: false, reason: 'method' });

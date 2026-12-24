@@ -141,7 +141,8 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     // Restart.
     const restart = await page.evaluate(() => {
       LL.score = 777; LL.combo = 3; LL.time = 50; LL.board[1][1] = null;
-      document.getElementById('ll-restart').click(); document.getElementById('mini-start-begin').click();
+      // asks once more during a scored game (second tap restarts)
+      document.getElementById('ll-restart').click(); document.getElementById('ll-restart').click(); document.getElementById('mini-start-begin').click();
       return { score: LL.score, combo: LL.combo, time: LL.time, left: llPairsLeft(), phase: LL.phase };
     });
     check('다시하기: 판·점수·콤보·120초 초기화', restart.score === 0 && restart.combo === 0 && restart.time === 120 && restart.left === 24 && restart.phase === 'play', restart);

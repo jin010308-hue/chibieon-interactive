@@ -206,7 +206,7 @@ function serve() {
       // Measure the actual panel against the ellipsoid surface, including the lower
       // corners. A one-sided "minimum clearance" check alone misses floating corners.
       const maskSurfaceGap = (() => {
-        const out = { min: Infinity, max: -Infinity, perimeterMin: Infinity, perimeterMax: -Infinity, samples: 0 };
+        const out = { min: Infinity, max: -Infinity, perimeterMin: Infinity, perimeterMax: -Infinity, cornerMax: -Infinity, cornerMinY: Infinity, samples: 0 };
         if (!maskPanel || !maskAttr) return out;
         const inverse = new THREE.Matrix4().copy(headModelGroup.matrixWorld).invert();
         const p = new THREE.Vector3();
@@ -221,9 +221,10 @@ function serve() {
             out.perimeterMin = Math.min(out.perimeterMin, d);
             out.perimeterMax = Math.max(out.perimeterMax, d);
           }
+          if ((i === 0 || i === cols) && (j === 0 || j === rows)) { out.cornerMax = Math.max(out.cornerMax, d); out.cornerMinY = Math.min(out.cornerMinY, p.y); }
           out.samples++;
         }
-        for (const key of ['min', 'max', 'perimeterMin', 'perimeterMax']) {
+        for (const key of ['min', 'max', 'perimeterMin', 'perimeterMax', 'cornerMax', 'cornerMinY']) {
           out[key] = Number.isFinite(out[key]) ? +out[key].toFixed(4) : null;
         }
         // Center-to-cheek cross section from the actual 112×80 backing mesh.
@@ -378,7 +379,7 @@ function serve() {
       };
       const arm = sampleMin(vesselGroup, armInverse, armSdf);
       const handleArm = sampleMin(handleMesh, armInverse, armSdf);
-      const cupInverse = new THREE.Matrix4().copy(ACC_BY_ID.tumbler2_3.group.matrixWorld).invert();
+      const cupInverse = new THREE.Matrix4().copy(ACC_BY_ID.tumbler2_3.group.children[0].matrixWorld).invert(); // the cup's own frame: the group's origin is the grip
       const cupProfile = [[0.082,0.000],[0.086,0.014],[0.087,0.040],[0.094,0.085],[0.108,0.132],[0.132,0.178],
         [0.153,0.232],[0.160,0.292],[0.160,0.570],[0.164,0.594],[0.164,0.606],[0.150,0.616]];
       const cupRadiusAt = y => {
@@ -432,8 +433,9 @@ function serve() {
       geometry.ring.vertices > 1000 && geometry.ring.min > 0.005,
       JSON.stringify({ mane: geometry.wingMane, ring: geometry.ring }));
     check('마스크 패널이 눈 아래의 코·입 영역에 맞게 축소·하향 배치됨',
-      geometry.maskBounds.maxY < -0.125 && geometry.maskBounds.minY > -0.52 && geometry.maskBounds.maxAbsX < 0.31,
-      JSON.stringify(geometry.maskBounds));
+      // -0.52 is for the four corners. The V fold added later (DECISIONS 'KF-94 front fold') hangs the chin point lower, by design.
+      geometry.maskBounds.maxY < -0.125 && geometry.maskSurfaceGap.cornerMinY > -0.52 && geometry.maskBounds.minY > -0.60 && geometry.maskBounds.maxAbsX < 0.31,
+      JSON.stringify({ ...geometry.maskBounds, cornerMinY: geometry.maskSurfaceGap.cornerMinY }));
     check('마스크는 얼굴 곡면형 패널과 부드러운 둥근 네 모서리를 사용', geometry.maskRounded, String(geometry.maskRounded));
     check('KF94 실물 구조: 좌우·상하 4개 독립 곡면 패널, 중앙 접합선, 상·하 접힘선, 측면 거싯, 코편',
       geometry.maskPanelTopology, String(geometry.maskPanelTopology));
@@ -451,15 +453,16 @@ function serve() {
       geometry.earLoopContact.symmetric && geometry.earLoopContact.convergeBySide,
       JSON.stringify({ bands: geometry.earLoopBands, contact: geometry.earLoopContact }));
     check('마스크 상·하단 네 모서리의 실제 메시 라운딩이 좌우·상하 대칭',
-      geometry.maskCornerProfiles.upperLowerMaxDelta < 0.00001 &&
-      Math.abs(geometry.maskCornerProfiles.topRadius - 0.075) < 0.002 &&
-      Math.abs(geometry.maskCornerProfiles.bottomRadius - 0.075) < 0.002,
+      // The 0.075 outline is folded over the round cheeks afterwards, so the finished mesh measures 0.056-0.061 from the front.
+      geometry.maskCornerProfiles.upperLowerMaxDelta < 0.008 &&
+      geometry.maskCornerProfiles.topRadius > 0.050 && geometry.maskCornerProfiles.topRadius < 0.077 &&
+      geometry.maskCornerProfiles.bottomRadius > 0.050 && geometry.maskCornerProfiles.bottomRadius < 0.077,
       JSON.stringify(geometry.maskCornerProfiles));
     check('마스크 패널·접힘선·귀걸이 밴드가 얼굴 표면 바깥', geometry.mask.vertices > 100 && geometry.mask.min > 0.004,
       JSON.stringify(geometry.mask));
     check('마스크 본체 네 모서리가 얼굴 곡면에서 뜨지 않고 일정 간격으로 밀착',
       geometry.maskSurfaceGap.samples === 113 * 81 && geometry.maskSurfaceGap.min > 0.004 &&
-      geometry.maskSurfaceGap.perimeterMax < 0.105 &&
+      geometry.maskSurfaceGap.cornerMax < 0.105 &&   // corners only: the middle of the rim stands off on purpose (V fold)
       geometry.maskSurfaceGap.max < 0.17, JSON.stringify(geometry.maskSurfaceGap));
     check('마스크 정면 중앙이 앞으로 나오고 양쪽 패널이 뒤로 꺾이는 V형 단면',
       geometry.maskSurfaceGap.centerVsSideDepth > 0.115 &&
@@ -536,7 +539,8 @@ function serve() {
     const handToolResults = [];
     for (const id of ['fan', 'magnifier', 'net', 'sword']) {
       await page.evaluate((itemId) => equipAccessory(itemId), id);
-      await page.waitForTimeout(650);
+      // the arm eases into the pose: wait until it has settled (650 ms was too short at the few fps of a headless browser)
+      await page.waitForFunction(() => { const a = rightArmPivot.rotation, l = window.__arm || {}, f = renderer.info.render.frame; if (f === l.f) return false; const still = Math.abs(a.x - l.x) + Math.abs(a.z - l.z) < 0.0008; window.__arm = { x: a.x, z: a.z, f, n: still ? (l.n || 0) + 1 : 0 }; return window.__arm.n > 2; }, null, { timeout: 60000, polling: 250 }).catch(() => {});
       handToolResults.push(await page.evaluate(() => {
         scene.updateMatrixWorld(true);
         const def = ACC_BY_ID[accEquipped.hand];
@@ -560,7 +564,7 @@ function serve() {
       v.gripOffset < 0.001);
     check('광선검·돋보기·잠자리채가 손선풍기와 동일한 손 위치에서 손잡이를 쥠',
       targetHandPose, JSON.stringify(handToolResults));
-    await page.evaluate(() => equipAccessory('tumbler2_3'));
+    await page.evaluate(() => { equipAccessory('tumbler2_3'); equipAccessory('tumbler2_3'); }); // on, then off again
     const disposed = await page.evaluate(() => ({
       none: !accEquipped.back && !accEquipped.face && !accEquipped.hand,
       rebuilt: ['wings', 'kf94Mask', 'tumbler2_3'].every((id) => !ACC_BY_ID[id].built)

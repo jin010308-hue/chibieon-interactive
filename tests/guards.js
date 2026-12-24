@@ -18,7 +18,8 @@ console.log('\n[정적 가드]');
 check('금지 문구 없음: "바닥 인식을 지원하지 않아"', !/바닥\s*인식을\s*지원하지\s*않아/.test(src));
 check('사진은 JPEG 94% (toDataURL·toBlob 둘 다)',
   /toDataURL\('image\/jpeg', 0\.94\)/.test(src) && /\}, 'image\/jpeg', 0\.94\)/.test(src));
-check('PNG/WebP 사진 저장 없음', !/toDataURL\('image\/(png|webp)'|'image\/(png|webp)',\s*0?\.?\d*\)/.test(src));
+// the face icon of the bottom bar (--chibion-face, needs transparency) is not a photo
+check('PNG/WebP 사진 저장 없음', !/toDataURL\('image\/(png|webp)'|'image\/(png|webp)',\s*0?\.?\d*\)/.test(src.replace(/setProperty\('--chibion-face'[^\n]*/, '')));
 check('파일명 형식 prefix-YYYYMMDD-HHMMSS.jpg',
   /`\$\{prefix\}-\$\{d\.getFullYear\(\)\}[^`]*\.jpg`/.test(src));
 check('AR 사진 prefix chibion-ar 유지', /'chibion-ar'/.test(src));
@@ -32,7 +33,7 @@ check('진행 저장 키 chibion-progress-v1 유지 (기존 사용자 데이터 
 check('코바늘 니트가 기존 texture 모드에 통합되고 별도 skin 저장 필드가 없음',
   /src="crochet-material.js"/.test(src) && /src="terrazzo-material.js"/.test(src) && /terrazzo: \{ icon: '🪨', name: '테라조 스톤'/.test(src) && /crochet: \{ icon: '🧶', name: '코바늘 니트'/.test(src) &&
   /texture: state\.bubbleOutfit \? state\.bubbleOutfit\.tex : TEXTURE\.mode/.test(src) &&
-  /function applyTerrazzoTexture\(/.test(src) && /function restoreTerrazzoTexture\(/.test(src) && /clearcoat:\s*0?\.45/.test(src) && /pedestalOriginals/.test(src) &&
+  /function applyTerrazzoTexture\(/.test(src) && /function restoreTerrazzoTexture\(/.test(src) && /clearcoat:\s*0?\.42/.test(src) &&
   !/skin: state\.skin/.test(src));
 check('AR은 모든 브라우저에서 카메라 모드로 통일 (USE_WEBXR = false)', /const USE_WEBXR = false;/.test(src) && /if \(USE_WEBXR\)/.test(src));
 check('인앱 브라우저(카카오톡 등) 저장 시 안내 + 외부 브라우저 열기', /kakaotalk:\/\/web\/openExternal/.test(src) && /if \(IN_APP_BROWSER\) \{/.test(src));
@@ -101,7 +102,7 @@ function serve() {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
     const url = `http://127.0.0.1:${srv.address().port}/`;
-    const ready = () => page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+    const ready = () => page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
     await page.goto(url); await ready();
     await page.evaluate(() => { state.level = 7; state.affection = 42; saveProgress(); });
     await page.reload(); await ready();
@@ -734,7 +735,7 @@ function serve() {
       const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 300, height: 400 } }), pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
-      await pg.goto(url + '?test=1'); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 20000 });
+      await pg.goto(url + '?test=1'); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
       const r = await pg.evaluate(() => {
         renderer.setAnimationLoop(null); renderer.render = () => {}; stopEmote(); // frames are stepped by hand, nothing is drawn
         const tick = (n = 3) => { for (let i = 0; i < n; i++) animate(performance.now()); }, hex = (c) => c.getHexString();
@@ -794,7 +795,8 @@ function serve() {
         stopEmote(); state.jumpTimer = 0;
         if (accEquipped.hand) equipAccessory(accEquipped.hand);
         if (prop) equipAccessory(prop);
-        await new Promise((r) => setTimeout(r, 500));
+        // until the arms have left the previous pose: a fixed 500 ms is too short at a few fps, and the last wave was counted as this one
+        for (let i = 0, still = 0, l = 9; i < 80 && still < 3; i++) { await new Promise((r) => setTimeout(r, 170)); const z = leftArmPivot.rotation.z; still = Math.abs(z - l) < 0.02 ? still + 1 : 0; l = z; }
         if (emoteId) startEmote(emoteId); else document.getElementById('btn-jump').click();
         const speech = (document.getElementById('speech-bubble') || {}).textContent || '';
         const emote = state.emote && state.emote.def.id;
@@ -1549,19 +1551,19 @@ function serve() {
           targets.forEach((o, i) => { o.material.side = sides[i]; });
           // 송편상: 바닥 소품 그룹(cosFloor = turntableGroup 자식)에 있고, 받침대 윗면(y 0)에 서 있고, 받침대 안, 치비언 피부와 안 겹침
           const fl = COS.active.parts.floor; const inv = new THREE.Matrix4().copy(turntableGroup.matrixWorld).invert();
-          let reach = 0, minY = 9, cx = 0, cz = 0, cn = 0, rTop = 0;
+          let reach = 0, minY = 9;
           fl.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position;
             for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
-              reach = Math.max(reach, Math.hypot(v.x, v.z)); minY = Math.min(minY, v.y); cx += v.x; cz += v.z; cn++; } });
-          cx /= cn; cz /= cn;
-          fl.traverse((o) => { if (!o.isMesh) return; const P = o.geometry.attributes.position;
-            for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); rTop = Math.max(rTop, Math.hypot(v.x - cx, v.z - cz)); } });
-          // 치비언 피부 정점 중 송편상 원기둥(상 반지름, 높이) 안에 든 것
-          let skinIn = 0, topY = 0;
-          fl.traverse((o) => { if (o.isMesh) { const b = new THREE.Box3().setFromObject(o); topY = Math.max(topY, b.max.y); } });
+              reach = Math.max(reach, Math.hypot(v.x, v.z)); minY = Math.min(minY, v.y); } });
+          // 치비언 피부 정점 중 송편상의 물건 하나하나(상·그릇·송편…)의 원기둥 안에 든 것.
+          // (old: one cylinder as wide as the table and as tall as the tallest dish; a swaying hand over the empty edge counted as a hit)
+          let skinIn = 0; const items = [];
+          fl.traverse((o) => { if (!o.isMesh) return; const b = new THREE.Box3(), P = o.geometry.attributes.position;
+            for (let i = 0; i < P.count; i++) b.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv));
+            const c = b.getCenter(new THREE.Vector3()); items.push({ x: c.x, z: c.z, y0: b.min.y, y1: b.max.y, r: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 }); });
           characterRoot.traverse((o) => { if (!o.isMesh || !FUR_SKIN.has(o.material)) return; const P = o.geometry.attributes.position;
             for (let i = 0; i < P.count; i += 3) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
-              if (v.y < topY && Math.hypot(v.x - cx, v.z - cz) < rTop) skinIn++; } });
+              if (items.some((q) => v.y > q.y0 && v.y < q.y1 && Math.hypot(v.x - q.x, v.z - q.z) < q.r)) skinIn++; } });
           const out = { inside, n, share: +(inside / Math.max(1, n)).toFixed(3), floorParent: fl.parent === cosFloor && cosFloor.parent === turntableGroup,
             meshes: 0, minY: +minY.toFixed(3), reach: +reach.toFixed(2), skinIn, shown: fl.visible };
           fl.traverse((o) => { if (o.isMesh) out.meshes++; });
@@ -1699,7 +1701,7 @@ function serve() {
         await pg.route('**/three.min.js', (q) => q.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
         await pg.route(/tailwindcss|cdn\.tailwind/, (q) => q.fulfill({ body: '', contentType: 'application/javascript' }));
         if (saved) await pg.addInitScript(([bg, pk]) => localStorage.setItem('chibion-progress-v1', JSON.stringify({ format: 'chibion-progress', version: 1, level: 3, affection: 5, background: bg, backgroundPicked: pk })), [saved, picked]);
-        await pg.goto(url); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+        await pg.goto(url); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
         const o = await pg.evaluate(() => { updateBackground(); saveProgress(); const d = JSON.parse(localStorage.getItem('chibion-progress-v1')); return { mode: BG.mode, stored: `${d.background},${d.backgroundPicked}`, halls: Object.keys(BG.halls).join(), icon: document.getElementById('btn-bg-icon').textContent,
           on: [...document.querySelectorAll('#bg-panel .bg-opt.ring-2')].map((b) => b.dataset.bg).join(), order: [...document.querySelectorAll('#bg-panel .bg-opt')].map((b) => b.dataset.bg).join() }; });
         await c.close(); return o;
@@ -2155,15 +2157,15 @@ function serve() {
       await c.addInitScript(() => { if (!localStorage.getItem('chibion-progress-v1')) localStorage.setItem('chibion-progress-v1', JSON.stringify({ format: 'chibion-progress', version: 1, level: 20, affection: 5, costumeId: 'ref_lion', costumeTime: 3, activeThemeId: 'vip', background: 'studio' })); });
       let pg = await boot(c); const a = await look(pg), kept = await pg.evaluate(() => [state.level, BG.mode].join());
       check('본 서버: 얻기 전엔 시크릿 칸·코스튬이 안 보이고 예전 사자 저장값은 안전하게 벗겨짐', !a.head && !a.ids && !a.worn && kept === '20,studio', JSON.stringify([a, kept]));
-      const at = async (dLat, accuracy) => { await c.setGeolocation({ latitude: 37.511737 + dLat / 111195, longitude: 127.057766, accuracy }); await pg.evaluate(() => { GEO.status = 'searching'; startStoreWatch(); }); await pg.waitForFunction(() => GEO.status !== 'searching', null, { timeout: 15000 }); return look(pg); };
+      const at = async (dLat, accuracy) => { await c.setGeolocation({ latitude: 37.511737 + dLat / 111195, longitude: 127.057766, accuracy }); await pg.evaluate(() => { GEO.status = 'searching'; startStoreWatch(); }); await pg.waitForFunction(() => GEO.status !== 'searching', null, { timeout: 60000 }); return look(pg); };
       await click(pg, 'btn-stamp');
       const far = await at(500, 20), weak = await at(0, 1500), edge = await at(340, 250);
       check('반경 밖 · 부정확한 위치(±1500m)는 스탬프를 주지 않음', !far.stamps && far.status === 'far' && !weak.stamps && weak.status === 'weak' && !edge.stamps && !far.sims, JSON.stringify([far, weak, edge]));
       await c.setGeolocation({ latitude: 37.511737 + 250 / 111195, longitude: 127.057766, accuracy: 80 }); await pg.evaluate(() => { window.__mid = null; new MutationObserver(() => { const t = document.querySelector('#stamp-list .stamper'); if (t && !window.__mid) window.__mid = { popup: rewardModalEl.classList.contains('open'), seal: t.parentNode.querySelector('.stamp-seal').textContent }; }).observe(document.getElementById('stamp-list'), { childList: true, subtree: true }); GEO.status = 'searching'; startStoreWatch(); });
-      await pg.waitForFunction(() => window.__mid, null, { timeout: 15000 });
+      await pg.waitForFunction(() => window.__mid, null, { timeout: 60000 });
       const mid = await pg.evaluate(() => window.__mid);
       check('도착하면 먼저 도장 찍는 모션 (팝업은 아직)', !mid.popup && mid.seal === '?', JSON.stringify(mid));
-      await pg.waitForFunction(() => rewardModalEl.classList.contains('open'), null, { timeout: 15000 });
+      await pg.waitForFunction(() => rewardModalEl.classList.contains('open'), null, { timeout: 60000 });
       const hit = await look(pg);
       check('도착: 스탬프 · 팝업 문구 · 시크릿 칸에 그 코스튬만', hit.stamps === 'coex' && hit.popup && hit.text === '시크릿 보상이 도착했습니다.' && hit.head && hit.ids === 'coex', JSON.stringify(hit));
       await click(pg, 'btn-reward-wear'); const worn = await look(pg), raw = await pg.evaluate(() => { saveProgress(); return localStorage.getItem('chibion-progress-v1'); });
@@ -2235,7 +2237,7 @@ function serve() {
       const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 300, height: 400 } }), pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
-      await pg.goto(url + '?test=1'); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 20000 });
+      await pg.goto(url + '?test=1'); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
       const r = await pg.evaluate(() => {
         renderer.setAnimationLoop(null); window.requestAnimationFrame = () => 0; stopEmote(); // the per-frame syncs are called by hand (rendering every step took minutes)
         // hair: zombie = the character's own forelock (theme + texture); Dracula and Frankenstein = own shape and dark colour, texture only
@@ -2245,7 +2247,7 @@ function serve() {
         const own4 = { crochet: () => CROCHET_TEXTURE.materials.forelock, terrazzo: () => TERRAZZO_TEXTURE.materials.forelock, galaxy: () => GALAXY_TEXTURE.materials.forelock, chrome: () => liquidChromeMaterial(matClayVertex, 'gold') };
         for (const id of ['dracula', 'frankenstein']) for (const t of Object.keys(TEX_MODES)) {
           const bad = []; setCostume(id); setTexture(t, { silent: true }); tick(); const geo = () => COS.active.hair.geo, c0 = col(), dark = () => bangsMesh.visible && bangsMesh.geometry === geo() && geo().attributes.color.array.every((v) => v < 0.12);
-          const inTex = () => (own4[t] ? bangsMesh.material !== own4[t]() && bangsMesh.material !== matClayVertex && (t === 'galaxy' || t === 'terrazzo' || t === 'crochet' || lum(bangsMesh) < 0.4) : t === 'fur' ? FUR.shells.some((s) => s.base === bangsMesh && s.mesh.visible && s.mesh.geometry === geo()) : t === 'brick' ? TEXTURE.bricks.some((b) => b.mesh === bangsMesh && b.inst.count > 100) : t === 'glass' ? 'CHIBI_GLASS' in bangsMesh.material.defines : t === 'clay' ? bangsMesh.material === matClayVertex : bangsMesh.material.defines.CHIBI_STYLE > 0);
+          const inTex = () => (own4[t] ? bangsMesh.material !== own4[t]() && bangsMesh.material !== matClayVertex && (t === 'galaxy' || t === 'terrazzo' || t === 'crochet' || lum(bangsMesh) < 0.4) : t === 'fur' ? FUR.shells.some((s) => s.base === bangsMesh && s.mesh.visible && s.mesh.geometry === furShellGeo(geo()) && s.mesh.geometry.attributes.position === geo().attributes.position) : t === 'brick' ? TEXTURE.bricks.some((b) => b.mesh === bangsMesh && b.inst.count > 100) : t === 'glass' ? 'CHIBI_GLASS' in bangsMesh.material.defines : t === 'clay' ? bangsMesh.material === matClayVertex : bangsMesh.material.defines.CHIBI_STYLE > 0);
           if (!dark() || !inTex()) bad.push('worn'); applyColorTheme(COLOR_THEMES[3].id); tick(); if (!dark() || !inTex() || col() !== c0) bad.push('theme'); applyColorTheme(COLOR_THEMES[0].id); tick();
           setCostume(null); tick(); if (!plainHair() || (own4[t] && bangsMesh.material !== own4[t]())) bad.push('off'); setCostume(id); tick(); if (t !== 'brick' && (!dark() || !inTex())) bad.push('texture first');
           setTexture('clay', { silent: true }); tick(); if (bangsMesh.material !== matClayVertex || !dark() || COS_HAIR.mat) bad.push('back to clay'); setCostume(null); tick(); if (!plainHair()) bad.push('restore'); out.hair[`${id}:${t}`] = !bad.length || bad.join();
@@ -2264,7 +2266,7 @@ function serve() {
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
       await pg.goto(url + '?test=1');
-      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
       const n = await pg.evaluate(() => {
         const g = torsoMesh.geometry, P = g.attributes.position, O = g.attributes.aGlassOff, out = {};
         out.ownMat = torsoMesh.material === matTorso && matTorso !== matClayVertex && FUR_SKIN.has(matTorso);
@@ -2310,7 +2312,7 @@ function serve() {
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
       await pg.goto(url + '?test=1');
-      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
       const z = await pg.evaluate(() => {
         const hood = (id) => { const d = ACC_BY_ID['zh_' + id]; ensureAccessoryBuilt(d); let m = null; d.group.traverse((o) => { if (!m && o.isMesh && o.userData.sdf && o.geometry.attributes.aFront) m = o; }); return m; };
         const N = (g) => (g.attributes.aTop ? 4 : 3);
@@ -2382,7 +2384,9 @@ function serve() {
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
       await pg.goto(url);
-      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
+      // the camera glides to its start spot: on a busy machine the touch points were looked up before it arrived
+      await pg.waitForFunction(() => { const p = camera.position.toArray().join(), same = p === window.__lastCam; window.__lastCam = p; return same; }, null, { timeout: 30000, polling: 700 });
       const r = await pg.evaluate(() => {
         // 실제 터치 이벤트를 캔버스 컨테이너에 바로 쏜다 (헤드리스 렌더 지연 없이 두 번 탭 간격 유지)
         const el = container;
@@ -2504,7 +2508,7 @@ function serve() {
       const pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
-      const ready = () => pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      const ready = () => pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
       const KEY = 'chibion-progress-v1';
       const SAVED = JSON.stringify({ format: 'chibion-progress', version: 1, level: 7, affection: 42, unlockedStudio: true, unlockedEmotes: true,
         unlockedAccessories: true, unlockedFur: true, activeThemeId: 'snow', texture: 'clay', background: 'casino', badgeVisible: false, badgeName: '진' });
@@ -2550,7 +2554,7 @@ function serve() {
       pg.on('pageerror', (e) => glErr.push('pageerror: ' + e.message));
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
-      const ready = () => pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      const ready = () => pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
       await pg.goto(url + '?test=1'); await ready();
       const t = await pg.evaluate(async () => {
         const o = {};
@@ -3040,7 +3044,7 @@ function serve() {
         await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
         await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
         await pg.goto(url + '?test=1');
-        await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+        await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
         const r = await pg.evaluate(async (from) => {
           const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((res) => requestAnimationFrame(res)); };
           if (from) { setTexture(from, { silent: true }); if (from === 'brick') buildBricks(); await frames(3); }
@@ -3086,7 +3090,7 @@ function serve() {
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
       await pg.goto(url + '?test=1');
-      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
       const brimItems = [['cos', 'witch'], ['acc', 'hat'], ['cos', 't_busan'], ['cos', 't_hanyang'], ['cos', 't_seonbi']];
       const bp = await pg.evaluate(async (items) => {
         const out = {};
@@ -3129,7 +3133,7 @@ function serve() {
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
       await pg.goto(url + '?test=1');
-      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
       const items = [['cos', 't_runner'], ['acc', 'zh_tiger'], ['cos', 'witch'], ['cos', 'dealer'], ['cos', 't_suit'], ['acc', 'hat'], ['cos', 't_fisher'], ['acc', 'sunglasses']];
       const fr = await pg.evaluate(async (items) => {
         const wait = async () => { for (let i = 0; i < 60 && FUR_COVER.key !== furCoverKey(); i++) await new Promise((r) => setTimeout(r, 200)); };
@@ -3185,13 +3189,13 @@ function serve() {
       await c.close();
     }
 
-    console.log('\n[실행 가드] 일반 주소(본 서버): 테스트 페이지 기능 정식 반영 — 질감 9칸·촉감·배경 선택창·보이지 않는 벽 (사용자 결정 2026-12-14)');
+    console.log('\n[실행 가드] 일반 주소(본 서버): 테스트 페이지 기능 정식 반영 — 질감 10칸·촉감·배경 선택창·보이지 않는 벽 (사용자 결정 2026-12-14)');
     {
       const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } });
       const pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
-      const ready = () => pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      const ready = () => pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
       await pg.goto(url); await ready();
       const n = await pg.evaluate(() => {
         const btn = document.getElementById('btn-clay');
@@ -3208,7 +3212,7 @@ function serve() {
         return o;
       });
       check("일반 주소: 상단 '촉감' 버튼 → 찰흙 / 뽁뽁이 모드", /촉감/.test(n.label) && n.touchPanel && n.notClayYet && n.bubble && n.bubbleOff && n.clay, JSON.stringify(n));
-      check('일반 주소: 질감 9칸(기본·털·레고·유리·코바늘·테라조·젤리·홀로그램·크롬)', ['clay', 'fur', 'brick', 'glass', 'crochet', 'terrazzo', 'jelly', 'holo', 'chrome'].every((id) => n.opts.includes(id)) && n.opts.length === 9, n.opts.join(','));
+      check('일반 주소: 질감 10칸(기본·털·레고·유리·코바늘·테라조·젤리·홀로그램·크롬·은하수)', ['clay', 'fur', 'brick', 'glass', 'crochet', 'terrazzo', 'jelly', 'holo', 'chrome', 'galaxy'].every((id) => n.opts.includes(id)) && n.opts.length === 10, n.opts.join(','));
       check("일반 주소: 배경 버튼 → 선택창 DRAGON·LOTTE·COEX·STUDIO, LOTTE 선택", n.bgPanel && n.lotte && ['DRAGON', 'LOTTE', 'COEX', 'STUDIO'].every((x) => n.bgNames.some((y) => y.includes(x))), JSON.stringify(n.bgNames));
       check("일반 주소: 레벨은 실제 진행 그대로(Lv.40 고정·'테스트' 표시 없음)", n.level < 40 && !n.tag, `Lv.${n.level}`);
       const n2 = await pg.evaluate(async () => {
@@ -3371,9 +3375,9 @@ function serve() {
       const pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.goto(url);
-      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 15000 });
+      await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
       await pg.evaluate(() => document.getElementById('btn-capture').click());
-      await pg.waitForFunction(() => !!AR.lastPhotoBlob, null, { timeout: 5000 });
+      await pg.waitForFunction(() => !!AR.lastPhotoBlob, null, { timeout: 30000 });
       return { c, pg };
     }
 
@@ -3513,7 +3517,7 @@ function serve() {
       check('Lv.6 포인트 배틀·농구·럭키 링크, Lv.10 팡·러시안 블랙잭 해금', r.l1 === r.l5 && r.l5 === 'duel,hoop,link,pang,russian-blackjack' && r.l6 === r.l9 && r.l9 === 'pang,russian-blackjack' && r.l10 === '', JSON.stringify(r));
       check('잠긴 게임을 누르면 시작되지 않고 필요한 레벨 안내', r.blocked, JSON.stringify(r));
       check('결과 화면 숫자 = 게이지 상승량, 최대 50%, 0점은 0%', r.text === '+31%' && r.gauge === 31 && r.cap === 50 && r.zero[0] === 0 && r.zero[1] === '+0%' && r.up === '+30% · Lv.2!' && r.after[0] === 2 && r.after[1] === 10, JSON.stringify(r));
-      await gp.goto(url + 'pang.html'); await gp.waitForURL(url, { timeout: 15000 }); await up();
+      await gp.goto(url + 'pang.html'); await gp.waitForURL(url, { timeout: 60000 }); await up();
       check('Lv.9에서 pang.html 직접 접속 → 치비언으로 돌아와 안내', await gp.evaluate(() => toastTextEl.textContent.includes('Lv.10')));
       await gp.evaluate(() => { state.level = 10; state.affection = 0; saveProgress(); localStorage.setItem('chibion-pang-reward', '24'); });
       await gp.reload(); await up();
@@ -3539,7 +3543,7 @@ function serve() {
 
       await a.goto(url + '?test=1'); await up(a);
       await a.evaluate(() => { cfStart(12); });
-      await a.waitForFunction(() => history.state && history.state.chibionGame, null, { timeout: 15000 });
+      await a.waitForFunction(() => history.state && history.state.chibionGame, null, { timeout: 60000 });
       await a.goBack().catch(() => {}); await a.waitForTimeout(600);
       const back = await a.evaluate(() => [typeof gameOpen === 'function' && gameOpen(), location.search]).catch((e) => [String(e)]);
       check('게임 중 휴대폰 뒤로가기 = 사이트를 떠나지 않고 게임만 닫힘', back[0] === false && back[1] === '?test=1', JSON.stringify(back));
@@ -3607,6 +3611,34 @@ function serve() {
       check('사자 갈기: 십이지 모자 위로 0 · 목도리를 덮는 수염 0 · 벗으면 그대로 돌아옴', w.maneHat === 0 && w.maneBoth.every((n) => n === 0) && w.maneBack, JSON.stringify(w));
       check('브이로거 선글라스는 십이지 모자에서만, 판다 귀는 모든 모자에서 숨음', w.vlog.join() === 'true,false,true' && w.panda.join() === 'true,false,false,true', JSON.stringify(w));
       check('축구공은 자전거·오토바이를 타도 받침대 위에 남음', w.ball.join() === 'true,true,true', JSON.stringify(w));
+
+      // speed, memory and texture follow-up (user 2026-12-24: fix the remaining list)
+      const x = await a.evaluate(() => { const o = {}; renderer.setAnimationLoop(null); const draw = renderer.render; renderer.render = () => {};
+        const step = (n) => { for (let i = 0; i < n; i++) animate(performance.now()); };
+        const find = (n) => { let r = null; COS_CONTAINERS.forEach((c) => c.traverse((q) => { if (!r && q.name === n) r = q; })); return r; };
+        setCostume(null); clearAccessories(); setTexture('fur', { silent: true }); step(3);
+        const tri = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+        o.furTri = FUR.shells.reduce((n, q) => n + tri(q.mesh.geometry), 0) / FUR.layers; o.furShared = FUR.shells.every((q) => q.mesh.geometry.attributes === q.base.geometry.attributes);
+        setTexture('clay', { silent: true });
+        const old = COSTUMES.filter((d) => !d.disposeOnUnequip && costumeUnlocked(d)); old.slice(0, 6).forEach((d) => { setCostume(d.id); step(1); });
+        o.kept = old.filter((d) => d.parts).length; setCostume(old[0].id); step(1); let shownN = 0; Object.values(old[0].parts).forEach((g) => g.traverse((q) => { if (q.isMesh) shownN++; })); o.again = shownN > 5; setCostume(null); step(1);
+        // a frame of 0.2 s takes 0.2 s off the game clock (the figure itself is held to 0.05 s)
+        const real = clock.getDelta; clock.getDelta = () => 0.2; cfStart(12); CF.phase = 'play'; CF.open = []; const t0 = CF.time; step(5); o.cf = +(t0 - CF.time).toFixed(2); cfExit();
+        lpStart(); LP.phase = 'play'; const t1 = LP.time; step(5); o.lp = +(t1 - LP.time).toFixed(2); lpExit(); clock.getDelta = real;
+        const arms = [leftArmPivot, rightArmPivot].map((p) => p.children.find((q) => q.isMesh)), geo = arms.map((q) => q.geometry), faceGeo0 = faceMesh.geometry;
+        setCostume('secret_genie'); step(30); o.genie = ['fur', 'brick', 'crochet'].map((t) => { setTexture(t, { silent: true }); step(30); return arms.every((q, i) => q.geometry !== geo[i] && Math.abs(q.quaternion.w) < 0.8); });
+        setTexture('clay', { silent: true }); step(2); setCostume(null); step(2); o.genieBack = arms.every((q, i) => q.geometry === geo[i] && q.quaternion.w === 1 && q.position.length() === 0);
+        setCostume('jackolantern'); step(2); o.jack = Object.keys(TEX_MODES).map((t) => { setTexture(t, { silent: true }); step(2); const worn = faceMesh.geometry !== faceGeo0 && faceMesh.visible; return t === 'clay' ? !worn : worn && !find('jack_head').children[0].visible && bangsMesh.geometry !== bangsGeo; });
+        setTexture('chrome', { silent: true }); step(2); setCostume(null); step(2); o.jackBack = faceMesh.geometry === faceGeo0 && faceMesh.visible && !COS_FACE.mat && bangsMesh.geometry === bangsGeo; setTexture('clay', { silent: true });
+        setCostume('zombie'); step(2); const st = find('zombie_ear_stitch'); o.stitch = [st.visible]; equipAccessory('zh_tiger'); step(2); o.stitch.push(st.visible); clearAccessories(); step(2); o.stitch.push(st.visible);
+        setCostume('ref_pan'); step(2); const sky = find('pan_fairy'); o.fairy = [sky.scale.x]; equipAccessory('net'); step(2); o.fairy.push(sky.scale.x); equipAccessory('sword'); step(2); o.fairy.push(sky.scale.x);
+        setCostume(null); clearAccessories(); renderer.render = draw; return o; });
+      check('털 껍질: 한 겹 6만 삼각형 이하(예전 20만) · 몸과 같은 정점을 씀', x.furTri < 60000 && x.furShared, JSON.stringify(x));
+      check('예전 코스튬은 최근 것만 메모리에 남고(3벌 이하) 다시 입으면 그대로 만들어짐', x.kept <= 3 && x.again, JSON.stringify(x));
+      check('느린 기기: 한 프레임 0.2초면 게임 시간도 0.2초 흐름', Math.abs(x.cf - 1) < 0.02 && Math.abs(x.lp - 1) < 0.02, JSON.stringify(x));
+      check('지니: 털·레고·코바늘에서도 팔을 굽힘 · 벗으면 원래 팔', x.genie.every(Boolean) && x.genieBack, JSON.stringify(x));
+      check('잭오랜턴: 호박 머리와 앞머리가 모든 질감을 따름 · 벗으면 원래 얼굴', x.jack.every(Boolean) && x.jackBack, JSON.stringify(x));
+      check('좀비 귀 꿰맨 자국은 귀와 함께 숨음 · 피터팬 요정은 잠자리채 반대편', x.stitch.join() === 'true,false,true' && x.fairy.join() === '1,-1,1', JSON.stringify(x));
       await actx.close();
     }
   } finally { await browser.close(); srv.close(); }

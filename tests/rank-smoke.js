@@ -63,8 +63,12 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     JSON.stringify(bad.map((r) => r.body.reason)) === '["game","score","score","score","name","name","name","device"]', bad.map((r) => r.body));
   const xss = await call('POST', { game: 'cup2', score: 300, name: '<b>"치비"</b>', device: dev(1) });
   check('API: 이름의 꺾쇠·따옴표 제거', xss.body.top[0].name === 'b치비/b', xss.body.top[0]);
-  let last = null; for (let i = 0; i < 31; i++) last = await call('POST', { game: 'cup2', score: 100 + i, name: 'spam', device: dev(50) }, '9.9.9.9');
-  check('API: 같은 IP·게임·네임스페이스에서 10분 30회 초과 시 429', last.status === 429 && last.body.reason === 'rate', last);
+  let last = null; const mine = []; for (let i = 0; i < 21; i++) { last = await call('POST', { game: 'cup2', score: 100 + i, name: 'spam', device: dev(50) }, '9.9.9.9'); mine.push(last.status); }
+  check('API: 한 기기가 같은 게임에 10분 20회 초과 시 429', mine.slice(0, 20).every((s) => s === 200) && last.status === 429 && last.body.reason === 'rate', last);
+  // a store's Wi-Fi is one address for everybody: a full floor of guests get in easily, a script over 600 posts does not
+  const guests = []; for (let i = 0; i < 600; i++) guests.push((await call('POST', { game: 'link', score: 100, name: '손님', device: dev(1000 + i) }, '9.9.9.8')).status);
+  last = await call('POST', { game: 'link', score: 100, name: '손님', device: dev(2000) }, '9.9.9.8');
+  check('API: 같은 와이파이(IP)의 손님 600명까지 등록 · 그 이상은 429', guests.every((s) => s === 200) && last.status === 429, last);
   const otherGameAfterLimit = await call('POST', { game: 'pang2', score: 100, name: '팡테스터', device: dev(51), ns: 'live' }, '9.9.9.9');
   check('API: 다른 게임의 등록 제한은 Pang 등록을 막지 않음', otherGameAfterLimit.status === 200 && otherGameAfterLimit.body.ok, otherGameAfterLimit);
   await call('POST', { game: 'pop60', score: 500, name: '테스터', device: dev(60), ns: 'test' }, '8.8.8.1');

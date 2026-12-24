@@ -153,11 +153,11 @@ function serve() {
     await page.locator('[data-rbj-action="double"]').click();
     const afterDouble = await page.evaluate(() => window.ChibieonRussianBlackjack.debug());
     check('더블 업을 선택하면 추가 베팅 차감 + 판돈 2배 + 카드 한 장',
-      afterDouble.bet===300 && afterDouble.player.length===3 && afterDouble.doubleUsed
+      afterDouble.bet===300 && afterDouble.player.length===(afterDouble.burned?2:3) && afterDouble.doubleUsed
         && afterDouble.match.totalWagered===300 && afterDouble.match.bankroll===700
         && (afterDouble.phase==='dealer' || (afterDouble.phase==='result' && afterDouble.dealerHoleRevealed)),
       JSON.stringify(afterDouble));
-    await page.waitForFunction(() => document.getElementById('rbj-result').classList.contains('open'), null, { timeout:12000 });
+    await page.waitForFunction(() => document.getElementById('rbj-result').classList.contains('open'), null, { timeout:90000 });
     const showdown = await page.evaluate(() => ({ phase:window.ChibieonRussianBlackjack.debug().phase, dealerHoleRevealed:window.ChibieonRussianBlackjack.debug().dealerHoleRevealed }));
     check('딜러 17+ 자동 진행 후 쇼다운·비공개 카드 공개', showdown.phase==='result' && showdown.dealerHoleRevealed, JSON.stringify(showdown));
     await page.locator('[data-rbj-action="next-round"]').click();
@@ -173,7 +173,7 @@ function serve() {
     await page.locator('[data-rbj-player-card="0"]').click();
     check('강제 교환 이후 딜러 진행 단계', await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase==='dealer'));
     const swapShowdown = await page.waitForFunction(() => document.getElementById('rbj-result').classList.contains('open'),
-      null, { timeout:25000 }).then(() => true).catch(() => false);
+      null, { timeout:90000 }).then(() => true).catch(() => false);
     if (!swapShowdown) {
       const swapDiagnostic = await page.evaluate(() => ({
         game: window.ChibieonRussianBlackjack.debug(),

@@ -44,7 +44,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       out.cup = take(() => csPick(0));
       csExit();
       // Card Flip
-      cfStart(12);
+      cfStart(12); CF.phase = 'play'; // skip the start card and countdown
       const d = CF.deck, i = 0, j = d.findIndex((c, k) => k !== i && c.rank === d[i].rank), m = d.findIndex((c) => c.rank !== d[i].rank);
       cfFlip(i); out.cardHit = take(() => cfFlip(j)); cfSettle();
       const n = d.findIndex((c, k) => !c.matched && k !== m && c.rank !== d[m].rank);
@@ -60,7 +60,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       out.goal = take(() => hpGoal());
       hpExit();
       // Lucky Link
-      llStart(); LL.board = llEmptyBoard();
+      llStart(); LL.phase = 'play'; LL.board = llEmptyBoard();
       [[1, 1, 'heart'], [1, 2, 'heart'], [3, 1, 'star'], [3, 3, 'dice'], [5, 5, 'crown'], [5, 6, 'crown']].forEach(([a, b, t]) => { LL.board[a][b] = t; }); llPaint();
       llTap({ r: 1, c: 1 }); out.linkHit = take(() => llTap({ r: 1, c: 2 }));
       llTap({ r: 3, c: 1 }); out.linkMiss = take(() => llTap({ r: 3, c: 3 }));
