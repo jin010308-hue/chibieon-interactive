@@ -110,7 +110,8 @@ const LANGS = ['en', 'zh', 'ja', 'ru', 'vi'];
     // The walk is a separate minified build with a volume patch: its master gain (the first one it makes) must follow the dial
     const walk = await page.context().newPage(); walk.on('pageerror', (e) => errors.push(e.message));
     await walk.addInitScript(() => { const make = AudioContext.prototype.createGain; AudioContext.prototype.createGain = function () { const g = make.call(this); window.firstGain = window.firstGain || g; return g; }; });
-    await walk.goto(`${base}/walk.html?from=chibion&test=1`); await walk.waitForSelector('#enter:not([disabled])', { timeout: 90000 }); await walk.click('#enter');
+    await page.evaluate(() => localStorage.setItem('chibion-settings-v1', localStorage.getItem('test:chibion-settings-v1'))); // the walk's test mode may keep its settings in memory
+    await walk.goto(`${base}/walk.html?from=chibion`); await walk.waitForSelector('#enter:not([disabled])', { timeout: 90000 }); await walk.click('#enter');
     await walk.waitForFunction(() => window.firstGain, null, { timeout: 30000 });
     const heard = await walk.evaluate(() => window.firstGain.gain.value), want = await page.evaluate(() => ChibiSettings.gainOf(33)); await walk.close();
     check('워크도 다이얼 음량(33)으로 재생', Math.abs(heard - want) < 0.01 && want < 0.6, { heard, want });
