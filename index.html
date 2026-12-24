@@ -13127,6 +13127,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         lastSdf: () => lastTopSdf,
         hair: (h) => { def.hair = h; }, // costume hair worn on bangsMesh, see COS_HAIR
         onUpdate: (fn) => updates.push(fn),
+        afterArms: (fn) => { def.afterArms = fn; }, // runs once the arms have their pose of this frame (capes that lie on the arms)
         onEquip: (fn) => equips.push(fn)
       };
       def.build(ctx);
@@ -18797,6 +18798,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       rightArmPivot.rotation.z += (rightArmZ - rightArmPivot.rotation.z) * armLerp;
       leftArmPivot.rotation.x += (leftArmX - leftArmPivot.rotation.x) * armLerp;
       rightArmPivot.rotation.x += (rightArmX - rightArmPivot.rotation.x) * armLerp;
+
+      if (COS.active && COS.active.afterArms && cosBody.visible) COS.active.afterArms();
 
       syncFur();
 

@@ -233,15 +233,33 @@ const HALLOWEEN_COSTUMES = (() => {
   // One closed cloth; the tail comes out from under it and lifts its lower edge. (Old: two halves with a round hole for the tail,
   // rejected by the user.) keys: [v, side x, back depth, y] for back → side, edge: [v, x, y, z] = front edge that lies over the
   // shoulder and arm; both take the side (−1 / +1 = character's x). rest = arm angles above which a side folds back behind the arm.
-  function tailCape(c, { name, keys, edge, rest, fold = 0.02, hem = () => 0, zc = 0.03, t = 0.020, outer, inner, nu = 128, nv = 44, top = 0.72 }) {
+  // drape: the arms hang under the cloth (Dracula). It lies on a slightly raised arm and folds back only for a real wave. (Old: it folded
+  // half back while petting, and the sleeve and hand came through the shoulder.)
+  function tailCape(c, { name, keys, edge, rest, fold = 0.02, hem = () => 0, zc = 0.03, t = 0.020, outer, inner, nu = 128, nv = 44, top = 0.72, drape = false }) {
     const side = [-1, 1].map((s) => { const K = keys(s), E = edge(s); return { x: lerpSm(K.map((k) => [k[0], k[1]])), e: [1, 2, 3].map((i) => lerpSm(E.map((k) => [k[0], k[i]]))) }; }), K0 = keys(1), RZ = lerpSm(K0.map((k) => [k[0], k[2]])), Y = lerpSm(K0.map((k) => [k[0], k[3]])), raise = [0, 0];
-    const m = sheet((u, v) => {
+    const ARM = [leftArmPivot, rightArmPivot].map((p) => ({ o: p.position, d: V3(), h: V3(), z: -9, x: 0 })), e3 = V3(), u3 = V3(), reach = 0.41;
+    // keep the cloth outside the arm (a capsule, thicker towards the hand) and let it hang down straight from the hand
+    const over = (p, i, v) => { const f = sm01((v - 0.02) / 0.16); // the neckline stays put, under the collar and ring
+      const { o, d, h } = ARM[i], l = Math.min(reach, Math.max(0, e3.subVectors(p, o).dot(d))), out = (need) => {
+          const q = e3.length(), k = 0.03; if (q > need + k) return; const w = (k - Math.abs(need - q)) / k, to = Math.max(need, q) + (w > 0 ? w * w * k * 0.25 : 0);
+          // leave the arm away from the body, also where the point already lies on the arm's inner side
+          u3.set(p.x, 0, p.z - zc).normalize(); u3.y = 0.5; u3.addScaledVector(d, -u3.dot(d)).normalize(); u3.multiplyScalar(0.12).add(e3).normalize();
+          const m = e3.dot(u3), g = -m + Math.sqrt(Math.max(0, m * m + to * to - q * q)); if (g > 0) p.addScaledVector(u3, g * f);
+        };
+      e3.addScaledVector(d, -l); out(mix(0.145, 0.198, sm01(l / 0.2)));
+      if (p.y < h.y && raise[i] < 1) { e3.set(p.x - h.x, 0, p.z - h.z); out(0.198 * (1 - 0.35 * clamp01((h.y - p.y) / 0.35)) * (1 - raise[i])); }
+      return p;
+    };
+    const aim = (i, pivot) => { const q = ARM[i], s = i * 2 - 1, z = Math.max(0.5, s * pivot.rotation.z), x = pivot.rotation.x; if (Math.abs(z - q.z) < 0.015 && Math.abs(x - q.x) < 0.015) return false; q.z = z; q.x = x; q.d.set(0, -1, 0).applyEuler(new THREE.Euler(x, 0, s * z)); q.h.copy(q.o).addScaledVector(q.d, reach); return true; };
+    if (drape) { aim(0, leftArmPivot); aim(1, rightArmPivot); }
+    const m = sheet((u, v) => { const p = shape(u, v); return drape ? over(p, u < 0.5 ? 0 : 1, v) : p; }, nu, nv, t, outer.clone(), inner.clone()); m.name = name;
+    function shape(u, v) {
       const U = u * 2 - 1, i = U < 0 ? 0 : 1, s = i * 2 - 1, q0 = Math.abs(U), R = raise[i] * sm01((v - 0.03) / 0.15), a = mix(PI, 1.05, R) * (0.72 * q0 + 0.28 * q0 * q0 * q0); // columns are denser at the tail
       const rx = side[i].x(v), near = sm01(a / 0.8), w = fold * v * (0.75 + 0.25 * v) * mix(Math.sin(s * a * 6.2 + 0.6), Math.sin(a * 6.2 + 0.6), near), y = Y(v) + mix(hem(s * a, v), hem(a, v), near); // no crease at the back centre
       if (a <= PI / 2) return V3(s * Math.sin(a) * (rx + w), y, zc - Math.cos(a) * (RZ(v) + w) - R * 0.05 * sm01((a - 0.5) / 0.5));
       const q = a - PI / 2, [ex, ey, ez] = side[i].e.map((f) => f(v));
       return V3(s * (ex + (rx + w * Math.cos(q) - ex) * Math.cos(q)), mix(y, ey, sm01(q / (PI / 2))), zc + (ez - zc) * Math.sin(q));
-    }, nu, nv, t, outer.clone(), inner.clone()); m.name = name;
+    }
     // The lift runs on the GPU so it can follow a fast wag every frame. uLift = the point of the hem that lies on the tail stem,
     // uCape = axis z, height where the lift starts, height and radius of the resting hem at the back centre.
     const LIFT = { value: V3() }, CAPE = { value: new THREE.Vector4(zc, top, Y(1) + hem(0, 1), RZ(1) + fold * 0.2) };
@@ -255,8 +273,10 @@ vec3 sfx(vec3 p, vec3 n) {
   float m = min(t, 1.05); m *= m;
   float dr = k * m * (length(l) - uCape.w) + m * (0.050 * exp(-pow((s - 0.150) / 0.050, 2.0)) - 0.022 * exp(-pow((s - 0.255) / 0.040, 2.0)) + 0.022 * exp(-pow((s - 0.345) / 0.045, 2.0)));
   return vec3(q.x / r * dr, dy, -q.y / r * dr); }`, { uLift: LIFT, uCape: CAPE }); q.onBeforeRender = tailAt; });
+    const fold01 = [0, 0], back = [false, false]; let last = COS.t;
+    const swingOver = (i, pivot, dt) => { const s = i * 2 - 1, z = Math.max(s * pivot.rotation.z, Math.abs(pivot.rotation.x) * 0.9); back[i] = z > (back[i] ? 0.80 : 0.88); fold01[i] = clamp01(fold01[i] + (back[i] ? dt : -dt) / 0.18); const k = sm01(fold01[i]), n = k !== raise[i]; raise[i] = k; return aim(i, pivot) || n; };
     const swing = (i, pivot) => { const s = i * 2 - 1, k = sm01((Math.max(s * pivot.rotation.z, Math.abs(pivot.rotation.x) * 0.9) - rest[i]) / 0.40), n = Math.abs(k - raise[i]); if (n < 0.012 && (k > 0 && k < 1 || n === 0)) return false; raise[i] = k; return true; };
-    c.body(m); c.onUpdate(() => { tailAt(); const l = swing(0, leftArmPivot), r = swing(1, rightArmPivot); if (l || r) m.userData.flex(); });
+    c.body(m); c.afterArms(() => { tailAt(); const dt = Math.min(0.1, Math.max(0, COS.t - last)), f = drape ? swingOver : swing; last = COS.t; const l = f(0, leftArmPivot, dt), r = f(1, rightArmPivot, dt); if (l || r) m.userData.flex(); });
     return m;
   }
   const lerpSm = (pts) => { const xs = pts.map((p) => p[0]), c = new THREE.CatmullRomCurve3(pts.map((p) => V3(p[0], p[1], 0)), false, 'centripetal').getPoints(120); return (v) => { if (v <= xs[0]) return pts[0][1]; if (v >= xs[xs.length - 1]) return pts[pts.length - 1][1]; let i = 1; while (i < c.length - 1 && c[i].x < v) i++; const a = c[i - 1], b = c[i]; return mix(a.y, b.y, clamp01((v - a.x) / (b.x - a.x || 1))); }; };
@@ -294,7 +314,7 @@ vec3 sfx(vec3 p, vec3 n) {
         const keys = [[0, 0.20, 0.15, 0.775], [0.12, 0.345, 0.20, 0.805], [0.22, 0.462, 0.245, 0.785], [0.34, 0.562, 0.285, 0.705], [0.52, 0.632, 0.335, 0.525], [0.7, 0.676, 0.385, 0.370], [0.86, 0.707, 0.420, 0.245], [1, 0.728, 0.450, 0.140]];
         const edge = [[0, 0.185, 0.722, 0.205], [0.12, 0.32, 0.722, 0.236], [0.24, 0.460, 0.676, 0.222], [0.36, 0.562, 0.598, 0.165], [0.52, 0.618, 0.470, 0.115], [0.7, 0.655, 0.330, 0.095], [0.86, 0.685, 0.210, 0.090], [1, 0.706, 0.112, 0.085]];
         const wave = (a, v) => sm01((v - 0.6) / 0.4) * 0.026 * Math.cos(a * 5.4 - 0.5) * (1 - sm01((a - 1.2) / 0.3));
-        tailCape(c, { name: 'dracula_cape', keys: () => keys, edge: () => edge, rest: [0.48, 0.48], hem: wave, t: 0.028, outer: black, inner: red });
+        tailCape(c, { name: 'dracula_cape', keys: () => keys, edge: () => edge, drape: true, hem: wave, t: 0.028, outer: black, inner: red });
         const T = [[0, 1.075, -0.425], [0.27, 1.085, -0.405], [0.48, 1.075, -0.330], [0.645, 1.035, -0.190], [0.756, 0.935, -0.020]], B = [[0, 0.752, -0.120], [0.12, 0.752, -0.105], [0.19, 0.752, -0.045], [0.225, 0.766, 0.080], [0.190, 0.768, 0.225]];
         const crv = (K) => new THREE.CatmullRomCurve3(K.slice().reverse().map(([x, y, z]) => V3(-x, y, z)).concat(K.slice(1).map((k) => V3(...k))), false, 'centripetal'), tc = crv(T), bc = crv(B);
         const collar = sheet((u, v) => { const a = bc.getPoint(u), b = tc.getPoint(u), k = Math.abs(u * 2 - 1), m = V3(mix(a.x, b.x, 0.55), mix(a.y, b.y, mix(0.03, 0.42, k ** 3)), mix(a.z, b.z, mix(0.92, 0.45, k ** 4))); return a.multiplyScalar((1 - v) ** 2).addScaledVector(m, 2 * v * (1 - v)).addScaledVector(b, v * v); }, 72, 18, 0.030, black, red, { flip: true }); collar.name = 'dracula_collar'; c.body(collar);
