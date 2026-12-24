@@ -95,7 +95,7 @@ function serve() {
   const srv = await serve();
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const ctx = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -731,7 +731,7 @@ function serve() {
 
     console.log('\n[실행 가드] 찰흙 모드: 코스튬이 바꾼 얼굴·귀 색이 남지 않음 (사용자 보고 2026-12-23)');
     {
-      const c = await browser.newContext({ viewport: { width: 300, height: 400 } }), pg = await c.newPage();
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 300, height: 400 } }), pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
       await pg.goto(url + '?test=1'); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 20000 });
@@ -1078,7 +1078,7 @@ function serve() {
     // ---- 가면 선택창 (사용자 요청 2026-12-23): 오른쪽 아래 작은 팝업 · 얼굴과 관이 팝업·위 메뉴에 안 가림 ----
     console.log('\n[실행 가드] 가면 선택창: 오른쪽 아래 작은 팝업 · 얼굴·관이 안 가림 · 닫으면 시점 복원');
     {
-      const c9 = await browser.newContext({ viewport: { width: 390, height: 664 } });
+      const c9 = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 664 } });
       const p9 = await c9.newPage();
       await p9.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await p9.goto(url);
@@ -1695,7 +1695,7 @@ function serve() {
     console.log('\n[실행 가드] 기본 배경 STUDIO: 첫 방문은 스튜디오 · 저장된 배경은 유지 · 선택창 순서');
     {
       const open = async (saved, picked) => {
-        const c = await browser.newContext({ viewport: { width: 390, height: 844 } }), pg = await c.newPage();
+        const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), pg = await c.newPage();
         await pg.route('**/three.min.js', (q) => q.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
         await pg.route(/tailwindcss|cdn\.tailwind/, (q) => q.fulfill({ body: '', contentType: 'application/javascript' }));
         if (saved) await pg.addInitScript(([bg, pk]) => localStorage.setItem('chibion-progress-v1', JSON.stringify({ format: 'chibion-progress', version: 1, level: 3, affection: 5, background: bg, backgroundPicked: pk })), [saved, picked]);
@@ -2098,7 +2098,7 @@ function serve() {
 
     console.log('\n[실행 가드] 시크릿 코스튬 — 지니 · 포세이돈: 몸 숨김/원상 복구 · 움직임 · 칩 링 · 삼지창 · 메모리');
     {
-      const c = await browser.newContext({ viewport: { width: 390, height: 844 } }), pg = await c.newPage(), errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error' && /shader|WebGL/i.test(m.text())) errs.push(m.text().slice(0, 200)); });
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), pg = await c.newPage(), errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error' && /shader|WebGL/i.test(m.text())) errs.push(m.text().slice(0, 200)); });
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
       await pg.goto(url + '?test=1'); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 });
@@ -2139,7 +2139,7 @@ function serve() {
       const look = (pg) => pg.evaluate(() => { renderCostumeGrid(); return { head: document.getElementById('costume-grid').textContent.includes('시크릿'), ids: SECRET_STORES.filter((s) => document.querySelector(`[data-cos="${s.costume}"]`)).map((s) => s.id).join(), stamps: Object.keys(STORE_STAMPS).join(), popup: rewardModalEl.classList.contains('open'), text: document.getElementById('reward-title').textContent, status: GEO.status, sims: document.querySelectorAll('[data-sim-store]').length, watch: GEO.watch !== null, worn: COS.active && COS.active.id }; });
       const click = (pg, id) => pg.evaluate((i) => document.getElementById(i).click(), id);
       // production, permission granted. A save from before the move that wears the lion must load without it.
-      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['geolocation'], geolocation: { latitude: 37.5665, longitude: 126.978, accuracy: 20 } });
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 }, permissions: ['geolocation'], geolocation: { latitude: 37.5665, longitude: 126.978, accuracy: 20 } });
       await c.addInitScript(() => { if (!localStorage.getItem('chibion-progress-v1')) localStorage.setItem('chibion-progress-v1', JSON.stringify({ format: 'chibion-progress', version: 1, level: 20, affection: 5, costumeId: 'ref_lion', costumeTime: 3, activeThemeId: 'vip', background: 'studio' })); });
       let pg = await boot(c); const a = await look(pg), kept = await pg.evaluate(() => [state.level, BG.mode].join());
       check('본 서버: 얻기 전엔 시크릿 칸·코스튬이 안 보이고 예전 사자 저장값은 안전하게 벗겨짐', !a.head && !a.ids && !a.worn && kept === '20,studio', JSON.stringify([a, kept]));
@@ -2162,12 +2162,12 @@ function serve() {
       check('미니게임 중 도착하면 팝업은 게임이 끝난 뒤에', !game[0] && game[1] && game[2], JSON.stringify(game));
       await c.close();
       // permission refused, then the test server
-      const c2 = await browser.newContext({ viewport: { width: 390, height: 844 } }); pg = await boot(c2); const before = await look(pg);
+      const c2 = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }); pg = await boot(c2); const before = await look(pg);
       await click(pg, 'btn-stamp'); await pg.waitForFunction(() => GEO.status !== 'searching', null, { timeout: 25000 }); const no = await look(pg);
       check('허락 전엔 스스로 위치를 묻지 않고, 거부하면 안내만', before.status === 'idle' && !before.watch && no.status === 'denied' && !no.watch && !no.stamps, JSON.stringify([before, no]));
       const el = await pg.evaluate(async () => { if (!HAS_GEO_ELEMENT) return null; await new Promise((q) => setTimeout(q, 900)); const g = document.querySelector('#stamp-reask geolocation'); return g && { valid: g.isValid, why: g.invalidReason, h: g.getBoundingClientRect().height, reload: !document.getElementById('btn-stamp-reload').hidden }; });
       check('거부 뒤: 브라우저 위치 버튼(<geolocation>)이 눌릴 수 있는 상태로 나옴', el === null || (el.valid && el.h > 30 && !el.reload), JSON.stringify(el)); await pg.close();
-      const c3 = await browser.newContext({ viewport: { width: 390, height: 844 } }); await c3.addInitScript(() => { delete window.HTMLGeolocationElement; });
+      const c3 = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }); await c3.addInitScript(() => { delete window.HTMLGeolocationElement; });
       pg = await boot(c3); await click(pg, 'btn-stamp'); await pg.waitForFunction(() => GEO.status === 'denied', null, { timeout: 25000 });
       await Promise.all([pg.waitForNavigation(), click(pg, 'btn-stamp-reload')]); await pg.waitForFunction(() => typeof GEO !== 'undefined' && stampModalEl.classList.contains('open') && GEO.status !== 'idle', null, { timeout: 30000 });
       check('거부 뒤(그 버튼이 없는 브라우저): 다시 권한 요청 버튼 → 새로고침 후 시트가 열리고 다시 물음', true); await c3.close();
@@ -2179,7 +2179,7 @@ function serve() {
 
     console.log('\n[실행 가드] 할로윈 코스튬 — Lv.14 해금 · 몸 색/얼굴 원상 복구 · 가면과 교대 · 칩 링 안 가림 · 옛 마녀 저장값');
     {
-      const c = await browser.newContext({ viewport: { width: 390, height: 844 } }), pg = await c.newPage(), boot = async () => { await pg.goto(url); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 }); };
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), pg = await c.newPage(), boot = async () => { await pg.goto(url); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 }); };
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
       await boot();
@@ -2220,7 +2220,7 @@ function serve() {
 
     console.log('\n[실행 가드] 할로윈 앞머리 — 질감 10종 · 컬러 스튜디오 · 입고 벗는 순서 (사용자 결정 2026-12-23)');
     {
-      const c = await browser.newContext({ viewport: { width: 300, height: 400 } }), pg = await c.newPage();
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 300, height: 400 } }), pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
       await pg.goto(url + '?test=1'); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 20000 });
@@ -2247,7 +2247,7 @@ function serve() {
 
     console.log('\n[실행 가드] 유리 질감 = 목 없음 (다른 질감은 목 그대로)');
     {
-      const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } });
       const pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
@@ -2293,7 +2293,7 @@ function serve() {
 
     console.log('\n[실행 가드] 십이지 모자 무늬: 앞→둘레→뒤가 같은 각도로 이어짐, 양은 무늬 없음, 원숭이 얼굴이 구멍 안쪽으로 안 흘러내림');
     {
-      const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } });
       const pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
@@ -2365,7 +2365,7 @@ function serve() {
 
     console.log('\n[실행 가드] 손가락 조작: 한 손가락 끌기 = 시점 이동, 두 손가락 = 확대/축소, 두 번 탭 = 처음 시점');
     {
-      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
       const pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
@@ -2488,7 +2488,7 @@ function serve() {
 
     console.log('\n[실행 가드] 테스트 모드(?test=1): 항상 Lv.40, 진행 저장은 읽지도 쓰지도 않음');
     {
-      const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } });
       const pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
@@ -2531,7 +2531,7 @@ function serve() {
 
     console.log('\n[실행 가드] 테스트 페이지(?test=1): 질감 2종(젤리·홀로그램) · 유리 원래대로 · 기본 아이콘 · 촉감(찰흙·뽁뽁이) · 원래 시점 조작 · 보이지 않는 벽 · 배경 3종');
     {
-      const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } });
       const pg = await c.newPage();
       const glErr = [];
       pg.on('console', (m) => { const t = m.text(); if (/shader|WebGLProgram|THREE\.WebGLProgram/i.test(t)) glErr.push(t.slice(0, 200)); });
@@ -3023,7 +3023,7 @@ function serve() {
       // 털 가닥 재질은 켜는 순간의 피부 재질을 복제한다. 예전엔 setTexture가 털을 먼저 켜서 레고 → 털(처음)은 털 0개(새로고침 전까지 안 나옴),
       // 유리 → 털은 유리 값이 털에 남았다(2026-12-14). 경로마다 새 페이지(털을 처음 만드는 순간이 중요).
       const furCase = async (from) => {
-        const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+        const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } });
         const pg = await c.newPage();
         await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
         await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
@@ -3069,7 +3069,7 @@ function serve() {
     {
       // 링 정점마다 모자 좌표 위·아래로 레이: 아래로 쏘면 챙에 맞고(= 챙 위에 있음) 위로 쏘면 모자에 안 맞음(= 크라운 안도 아님) → 챙 위로 뚫고 나온 것.
       // 예전 마녀 모자(y 0.80·기울기 0.18)는 링이 왼쪽 챙 위로 0.087, 여행 모자(y 0.80·-0.08)는 0.048 올라왔다.
-      const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } });
       const pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
@@ -3112,7 +3112,7 @@ function serve() {
     {
       // 털 껍질은 피부를 법선 방향으로 털 길이(0.02~0.034)만큼 밀어낸다 → 그보다 가까운 옷·모자는 털이 뚫었다(호랑이 모자 뒤 띠, 딜러·수트 소매 점점이).
       // 고친 방식(aFurCut)과 다른 방법으로 잰다: three.js Raycaster(옷 재질 양면)로 정점마다 '남은 털 끝'까지 선분이 같은 덩어리 옷에 닿는지.
-      const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } });
       const pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
@@ -3175,7 +3175,7 @@ function serve() {
 
     console.log('\n[실행 가드] 일반 주소(본 서버): 테스트 페이지 기능 정식 반영 — 질감 9칸·촉감·배경 선택창·보이지 않는 벽 (사용자 결정 2026-12-14)');
     {
-      const c = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } });
       const pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
@@ -3355,7 +3355,7 @@ function serve() {
       kakaoAndroid: 'Mozilla/5.0 (Linux; Android 14; SM-S921N Build/UP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36;KAKAOTALK 2410560',
     };
     async function savePage(ua) {
-      const c = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: ua, hasTouch: true, isMobile: true });
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 }, userAgent: ua, hasTouch: true, isMobile: true });
       const pg = await c.newPage();
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await pg.goto(url);
@@ -3408,7 +3408,7 @@ function serve() {
     // ---- 메뉴는 한 번에 하나 (사용자 요청 2026-12-23): 다른 버튼을 누르면 열린 창이 저절로 닫힌다 ----
     console.log('\n[실행 가드] 메뉴는 한 번에 하나 — 다른 버튼을 누르면 열린 창이 닫힘');
     {
-      const mctx = await browser.newContext({ viewport: { width: 390, height: 664 } }); const mp = await mctx.newPage();
+      const mctx = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 664 } }); const mp = await mctx.newPage();
       await mp.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await mp.goto(url + '?test=1'); await mp.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 30000 });
       const r = await mp.evaluate(async () => {
@@ -3431,7 +3431,7 @@ function serve() {
 
     console.log('\n[실행 가드] 촉감 모드 친밀도 — 찰흙(누르기·꾹)·뽁뽁이 적립, 쓰다듬기보다 빠르지 않음');
     {
-      const tctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), tp = await tctx.newPage();
+      const tctx = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), tp = await tctx.newPage();
       await tp.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await tp.goto(url);
       await tp.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 });
@@ -3483,7 +3483,7 @@ function serve() {
 
     console.log('\n[실행 가드] 미니게임 해금 레벨·친밀도 보상 — Lv.6/Lv.10 · 화면 숫자 = 게이지 · 치비언 팡! 정산');
     {
-      const gctx = await browser.newContext({ viewport: { width: 390, height: 844 } }), gp = await gctx.newPage();
+      const gctx = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), gp = await gctx.newPage();
       await gp.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       const up = () => gp.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 });
       await gp.goto(url); await up();

@@ -35,7 +35,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascr
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const url = `http://127.0.0.1:${srv.address().port}/`;
   // Same shared page as the first block of guards.js (later blocks reuse ctx/page/errors/ready).
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const ctx = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

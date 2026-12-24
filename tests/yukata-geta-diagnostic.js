@@ -16,7 +16,7 @@ const srv = http.createServer((req, res) => {
 }).listen(0, '127.0.0.1', async () => {
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    const page = await (await browser.newContext({ viewport: { width: 700, height: 700 }, deviceScaleFactor: 1 })).newPage();
+    const page = await (await browser.newContext({ locale: 'ko-KR', viewport: { width: 700, height: 700 }, deviceScaleFactor: 1 })).newPage();
     const errors = [];
   const src = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   // collar = two real cloth bands, left over right; seigaiha arcs are drawn y-up (the first version hung upside down)
