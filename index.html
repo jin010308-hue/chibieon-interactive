@@ -12359,7 +12359,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             }
           } }));
           c.sleeves(partSleeves([[0.08, -0.08, '#d8232a'], [-0.08, -0.12, '#ffffff']], 0));
-          const ballM = propSoccerBall(); ballM.position.set(0.48, 0.15, 0.30); c.body(ballM);
+          const ballM = propSoccerBall(); ballM.position.set(0.48, 0.15, 0.30); c.floor(ballM); // on the pedestal, not on the body: it floated along on the bike
           const banner = heldFlag(0.8, 0.52, propFlagTex());
           banner.position.set(0, 0.7, 0.4); // top corners tucked just behind the two hands (hands stay in front)
           c.body(banner, 'hand');
@@ -12457,6 +12457,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           c.sleeves(partSleeves([[0.08, -0.12, '#fbfbf8']], 0.05));
           c.body(partBackpack('#2a2a2e', '#3a3a40', c.lastSdf()));
           const g = buildGlasses(true); g.position.set(0, 0.60, 0.24); g.rotation.x = -0.85; c.head(g, 'eyes');
+          // pushed up on the forelock: under an animal hat they stuck out of its muzzle like a moustache
+          c.onUpdate(() => { const h = accEquipped.head && accessoryWins('head') && ACC_BY_ID[accEquipped.head]; g.visible = !(h && h.hideEars); });
           c.hand('L', { z: -1.7, x: -0.35 }, propGimbal(), GIMBAL_UP, V3(0, 0, 1));
           c.hand('R', { z: 0.6, x: -1.1 }, propCup(), V3(0, 1, 0), V3(0, 0, 1));
         } },
