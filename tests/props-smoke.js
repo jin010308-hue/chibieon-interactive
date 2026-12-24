@@ -429,7 +429,7 @@ function serve() {
       geometry.wingBounds.maxY > 1.95 && geometry.wingBounds.maxAbsX > 1.68,
       JSON.stringify(geometry.wingBounds));
     check('등 뒤 날개가 뒷머리와 카지노 칩 갈기 링에서 분리됨',
-      geometry.wingMane.vertices > 1000 && geometry.wingMane.min > -0.065 &&
+      geometry.wingMane.vertices > 1000 && geometry.wingMane.min > -0.01 && /* the tips used to run 5 cm into the back hair */
       geometry.ring.vertices > 1000 && geometry.ring.min > 0.005,
       JSON.stringify({ mane: geometry.wingMane, ring: geometry.ring }));
     check('마스크 패널이 눈 아래의 코·입 영역에 맞게 축소·하향 배치됨',
@@ -538,9 +538,10 @@ function serve() {
     });
     const handToolResults = [];
     for (const id of ['fan', 'magnifier', 'net', 'sword']) {
-      await page.evaluate((itemId) => equipAccessory(itemId), id);
-      // the arm eases into the pose: wait until it has settled (650 ms was too short at the few fps of a headless browser)
-      await page.waitForFunction(() => { const a = rightArmPivot.rotation, l = window.__arm || {}, f = renderer.info.render.frame; if (f === l.f) return false; const still = Math.abs(a.x - l.x) + Math.abs(a.z - l.z) < 0.0008; window.__arm = { x: a.x, z: a.z, f, n: still ? (l.n || 0) + 1 : 0 }; return window.__arm.n > 2; }, null, { timeout: 60000, polling: 250 }).catch(() => {});
+      await page.evaluate((itemId) => { window.__arm = {}; equipAccessory(itemId); }, id);
+      // the arm eases into the pose, then keeps breathing by ±0.02 rad (accArms.r.z + breathe * 0.02): wait for 3 frames in a row in the pose
+      await page.waitForFunction(() => { const a = rightArmPivot.rotation, l = window.__arm || {}, f = renderer.info.render.frame; if (f === l.f) return false;
+        window.__arm = { f, n: Math.abs(a.z - 0.55) < 0.0215 && Math.abs(a.x + 1.1) < 0.015 ? (l.n || 0) + 1 : 0 }; return window.__arm.n > 2; }, null, { timeout: 60000, polling: 250 }).catch(() => {});
       handToolResults.push(await page.evaluate(() => {
         scene.updateMatrixWorld(true);
         const def = ACC_BY_ID[accEquipped.hand];
@@ -560,7 +561,7 @@ function serve() {
       }));
     }
     const targetHandPose = handToolResults.every((v) => v.hasGripAnchor &&
-      Math.abs(v.armZ - 0.55) < 0.015 && Math.abs(v.armX + 1.1) < 0.015 &&
+      Math.abs(v.armZ - 0.55) < 0.0215 && /* breathing is ±0.02: 0.015 failed at the top of a breath */ Math.abs(v.armX + 1.1) < 0.015 &&
       v.gripOffset < 0.001);
     check('광선검·돋보기·잠자리채가 손선풍기와 동일한 손 위치에서 손잡이를 쥠',
       targetHandPose, JSON.stringify(handToolResults));
