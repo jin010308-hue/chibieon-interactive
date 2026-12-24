@@ -170,8 +170,11 @@ function serve() {
       await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase === 'final-choice'));
     await page.locator('[data-rbj-action="swap"]').click();
     check('강제 교환 단계에서 내 카드 선택 가능', await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase==='swap-select') && await page.locator('[data-rbj-player-card="0"]').count()===1);
-    await page.locator('[data-rbj-player-card="0"]').click();
-    check('강제 교환 이후 딜러 진행 단계', await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase==='dealer'));
+    // read the phase in the same tick as the tap: on a slow machine the dealer's turn was over before a second call got there
+    check('강제 교환 이후 딜러 진행 단계', await page.evaluate(() => {
+      document.querySelector('[data-rbj-player-card="0"]').click();
+      return window.ChibieonRussianBlackjack.debug().phase === 'dealer';
+    }));
     const swapShowdown = await page.waitForFunction(() => document.getElementById('rbj-result').classList.contains('open'),
       null, { timeout:90000 }).then(() => true).catch(() => false);
     if (!swapShowdown) {
