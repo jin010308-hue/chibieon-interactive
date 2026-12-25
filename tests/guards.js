@@ -1654,9 +1654,11 @@ function serve() {
       for (const id of ['t_hanyang', 't_seonbi']) {
         res.push(await page.evaluate(async (id) => {
           stopEmote(); setCostume(id); await new Promise((r) => setTimeout(r, 500)); scene.updateMatrixWorld(true);
-          let gat = null; cosHead.traverse((o) => { if (o.isMesh && o.geometry.type === 'RingGeometry' && !gat) gat = o.parent; });
+          let gat = null; cosHead.traverse((o) => { if (o.name === 'gat') gat = o; });
           if (!gat) return `${id}: 갓 없음`;
           const inv = new THREE.Matrix4().copy(gat.matrixWorld).invert(), v = new THREE.Vector3();
+          // the brim slopes down toward its edge (12-25 redesign), so the limit follows its real profile, a little below it
+          const B = gat.userData.brim, brimY = (r) => { let i = 1; while (i < B.length - 1 && r > B[i][0]) i++; const [a, b] = [B[i - 1], B[i]]; return r <= a[0] ? a[1] : a[1] + (b[1] - a[1]) * (r - a[0]) / (b[0] - a[0]); };
           let n = 0;
           headModelGroup.traverse((o) => {
             if (!o.isMesh) return; for (let q = o; q; q = q.parent) if (q === cosHead || q === accHeadGroup || !q.visible) return;
@@ -1664,7 +1666,7 @@ function serve() {
             for (let i = 0; i < pos.count; i++) {
               v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
               const r = Math.hypot(v.x, v.z);
-              if ((r < 0.66 && v.y > -0.008) || (r < 0.19 && v.y > -0.008)) n++;
+              if (r < 0.66 && v.y > brimY(r) - 0.004) n++;
             }
           });
           setCostume(null);
@@ -2332,7 +2334,7 @@ function serve() {
         const out = {};
         // 호랑이: 둘레(polar) 정점 — 줄무늬 각도 안쪽이면 검정, 줄 사이 가운데면 주황
         const t = hood('tiger'), g = t.geometry, P = g.attributes.position;
-        out.tigerPolar = !!g.attributes.aSideV && /V$/.test(t.material.customProgramCacheKey());
+        out.tigerPolar = !!g.attributes.aSideV && /V(\||$)/.test(t.material.customProgramCacheKey());
         let inS = 0, inOk = 0, outS = 0, outOk = 0;
         for (let i = 0; i < P.count; i++) {
           if (g.attributes.aSide.getX(i) < 0.9) continue;
@@ -3104,7 +3106,7 @@ function serve() {
           // 챙 = 가장 넓은 원판(원기둥·회전체) — 그 부모 그룹의 위쪽 방향
           let brim = null, bw = 0;
           hat.forEach((o) => { const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, w = Math.min(b.max.x - b.min.x, b.max.z - b.min.z), h = b.max.y - b.min.y;
-            if (o.name === 'witch_brim' || ((g.type === 'CylinderGeometry' || g.type === 'LatheGeometry') && h < 0.08 && w > bw)) { bw = w; brim = o; } });
+            if (o.name === 'witch_brim' || o.name === 'straw_brim' || ((g.type === 'CylinderGeometry' || g.type === 'LatheGeometry') && h < 0.08 && w > bw)) { bw = w; brim = o; } });
           if (!brim) { out[id] = 'no-brim'; continue; }
           const sides = hat.map((o) => { const m = Array.isArray(o.material) ? o.material : [o.material]; const sd = m.map((x) => x.side); m.forEach((x) => { x.side = THREE.DoubleSide; }); return [m, sd]; });
           const up = new THREE.Vector3(0, 1, 0).transformDirection(brim.matrixWorld), down = up.clone().negate();
@@ -3637,7 +3639,7 @@ function serve() {
         setCostume(null); step(8); startEmote('love'); step(4); o.plain = +propHeart.position.z.toFixed(2); stopEmote();
         // the lens stops on the eye
         equipAccessory('magnifier'); step(30); document.getElementById('btn-item-action').click(); step(24); scene.updateMatrixWorld(true);
-        const lens = []; ACC_BY_ID.magnifier.group.traverse((m) => { if (m.isMesh && m.geometry.type === 'CircleGeometry' && m.material.transparent) lens.push(m); });
+        const lens = []; ACC_BY_ID.magnifier.group.traverse((m) => { if (m.name === 'magnifier_lens') lens.push(m); });
         const L = lens[0].getWorldPosition(new THREE.Vector3()), E = eyeRightNormal.getWorldPosition(new THREE.Vector3());
         o.lens = +Math.hypot(L.x - E.x, L.y - E.y).toFixed(3); step(80); clearAccessories();
         // a hand prop covered by a costume comes back with one tap, and its action button returns with it
@@ -3721,6 +3723,51 @@ function serve() {
       check('잭오랜턴: 호박 머리와 앞머리가 모든 질감을 따름 · 벗으면 원래 얼굴', x.jack.every(Boolean) && x.jackBack, JSON.stringify(x));
       check('좀비 귀 꿰맨 자국은 귀와 함께 숨음 · 피터팬 요정은 잠자리채 반대편', x.stitch.join() === 'true,false,true' && x.fairy.join() === '1,-1,1', JSON.stringify(x));
       await actx.close();
+    }
+
+    console.log('\n[실행 가드] 코스튬·소품 새 단장 — 색 고르기 · 저장 · 상호작용 동작이 끝나면 제자리 · 든 손은 가만히 (사용자 요청 2026-12-25)');
+    {
+      const wctx = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), w = await wctx.newPage(), errs = [];
+      w.on('pageerror', (e) => errs.push(e.message)); w.on('console', (m) => { if (m.type() === 'error' && /shader|WebGLProgram/i.test(m.text())) errs.push(m.text().slice(0, 200)); });
+      const up = () => w.waitForFunction(() => typeof PLAY_MOVES !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 60000 });
+      await w.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await w.addInitScript(() => { if (!localStorage.getItem('chibion-progress-v1')) localStorage.setItem('chibion-progress-v1', JSON.stringify({ format: 'chibion-progress', version: 1, level: 40, itemColors: { hat: 2, bike: 99, nothing: 1, glasses: 'x' } })); });
+      await w.goto(url); await up();
+      const x = await w.evaluate(async () => {
+        renderer.setAnimationLoop(null); const real = renderer.render; renderer.render = () => {};
+        const d0 = clock.getDelta; clock.getDelta = () => { clock.elapsedTime += 1 / 30; return 1 / 30; }; const step = (n) => { for (let i = 0; i < n; i++) animate(performance.now()); };
+        const o = { restored: JSON.stringify(ITEM_COLORS) }, bare = () => { setCostume(null); Object.values(accEquipped).filter(Boolean).forEach((id) => equipAccessory(id)); step(1); };
+        const cos = COSTUMES.filter((d) => ['crew', 'season', 'travel'].includes(d.group)), props = ACCESSORIES.filter((d) => !d.mask && d.id !== 'kf94Mask');
+        o.counts = [cos.length, props.length]; o.noColor = [...cos, ...props].filter((d) => !d.colors || d.colors.length < 3).map((d) => d.id);
+        o.noMove = [...cos, ...props].filter((d) => !PLAY_MOVES[d.id] && !ITEM_ACTIONS[d.id]).map((d) => d.id);
+        // colours: one model in the same place each time, nothing left behind
+        o.colour = []; for (const d of props) { bare(); equipAccessory(d.id); const par = d.group.parent, n = par.children.length, at = par.children[par.children.length - 1] && d.group.position.clone(); d.colors.forEach((c, i) => { pickItemColor(d, i); }); pickItemColor(d, 0); if (d.group.parent !== par || par.children.length !== n || !d.group.visible || !d.group.position.equals(at)) o.colour.push(d.id); }
+        for (const d of cos) { bare(); setCostume(d.id); d.colors.forEach((c, i) => pickItemColor(d, i)); pickItemColor(d, 0); if (cosBody.children.filter((g) => g.visible).length !== 1 || COS.active !== d) o.colour.push(d.id); await new Promise((r) => setTimeout(r)); }
+        // moves: run to the end, then everything rests again; and cut short in the middle by taking the item off
+        o.move = []; o.cut = [];
+        const pose = (d) => { const g = d.slot ? d.group : d.parts.body, all = []; [g, ...(d.parts ? [d.parts.armL, d.parts.armR, d.parts.floor] : [])].forEach((q) => q.children.forEach((c) => { all.push(...c.position.toArray()); (c.children[0] ? [c, c.children[0]] : [c]).forEach((k) => { if (d.parts && k.isGroup) all.push(...k.quaternion.toArray()); }); })); if (d.slot) all.push(...(d.slot === 'ride' ? [] : g.position.toArray()), ...(['fan', 'hat', 'tumbler2_3'].includes(d.id) ? g.quaternion.toArray() : [])); return all.map((v) => Math.round(v * 100)).join(); };
+        for (const d of [...cos, ...props].filter((q) => PLAY_MOVES[q.id] && !['t_seonbi', 't_busan', 't_fisher', 't_runner', 't_blossom'].includes(q.id))) {
+          bare(); if (d.group && d.slot) equipAccessory(d.id); else setCostume(d.id); step(40); const p0 = pose(d); step(9); const idle = pose(d) !== p0; /* parts that sway by themselves cannot be compared */ pressItemAction(); const mv = state.emote && state.emote.def; if (!mv || !mv.keep) { o.move.push(d.id + ':no start'); continue; }
+          step(Math.ceil(mv.duration * 30) + 70); if (state.emote || ALL_PROPS.some((m) => m.visible) || Math.abs(characterRoot.rotation.y) > 0.02 || Math.abs(characterRoot.position.x) > 0.02 || (!idle && pose(d) !== p0)) o.move.push(d.id);
+        }
+        for (const id of ['hat', 'fan', 'sunglasses', 'scarf', 'clover']) { const d = ACC_BY_ID[id]; bare(); equipAccessory(id); step(30); const p0 = pose(d); pressItemAction(); step(35); equipAccessory(id); equipAccessory(id); step(40); if (state.emote || pose(d) !== p0) o.cut.push(id); }
+        // the hand that holds something else does not swing
+        bare(); equipAccessory('scarf'); equipAccessory('fan'); step(60); const a0 = rightArmPivot.rotation.x; pressItemAction(); step(130); pressItemAction(); step(40); o.hand = [state.emote && state.emote.def.id, +(rightArmPivot.rotation.x - a0).toFixed(3)]; stopEmote();
+        // emote props parked on the head must not blow up the fisher's headband
+        bare(); startEmote('flower'); step(20); setCostume('t_fisher'); step(2); const box = new THREE.Box3().setFromObject(COS.active.parts.head), sz = box.getSize(new THREE.Vector3()); o.band = [+sz.x.toFixed(2), +sz.z.toFixed(2)]; stopEmote();
+        bare(); setCostume('dealer'); pickItemColor(COS_BY_ID.dealer, 2); equipAccessory('wings'); pickItemColor(ACC_BY_ID.wings, 3); saveProgress(); clock.getDelta = d0; renderer.render = real; return o; });
+      check('코스튬 24벌·소품 28개(가면·KF-94 제외) 모두 색 3가지 이상과 상호작용', x.counts.join() === '24,28' && !x.noColor.length && !x.noMove.length, JSON.stringify([x.counts, x.noColor, x.noMove]));
+      check('저장된 색 복원 · 잘못된 값은 무시', x.restored === '{"hat":2}', x.restored);
+      check('색을 바꿔도 같은 자리에 하나만 남음', !x.colour.length, x.colour.join());
+      check('상호작용이 끝나면 몸·소품이 제자리, 동작용 소품은 숨음', !x.move.length, x.move.join());
+      check('동작 중에 벗었다 입어도 소품이 제자리', !x.cut.length, x.cut.join());
+      check('다른 소품을 든 손은 목도리 동작에 끌려가지 않음', x.hand[0] === 'move_scarf' && Math.abs(x.hand[1]) < 0.05, JSON.stringify(x.hand));
+      check('감정표현 소품이 있어도 어부 머리띠 크기는 그대로', x.band[0] < 2.6 && x.band[1] < 2.4, JSON.stringify(x.band));
+      await w.reload(); await up();
+      const again = await w.evaluate(() => [COS.active && COS.active.id, JSON.stringify(ITEM_COLORS)]);
+      check('고른 색이 새로고침 뒤에도 유지', again[0] === 'dealer' && /"dealer":2/.test(again[1]) && /"wings":3/.test(again[1]), JSON.stringify(again));
+      check('색·동작 전체에서 오류 없음', !errs.length, errs.slice(0, 3).join(' | '));
+      await wctx.close();
     }
   } finally { await browser.close(); srv.close(); }
   console.log(failures.length ? `\n❌ 회귀 가드 실패 ${failures.length}건 — 배포 금지` : '\n✅ 회귀 가드 통과');

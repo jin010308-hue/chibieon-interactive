@@ -144,6 +144,15 @@
     #action-dock .action-btn > span:first-child { font-size: 18px; line-height: 1; }
     #action-dock .action-btn > span + span { max-width: 100%; overflow: hidden; text-overflow: clip; }
     #action-dock #btn-reset-view, #action-dock #btn-capture { flex: 0 0 38px; }
+    .color-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 2px 2px 4px; }
+    .color-row strong { font-size: 11px; font-weight: 800; color: #6b3f12; }
+    .color-set { display: flex; align-items: center; gap: 2px; font-size: 15px; }
+    .color-dot { position: relative; width: 32px; height: 32px; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+    .color-dot::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.75) 0 12%, transparent 34%), var(--dot);
+      box-shadow: inset 0 -3px 5px rgba(0,0,0,.18), 0 0 0 1.5px #fff, 0 1px 4px rgba(90,50,10,.4); transition: transform .18s cubic-bezier(.34,1.8,.6,1); }
+    .color-dot[aria-pressed="true"]::before { transform: scale(1.12); box-shadow: inset 0 -3px 5px rgba(0,0,0,.18), 0 0 0 2px #fff, 0 0 0 4.5px #ff7a1a; }
+    .color-dot:active::before { transform: scale(.86); }
+    .color-dot:focus-visible { outline: 3px solid #1d4ed8; outline-offset: -1px; border-radius: 50%; }
     #item-action-label .ia-line { display: block; font-size: 9.5px; line-height: 1.05; letter-spacing: -0.03em; }
     @media (min-width: 640px) {
       #action-dock .action-btn { height: 46px; padding: 0 12px; gap: 6px; flex-direction: row; font-size: 14px; letter-spacing: 0; }
@@ -2281,6 +2290,9 @@
   <script src="crochet-material.js"></script>
   <script src="terrazzo-material.js"></script>
   <script src="galaxy-material.js"></script>
+  <script src="wardrobe.js"></script>
+  <script src="wardrobe-looks.js"></script>
+  <script src="props-atelier.js"></script>
   <script src="reference-costumes.js"></script>
   <script src="halloween-costumes.js"></script>
   <script src="secret-costumes.js"></script>
@@ -5474,7 +5486,7 @@
       if (!def) return;
       if (state.clayMode) exitClayMode();
       if (BUBBLE.on) exitBubbleMode();
-      if (state.emote) hideAllEmoteProps();
+      if (state.emote) { if (state.emote.def.end) state.emote.def.end(state.emote); hideAllEmoteProps(); }
       // Clear competing reactions so the emote reads cleanly
       state.aegyoTimer = 0;
       state.jumpTimer = 0;
@@ -5493,13 +5505,26 @@
 
     function stopEmote() {
       if (!state.emote) return;
+      const last = state.emote;
       state.emote = null;
+      if (last.def.end) last.def.end(last); // moves of play-moves.js put the worn props back
       hideAllEmoteProps();
       setMood(null);
       setExpression('normal', 0, false);
       renderEmoteGrid();
     }
 
+    // A move never swings something held for another reason (a fan went through the suit): that arm stays where the item needs it.
+    function leaveBusyHands(p, def) {
+      if (!p.arms) return;
+      const held = heldAccessory(), cos = COS.active, busy = { l: false, r: false };
+      if (held && !def.own.includes(held.id)) { if (held.grip === 'one') busy[held.holdHand || 'r'] = true; else busy.l = busy.r = true; }
+      if (!held && cos && cos.parts && !def.own.includes(cos.id)) cos.slotGroups.forEach((s) => {
+        if (s.slot === 'hand') { if (s.group.parent !== cos.parts.armR) busy.l = true; if (s.group.parent !== cos.parts.armL) busy.r = true; }
+      });
+      if (accEquipped.ride && accessoryWins('ride')) busy.l = busy.r = true; // both hands on the bars
+      ['l', 'r'].forEach((k) => { if (busy[k]) { delete p.arms[k + 'z']; delete p.arms[k + 'x']; } });
+    }
     // Called every frame from animate(); returns the emote pose or null
     function updateEmote(dt, T) {
       const em = state.emote;
@@ -5508,9 +5533,10 @@
       const p = {
         offX: 0, offY: 0, offZ: 0, rotX: 0, rotY: 0, rotZ: 0,
         headX: 0, headY: 0, headZ: 0,
-        rootY: null, squashY: null, squashXZ: null, arms: null, tail: 0
+        rootY: null, squashY: null, squashXZ: null, arms: null, tail: 0, keep: !!em.def.keep
       };
       em.def.pose(p, em.t, T);
+      if (p.keep) leaveBusyHands(p, em.def);
       easePropInFront(em, dt);
 
       const sym = em.def.symbols;
@@ -5619,77 +5645,8 @@
     accArmGroup.position.set(0, -0.40, 0.0);
     rightArmPivot.add(accArmGroup);
 
-    // ---------- 👒 Travel straw hat ----------
-    function buildHat() {
-      const g = new THREE.Group();
-      const straw = accMat('#ecc78f', 0.82);
-      const strawDark = accMat('#d6a866', 0.85);
-      const band = accMat('#8a5530', 0.7);
-      const brim = new THREE.Mesh(new THREE.LatheGeometry([
-        V3(0.30, 0.012, 0), V3(0.50, 0.000, 0), V3(0.62, -0.006, 0), V3(0.69, 0.012, 0),
-        V3(0.71, 0.032, 0), V3(0.70, 0.040, 0), V3(0.62, 0.016, 0), V3(0.50, 0.026, 0), V3(0.30, 0.040, 0)
-      ].map((v) => new THREE.Vector2(v.x, v.y)), 64), straw);
-      brim.material.side = THREE.DoubleSide;
-      g.add(brim);
-      const crown = new THREE.Mesh(new THREE.LatheGeometry([
-        [0.335, 0.0], [0.345, 0.10], [0.335, 0.19], [0.30, 0.26], [0.22, 0.305], [0.11, 0.322], [0.001, 0.326]
-      ].map(([x, y]) => new THREE.Vector2(x, y)), 48), strawDark);
-      g.add(crown);
-      const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.349, 0.352, 0.075, 48, 1, true), band);
-      ribbon.position.y = 0.065;
-      g.add(ribbon);
-      // 챙이 칩 링 꼭대기 앞뒤 모서리에 얹히는 높이·기울기 (사용자 보고 2026-12-15 '모자를 귀가 관통' — 실제로는 칩 링 윗부분).
-      // 예전 y 0.80 · z기울기 -0.08은 낮은 쪽 챙을 링이 크라운 밖에서 0.048 뚫고 올라왔다. 크라운을 넓혀 덮으려면 반지름 0.45+라 모양이 바뀜.
-      g.position.set(0, 0.86, -0.06);
-      g.rotation.set(0.10, 0, -0.04);
-      return g;
-    }
 
-    // ---------- 👓 Round glasses / 🕶️ sunglasses ----------
     const EYE_X = 0.188, EYE_Y = -0.083;
-    function buildGlasses(sun) {
-      const g = new THREE.Group();
-      const frame = sun ? accMat('#16161a', 0.35, 0.2) : accMat('#3a2416', 0.45, 0.1);
-      const lensMat = sun
-        ? accMat('#20242c', 0.12, 0.35, { transparent: true, opacity: 0.93 })
-        : accMat('#dff1ff', 0.05, 0.1, { transparent: true, opacity: 0.16 });
-      [-1, 1].forEach((side) => {
-        const cx = side * EYE_X;
-        let rim, lens;
-        if (sun) {
-          const sh = new THREE.Shape();
-          const w = 0.135, h = 0.105, r = 0.05;
-          sh.moveTo(-w + r, -h); sh.lineTo(w - r, -h); sh.quadraticCurveTo(w, -h, w, -h + r);
-          sh.lineTo(w, h - r); sh.quadraticCurveTo(w, h, w - r, h); sh.lineTo(-w + r, h);
-          sh.quadraticCurveTo(-w, h, -w, h - r); sh.lineTo(-w, -h + r); sh.quadraticCurveTo(-w, -h, -w + r, -h);
-          rim = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.018, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.006, bevelSegments: 2 }), frame);
-          rim.scale.set(1.08, 1.1, 1);
-          lens = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.01, bevelEnabled: false }), lensMat);
-          rim.position.set(cx, 0, -0.012);
-          lens.position.set(cx, 0, 0.012);
-          rim.rotation.y = lens.rotation.y = side * 0.18;
-        } else {
-          rim = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.016, 12, 48), frame);
-          lens = new THREE.Mesh(new THREE.CircleGeometry(0.114, 40), lensMat);
-          rim.position.set(cx, 0, 0);
-          lens.position.set(cx, 0, -0.004);
-          rim.rotation.y = lens.rotation.y = side * 0.2;
-        }
-        g.add(rim); g.add(lens);
-        // temple arm back to the mane ring
-        g.add(accRod(V3(side * (EYE_X + 0.125), 0.02, -0.02), V3(side * 0.40, 0.05, -0.30), 0.013, frame, 8));
-      });
-      // bridge
-      const bridgeCurve = new THREE.QuadraticBezierCurve3(V3(-0.07, 0.01, 0.01), V3(0, 0.055, 0.03), V3(0.07, 0.01, 0.01));
-      g.add(new THREE.Mesh(new THREE.TubeGeometry(bridgeCurve, 12, sun ? 0.016 : 0.012, 8, false), frame));
-      if (sun) {
-        const bar = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V3(-0.30, 0.10, -0.01), V3(0, 0.13, 0.04), V3(0.30, 0.10, -0.01)), 20, 0.011, 6, false), frame);
-        g.add(bar);
-      }
-      g.position.set(0, EYE_Y, 0.465);
-      g.userData.eyewearBase = { y: EYE_Y, z: 0.465 };
-      return g;
-    }
 
     // With the KF-94 mask on, glasses/sunglasses rest on the mask's top edge in front of it,
     // the way real glasses sit over a mask: the frame moves forward and tilts its lower rim out.
@@ -5704,219 +5661,19 @@
       const mask = accEquipped.face === 'kf94Mask' && ACC_BY_ID.kf94Mask.group && ACC_BY_ID.kf94Mask.group.visible;
       const base = eyes.group.userData.eyewearBase;
       const fit = (mask && EYEWEAR_OVER_MASK[eyes.id]) || { dz: 0, tilt: 0 };
-      eyes.group.position.z = base.z + fit.dz;
+      eyes.group.position.z = base.z + fit.dz + (eyes.group.userData.slip || 0);
       eyes.group.rotation.x = -fit.tilt;
     }
 
-    // ---------- 🧣 Striped scarf ----------
-    function stripeTexture(a, b, n) {
-      const c = document.createElement('canvas');
-      c.width = 256; c.height = 32;
-      const ctx = c.getContext('2d');
-      for (let i = 0; i < n; i++) {
-        ctx.fillStyle = i % 2 ? b : a;
-        ctx.fillRect((i * 256) / n, 0, 256 / n + 1, 32);
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.encoding = THREE.sRGBEncoding;
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      return tex;
-    }
-    function buildScarf() {
-      const g = new THREE.Group();
-      const knit = new THREE.MeshStandardMaterial({ map: stripeTexture('#f2b028', '#d9233a', 18), roughness: 0.92, metalness: 0, envMapIntensity: 0.25 });
-      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.215, 0.078, 16, 64), knit);
-      loop.rotation.x = Math.PI / 2;
-      loop.scale.set(1.08, 0.98, 1.15);
-      loop.position.set(0, 0.815, 0.045);
-      g.add(loop);
-      const tailTex = stripeTexture('#f2b028', '#d9233a', 6);
-      tailTex.center.set(0.5, 0.5); tailTex.rotation = Math.PI / 2;
-      const tailMat = new THREE.MeshStandardMaterial({ map: tailTex, roughness: 0.92, metalness: 0, envMapIntensity: 0.25 });
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.36, 0.05, 1, 6, 1), tailMat);
-      tail.position.set(-0.13, 0.63, 0.305);
-      tail.rotation.set(-0.32, 0, 0.14);
-      g.add(tail);
-      const fringeMat = accMat('#d9233a', 0.95);
-      for (let i = 0; i < 5; i++) {
-        const f = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 5), fringeMat);
-        f.position.set(-0.155 + i * 0.026, 0.43, 0.37);
-        f.rotation.set(-0.32, 0, 0.14);
-        g.add(f);
-      }
-      return g;
-    }
 
-    // ---------- 📷 Camera ----------
-    function buildCamera() {
-      const g = new THREE.Group();
-      const body = accMat('#3f444c', 0.45, 0.25);
-      const top = accMat('#c9cdd3', 0.3, 0.75);
-      const black = accMat('#141416', 0.35, 0.2);
-      const glass = accMat('#2b4c6e', 0.05, 0.6);
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.21, 0.15), body);
-      g.add(box);
-      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.06, 0.152), top);
-      plate.position.y = 0.105;
-      g.add(plate);
-      const hump = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.12), top);
-      hump.position.set(0, 0.16, 0);
-      g.add(hump);
-      const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.025, 14), accMat('#e33b3b', 0.4));
-      btn.position.set(0.13, 0.148, 0.01);
-      g.add(btn);
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.09, 0.10, 32), black);
-      barrel.rotation.x = Math.PI / 2;
-      barrel.position.set(0, -0.005, 0.12);
-      g.add(barrel);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.012, 10, 32), top);
-      ring.position.set(0, -0.005, 0.172);
-      g.add(ring);
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.064, 32), glass);
-      lens.position.set(0, -0.005, 0.171);
-      g.add(lens);
-      const glint = new THREE.Mesh(new THREE.CircleGeometry(0.016, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-      glint.position.set(-0.022, 0.02, 0.173);
-      g.add(glint);
-      const flash = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.01), accMat('#f4f1e6', 0.2, 0.1));
-      flash.position.set(-0.13, 0.05, 0.078);
-      g.add(flash);
-      const glow = new THREE.Mesh(new THREE.CircleGeometry(0.09, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
-      glow.position.set(-0.13, 0.05, 0.09);
-      g.add(glow);
-      g.userData.glow = glow;
-      g.position.set(0, 0.64, 0.47);
-      g.rotation.x = -0.08;
-      g.userData.basePos = g.position.clone();
-      g.userData.baseRotX = g.rotation.x;
-      return g;
-    }
 
+    // hat, glasses, scarf, camera, magnifier, clover and gift are built in props-atelier.js
     // ---------- 🔍 Magnifying glass (raised beside the face, lens toward the viewer) ----------
     // Gripped by the right hand (mount: 'arm') so it never covers the face.
     const HAND_VISIBLE_POSE = { z: 0.55, x: -1.1 };
     const MAGNIFIER_POSE = HAND_VISIBLE_POSE;
-    function buildMagnifier() {
-      const g = new THREE.Group();
-      const wood = accMat('#8a5530', 0.6);
-      const brass = accMat('#d9a441', 0.3, 0.75);
-      g.add(accRod(V3(0, -0.1, 0), V3(0, 0.3, 0), 0.03, wood, 12));
-      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.034, 12, 8), wood);
-      knob.position.y = -0.1; g.add(knob);
-      g.add(accRod(V3(0, 0.3, 0), V3(0, 0.345, 0), 0.036, brass, 12));
-      const lensC = V3(0, 0.345 + 0.13 + 0.02, 0);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.022, 14, 48), brass);
-      rim.position.copy(lensC);
-      g.add(rim);
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.128, 40), accMat('#e8f6ff', 0.03, 0.2, { transparent: true, opacity: 0.22, side: THREE.DoubleSide }));
-      lens.position.copy(lensC);
-      g.add(lens);
-      const hl = new THREE.Mesh(new THREE.RingGeometry(0.07, 0.09, 24, 1, 2.2, 1.0), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 }));
-      hl.position.copy(lensC).add(V3(0, 0, 0.003));
-      g.add(hl);
-      g.quaternion.copy(handQuat(MAGNIFIER_POSE, V3(0.42, 1, 0.12), V3(-0.1, 0, 1)));
-      g.scale.setScalar(1.25);
-      alignHandPropGrip(g, V3(0, 0.08, 0));
-      g.userData.baseQ = g.quaternion.clone(); g.userData.baseScale = 1.25;
-      return g;
-    }
 
-    // ---------- 🍀 Four-leaf clover bouquet ----------
-    function buildClover() {
-      const g = new THREE.Group();
-      const stemMat = accMat('#5f9e3a', 0.7);
-      const leafShape = new THREE.Shape();
-      leafShape.moveTo(0, 0);
-      leafShape.bezierCurveTo(-0.02, 0.03, -0.085, 0.05, -0.085, 0.10);
-      leafShape.bezierCurveTo(-0.085, 0.14, -0.04, 0.155, 0, 0.12);
-      leafShape.bezierCurveTo(0.04, 0.155, 0.085, 0.14, 0.085, 0.10);
-      leafShape.bezierCurveTo(0.085, 0.05, 0.02, 0.03, 0, 0);
-      const leafGeo = new THREE.ExtrudeGeometry(leafShape, { depth: 0.012, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2 });
-      const veinMat = accMat('#2f6e46', 0.7);
-      function head(center, hex, scale, tilt) {
-        const h = new THREE.Group();
-        const mat = accMat(hex, 0.7);
-        for (let i = 0; i < 4; i++) {
-          const leaf = new THREE.Mesh(leafGeo, mat);
-          leaf.rotation.z = i * Math.PI / 2 + Math.PI / 4;
-          h.add(leaf);
-          const vein = accRod(V3(0, 0, 0.02), V3(Math.cos(i * Math.PI / 2 + Math.PI * 0.75) * -0.09, Math.sin(i * Math.PI / 2 + Math.PI * 0.75) * -0.09, 0.02), 0.004, veinMat, 4);
-          h.add(vein);
-        }
-        h.position.copy(center);
-        h.scale.setScalar(scale);
-        h.rotation.set(tilt, 0, 0.3);
-        g.add(h);
-      }
-      const base = V3(0.02, 0.40, 0.42);
-      // tips lean out to the right so the leaves frame the face instead of covering it
-      const tipA = V3(0.55, 1.08, 0.54), tipB = V3(0.66, 0.9, 0.47);
-      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(base, V3(0.24, 0.76, 0.52), tipA), 24, 0.016, 6, false), stemMat));
-      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(base.clone().add(V3(0.03, 0, 0)), V3(0.36, 0.66, 0.48), tipB), 24, 0.014, 6, false), stemMat));
-      head(tipA, '#3f9b74', 1.25, -0.15);
-      head(tipB, '#8cc63f', 1.0, -0.1);
-      return g;
-    }
 
-    // ---------- 🎁 Gift box (body + lid so it can burst open) ----------
-    function buildGift() {
-      const g = new THREE.Group();
-      const paper = accMat('#73b8e6', 0.55);
-      const rib = accMat('#e2453f', 0.45);
-      const body = new THREE.Group();
-      body.add(new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.30, 0.30), paper));
-      const v = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.305, 0.305), rib);
-      body.add(v);
-      const h = new THREE.Mesh(new THREE.BoxGeometry(0.405, 0.305, 0.07), rib);
-      body.add(h);
-      g.add(body);
-      const lid = new THREE.Group();
-      lid.position.y = 0.16;
-      lid.add(new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.06, 0.33), paper));
-      lid.add(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.065, 0.335), rib));
-      lid.add(new THREE.Mesh(new THREE.BoxGeometry(0.435, 0.065, 0.07), rib));
-      [-1, 1].forEach((s) => {
-        const loop = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.022, 10, 24), rib);
-        loop.position.set(s * 0.062, 0.075, 0);
-        loop.rotation.set(0, 0, s * 0.5);
-        loop.scale.set(1.2, 0.8, 1);
-        lid.add(loop);
-      });
-      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.035, 14, 10), rib);
-      knot.position.y = 0.055;
-      lid.add(knot);
-      g.add(lid);
-
-      // surprise star that pops out
-      const starShape = new THREE.Shape();
-      for (let i = 0; i < 10; i++) {
-        const a = Math.PI / 2 + (i * Math.PI) / 5;
-        const r = i % 2 ? 0.055 : 0.13;
-        if (i === 0) starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-        else starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      }
-      const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.035, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 });
-      starGeo.center();
-      const star = new THREE.Mesh(starGeo, accMat('#ffd23f', 0.3, 0.3, { emissive: srgbColor('#ffb300'), emissiveIntensity: 0.45 }));
-      star.visible = false;
-      g.add(star);
-
-      // confetti
-      const confetti = [];
-      const cols = ['#ff5a7a', '#ffd23f', '#58c7f3', '#7ed957', '#b388ff', '#ff9f43'];
-      const cGeo = new THREE.PlaneGeometry(0.07, 0.04);
-      for (let i = 0; i < 42; i++) {
-        const m = new THREE.Mesh(cGeo, accMat(cols[i % cols.length], 0.5, 0.05, { side: THREE.DoubleSide }));
-        m.visible = false;
-        m.userData.vel = new THREE.Vector3();
-        m.userData.spin = new THREE.Vector3();
-        g.add(m);
-        confetti.push(m);
-      }
-      g.position.set(0, 0.52, 0.47);
-      Object.assign(g.userData, { body, lid, star, confetti, lidBase: lid.position.clone(), lidVel: new THREE.Vector3(), basePos: g.position.clone() });
-      return g;
-    }
 
     // ---------- 🦋 Bug net (held in the right hand, swings with the arm) ----------
     function netMeshTexture() {
@@ -5988,10 +5745,10 @@
       d.visible = false;
       return d;
     }
-    function buildNet() {
+    function buildNet(p = PROP_COLORS.net[0]) {
       const g = new THREE.Group();
-      const wood = accMat('#9a6433', 0.6);
-      const grip = accMat('#3c6e9e', 0.7);
+      const wood = accMat(p.pole, 0.5);
+      const grip = accMat(p.grip, 0.7);
       const wire = accMat('#cfc6a6', 0.35, 0.6);
       const POLE_TOP = 1.18, HR = 0.18;
       g.add(accRod(V3(0, -0.16, 0), V3(0, POLE_TOP, 0), 0.02, wood, 12));
@@ -6008,12 +5765,12 @@
       hoopGroup.add(new THREE.Mesh(new THREE.TorusGeometry(HR, 0.011, 10, 48), wire));
       const bagGeo = buildNetBagGeometry(HR, 0.42, 0.10);
       const bagMesh = new THREE.Mesh(bagGeo, new THREE.MeshStandardMaterial({
-        map: netMeshTexture(), color: srgbColor('#fffaf0'), transparent: true, alphaTest: 0.35,
+        map: netMeshTexture(), color: srgbColor(p.bag), transparent: true, alphaTest: 0.35,
         side: THREE.DoubleSide, roughness: 0.9, metalness: 0
       }));
       hoopGroup.add(bagMesh);
       const bagFill = new THREE.Mesh(bagGeo, new THREE.MeshStandardMaterial({
-        color: srgbColor('#fffaf0'), transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, roughness: 1
+        color: srgbColor(p.bag), transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, roughness: 1
       }));
       hoopGroup.add(bagFill);
       const fly = buildDragonfly();
@@ -6022,6 +5779,7 @@
       fly.scale.setScalar(1.7);
       hoopGroup.add(fly);
 
+      PROP_KIT.finish.net(g, p);
       // Orient the rig: pole up, out and a little forward (clear of the mane ring), hoop face 3/4 to the viewer
       const Y = V3(0.55, 1, 0.3).normalize();
       const Zt = V3(0.6, 0, 0.8);
@@ -6046,9 +5804,9 @@
     let bikeCrank = null;
     // Pedaling while riding: crank, legs (torso leg vertices), head and arms move in time
     const PEDAL = { phase: 0, amt: 0, sweat: 2.5, talk: 6 };
-    function buildBike() {
+    function buildBike(p = PROP_COLORS.bike[0]) {
       const g = new THREE.Group();
-      const red = accMat('#d8232a', 0.35, 0.3);
+      const red = accMat(p.a, 0.26, 0.3, { envMapIntensity: 0.7 });
       const tire = accMat('#232326', 0.85);
       const chrome = accMat('#d7dade', 0.22, 0.85);
       const leather = accMat('#5b3a26', 0.6);
@@ -6106,6 +5864,7 @@
       basket.scale.set(1.15, 1, 0.85);
       basket.position.set(0, 0.62, 0.62);
       g.add(basket);
+      PROP_KIT.finish.bike(g, p);
       g.position.y = -BIKE_LIFT;
       return g;
     }
@@ -6149,13 +5908,13 @@
       t.repeat.set(1, 3);
       return t;
     }
-    function buildHammer() {
+    function buildHammer(p = PROP_COLORS.hammer[0]) {
       const g = new THREE.Group();
-      const red = accMat('#e8414f', 0.38), redDeep = accMat('#c92f3e', 0.45);
-      const yellow = accMat('#ffd23f', 0.45), cream = accMat('#fff4dc', 0.5);
+      const red = accMat(p.a, 0.26, 0.02, { envMapIntensity: 0.7 }), redDeep = accMat(hexShade(p.a, 0.8), 0.4);
+      const yellow = accMat(p.b, 0.4), cream = accMat('#fff4dc', 0.5);
       // handle: candy stripes, rubber grip with rings, round end knob with a wrist loop
       const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.42, 20, 1),
-        new THREE.MeshStandardMaterial({ map: candyStripeTexture('#ffd23f', '#ffffff'), roughness: 0.4 }));
+        new THREE.MeshStandardMaterial({ map: candyStripeTexture(p.b, p.b === '#ffffff' ? p.a : '#ffffff'), roughness: 0.4 }));
       stick.position.y = 0.26; g.add(stick);
       const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.035, 0.2, 20), red);
       grip.position.y = -0.03; g.add(grip);
@@ -6211,6 +5970,7 @@
       });
       // one striking face turned three-quarter toward the viewer so the portrait shows
       // handle tipped out and forward so the head stays clear of the mane ring (head-pierce check: 0%)
+      PROP_KIT.finish.hammer(g, p);
       g.quaternion.copy(handQuat(HAMMER_POSE, HAMMER_UP, V3(-0.8, 0, 0.6)));
       g.scale.setScalar(1.3);
       g.userData.baseQ = g.quaternion.clone(); g.userData.baseScale = 1.3;
@@ -6218,7 +5978,7 @@
     }
 
     // ---------- ⚔️ Glowing light sword ----------
-    function buildGlowSword() {
+    function buildGlowSword(p = PROP_COLORS.sword[0]) {
       const g = new THREE.Group();
       const metal = accMat('#c9ced6', 0.25, 0.85), dark = accMat('#2b2f36', 0.55, 0.3), gold = accMat('#f2c84b', 0.3, 0.7);
       g.add(accRod(V3(0, -0.12, 0), V3(0, 0.13, 0), 0.031, metal, 16));
@@ -6230,7 +5990,7 @@
       pommel.position.y = -0.13; g.add(pommel);
       g.add(accRod(V3(-0.075, 0.14, 0), V3(0.075, 0.14, 0), 0.02, gold, 12));
       g.add(accRod(V3(0, 0.13, 0), V3(0, 0.175, 0), 0.04, metal, 18));
-      const gem = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 8), new THREE.MeshBasicMaterial({ color: srgbColor('#7fe3ff'), toneMapped: false }));
+      const gem = new THREE.Mesh(new THREE.SphereGeometry(0.016, 12, 8), new THREE.MeshBasicMaterial({ color: srgbColor(p.gem), toneMapped: false }));
       gem.position.set(0, 0.0, 0.03); g.add(gem);
       const L = 0.74, y0 = 0.175;
       const core = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, L, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
@@ -6238,7 +5998,7 @@
       const tip = new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 8), core.material);
       tip.position.y = y0 + L; g.add(tip);
       const glows = [[0.045, 0.5], [0.075, 0.22]].map(([r, op]) => {
-        const mat = new THREE.MeshBasicMaterial({ color: srgbColor('#3fc8ff'), transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+        const mat = new THREE.MeshBasicMaterial({ color: srgbColor(p.glow), transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
         const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 18, 1, true), mat);
         m.position.y = y0 + L / 2; m.userData.baseOpacity = op; g.add(m);
         const cap = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat);
@@ -6246,6 +6006,7 @@
         return m;
       });
       g.userData.glows = glows;
+      PROP_KIT.finish.sword(g, p);
       g.quaternion.copy(handQuat(SWORD_POSE, V3(0.3, 1, 0.18), V3(0, 0, 1)));
       alignHandPropGrip(g, V3(0, 0, 0));
       g.userData.baseQ = g.quaternion.clone();
@@ -6253,9 +6014,9 @@
     }
 
     // ---------- 🌀 Handheld mini fan (blowing at the face) ----------
-    function buildHandFan() {
+    function buildHandFan(p = PROP_COLORS.fan[0]) {
       const g = new THREE.Group();
-      const body = accMat('#8fdcc9', 0.42), white = accMat('#ffffff', 0.35), pink = accMat('#ff9fb8', 0.45);
+      const body = accMat(p.a, 0.36), white = accMat('#ffffff', 0.35), pink = accMat(p.b, 0.4);
       g.add(accRod(V3(0, -0.12, 0), V3(0, 0.2, 0), 0.032, body, 16));
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.034, 14, 10), body);
       cap.position.y = -0.12; g.add(cap);
@@ -6269,7 +6030,7 @@
       const RIM = 0.125;
       const rim = new THREE.Mesh(new THREE.TorusGeometry(RIM, 0.034, 16, 48), body);
       rim.scale.set(1, 1, 1.35); head.add(rim);
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(RIM + 0.03, RIM + 0.03, 0.05, 48, 1, true), accMat('#7fd0bd', 0.45, 0, { side: THREE.DoubleSide }));
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(RIM + 0.03, RIM + 0.03, 0.05, 48, 1, true), accMat(hexShade(p.a, 0.92), 0.4, 0, { side: THREE.DoubleSide }));
       band.rotation.x = Math.PI / 2; head.add(band);
       [-1, 1].forEach((sz) => {
         for (let k = 0; k < 6; k++) {
@@ -6288,7 +6049,7 @@
       const motor = new THREE.Mesh(new THREE.SphereGeometry(0.062, 20, 14), body);
       motor.scale.set(1, 1, 0.85); motor.position.z = -0.075; head.add(motor);
       const blades = new THREE.Group();
-      const bladeMat = accMat('#ffc2d1', 0.4, 0, { transparent: true, opacity: 0.92 });
+      const bladeMat = accMat(PROP_KIT.mix(p.b, '#ffffff', 0.45), 0.4, 0, { transparent: true, opacity: 0.92 });
       for (let k = 0; k < 5; k++) {
         const b = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), bladeMat);
         b.scale.set(0.042, 0.064, 0.008);
@@ -6297,6 +6058,7 @@
       }
       head.add(blades);
       g.userData.blades = blades;
+      PROP_KIT.finish.fan(g, p);
       // face of the fan turned toward Chibion's face (and three-quarter to the viewer)
       g.quaternion.copy(handQuat(FAN_POSE, V3(0.6, 1, 0.4), V3(-0.75, 0.15, 0.65)));
       g.scale.setScalar(1.5);
@@ -6309,7 +6071,7 @@
     // ---------- 🪽 Sculpted ivory feather wings (paired, body-rooted) ----------
     // Replace the old flat feather sheets and nested miniature-wing copies with one coherent,
     // mirrored pair of soft volumetric feathers, layered as primaries, secondaries and coverts.
-    function buildWings() {
+    function buildWings(p) {
       const g = new THREE.Group();
       g.name = 'chibion_prop_wings';
       const featherPositions = [], featherColors = [], featherIndices = [];
@@ -6509,6 +6271,7 @@
       g.userData.rootAnchors = [
         [-0.25,0.68], [0.25,0.68], [-0.23,0.65], [0.23,0.65], [-0.21,0.62], [0.21,0.62]
       ];
+      PROP_KIT.finish.wings(g, p || {});
       return g;
     }
 
@@ -6879,7 +6642,7 @@
 
     // ---------- 🥤 Tapered insulated tumbler with a wide U-grip, steel collar and straw lid ----------
     const TUMBLER_POSE = { z: 0.48, x: -0.82 };
-    function buildQuencherShapeTumbler() {
+    function buildQuencherShapeTumbler(p = {}) {
       const g = new THREE.Group();
       g.name = 'chibion_prop_tumbler_2_3';
       const vessel = new THREE.Group();
@@ -7002,14 +6765,15 @@
       const gripAnchor = V3(-0.40, 0.384, 0).multiplyScalar(2 / 3).applyQuaternion(g.quaternion);
       g.position.set(-gripAnchor.x, -gripAnchor.y, -gripAnchor.z);
       g.userData.baseQ = g.quaternion.clone();
+      PROP_KIT.finish.tumbler(g, p);
       return g;
     }
 
     // ---------- 🏍️ Scooter-style motorcycle (rides like the bike) ----------
     let motoWheels = [];
-    function buildMotorcycle() {
+    function buildMotorcycle(p = PROP_COLORS.moto[0]) {
       const g = new THREE.Group();
-      const paint = accMat('#2f6fe0', 0.28, 0.35), cream = accMat('#fff4dc', 0.45);
+      const paint = accMat(p.a, 0.2, 0.3, { envMapIntensity: 0.8 }), cream = accMat(p.b, 0.4);
       const tire = accMat('#1f1f22', 0.85), chrome = accMat('#d7dade', 0.22, 0.85), seat = accMat('#3a2a22', 0.6);
       motoWheels = [];
       const R = 0.24;
@@ -7063,6 +6827,7 @@
       const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.056, 22), new THREE.MeshBasicMaterial({ color: srgbColor('#fff4b8'), toneMapped: false }));
       lamp.position.set(0, 0.71, 0.536); g.add(lamp);
       g.add(accRod(V3(0.15, 0.26, -0.3), V3(0.17, 0.3, -0.66), 0.032, chrome, 12));
+      PROP_KIT.finish.moto(g, p);
       g.position.y = -BIKE_LIFT;
       g.userData.base = g.position.clone();
       return g;
@@ -7081,6 +6846,9 @@
           m.material.opacity = m.userData.baseOpacity * (0.82 + 0.18 * Math.sin(t * 9 + i * 1.7) + 0.06 * Math.sin(t * 31));
         });
       }
+      // the wings breathe a little; a move may beat them harder (userData.beat 0..1)
+      const wings = ACC_BY_ID.wings, W = wings && wings.built && wings.group.children[0];
+      if (W) W.userData.flap.value = 0.05 + 0.05 * Math.sin(t * 1.7) + (W.userData.beat || 0) * (0.34 + 0.34 * Math.sin(t * 17));
       const moto = ACC_BY_ID.moto;
       if (moto && moto.group.visible) {
         moto.group.position.y = moto.group.userData.base.y + Math.sin(t * 52) * 0.0025;
@@ -7094,8 +6862,8 @@
     //   to wave hello · 'two' = needs both hands, so greetings keep the hands on the item.
     const ACCESSORIES = [
       { id: 'hat', name: '여행 모자', icon: '👒', slot: 'head', build: buildHat, speech: '모자 쓰니까 어디든 떠나고 싶어요! ☀️' },
-      { id: 'glasses', name: '안경', icon: '👓', slot: 'eyes', build: () => buildGlasses(false), speech: '어때요, 똑똑해 보이죠? 🤓' },
-      { id: 'sunglasses', name: '선글라스', icon: '🕶️', slot: 'eyes', build: () => buildGlasses(true), speech: '오늘은 좀 멋있게 가볼게요 😎' },
+      { id: 'glasses', name: '안경', icon: '👓', slot: 'eyes', build: (p) => buildGlasses(false, p), speech: '어때요, 똑똑해 보이죠? 🤓' },
+      { id: 'sunglasses', name: '선글라스', icon: '🕶️', slot: 'eyes', build: (p) => buildGlasses(true, p), speech: '오늘은 좀 멋있게 가볼게요 😎' },
       { id: 'scarf', name: '목도리', icon: '🧣', slot: 'neck', build: buildScarf, speech: '목도리 두르니까 포근해요~ 🍂' },
       { id: 'wings', name: '날개', icon: '🪽', slot: 'back', build: buildWings, lazy: true, disposeOnUnequip: true, speech: '행운의 날개를 활짝 펼쳤어요! 🪽' },
       { id: 'kf94Mask', name: 'KF-94', icon: '😷', slot: 'face', build: buildKF94Mask, lazy: true, disposeOnUnequip: true, speech: '마스크 착용 완료! 건강하게 함께해요 😷' },
@@ -7125,10 +6893,20 @@
     const ACC_BY_ID = {};
     // Independent prop toggles saved in addition to the legacy slot map for robust v1 save migration.
     const CHIBION_PROP_IDS = ['wings', 'kf94Mask', 'tumbler2_3'];
+    // Colour choices (user 12-25): `colors` of a prop or costume, ITEM_COLORS[id] = chosen index, saved as `itemColors`. 0 = default.
+    const ITEM_COLORS = {};
+    const itemColor = (id) => ITEM_COLORS[id] || 0;
+    function buildAccessoryModel(def) {
+      const pal = def.colors && def.colors[itemColor(def.id)];
+      const g = def.build(pal);
+      if (pal && (pal.tint || pal.wash)) PROP_KIT.recolor(g, pal);
+      return g;
+    }
     // def.lazy: the model is built the first time it is worn (heavy SDF hats)
     function registerAccessory(def) {
       if (!ACCESSORIES.includes(def)) ACCESSORIES.push(def);
-      def.group = def.lazy ? new THREE.Group() : def.build();
+      if (PROP_COLORS[def.id]) def.colors = PROP_COLORS[def.id];
+      def.group = def.lazy ? new THREE.Group() : buildAccessoryModel(def);
       def.group.visible = false;
       (def.mount === 'arm' ? accArmGroup : (def.slot === 'head' || def.slot === 'eyes') ? accHeadGroup : (def.slot === 'face' || def.slot === 'mask') ? accFaceGroup : def.slot === 'back' ? accBackGroup : accBodyGroup).add(def.group);
       def.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
@@ -7137,7 +6915,7 @@
     }
     function ensureAccessoryBuilt(def) {
       if (!def.lazy || def.built) return;
-      const m = def.build();
+      const m = buildAccessoryModel(def);
       m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       def.group.add(m);
       def.built = true;
@@ -7160,6 +6938,49 @@
       resources.forEach((resource) => resource.dispose());
       def.group.clear();
       def.built = false;
+    }
+    // Rebuilds a prop in its chosen colour, in the same place and as visible as before.
+    function rebuildAccessory(def) {
+      if (def.lazy) { if (def.built) { disposeAccessoryModel(def); ensureAccessoryBuilt(def); } return; }
+      const old = def.group, parent = old.parent, g = buildAccessoryModel(def);
+      g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      if (def.slot === 'hand' || def.slot === 'ride') g.userData.noBadgeLift = true;
+      g.visible = old.visible;
+      parent.remove(old); parent.add(g); def.group = g;
+      const res = new Set();
+      old.traverse((o) => { if (o.geometry) res.add(o.geometry); [].concat(o.material || []).forEach((m) => { res.add(m); Object.values(m).forEach((v) => { if (v && v.isTexture) res.add(v); }); }); });
+      res.forEach((r) => r.dispose());
+    }
+    function pickItemColor(def, index) {
+      if (itemColor(def.id) === index) return;
+      if (state.emote && state.emote.def.keep) stopEmote();
+      if (ITEM_ACT.id) resetItemAction();
+      if (index) ITEM_COLORS[def.id] = index; else delete ITEM_COLORS[def.id];
+      if (COS_BY_ID[def.id]) recolorCostume(def); else { rebuildAccessory(def); fitEyewearOverMask(); renderAccessoryGrid(); }
+      SoundFX.cheekPop();
+      const hp = getHeadScreenPos(); spawnParticles(['✨', '🎨'], hp.x, hp.y + 60, 5);
+      saveProgress();
+    }
+    // One line of colour dots per worn item, on top of the costume and prop lists.
+    function addColorRow(grid, defs) {
+      const row = document.createElement('div');
+      row.className = 'color-row';
+      const title = document.createElement('strong'); title.textContent = '🎨 색 고르기'; row.appendChild(title);
+      defs.forEach((def) => {
+        const box = document.createElement('div'); box.className = 'color-set';
+        const name = document.createElement('span'); name.textContent = def.icon; name.setAttribute('aria-hidden', 'true'); box.appendChild(name);
+        def.colors.forEach((c, i) => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'color-dot'; b.dataset.color = `${def.id}:${i}`;
+          b.style.setProperty('--dot', c.sw);
+          b.setAttribute('aria-label', `${def.name} 색 ${i + 1}`);
+          b.setAttribute('aria-pressed', String(itemColor(def.id) === i));
+          b.addEventListener('click', () => pickItemColor(def, i));
+          box.appendChild(b);
+        });
+        row.appendChild(box);
+      });
+      if (defs.length) grid.appendChild(row);
     }
     // level gate for single items (십이지 모자 = Lv.9) on top of the Lv.5 accessory unlock
     function accessoryItemUnlocked(def) {
@@ -7190,7 +7011,7 @@
     // Emotes take over both hands (the held prop is put away), except the 👋 hello wave
     // while holding a one-hand prop: that prop stays in its hand and the free hand waves.
     function emoteTakesHands() {
-      if (!state.emote) return false;
+      if (!state.emote || state.emote.def.keep) return false; // moves of a costume or prop: everything stays on
       return !((state.emote.def.id === 'hello' || state.emote.def.id === 'greet') && freeHand());
     }
     const accPanelEl = document.getElementById('accessory-panel');
@@ -7206,6 +7027,7 @@
     function equipAccessory(id) {
       const def = ACC_BY_ID[id];
       if (!def) return;
+      if (state.emote && state.emote.def.keep) stopEmote();
       // 🎭 while an opera mask is worn, hats / eyewear / face props are blocked (user rule 2026-12-21)
       if (MASK_BLOCKED_SLOTS.includes(def.slot) && accEquipped.mask && accEquipped[def.slot] !== id) {
         SoundFX.locked();
@@ -7296,6 +7118,7 @@
     const pickRandomPekingMask = () => pickRandomMask('peking');
 
     function clearAccessories() {
+      if (state.emote && state.emote.def.keep) stopEmote();
       Object.keys(accEquipped).forEach((slot) => {
         const def = accEquipped[slot] && ACC_BY_ID[accEquipped[slot]];
         if (def) { def.group.visible = false; disposeAccessoryModel(def); }
@@ -7318,7 +7141,7 @@
     }
     function updatePedal(dt) {
       const riding = accEquipped.ride === 'bike' && accessoryWins('ride') && !state.clayMode;
-      const want = riding && !state.emote ? 1 : 0;
+      const want = riding && !(state.emote && !state.emote.def.keep) ? 1 : 0;
       PEDAL.amt += (want - PEDAL.amt) * (1 - Math.exp(-5 * dt));
       if (PEDAL.amt < 0.002 && !want) PEDAL.amt = 0;
       const cadence = 6.2 * PEDAL.amt;
@@ -7527,6 +7350,7 @@
         return;
       }
       syncMaskPicker();
+      if (unlocked) addColorRow(accGridEl, Object.values(accEquipped).filter(Boolean).map((id) => ACC_BY_ID[id]).filter((d) => d.colors && accessoryWins(d.slot)));
       Object.keys(ACC_SLOTS).forEach((slot) => {
         if (slot === 'mask') {
           const worn = accEquipped.mask && ACC_BY_ID[accEquipped.mask];
@@ -7664,11 +7488,32 @@
     const itemActionIconEl = document.getElementById('item-action-icon');
     const itemActionLabelEl = document.getElementById('item-action-label');
 
+    // What the button can do now, in this order: the held item, the costume, then the worn props (play-moves.js). With more than one,
+    // every press plays the next. Hidden or covered things are left out.
+    const PLAY_TURN = { key: '', n: 0 };
+    function playableMoves() {
+      if (typeof PLAY_MOVES === 'undefined') return []; // the prop list is drawn once before the costumes exist; play-moves.js asks again
+      const list = [], moves = PLAY_MOVES;
+      const add = (id) => { if (moves[id]) list.push({ key: id, icon: moves[id].icon, move: moves[id].id }); };
+      const hand = accEquipped.hand && accessoryWins('hand') && accEquipped.hand;
+      if (hand && ITEM_ACTIONS[hand]) list.push({ key: hand, icon: ITEM_ACTIONS[hand].icon, act: true }); else if (hand) add(hand);
+      if (COS.active && cosBody.visible) add(COS.active.id);
+      ['ride', 'back', 'head', 'eyes', 'neck'].forEach((slot) => { if (accEquipped[slot] && accessoryWins(slot)) add(accEquipped[slot]); });
+      const key = list.map((m) => m.key).join();
+      if (key !== PLAY_TURN.key) { PLAY_TURN.key = key; PLAY_TURN.n = 0; }
+      return list;
+    }
     function updateItemActionButton() {
-      const id = accEquipped.hand;
-      const a = id && accessoryWins('hand') && ITEM_ACTIONS[id];
+      const list = playableMoves(), a = list[PLAY_TURN.n % list.length];
       itemActionBtnEl.style.display = a ? 'flex' : 'none';
       if (a) { itemActionIconEl.textContent = a.icon; setItemActionLabel(ITEM_ACTION_LABEL); }
+    }
+    function pressItemAction() {
+      const list = playableMoves(), a = list[PLAY_TURN.n % list.length];
+      if (!a) return;
+      PLAY_TURN.n++;
+      if (a.act) startItemAction(); else { if (ITEM_ACT.id) resetItemAction(); startEmote(a.move); }
+      updateItemActionButton();
     }
 
     const smooth = (x) => x * x * (3 - 2 * x);
@@ -8004,7 +7849,7 @@
       if (t >= ITEM_ACTIONS[a.id].dur) resetItemAction();
     }
 
-    itemActionBtnEl.addEventListener('click', startItemAction);
+    itemActionBtnEl.addEventListener('click', pressItemAction);
 
 
     function toggleAccessoryPanel(forceState) {
@@ -10265,21 +10110,16 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const COS = { active: null, time: 0, seq: 0, t: 0 };
     const ACC_TIME = {};
     const COSTUMES = [];
+    // Cloth of the garment being built (WARDROBE_KIT.weave): costumes choose it with c.cloth('silk'); null = the plain matt look of before
+    const CLOTH = { kind: null };
     const COS_BY_ID = {};
+    // chosen colour of each costume and prop (index into its `colors`), saved with the progress
 
     // ---------- small helpers ----------
     function hexShade(hex, k) {
       const c = new THREE.Color(hex);
       c.multiplyScalar(k);
       return '#' + c.getHexString();
-    }
-    const clothMatBase = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.0, envMapIntensity: 0.25 });
-    function sdfCloth(sdf, bounds, dims, hex, shadeK = 0.7) {
-      const geo = buildSDFMesh(sdf, bounds, dims, hexShade(hex, shadeK), hex,
-        (x, y, z, nx, ny, nz) => 0.42 + ny * 0.28 + nz * 0.22);
-      const m = new THREE.Mesh(geo, clothMatBase);
-      m.castShadow = true;
-      return m;
     }
     function textTexture(lines, opts = {}) {
       const W = opts.w || 256, H = opts.h || 128;
@@ -10375,6 +10215,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // (각도 atan2(y, x), 깊이 z) 투영을 쓴다. 앞·뒤 투영에서 각도 a로 그린 무늬가 둘레에서도 같은 각도로 이어져
     // 앞→옆→뒤가 끊기지 않는다(호랑이 줄무늬·양털). paint(ctx, 'polar', T)는 x = 각도, y = z로 그린다.
     function paintedSDF(sdf, bounds, dims, paint, { zc = 0.0, frontFn = null, px = 900, rough = 0.85, shade = null, top = false, polar = null } = {}) {
+      if (CLOTH.kind) px = Math.max(px, 1280);
       const geo = buildSDFMesh(sdf, bounds, dims, '#bcbcbc', '#ffffff',
         shade || ((x, y, z, nx, ny, nz) => 0.46 + ny * 0.26 + nz * 0.2));
       const [x0, y0, z0] = bounds.min, [x1, y1, z1] = bounds.max;
@@ -10470,7 +10311,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       tex.encoding = THREE.sRGBEncoding;
       tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
       tex.anisotropy = 4;
-      const mesh = new THREE.Mesh(geo, patternMaterial(tex, rough, 0, top, !!polar));
+      const mesh = new THREE.Mesh(geo, WARDROBE_KIT.weave(patternMaterial(tex, rough, 0, top, !!polar), CLOTH.kind));
       mesh.castShadow = true;
       mesh.userData.sdf = sdf;
       return mesh;
@@ -10702,16 +10543,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       });
       return g;
     }
-    function partCollar(hex, z = 0.27) {
-      const g = new THREE.Group();
-      const mat = accMat(hex, 0.7);
-      [-1, 1].forEach((s) => {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 0.012), mat);
-        b.position.set(s * 0.07, 0.69, z - 0.01); b.rotation.set(-0.35, 0, s * -0.55);
-        g.add(b);
-      });
-      return g;
-    }
     // fit: 옷의 SDF를 주면 띠가 고정 타원 대신 그 높이의 옷 표면을 따라 감긴다
     // (고정 타원은 옆·뒤에서 몸에서 떠 훌라후프처럼 보였다).
     function partBelt(hex, y = 0.56, { rx = 0.40, rz = 0.29, tube = 0.028, studs = null, fit = null } = {}) {
@@ -10810,63 +10641,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       };
       return { around, over, normal, tube, OFF };
     }
-    // Backpack whose straps hug the body (or the shirt, when wearSdf is given): every strap point
-    // is projected onto the outer surface, so nothing passes through the torso or the flanks.
-    function partBackpack(strapHex, bagHex, wearSdf = null) {
-      const g = new THREE.Group();
-      const sm = accMat(strapHex, 0.7);
-      const sdf = wearSdf ? (x, y, z) => Math.min(torsoSdf(x, y, z), wearSdf(x, y, z)) : torsoSdf;
-      const ZC = 0.02;
-      const { around, over, tube } = surfaceStraps(sdf, 0.022, ZC);
-      [-1, 1].forEach((s) => {
-        const key = [
-          around(Math.PI - s * 0.42, 0.79), over(s * 0.19, -0.12), over(s * 0.2, 0.02), over(s * 0.21, 0.15),
-          around(s * 0.5, 0.74), around(s * 0.52, 0.61), around(s * 0.62, 0.5),
-          around(s * 1.05, 0.43), around(s * 1.6, 0.42), around(s * 2.2, 0.44), around(Math.PI - s * 0.5, 0.45)
-        ];
-        g.add(tube(key, sm));
-        // stitched end tab where the strap meets the bag
-        const tab = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.03), accMat(hexShade(strapHex, 0.8), 0.7));
-        tab.position.copy(key[0]).add(V3(0, 0, -0.01)); g.add(tab);
-      });
-      // bag sits flat against the back: its front face meets the deepest point of the back it covers
-      const backZ = (x, y) => { // z of the back surface straight behind (x, y)
-        const f = (z) => sdf(x, y, z) - 0.004;
-        let lo = -1.0, hi = ZC;
-        if (f(hi) > 0) return ZC;
-        for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; if (f(m) < 0) hi = m; else lo = m; }
-        return (lo + hi) / 2;
-      };
-      let face = 0;
-      for (let x = -0.18; x <= 0.181; x += 0.06) for (let y = 0.38; y <= 0.741; y += 0.06) face = Math.min(face, backZ(x, y));
-      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.2), accMat(bagHex, 0.7));
-      bag.position.set(0, 0.56, face + 0.02 - 0.1);
-      g.add(bag);
-      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.06), accMat(hexShade(bagHex, 0.8), 0.7));
-      pocket.position.set(0, 0.45, bag.position.z - 0.12);
-      g.add(pocket);
-      return g;
-    }
 
     // ---------- head parts (headModelGroup space) ----------
-    function headGat(hex = '#1a1a1e', opacity = 0.82) {
-      const g = new THREE.Group();
-      const m = accMat(hex, 0.4, 0.1, { transparent: true, opacity, side: THREE.DoubleSide });
-      const brim = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.66, 48), m);
-      brim.rotation.x = -Math.PI / 2; g.add(brim);
-      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.30, 32, 1, false), m);
-      crown.position.y = 0.15; g.add(crown);
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.182, 0.182, 0.05, 32, 1, true), accMat('#3b3b44', 0.5));
-      band.position.y = 0.03; g.add(band);
-      // beaded chin strap
-      for (let i = 0; i < 9; i++) {
-        const k = i / 8;
-        g.add(ball(0.018, i % 2 ? '#f0d79a' : '#2d6a5a', [0.42 + k * 0.08, -0.05 - k * 0.62, 0.22 - k * 0.05], [1, 1, 1], 0.3, 0.2));
-      }
-      // brim rests on top of the chip ring (it poked 0.04 through the brim at 0.84): gat-pierce guard
-      g.position.set(0, 0.9, -0.06); g.rotation.set(0.12, 0, -0.06);
-      return g;
-    }
     // 서울 여행자 모자 (사용자 요청 2026-12-14 '붕 뜬 모자를 딱 맞게, 이전처럼 겹치지도 않게'):
     // 링 둘레를 따라 감싼 좌표(s = 링 바깥 둘레 호 길이, ρ = 바깥 반지름에서 바깥쪽, z = 앞뒤)에서 만들고 링 좌표로 감는다.
     // 그래서 아랫단이 링 윗면 곡률(양옆)과 앞뒤 둥근 모서리를 그대로 따라가며 틈 rim(≈0.018)만 남기고 앉는다.
@@ -10943,27 +10719,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // 서울 여행자 모자와 같은 링 감싼 곡면(seoulCapW + ROYAL_CAP)으로 만들어 아랫단이 링 윗면·앞뒤 모서리를 따라 앉는다.
     // 뒤쪽 위에 둥근 뒷턱 두 개(익선관의 매미 날개 자리), 금색 아랫단 띠.
     const ROYAL_CAP = { A: 0.40, C: 0.25, n: 3.2, m: 2.2, rim: 0.018, D: 0.05, p: 6, top: 0.27 };
-    function headCrown(hex = '#1c1714') {
-      const g = new THREE.Group(); // 링 좌표계 (maneRing과 같은 위치·기울기)
-      g.position.set(0, 0, -0.02); g.rotation.x = -0.05;
-      const fn = (u, v) => seoulCapW(u, v, ROYAL_CAP);
-      const crown = new THREE.Mesh(wrappedSurfaceGeo(fn, 96, 20, 0, Math.PI * 2, 0, Math.PI / 2), accMat(hex, 0.55, 0.1, { side: THREE.DoubleSide }));
-      crown.userData.sdf = (x, y, z) => seoulCapSdf(x, y, z, ROYAL_CAP); crown.userData.royalCrown = true; g.add(crown);
-      const gold = accMat('#d9a441', 0.35, 0.7);
-      const rimPts = [];
-      for (let i = 0; i < 128; i++) rimPts.push(ringWrap(...fn((i / 128) * Math.PI * 2, 0)));
-      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPts, true), 160, 0.0125, 8, true), gold));
-      // 뒷턱: 크라운 뒤쪽 위로 솟은 둥근 산 두 개
-      [-1, 1].forEach((sg) => {
-        const P = ringWrap(sg * 0.13, ROYAL_CAP.top - 0.02, -0.11);
-        const b = new THREE.Mesh(new THREE.SphereGeometry(0.15, 32, 16), accMat(hex, 0.55, 0.1));
-        b.position.copy(P); b.scale.set(0.95, 0.9, 0.7); g.add(b);
-      });
-      // 앞 중앙 금색 선
-      const front = [0.15, 0.45, 0.8].map((v) => ringWrap(...fn(Math.PI / 2, v)).addScaledVector(new THREE.Vector3(0, 0, 1), 0.006));
-      g.add(curveTube(front.map((q) => [q.x, q.y, q.z]), 0.008, gold, 12));
-      return g;
-    }
     function headCap(hex, text) {
       const g = new THREE.Group();        // 링 좌표계 (maneRing과 같은 위치·기울기, 링이 도는 회전은 따르지 않음 — 링은 원이라 무관)
       g.position.set(0, 0, -0.02); g.rotation.x = -0.05;
@@ -11007,11 +10762,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       }
       return g;
     }
-    function headStrawHat(bandHex) {
-      const g = buildHat();
-      g.children[2].material = accMat(bandHex, 0.6);
-      return g;
-    }
+    const headStrawHat = (bandHex) => buildHat({ band: bandHex });
     // running cap sized for the chip head: the crown straddles the top of the chip ring (head-space
     // ring radius ≈ 0.85, ±0.3 deep). Six panels with seams, perforated side vents, curved bill,
     // top button, sweatband edge, logo.
@@ -11060,24 +10811,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       return g;
     }
     // wrap-around sport sunglasses pushed up onto the front of the running cap
-    function capSunglasses() {
-      const g = new THREE.Group();
-      const c = document.createElement('canvas'); c.width = 256; c.height = 32;
-      const ctx = c.getContext('2d');
-      const gr = ctx.createLinearGradient(0, 0, 256, 0);
-      ['#1fb5a3', '#2a7de1', '#7c4dff', '#f2b632', '#2ecc71'].forEach((col, i) => gr.addColorStop(i / 4, col));
-      ctx.fillStyle = gr; ctx.fillRect(0, 0, 256, 32);
-      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
-      const { R, SY, SZ, Y0 } = RUNCAP;
-      const yl = 0.085, k = Math.sqrt(1 - Math.pow(yl / (R * SY), 2)) + 0.03; // crown radius factor at the lens height
-      const lens = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.1, 40, 1, true, -0.85, 1.7),
-        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.1, metalness: 0.6, side: THREE.DoubleSide }));
-      lens.scale.set(R * k, 1, R * SZ * k); g.add(lens);
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.018, 40, 1, true, -0.9, 1.8), accMat('#f5f5f5', 0.5, 0, { side: THREE.DoubleSide }));
-      bar.scale.copy(lens.scale).multiplyScalar(1.01); bar.scale.y = 1; bar.position.y = 0.055; g.add(bar);
-      g.position.set(0, Y0 + yl, -0.01); g.rotation.x = -0.12;
-      return g;
-    }
     // closed flat ribbon around the head (squircle path in xz), textured along its length
     // wrap: [x, z] 점들(머리 뒤 갈기 등)을 주면 고리가 그 점들까지 팽팽하게 감싼다(볼록 껍질).
     function ribbonLoop({ y = 0.46, h = 0.1, t = 0.024, a = 0.78, b = 0.32, cz = 0.0, n = 5, tex = null, hex = '#ffffff', wrap = null } = {}) {
@@ -11166,7 +10899,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const inv = new THREE.Matrix4().copy(headModelGroup.matrixWorld).invert(), v = new THREE.Vector3(), m = new THREE.Matrix4();
         headModelGroup.traverse((o) => {
           if (!o.isMesh || !o.geometry.attributes.position) return;
-          for (let q = o; q && q !== headModelGroup; q = q.parent) if (q === cosHead || q === accHeadGroup) return;
+          for (let q = o; q && q !== headModelGroup; q = q.parent) if (q === cosHead || q === accHeadGroup || ALL_PROPS.includes(q)) return; // emote props are parked here too
           m.multiplyMatrices(inv, o.matrixWorld);
           const p = o.geometry.attributes.position;
           for (let i = 0; i < p.count; i += 2) {
@@ -11206,51 +10939,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       });
       return g;
     }
-    function headHairFlower(petal = '#f29bb5', tassel = '#e15b86') {
-      const g = new THREE.Group();
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        g.add(ball(0.04, petal, [Math.cos(a) * 0.045, Math.sin(a) * 0.045, 0], [1, 1, 0.45]));
-      }
-      g.add(ball(0.025, '#ffd23f', [0, 0, 0.015]));
-      g.add(accRod(V3(0, -0.03, 0), V3(0, -0.20, 0.01), 0.008, accMat('#d9a441', 0.3, 0.6)));
-      for (let i = -1; i <= 1; i++) g.add(accRod(V3(i * 0.012, -0.20, 0.01), V3(i * 0.02, -0.30, 0.01), 0.006, accMat(tassel, 0.7)));
-      g.position.set(0.30, 0.47, 0.34); g.rotation.z = -0.2;
-      return g;
-    }
-    function headGoggles() {
-      const g = new THREE.Group();
-      const c = document.createElement('canvas'); c.width = 128; c.height = 32;
-      const ctx = c.getContext('2d');
-      const gr = ctx.createLinearGradient(0, 0, 128, 32);
-      ['#1fb5a3', '#2a7de1', '#7c4dff', '#f2b632', '#2ecc71'].forEach((col, i) => gr.addColorStop(i / 4, col));
-      ctx.fillStyle = gr; ctx.fillRect(0, 0, 128, 32);
-      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
-      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.50, 0.16, 48, 1, true, -0.75, 1.5),
-        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.1, metalness: 0.6, side: THREE.DoubleSide }));
-      g.add(lens);
-      g.add(ellipseTube(0.08, 0.50, 0.50, 0, 0.012, accMat('#f5f5f5', 0.5)));
-      g.position.set(0, -0.08, 0.0);
-      g.scale.set(1, 1, 1);
-      return g;
-    }
 
     // ---------- props ----------
-    function propMic() {
-      const g = new THREE.Group();
-      g.add(accRod(V3(0, -0.09, 0), V3(0, 0.10, 0), 0.025, accMat('#151515', 0.4, 0.3)));
-      g.add(ball(0.055, '#c9cdd3', [0, 0.15, 0], [1, 1, 1], 0.35, 0.8));
-      return g;
-    }
-    function propSongpyeon(hex = '#f29bb5') {
-      const g = new THREE.Group();
-      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), accMat(hex, 0.6));
-      m.scale.set(0.09, 0.07, 0.055); g.add(m);
-      const base = new THREE.Mesh(new THREE.CircleGeometry(1, 24), accMat(hex, 0.6));
-      base.rotation.x = Math.PI / 2; base.scale.set(0.09, 0.055, 1); g.add(base);
-      g.position.y = 0.06;
-      return g;
-    }
     // 송편상: 둥근 소반(개다리 네 개 + 아래 고리) 위 흰 접시에 솔잎을 깔고 반달 송편을 소복이 담는다.
     function propSongpyeonTable() {
       const g = new THREE.Group();
@@ -11291,16 +10981,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; piece(cols[k++ % 4], Math.cos(a) * 0.075, TOP + 0.024, Math.sin(a) * 0.075, -a); }
       for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.5; piece(cols[k++ % 4], Math.cos(a) * 0.03, TOP + 0.046, Math.sin(a) * 0.03, -a + 0.8); }
       piece(cols[1], 0, TOP + 0.068, 0, 0.3);
-      return g;
-    }
-    function propCup() {
-      const g = new THREE.Group();
-      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.20, 24, 1, true), accMat('#ffffff', 0.05, 0.1, { transparent: true, opacity: 0.35, side: THREE.DoubleSide })));
-      const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.058, 0.15, 24), accMat('#4a2a17', 0.35));
-      coffee.position.y = -0.02; g.add(coffee);
-      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.078, 0.02, 24), accMat('#ffffff', 0.1, 0.1, { transparent: true, opacity: 0.5 }));
-      lid.position.y = 0.105; g.add(lid);
-      g.add(accRod(V3(0.02, 0.05, 0), V3(0.04, 0.24, 0), 0.008, accMat('#222', 0.5)));
       return g;
     }
     // 셀카봉(부산 바캉스·여행 브이로거 왼손): 바깥·앞으로 기울여 끝의 카메라가 칩 링 옆을 비켜 가게 한다.
@@ -11386,98 +11066,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       g.userData.wave = flag;
       return g;
     }
-    function propPouch(hex = '#2f3f7a') {
-      const g = new THREE.Group();
-      g.add(ball(0.10, hex, [0, -0.15, 0], [1, 0.9, 0.85]));
-      const neck = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.08, 16), accMat(hex, 0.6));
-      neck.position.y = -0.05; neck.rotation.x = Math.PI; g.add(neck);
-      g.add(ellipseTube(-0.065, 0.04, 0.04, 0, 0.01, accMat('#d8343a', 0.5)));
-      g.add(accRod(V3(0, -0.06, 0), V3(0, 0.02, 0), 0.008, accMat('#d8343a', 0.5)));
-      for (let i = -1; i <= 1; i++) g.add(accRod(V3(0.07 + i * 0.01, -0.12, 0.05), V3(0.08 + i * 0.015, -0.26, 0.06), 0.006, accMat('#f0d79a', 0.6)));
-      return g;
-    }
-    function propMap() {
-      const c = document.createElement('canvas'); c.width = 200; c.height = 150;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#f4f1e1'; ctx.fillRect(0, 0, 200, 150);
-      ctx.fillStyle = '#b9e3a8'; ctx.fillRect(10, 10, 80, 60); ctx.fillRect(120, 80, 70, 60);
-      ctx.fillStyle = '#9fd3f0'; ctx.fillRect(100, 10, 90, 40);
-      ctx.strokeStyle = '#e8a33c'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, 100); ctx.bezierCurveTo(60, 80, 110, 130, 200, 70); ctx.stroke();
-      ctx.strokeStyle = '#7a6a55'; ctx.lineWidth = 1; for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(i * 50, 0); ctx.lineTo(i * 50, 150); ctx.stroke(); }
-      ctx.fillStyle = '#e33b3b'; ctx.beginPath(); ctx.arc(150, 60, 7, 0, Math.PI * 2); ctx.fill();
-      const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
-      const g = new THREE.Group();
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.27, 3, 1), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.9 }));
-      m.position.set(0.12, 0.10, 0.02); m.rotation.y = -0.2;
-      g.add(m);
-      return g;
-    }
     function propCameraSmall(scale = 0.6) {
       const g = new THREE.Group();
       const cam = buildCamera(); cam.position.set(0, 0.05, 0.06); cam.rotation.set(0, 0, 0); cam.scale.setScalar(scale);
       g.add(cam);
-      return g;
-    }
-    function propFish() {
-      const g = new THREE.Group();
-      const m = accMat('#9aa3ad', 0.35, 0.35);
-      const body = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), m);
-      body.scale.set(0.07, 0.20, 0.04); body.position.y = -0.24; g.add(body);
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.09, 3), m);
-      tail.position.y = -0.03; tail.scale.z = 0.25; g.add(tail);
-      g.add(ball(0.014, '#111', [0.035, -0.38, 0.028]));
-      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.08, 3), m);
-      fin.position.set(-0.06, -0.24, 0); fin.rotation.z = 1.2; fin.scale.z = 0.3; g.add(fin);
-      return g;
-    }
-    function propBucket(text) {
-      const g = new THREE.Group();
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.24, 28, 1, true), accMat('#2f5bb3', 0.5, 0.05, { side: THREE.DoubleSide }));
-      b.position.y = -0.24; g.add(b);
-      const bottom = new THREE.Mesh(new THREE.CircleGeometry(0.12, 24), accMat('#2f5bb3', 0.5));
-      bottom.rotation.x = -Math.PI / 2; bottom.position.y = -0.36; g.add(bottom);
-      g.add(new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.008, 6, 32, Math.PI), accMat('#cfd3d8', 0.3, 0.7)));
-      g.children[g.children.length - 1].position.y = -0.12;
-      const d = decal(textTexture([text, '⚓'], { fg: '#ffffff', size: 40, w: 128, h: 128 }), 0.15, 0.15, V3(0, -0.24, 0.14));
-      g.add(d);
-      const fish = propFish(); fish.scale.setScalar(0.7); fish.position.set(0.04, 0.02, 0); fish.rotation.z = Math.PI - 0.5; g.add(fish);
-      return g;
-    }
-    function propSuitcase() {
-      const g = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.38, 0.18), accMat('#d8343a', 0.45, 0.1));
-      body.position.y = 0.23; g.add(body);
-      for (let i = -1; i <= 1; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.36, 0.185), accMat('#b52a30', 0.5)); r.position.set(i * 0.09, 0.23, 0); g.add(r); }
-      [-1, 1].forEach((s) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.03, 12), accMat('#222', 0.6)); w.rotation.z = Math.PI / 2; w.position.set(s * 0.1, 0.025, -0.06); g.add(w); });
-      [-1, 1].forEach((s) => g.add(accRod(V3(s * 0.06, 0.42, -0.05), V3(s * 0.06, 0.58, -0.05), 0.01, accMat('#9aa0a8', 0.3, 0.7))));
-      g.add(accRod(V3(-0.07, 0.58, -0.05), V3(0.07, 0.58, -0.05), 0.014, accMat('#222', 0.5)));
-      const sticker = new THREE.Mesh(new THREE.CircleGeometry(0.06, 24), new THREE.MeshStandardMaterial({ map: propFlagTex(), roughness: 0.8 }));
-      sticker.position.set(0.06, 0.16, 0.092); g.add(sticker);
-      return g;
-    }
-    function propSoccerBall() {
-      const c = document.createElement('canvas'); c.width = 256; c.height = 128;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 256, 128);
-      ctx.fillStyle = '#111';
-      for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) {
-        const cx = i * 32 + (j % 2) * 16 + 8, cy = 20 + j * 44;
-        ctx.beginPath();
-        for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 - Math.PI / 2; ctx.lineTo(cx + Math.cos(a) * 9, cy + Math.sin(a) * 9); }
-        ctx.fill();
-      }
-      const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.15, 28, 18), new THREE.MeshStandardMaterial({ map: t, roughness: 0.5 }));
-      return m;
-    }
-    function propSeagull() {
-      const g = new THREE.Group();
-      g.add(ball(0.09, '#ffffff', [0, 0, 0], [0.8, 0.75, 1.25]));
-      g.add(ball(0.06, '#ffffff', [0, 0.08, 0.09]));
-      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.07, 10), accMat('#f2b632', 0.5));
-      beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.07, 0.17); g.add(beak);
-      [-1, 1].forEach((s) => g.add(ball(0.07, '#b9c0c8', [s * 0.065, 0.01, -0.02], [0.3, 0.6, 1.1])));
-      [-1, 1].forEach((s) => g.add(ball(0.011, '#111', [s * 0.035, 0.10, 0.13])));
       return g;
     }
 
@@ -11901,9 +11493,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       g.add(paintedSDF(hoodSdf, HOOD_BOUNDS, [92, 50, 57], (ctx, side, T) => {
         PT.fill(ctx, T, spec.color);
         spec.paint(ctx, side, T);
+        PROP_KIT.hoodShade(ctx, side, spec);
       }, { frontFn: (x, y, z) => z > -0.04, px: 1100, rough: 0.82, top: !!spec.evenTop, polar: spec.polar ? HOOD_POLAR : null }));
       const K = hoodKit(g); K._g = g;
       spec.features(K);
+      PROP_KIT.hoodTrim(g);
       g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       return g;
     }
@@ -12017,7 +11611,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function chainBracelet(y) {
       const g = new THREE.Group(), m = accMat('#d3d7dc', 0.22, 0.95);
-      const r = armR(y) + 0.016;
+      const r = armR(y) + 0.008;
       const n = 22;
       for (let i = 0; i < n; i++) { // little links around the wrist
         const a = i / n * Math.PI * 2;
@@ -12071,29 +11665,25 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const n = V3(s(x + e, y, z) - s(x - e, y, z), s(x, y + e, z) - s(x, y - e, z), s(x, y, z + e) - s(x, y, z - e)).normalize();
       return { p: V3(x, y, z), n };
     }
-    const dealerTwill = (ctx, T, hex, a = 0.07) => { // faint diagonal weave so large panels are not flat colour
-      ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = hex; ctx.lineWidth = 0.004;
-      ctx.beginPath();
-      for (let v = T.x0 - (T.y1 - T.y0); v < T.x1; v += 0.016) { ctx.moveTo(v, T.y0); ctx.lineTo(v + (T.y1 - T.y0), T.y1); }
-      ctx.stroke(); ctx.restore();
-    };
-    function dealerVest() {
+    function dealerVest(red = DEALER_RED, satin = [DEALER_SATIN, '#7a2030']) {
       const mesh = paintedSDF(dealerVestSdf, { min: [-0.62, 0.2, -0.5], max: [0.62, 0.9, 0.56] }, [92, 72, 80], (ctx, side, T) => {
-        PT.fill(ctx, T, DEALER_RED);
-        dealerTwill(ctx, T, '#2a050b');
+        PT.fill(ctx, T, red);
+        // tone-on-tone card suits, like a woven jacquard
+        const tone = WARDROBE.mix(red, '#ffffff', 0.13); let j = 0;
+        for (let y = 0.2; y < 0.92; y += 0.062, j++) for (let i = -9; i < 10; i++) T.text('♠♥♣♦'[(((i + j * 2) % 4) + 4) % 4], (i + (j % 2) * 0.5) * 0.085, y, 0.04, tone, { font: '"Inter", sans-serif' });
         if (side === 'back') { // satin back panel (dealer vests are cloth front / satin back)
           const g = ctx.createLinearGradient(-0.4, 0, 0.4, 0);
-          g.addColorStop(0, DEALER_SATIN); g.addColorStop(0.35, '#6a1825'); g.addColorStop(0.5, '#7a2030'); g.addColorStop(0.65, '#6a1825'); g.addColorStop(1, DEALER_SATIN);
+          g.addColorStop(0, satin[0]); g.addColorStop(0.5, satin[1]); g.addColorStop(1, satin[0]);
           ctx.fillStyle = g; ctx.fillRect(-0.5, 0.2, 1.0, 0.7);
-          PT.line(ctx, [[0, 0.2], [0, 0.9]], 0.004, '#3a0a12', 'butt'); // centre back seam
+          PT.line(ctx, [[0, 0.2], [0, 0.9]], 0.004, WARDROBE.mix(satin[0], '#000000', 0.3), 'butt'); // centre back seam
         }
-        if (side === 'front') PT.line(ctx, [[0.0, 0.22], [0.0, 0.53]], 0.005, '#4a0c15', 'butt'); // closing line
+        if (side === 'front') PT.line(ctx, [[0.0, 0.22], [0.0, 0.53]], 0.005, WARDROBE.mix(red, '#000000', 0.45), 'butt'); // closing line
       }, { zc: 0.05, rough: 0.62 });
       return mesh;
     }
     // raised piping along the V and the front hem, plus welt pockets, domed buttons and the back strap
-    function dealerVestTrim() {
-      const g = new THREE.Group(), pipe = accMat(DEALER_EDGE, 0.5, 0.05);
+    function dealerVestTrim(edge = DEALER_EDGE) {
+      const g = new THREE.Group(), pipe = accMat(edge, 0.36, edge === DEALER_EDGE ? 0.05 : 0.6);
       const along = (fn, n) => { const pts = []; for (let i = 0; i <= n; i++) { const q = fn(i / n); if (q) pts.push(q.p.addScaledVector(q.n, 0.003)); } return pts; };
       // V: left top → bottom point → right top
       const vPts = along((k) => { const t = k * 2 - 1, y = 0.54 + 0.31 * Math.abs(t); return dealerOnVest((t < 0 ? -1 : 1) * (dealerVW(y) + 0.012), y); }, 40);
@@ -12253,38 +11843,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       });
       return sl;
     }
-    COSTUMES.push(
-      { id: 'dealer', name: '딜러', icon: '🃏', group: 'crew', speech: '세븐럭 카지노에 오신 걸 환영해요! 🃏',
-        build(c) {
-          // shirt stops above the vest hem (yb 0.29 let a white sliver show under the vest at the hips)
-          c.body(partTop('#ffffff', { yb: 0.33, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#f7f7f4');
-            if (side === 'front') PT.line(ctx, [[0, 0.53], [0, 0.82]], 0.012, '#ebebe6', 'butt'); // placket
-          } }));
-          const shirt = c.lastSdf();
-          // white long sleeves down to the wrist, with a cuff
-          c.sleeves(dealerSleeveDetails(dealerSleeves()));
-          const cm = accMat('#fbfbf8', 0.7, 0);
-          c.body(dealerCollar(shirt, cm));
-          // two small shirt buttons in the V
-          [0.69, 0.6].forEach((y) => c.body(ball(0.009, '#e9e6dc', [0, y, (frontZ(shirt, 0, y, 0.8, 0.02) || 0.24) + 0.004], [1, 1, 0.5], 0.35, 0.1)));
-          c.body(dealerVest());
-          const vest = c.lastSdf();
-          c.body(dealerVestTrim());
-          c.body(dealerNamePlate(vest));
-          c.body(dealerBowTie(frontZ(shirt, 0, 0.775, 0.8, 0.02) || 0.24, 0.775));
-        } }
-    );
-
     // ---------- costume catalogue (Lv.10 · Lv.12) ----------
-    function dragonEmblem(ctx, x, y, r, gold = '#f2c84b', ink = '#9a6a12', mirror = false) {
-      PT.circle(ctx, x, y, r, gold);
-      PT.ring(ctx, x, y, r * 0.86, r * 0.07, ink);
-      const s = mirror ? -1 : 1;
-      PT.curve(ctx, [[x - s * r * 0.55, y - r * 0.35], [x - s * r * 0.2, y + r * 0.35], [x + s * r * 0.15, y - r * 0.25], [x + s * r * 0.5, y + r * 0.3]], r * 0.13, ink);
-      PT.circle(ctx, x + s * r * 0.52, y + r * 0.34, r * 0.12, ink);
-      [[-0.45, 0.45], [0.2, 0.55], [0.0, -0.55], [-0.6, -0.1]].forEach(([dx, dy]) => PT.ring(ctx, x + s * dx * r, y + dy * r, r * 0.09, r * 0.05, ink));
-    }
     function crestPatch(ctx, x, y, r) {
       PT.circle(ctx, x, y, r, '#ffffff');
       ctx.save(); ctx.beginPath(); ctx.arc(x, y, r * 0.62, 0, Math.PI * 2); ctx.clip();
@@ -12293,393 +11852,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     // a jeogori worn over a chima (skirt top 0.66, r0 ≈ 0.28): its hem stays ~0.02 outside the skirt
     const JEOGORI_OVER_CHIMA = { y0: 0.69, r0: 0.305, k: 0.36 };
-    // jeogori-style top with painted collar + 3D goreum bow at the collar crossing
-    function hanbokTop(c, { top, git, dong = '#ffffff', sleeve, cuff = null, bow = null, yb = 0.34, flare = null, sleeveFlare = 0.25, roundSleeve = false, armPose = null, extra = null, hemHex = null, bands: customBands = null }) {
-      const under = c.lastSdf(); // skirt / trousers already worn: the goreum tails drape over them too
-      const mesh = partTop(top, { yb, flare, paint: (ctx, side, T) => {
-        PT.fill(ctx, T, top);
-        if (hemHex) PT.hem(ctx, yb - 0.02, 0.045, hemHex);
-        PT.jeogoriCollar(ctx, side, git, dong);
-        if (extra) extra(ctx, side, T);
-      } });
-      c.body(mesh);
-      const bands = customBands || [[0.08, cuff ? -0.235 : -0.31, sleeve]];
-      if (cuff && !customBands) bands.push([-0.235, -0.31, cuff]);
-      c.sleeves(partSleeves(bands, sleeveFlare, { round: roundSleeve, pose: armPose }));
-      if (bow) {
-        const z = frontZ(mesh.userData.sdf, 0.06, 0.6);
-        const top = mesh.userData.sdf;
-        const wear = under ? (x, y, zz) => Math.min(top(x, y, zz), under(x, y, zz)) : top;
-        c.body(partBow(bow, [0.06, 0.6, (z === null ? 0.29 : z) + 0.01], 0.2, wear));
-      }
-      return mesh;
-    }
-    const pantsPaint = (hex, { cuff = null, waist = null, stripe = null, yb = 0.03, yt = 0.47 } = {}) => (ctx, side, T) => {
-      PT.fill(ctx, T, hex);
-      if (waist) PT.hem(ctx, yt - 0.05, 0.06, waist);
-      if (cuff) PT.hem(ctx, yb - 0.02, 0.05, cuff);
-      if (stripe) [-1, 1].forEach((s) => PT.line(ctx, [[s * 0.335, yb], [s * 0.345, yt]], 0.025, stripe, 'butt'));
-    };
-
     // 둥근 배래 한복의 팔 자세 (코스튬 arms와 배래 처짐 방향이 같은 값을 쓴다)
     // 송편: 팔을 앞으로 내밀어 가슴 앞에서 송편을 든다. 예전(x -2.05)엔 손을 칩 링 밑까지 들어 올려
     // 넓은 배래 소매가 링·얼굴·몸통을 파고들었다(사용자 보고, 2026-12-14).
     const SONGPYEON_ARMS = { l: null, r: { z: 0.2, x: -1.5 } };
     const BLOSSOM_ARMS = { l: null, r: { z: 1.6, x: -0.3 } };
-    COSTUMES.push(
-      ...['red', 'blue'].map((k) => {
-        const red = k === 'red';
-        const col = red ? '#c9343a' : '#2457a8', dark = red ? '#9c2329' : '#1a3f7c';
-        return { id: 'royal_' + k, name: red ? '곤룡포(홍)' : '곤룡포(청)', icon: red ? '👑' : '💙', group: 'season',
-          speech: red ? '어험~ 과인이 납시었다! 👑' : '세자 저하 행차요~ 💙',
-          build(c) {
-            c.body(partTop(col, { yb: 0.06, flare: { y0: 0.5, r0: 0.34, k: 0.2 }, paint: (ctx, side, T) => {
-              PT.fill(ctx, T, col);
-              PT.hem(ctx, 0.04, 0.05, dark);
-              PT.line(ctx, [[-0.2, 0.93], [-0.12, 0.86], [0, 0.84], [0.12, 0.86], [0.2, 0.93]], 0.05, dark);
-              PT.line(ctx, [[-0.15, 0.935], [0, 0.885], [0.15, 0.935]], 0.02, '#ffffff');
-              dragonEmblem(ctx, 0, 0.5, 0.135, '#f2c84b', '#9a6a12', side === 'back');
-              if (side === 'front') [-1, 1].forEach((s) => dragonEmblem(ctx, s * 0.29, 0.72, 0.065, '#f2c84b', '#9a6a12'));
-            } }));
-            c.sleeves(partSleeves([[0.08, -0.27, col], [-0.27, -0.31, dark]], 0.35));
-            c.body(partBelt('#2e7a5a', 0.6, { rx: 0.42, rz: 0.32, studs: '#e6f4dc', fit: c.lastSdf() }));
-            c.body(partShoes('#1f1a17', { sole: '#ffffff' }));
-            c.head(headCrown(), 'head');
-          } };
-      }),
-      { id: 'hanbok_boy', name: '색동 한복', icon: '🎎', group: 'season', speech: '설빔 입었어요~ 세배 받으세요! 🎎',
-        build(c) {
-          c.body(partPants('#4a78c8', { puff: 0.04, paint: pantsPaint('#4a78c8', { cuff: '#2d4f94' }) }));
-          c.body(partShoes('#2b2b2b', { sole: '#ffffff' }));
-          hanbokTop(c, { top: '#e0504c', git: '#2b4c8a', sleeve: '#e0504c', bow: '#2b4c8a', sleeveFlare: 0.2,
-            bands: [[0.08, -0.06, '#e0504c'], [-0.06, -0.11, '#f6c343'], [-0.11, -0.16, '#5bbf6b'], [-0.16, -0.21, '#4a8fe0'], [-0.21, -0.26, '#f28cb5'], [-0.26, -0.31, '#ffffff']] });
-        } },
-      { id: 'hanbok_girl', name: '분홍 치마 한복', icon: '🌸', group: 'season', speech: '한복 입으니까 공주님 같죠? 🌸',
-        build(c) {
-          c.body(partSkirt('#d8344f', { top: 0.66, r0: 0.28, k: 0.32, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#d8344f');
-            PT.hem(ctx, 0.06, 0.07, '#c02a43');
-            for (let x = -0.6; x < 0.6; x += 0.07) { PT.flower(ctx, x, 0.095, 0.022, '#f2c84b', '#f8e08a', 4, 0.4); }
-            PT.hem(ctx, 0.135, 0.008, '#f2c84b'); PT.hem(ctx, 0.05, 0.008, '#f2c84b');
-          } }));
-          // jeogori hem flares out over the chima's top edge (no surfaces fighting at the front)
-          hanbokTop(c, { top: '#f6a8c0', git: '#c2185b', sleeve: '#f6a8c0', cuff: '#d8344f', bow: '#c2185b', yb: 0.56, flare: JEOGORI_OVER_CHIMA });
-          c.head(headHairFlower('#f48fb1', '#c2185b'));
-        } },
-      { id: 'chuseok', name: '추석 한복', icon: '🌕', group: 'season', speech: '풍성한 한가위 보내세요~ 🌕',
-        build(c) {
-          c.body(partPants('#b9bccb', { puff: 0.045, paint: pantsPaint('#b9bccb', { cuff: '#8e93a8' }) }));
-          c.body(partShoes('#2f3f7a', { sole: '#ffffff' }));
-          c.body(partTop('#2f3f7a', { yb: 0.3, th: 0.05, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#2f3f7a');
-            if (side !== 'front') return;
-            PT.line(ctx, [[-0.12, 0.93], [0, 0.66]], 0.05, '#f3ead8', 'butt');
-            PT.line(ctx, [[0.12, 0.93], [0, 0.66]], 0.05, '#f3ead8', 'butt');
-            PT.line(ctx, [[0, 0.66], [0, 0.28]], 0.012, '#1f2c5c', 'butt');
-            [0.58, 0.48, 0.38].forEach((y) => { PT.circle(ctx, 0.0, y, 0.022, '#f2c84b'); PT.ring(ctx, 0.0, y, 0.022, 0.006, '#b88a1e'); });
-            PT.hem(ctx, 0.28, 0.035, '#24326a');
-          } }));
-          c.sleeves(partSleeves([[0.08, -0.25, '#f3ead8'], [-0.25, -0.31, '#2f3f7a']], 0.2));
-          c.hand('L', { z: -0.48, x: 0.06 }, propPouch(), V3(0, 1, 0), V3(0, 0, 1), false);
-        } },
-      { id: 'songpyeon', name: '송편 한복', icon: '🍡', group: 'season', speech: '냠냠~ 송편 너무 맛있어요! 🍡',
-        arms: SONGPYEON_ARMS,
-        build(c) {
-          c.body(partPants('#5a6aa8', { puff: 0.04, paint: pantsPaint('#5a6aa8', { cuff: '#3f4d86' }) }));
-          c.body(partShoes('#ffffff', { sole: '#c9c4d8' }));
-          hanbokTop(c, { top: '#b7a6e6', git: '#7f6cc4', sleeve: '#b7a6e6', cuff: '#ffffff', bow: '#7f6cc4', roundSleeve: true, armPose: SONGPYEON_ARMS });
-          c.hand('R', SONGPYEON_ARMS.r, propSongpyeon('#f4a3c4'), V3(0, 1, 0), V3(0, 0, 1));
-          // 받침대 위 오른쪽 앞에 송편상 (사용자 요청, 2026-12-14). 송편을 든 오른손 아래쪽, 얼굴을 가리지 않는 높이.
-          const table = propSongpyeonTable(); table.scale.setScalar(1.35); table.position.set(0.46, 0, 0.44); table.rotation.y = -0.5; c.floor(table);
-        } },
-      { id: 'liberation', name: '광복절 한복', icon: '🇰🇷', group: 'season', speech: '대한독립 만세! 기억하겠습니다 🇰🇷',
-        arms: { l: null, r: { z: 0.85, x: -0.45 } },
-        build(c) {
-          c.body(partPants('#f4f4f2', { puff: 0.04, paint: pantsPaint('#f4f4f2', { cuff: '#d9dade' }) }));
-          c.body(partShoes('#cfd3d8', { sole: '#9aa0a8' }));
-          hanbokTop(c, { top: '#a3a6ac', git: '#7d8088', sleeve: '#a3a6ac', bow: '#1d1d22' });
-          const flag = propFlagPole();
-          // 깃대는 앞·바깥으로 기울이고 깃발은 깃대에서 앞쪽 바깥으로 펼친다(사용자 보고 2026-12-14: 예전엔 깃발이 뒤로 펼쳐져
-          // 칩 링·얼굴을 뚫었다 — V3(0.12, 1, 0.1) / V3(0.25, 0, 1)).
-          c.hand('R', { z: 0.85, x: -0.45 }, flag, V3(0.22, 1, 0.32), V3(-0.35, 0, 1));
-          c.onUpdate((t) => waveUpdate(flag.userData.wave, t));
-        } },
-      { id: 't_seoul', name: '서울 여행자', icon: '🧳', group: 'travel', speech: '서울 여행 출발~! 🧳',
-        arms: { l: { z: -0.75, x: 0.0 }, r: { z: 2.3, x: -0.25 } },
-        build(c) {
-          c.head(headCap('#2f5b9a', 'SEOUL'), 'head');
-          c.body(partBackpack('#2b3e66', '#3c5b94'));
-          const cam = buildCamera(); cam.scale.setScalar(0.55); cam.position.set(0, 0.52, 0.36); c.body(cam);
-          c.body(partNeckStrap('#222', [0, 0.56, 0.38]));
-          const sc = propSuitcase(); sc.position.set(-0.66, 0, 0.06); c.body(sc, 'hand');
-        } },
-      { id: 't_blossom', name: '벚꽃 한복', icon: '💮', group: 'travel', speech: '벚꽃 보러 왔어요~ 💮',
-        arms: BLOSSOM_ARMS,
-        build(c) {
-          c.body(partSkirt('#f7b6bb', { top: 0.66, r0: 0.28, k: 0.34, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#f7b6bb');
-            let i = 0;
-            for (let y = 0.08; y < 0.62; y += 0.085) for (let x = -0.62 + (i++ % 2) * 0.05; x < 0.62; x += 0.11) {
-              const j = Math.sin(x * 37 + y * 91);
-              PT.flower(ctx, x + j * 0.02, y + j * 0.015, 0.03 + 0.008 * j, j > 0 ? '#ffffff' : '#fde3ea', '#f48fb1', 5, j);
-            }
-            PT.hem(ctx, 0.02, 0.03, '#ef97a2');
-          } }));
-          hanbokTop(c, { top: '#fde3e6', git: '#8fd1bd', sleeve: '#fff3e6', cuff: '#a7dccd', bow: '#7cc4b0', yb: 0.56, flare: JEOGORI_OVER_CHIMA, roundSleeve: true, armPose: BLOSSOM_ARMS });
-          c.head(headHairFlower('#f7a8c0', '#7cc4b0'));
-          c.body(partShoes('#f6b6c8'));
-        } },
-      { id: 't_seonbi', name: '선비', icon: '🎩', group: 'travel', speech: '어서 오시게, 한양 구경 시켜드리리다 🎩',
-        arms: { l: null, r: { z: 2.0, x: -0.35 } },
-        build(c) {
-          c.body(partPants('#efe6d2', { puff: 0.05, paint: pantsPaint('#efe6d2', { cuff: '#d6c9ab' }) }));
-          c.body(partShoes('#2b2b2b', { sole: '#ffffff' }));
-          c.body(partTop('#223a6b', { yb: 0.16, flare: { y0: 0.42, r0: 0.34, k: 0.12 }, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#223a6b');
-            PT.hem(ctx, 0.14, 0.04, '#182a52');
-            if (side !== 'front') return;
-            PT.poly(ctx, [[-0.12, 0.95], [0.12, 0.95], [0.02, 0.62], [-0.02, 0.62]], '#f3ead8');
-            PT.jeogoriCollar(ctx, side, '#f3ead8', '#ffffff');
-            PT.line(ctx, [[0.01, 0.62], [0.03, 0.14]], 0.012, '#162a50', 'butt');
-          } }));
-          c.sleeves(partSleeves([[0.08, -0.31, '#f3ead8']], 0.3));
-          const top = c.lastSdf();
-          const z = frontZ(top, 0.06, 0.6);
-          c.body(partBow('#223a6b', [0.06, 0.6, (z || 0.3) + 0.01], 0.2, top));
-          c.body(ball(0.04, '#2e7a5a', [0.1, 0.40, (frontZ(top, 0.1, 0.4) || 0.33) + 0.02], [1, 1, 0.5], 0.3, 0.3));
-          c.body(accRod(V3(0.1, 0.36, (frontZ(top, 0.1, 0.36) || 0.33) + 0.015), V3(0.1, 0.22, (frontZ(top, 0.1, 0.22) || 0.34) + 0.015), 0.012, accMat('#f2c84b', 0.5)));
-          c.head(headGat(), 'head');
-        } },
-      { id: 't_kpop', name: 'K-팝 아이돌', icon: '🎤', group: 'travel', speech: '오늘 무대 찢었다! 🎤✨',
-        // 무대 의상: 검정 반팔 셔츠 + 검정 바지 + 빨간 타탄체크 비대칭 랩 스커트(체크 허리띠 + 검정 가죽 벨트)
-        // + 은색 체인 팔찌 + 마이크
-        arms: { l: { z: -0.15, x: -2.05 }, r: { z: 0.35, x: -0.3 } },
-        build(c) {
-          c.body(partPants('#121214'));
-          c.body(partShoes('#0e0e10', { sole: '#2a2a2e' }));
-          c.body(partTop('#141416', { yb: 0.4, th: 0.04, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#141416');
-            if (side === 'front') {
-              PT.line(ctx, [[0.012, 0.42], [0.012, 0.8]], 0.022, '#1c1c1f', 'butt'); // button placket
-              [0.76, 0.66, 0.56, 0.46].forEach((y) => PT.circle(ctx, 0.012, y, 0.009, '#3a3a40'));
-              PT.line(ctx, [[0.16, 0.66], [0.27, 0.66]], 0.01, '#202024', 'butt'); // chest pocket
-              PT.line(ctx, [[0.16, 0.66], [0.16, 0.58], [0.27, 0.58], [0.27, 0.66]], 0.006, '#202024');
-            }
-          } }));
-          const shirt = c.lastSdf();
-          c.sleeves(partSleeves([[0.08, -0.135, '#141416'], [-0.135, -0.155, '#1c1c1f']], 0.12));
-          // open collar points
-          const cm = accMat('#1a1a1d', 0.7, 0, { side: THREE.DoubleSide });
-          [-1, 1].forEach((s) => {
-            const pts = [];
-            for (let i = 0; i <= 10; i++) {
-              const k = i / 10, x = s * (0.035 + 0.15 * k), y = 0.8 - 0.12 * k;
-              pts.push(V3(x, y, (frontZ(shirt, x, y, 0.8, 0.02) || 0.26) + 0.01));
-            }
-            c.body(ribbonStrip(pts, 0.065, cm));
-          });
-          c.body(kpopTartanWrap());
-          const wrap = c.lastSdf();
-          // silver belt buckle + studs on the leather belt
-          const bz = frontZ(wrap, -0.05, 0.487, 0.8, 0.02) || 0.32;
-          const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.007, 6, 4), accMat('#cfd3d8', 0.25, 0.9));
-          buckle.rotation.z = Math.PI / 4; buckle.scale.set(1.25, 0.9, 1); buckle.position.set(-0.05, 0.487, bz + 0.008); c.body(buckle);
-          [0.1, 0.17, 0.24].forEach((x) => c.body(ball(0.008, '#d6dade', [x, 0.487, (frontZ(wrap, x, 0.487, 0.8, 0.02) || 0.3) + 0.004], [1, 1, 0.5], 0.25, 0.9)));
-          // chain bracelets on both wrists
-          const L = new THREE.Group(), R = new THREE.Group();
-          [L, R].forEach((g) => g.add(chainBracelet(-0.275)));
-          c.sleeves({ L, R });
-          c.hand('L', { z: -0.15, x: -2.05 }, propMic(), V3(0.3, 1, 0.4), V3(0, 0, 1));
-          c.onEquip(() => { const hp = getHeadScreenPos(); spawnParticles(['🎵', '🎶', '✨'], hp.x, hp.y + 60, 8); });
-        } },
-      { id: 't_soccer', name: '축구 대표팀', icon: '⚽', group: 'travel', speech: '대~한민국! 짝짝짝 짝짝! ⚽',
-        // 태극기를 양손으로 펼쳐 들고 응원: 두 손이 깃발 윗모서리를 쥔다 (가슴 앞, 얼굴 아래)
-        arms: { l: { z: -0.3, x: -1.35 }, r: { z: 0.3, x: -1.35 } },
-        build(c) {
-          c.body(partPants('#141414', { yb: 0.2, paint: pantsPaint('#141414', { stripe: '#ffffff', yb: 0.2 }) }));
-          c.body(partSocks('#d8232a', 0.035, 0.2, { band: '#ffffff' }));
-          c.body(partShoes('#d8232a', { sole: '#111' }));
-          c.body(partTop('#d8232a', { yb: 0.32, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#d8232a');
-            if (side === 'front') {
-              PT.line(ctx, [[-0.12, 0.93], [0, 0.8], [0.12, 0.93]], 0.03, '#ffffff');
-              crestPatch(ctx, 0.15, 0.64, 0.045);
-              T.text('7', -0.14, 0.64, 0.06, '#ffffff');
-            } else if (side === 'back') {
-              T.text('KOREA', 0, 0.74, 0.07, '#ffffff', { mirror: true });
-              T.text('7', 0, 0.55, 0.2, '#ffffff', { mirror: true });
-            }
-          } }));
-          c.sleeves(partSleeves([[0.08, -0.08, '#d8232a'], [-0.08, -0.12, '#ffffff']], 0));
-          const ballM = propSoccerBall(); ballM.position.set(0.48, 0.15, 0.30); c.floor(ballM); // on the pedestal, not on the body: it floated along on the bike
-          const banner = heldFlag(0.8, 0.52, propFlagTex());
-          banner.position.set(0, 0.7, 0.4); // top corners tucked just behind the two hands (hands stay in front)
-          c.body(banner, 'hand');
-          c.onUpdate((t) => heldFlagUpdate(banner, t));
-        } },
-      { id: 't_taekwondo', name: '태권도', icon: '🥋', group: 'travel', speech: '태권! 얍! 🥋',
-        arms: { l: { z: -0.35, x: -1.3 }, r: { z: 0.35, x: -0.7 } },
-        build(c) {
-          c.body(partPants('#f7f7f5', { puff: 0.02, paint: pantsPaint('#f7f7f5') }));
-          c.body(partTop('#f7f7f5', { yb: 0.26, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#f7f7f5');
-            if (side === 'front') {
-              PT.line(ctx, [[0.15, 0.94], [0.02, 0.55]], 0.05, '#111111', 'butt');
-              PT.line(ctx, [[-0.15, 0.94], [0.08, 0.44]], 0.055, '#111111', 'butt');
-              ctx.fillStyle = '#ffffff'; ctx.fillRect(-0.27, 0.62, 0.1, 0.066);
-              ctx.strokeStyle = '#999'; ctx.lineWidth = 0.004; ctx.strokeRect(-0.27, 0.62, 0.1, 0.066);
-              crestPatch(ctx, -0.22, 0.653, 0.024);
-            } else if (side === 'back') PT.line(ctx, [[-0.15, 0.91], [0, 0.92], [0.15, 0.91]], 0.05, '#111111');
-          } }));
-          c.sleeves(partSleeves([[0.08, -0.30, '#f7f7f5']], 0.06));
-          c.body(partBelt('#111', 0.40, { rx: 0.42, rz: 0.32, tube: 0.035, fit: c.lastSdf() }));
-          const top = c.lastSdf();
-          const kz = (frontZ(top, 0.03, 0.34) || 0.33) + 0.03;
-          const k1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.2, 0.02), accMat('#111', 0.6)); k1.position.set(0.05, 0.30, kz); k1.rotation.z = 0.1; c.body(k1);
-          const k2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 0.02), accMat('#111', 0.6)); k2.position.set(-0.04, 0.31, kz); k2.rotation.z = -0.15; c.body(k2);
-        } },
-      { id: 't_suit', name: '블랙 수트', icon: '🕺', group: 'travel', speech: '오빤~ 스타일! 🕺😎',
-        arms: { l: { z: 0.4, x: -1.2 }, r: { z: -0.35, x: -1.0 } },
-        build(c) {
-          c.body(partPants('#161616', { paint: pantsPaint('#161616', { waist: '#0d0d0d' }) }));
-          c.body(partShoes('#0d0d0d', { sole: '#2a2a2a' }));
-          c.body(partTop('#1b1b1e', { yb: 0.26, th: 0.044, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#1b1b1e');
-            if (side !== 'front') return;
-            PT.poly(ctx, [[-0.13, 0.95], [0.13, 0.95], [0, 0.5]], '#ffffff');
-            PT.poly(ctx, [[-0.03, 0.88], [0.03, 0.88], [0.02, 0.84], [-0.02, 0.84]], '#0b0b0b');
-            PT.poly(ctx, [[-0.02, 0.84], [0.02, 0.84], [0.032, 0.6], [0, 0.56], [-0.032, 0.6]], '#0b0b0b');
-            PT.line(ctx, [[-0.14, 0.95], [-0.2, 0.74], [0, 0.5]], 0.012, '#3a3a40');
-            PT.line(ctx, [[0.14, 0.95], [0.2, 0.74], [0, 0.5]], 0.012, '#3a3a40');
-            PT.circle(ctx, 0.0, 0.44, 0.014, '#3a3a40'); PT.circle(ctx, 0.0, 0.36, 0.014, '#3a3a40');
-            PT.line(ctx, [[0.18, 0.66], [0.26, 0.66]], 0.008, '#3a3a40', 'butt');
-          } }));
-          c.sleeves(partSleeves([[0.08, -0.28, '#1b1b1e'], [-0.28, -0.31, '#ffffff']], 0.03));
-          c.eyes(buildGlasses(true));
-        } },
-      { id: 't_hanyang', name: '한양 여행객', icon: '🗺️', group: 'travel', speech: '지도 따라 경복궁 가는 길~ 🗺️',
-        arms: { l: { z: -0.55, x: -1.0 }, r: { z: 0.55, x: -1.0 } },
-        build(c) {
-          c.body(partShoes('#2b2b2b', { sole: '#ffffff' }));
-          hanbokTop(c, { top: '#24345e', git: '#f3ead8', sleeve: '#24345e', bow: '#c2283a', yb: 0.06, flare: { y0: 0.5, r0: 0.34, k: 0.18 }, sleeveFlare: 0.3, hemHex: '#1a2747' });
-          c.head(headGat('#3a3a40', 0.85), 'head');
-          c.hand('R', { z: 0.55, x: -1.0 }, propMap(), V3(0, 1, 0), V3(0, 0, 1));
-          c.hand('L', { z: -0.55, x: -1.0 }, propCameraSmall(0.55), V3(0, 1, 0), V3(0, 0, 1));
-        } },
-      { id: 't_busan', name: '부산 바캉스', icon: '🌺', group: 'travel', speech: 'BUSAN LOVE~ 바다 최고! 🌊',
-        arms: { l: { z: -1.7, x: -0.35 }, r: null },
-        build(c) {
-          c.head(headStrawHat('#2f5bb3'), 'head');
-          c.body(partPants('#efe2c4', { yb: 0.19, paint: pantsPaint('#efe2c4', { cuff: '#d9c79e', yb: 0.19 }) }));
-          c.body(partShoes('#a0683a', { h: 0.05 }));
-          c.body(partTop('#2f6fc4', { yb: 0.3, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#2f6fc4');
-            let i = 0;
-            for (let y = 0.3; y < 0.98; y += 0.11) for (let x = -0.62 + (i++ % 2) * 0.07; x < 0.62; x += 0.14) {
-              const j = Math.sin(x * 53 + y * 17);
-              PT.ellipse(ctx, x + 0.045, y - 0.02, 0.035, 0.014, '#2f9a5a', j);
-              PT.flower(ctx, x, y, 0.04, '#ffffff', '#f2c84b', 5, j);
-            }
-            if (side === 'front') {
-              PT.line(ctx, [[-0.12, 0.93], [0, 0.74], [0.12, 0.93]], 0.03, '#ffffff');
-              PT.line(ctx, [[0, 0.74], [0, 0.3]], 0.006, '#1f4f94', 'butt');
-              ctx.fillStyle = '#ffffff'; ctx.fillRect(-0.12, 0.47, 0.24, 0.13);
-              T.text('BUSAN', 0, 0.56, 0.05, '#2f5bb3'); T.text('LOVE ♥', 0, 0.505, 0.042, '#e0405a');
-            }
-          } }));
-          c.sleeves(partSleeves([[0.08, -0.12, '#2f6fc4']], 0.05));
-          // perched on the free (right) shoulder, beside the neck, facing forward
-          const gull = propSeagull(); gull.scale.setScalar(1.05); gull.position.set(0.5, 0.86, 0.14); gull.rotation.y = 0.3; c.body(gull);
-          c.hand('L', { z: -1.7, x: -0.35 }, propGimbal(), GIMBAL_UP, V3(0, 0, 1));
-        } },
-      { id: 't_vlog', name: '여행 브이로거', icon: '🎬', group: 'travel', speech: '구독, 좋아요 부탁해요~ 🎬',
-        arms: { l: { z: -1.7, x: -0.35 }, r: { z: 0.6, x: -1.1 } },
-        build(c) {
-          c.body(partPants('#3b4a6b', { yb: 0.19, paint: pantsPaint('#3b4a6b', { cuff: '#2c3852', yb: 0.19 }) }));
-          const shoes = partShoes('#7fd1b2', { h: 0.09, sole: '#5fb796' }); c.body(shoes);
-          [-1, 1].forEach((s) => [[-0.05, 0.11], [0.03, 0.12], [-0.01, 0.2]].forEach(([dx, dz]) => c.body(ball(0.012, '#3f8f72', [s * 0.18 + dx, 0.12, 0.07 + dz], [1, 0.5, 1]))));
-          c.body(partTop('#fbfbf8', { yb: 0.3, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#fbfbf8');
-            if (side !== 'front') return;
-            PT.line(ctx, [[-0.12, 0.92], [0, 0.86], [0.12, 0.92]], 0.02, '#e2e2dc');
-            ctx.strokeStyle = '#222'; ctx.lineWidth = 0.012; ctx.strokeRect(-0.08, 0.5, 0.16, 0.1);
-            PT.ring(ctx, 0, 0.55, 0.03, 0.012, '#222'); PT.circle(ctx, 0.055, 0.585, 0.008, '#e0405a');
-            T.text('VLOG', 0, 0.45, 0.045, '#222');
-          } }));
-          c.sleeves(partSleeves([[0.08, -0.12, '#fbfbf8']], 0.05));
-          c.body(partBackpack('#2a2a2e', '#3a3a40', c.lastSdf()));
-          const g = buildGlasses(true); g.position.set(0, 0.60, 0.24); g.rotation.x = -0.85; c.head(g, 'eyes');
-          // pushed up on the forelock: under an animal hat they stuck out of its muzzle like a moustache
-          c.onUpdate(() => { const h = accEquipped.head && accessoryWins('head') && ACC_BY_ID[accEquipped.head]; g.visible = !(h && h.hideEars); });
-          c.hand('L', { z: -1.7, x: -0.35 }, propGimbal(), GIMBAL_UP, V3(0, 0, 1));
-          c.hand('R', { z: 0.6, x: -1.1 }, propCup(), V3(0, 1, 0), V3(0, 0, 1));
-        } },
-      { id: 't_runner', name: '러너', icon: '🏃', group: 'travel', speech: '한강 러닝 10km 완주 도전! 🏃💦', hideEars: true,
-        arms: (t) => ({ l: { z: -0.35, x: -0.5 - Math.sin(t * 7) * 0.7 }, r: { z: 0.35, x: -0.5 + Math.sin(t * 7) * 0.7 } }),
-        build(c) {
-          c.body(partPants('#1e2d5a', { yb: 0.22, paint: pantsPaint('#1e2d5a', { stripe: '#2ecc71', yb: 0.22 }) }));
-          c.body(partShoes('#2ecc71', { sole: '#ffffff' }));
-          c.body(partTop('#ffffff', { yb: 0.32, paint: (ctx, side, T) => {
-            PT.fill(ctx, T, '#ffffff');
-            PT.hem(ctx, 0.31, 0.025, '#2ecc71');
-          } }));
-          c.body(raceBib(c.lastSdf(), '2027'));
-          c.head(headRunCap('#ffffff', '#2ecc71'), 'head');
-          c.head(capSunglasses(), 'head');
-          const drops = [];
-          for (let i = 0; i < 3; i++) { const d = ball(0.028, '#7fd3ff', [0, 0, 0], [0.8, 1.2, 0.6], 0.1, 0.3); drops.push(d); c.head(d); }
-          c.onUpdate((t) => drops.forEach((d, i) => {
-            const k = (t * 0.7 + i / 3) % 1;
-            d.position.set((i - 1) * 0.55, 0.30 - k * 0.3, 0.35);
-            d.scale.setScalar(k < 0.9 ? 1 : (1 - k) * 10);
-          }));
-        } },
-      { id: 't_fisher', name: '부산 어부', icon: '🐟', group: 'travel', speech: '자갈치 시장 대어 낚았어요! 🐟', hideBangs: true,
-        arms: { l: { z: -1.5, x: -0.5 }, r: { z: 0.55, x: -0.15 } },
-        build(c) {
-          c.body(partTop('#ffffff', { yb: 0.5, paint: (ctx, side, T) => { PT.fill(ctx, T, '#ffffff'); for (let y = 0.5; y < 0.96; y += 0.06) PT.hem(ctx, y, 0.018, '#2b4c8a'); } }));
-          c.sleeves(partSleeves([[0.08, -0.12, '#ffffff']], 0.05));
-          const shirt = c.lastSdf();
-          const ov = (x, y, z) => {
-            let d = torsoSdf(x, y, z) - 0.05;
-            const bib = Math.abs(x) < 0.2 || y < 0.5;
-            d = Math.max(d, y - (bib ? 0.7 : 0.5));
-            return Math.max(d, 0.03 - y);
-          };
-          c.body(paintedSDF(ov, { min: [-0.56, 0.0, -0.45], max: [0.56, 0.76, 0.5] }, [56, 52, 48], (ctx, side, T) => {
-            PT.fill(ctx, T, '#22305e');
-            PT.hem(ctx, 0.01, 0.05, '#1a2549');
-            if (side !== 'front') return;
-            ctx.fillStyle = '#1a2549'; ctx.fillRect(-0.1, 0.5, 0.2, 0.14);
-            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.008; ctx.lineCap = 'round';
-            ctx.beginPath(); ctx.moveTo(0, 0.62); ctx.lineTo(0, 0.52); ctx.stroke();
-            ctx.beginPath(); ctx.arc(0, 0.55, 0.04, Math.PI * 1.05, Math.PI * 1.95, false); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(-0.025, 0.6); ctx.lineTo(0.025, 0.6); ctx.stroke();
-            PT.ring(ctx, 0, 0.625, 0.01, 0.006, '#ffffff');
-            [-1, 1].forEach((s) => PT.circle(ctx, s * 0.15, 0.665, 0.018, '#d9b45a'));
-            PT.line(ctx, [[0, 0.5], [0, 0.04]], 0.006, '#151d3a', 'butt');
-          }, { zc: 0.04 }));
-          // suspenders: buttoned to the bib front, over the shoulders on the shirt, into the back bib
-          {
-            const wear = (x, y, z) => Math.min(torsoSdf(x, y, z), shirt(x, y, z), ov(x, y, z));
-            const S = surfaceStraps(wear, 0.022, 0.03);
-            const sm = accMat('#22305e', 0.7);
-            [-1, 1].forEach((s) => {
-              const fz = frontZ(wear, s * 0.15, 0.665) || 0.33;
-              c.body(S.tube([V3(s * 0.15, 0.655, fz + S.OFF - 0.012), V3(s * 0.155, 0.7, fz + S.OFF), S.around(s * 0.5, 0.76),
-                S.over(s * 0.26, 0.13), S.over(s * 0.27, 0.0), S.over(s * 0.26, -0.13),
-                S.around(Math.PI - s * 0.52, 0.76), S.around(Math.PI - s * 0.42, 0.7), S.around(Math.PI - s * 0.38, 0.655, S.OFF - 0.012)], sm));
-              const btn = ball(0.026, '#d9b45a', [s * 0.15, 0.665, fz + 0.03], [1, 1, 0.55], 0.35, 0.6); c.body(btn);
-              const bk = S.around(Math.PI - s * 0.38, 0.662, 0.0);
-              c.body(ball(0.022, '#d9b45a', [bk.x, bk.y, bk.z - 0.028], [1, 1, 0.55], 0.35, 0.6));
-            });
-          }
-          c.body(partShoes('#f2c230', { h: 0.11, sole: '#3a3a3a' }));
-          c.head(headBand('#ffffff', '부산'), 'head');
-          c.hand('L', { z: -1.5, x: -0.5 }, propFish(), V3(0, 1, 0), V3(0, 0, 1));
-          c.hand('R', { z: 0.55, x: -0.15 }, propBucket('부산'), V3(0, 1, 0), V3(0, 0, 1));
-        } }
-    );
+    // The crew, season and travel costumes themselves live in wardrobe-looks.js (redesigned 12-25), their tools in wardrobe.js
+    COSTUMES.push(...WARDROBE_LOOKS);
 
     // ---------- Wafuku kit: shared by the men's yukata and the furisode kimono ----------
     // Everything is measured from the user's 3-view reference sheets (ring radius 0.85 = 237 px there), so
@@ -13373,6 +12552,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // Secret costumes (genie, Poseidon) with shader-driven smoke and waves live in secret-costumes.js
     COSTUMES.push(...SECRET_COSTUMES);
     COSTUMES.forEach((d) => { COS_BY_ID[d.id] = d; });
+    // cloth and colour choices of the four costumes modelled from reference sheets (their shape and print stay as they were)
+    Object.entries({
+      mens_yukata: { fabric: 'ramie', colors: [{ sw: '#2b3a63' }, { sw: '#6b2a3c', tint: { from: 0.62, to: 0.96, width: 0.12 } }, { sw: '#2f5a48', tint: { from: 0.62, to: 0.43, width: 0.12 } }] },
+      furisode_kimono: { fabric: 'silk', colors: [{ sw: '#f0a0b0' }, { sw: '#b79be0', tint: { from: 0.98, to: 0.74, width: 0.075 } }, { sw: '#86bfe6', tint: { from: 0.98, to: 0.56, width: 0.075 } }] },
+      ref_qipao: { fabric: 'silk', colors: [{ sw: '#c22330' }, { sw: '#1f7a5a', tint: { from: 0.985, to: 0.43, width: 0.045, val: 0.85 } }, { sw: '#2a4f9a', tint: { from: 0.985, to: 0.61, width: 0.045, val: 0.95 } }] },
+      ref_hanfu: { fabric: 'silk', colors: [{ sw: '#5fa8a0' }, { sw: '#e39ab0', tint: { from: 0.48, to: 0.95, width: 0.13, val: 1.15 } }, { sw: '#9a88cf', tint: { from: 0.48, to: 0.71, width: 0.13, val: 1.1 } }] }
+    }).forEach(([id, o]) => Object.assign(COS_BY_ID[id], o));
     // set here and not in the generated costume files, so the store table is the only place that decides what is secret
     SECRET_STORES.forEach((s) => { if (COS_BY_ID[s.costume]) COS_BY_ID[s.costume].group = 'secret'; });
 
@@ -13412,9 +12598,18 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         wear: (w) => { (def.wears = def.wears || []).push(w); }, // see syncWornGeometry
         onUpdate: (fn) => updates.push(fn),
         afterArms: (fn) => { def.afterArms = fn; }, // runs once the arms have their pose of this frame (capes that lie on the arms)
-        onEquip: (fn) => equips.push(fn)
+        onEquip: (fn) => equips.push(fn),
+        cloth: (kind) => { CLOTH.kind = kind; },
+        pal: (def.colors && def.colors[itemColor(def.id)]) || {}
       };
-      def.build(ctx);
+      CLOTH.kind = null;
+      try { def.build(ctx); } finally { CLOTH.kind = null; }
+      // fabric: weave for costumes that bring their own printed cloth; tint: a colour choice that shifts one hue of the finished costume
+      const tint = ctx.pal.tint;
+      if (def.fabric || tint) Object.values(parts).forEach((g) => WARDROBE_KIT.each(g, (m) => {
+        if (def.fabric && m.map && m.roughness > 0.6) WARDROBE_KIT.weave(m, def.fabric);
+        if (tint) WARDROBE_KIT.tint(m, tint);
+      }));
       cosHead.add(parts.head); cosBody.add(parts.body); cosArmL.add(parts.armL); cosArmR.add(parts.armR); cosTail.add(parts.tail); cosFloor.add(parts.floor);
       Object.values(parts).forEach((g) => { g.visible = false; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); });
       def.parts = parts; def.slotGroups = slotGroups; def.updates = updates; def.equips = equips;
@@ -13489,6 +12684,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
 
     function setCostume(id) {
+      if (state.emote && state.emote.def.keep) stopEmote();
       const prev = COS.active;
       if (prev) Object.values(prev.parts).forEach((g) => { g.visible = false; });
       if (!id || (prev && prev.id === id)) {
@@ -13522,6 +12718,17 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       renderCostumeGrid();
       if (accessoriesUnlocked()) renderAccessoryGrid(); // also updates the item action button
       saveProgress();
+    }
+    // the worn costume again, in the colour just picked
+    function recolorCostume(def) {
+      if (def.parts) disposeCostumeDefinition(def, true);
+      if (COS.active === def) {
+        buildCostume(def);
+        Object.values(def.parts).forEach((g) => { g.visible = true; });
+        def.equips.forEach((fn) => fn());
+        applyTailVisibility();
+      }
+      renderCostumeGrid();
     }
     // Halloween costumes change the character's own body (skin tone, ears, cheeks, hidden face parts). `def.look`:
     //   skin { dark, light }, limb, cheek, earInner (hex, all optional), hides() → objects of the body the costume replaces.
@@ -13709,6 +12916,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         ? '코스튬은 한 번에 하나만 입을 수 있어요. 다시 누르면 벗어요!'
         : `친밀도 Lv.${first}부터 코스튬이 열려요! (현재 Lv.${state.level})`;
       cosGridEl.innerHTML = '';
+      if (COS.active && COS.active.colors) addColorRow(cosGridEl, [COS.active]);
       COS_GROUPS.forEach((grp) => {
         const secret = grp.key === 'secret';
         // unearned secrets are not shown at all, and neither is the section until the first one is earned (user decision)
@@ -14385,6 +13593,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           backgroundPicked: BG.picked,             // (added field) false = only the default, so a later default may replace it
           luckyPopBest: state.luckyPopBest || 0,   // mini-game best score (added field)
           storeStamps: { ...STORE_STAMPS },        // store visits (added field): dates only, never a position
+          itemColors: { ...ITEM_COLORS },          // chosen colour of props and costumes (added field), only the ones changed
           badgeVisible: badgeGroup.visible,
           badgeName
         };
@@ -14576,6 +13785,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         }],
         ['unlocks', () => {
           showUnlocks();
+        }],
+        ['colors', () => {
+          Object.entries(saved.itemColors && typeof saved.itemColors === 'object' ? saved.itemColors : {}).forEach(([id, i]) => {
+            const def = ACC_BY_ID[id] || COS_BY_ID[id];
+            if (!def || !def.colors || !Number.isInteger(i) || i < 1 || i >= def.colors.length) return;
+            ITEM_COLORS[id] = i;
+            if (ACC_BY_ID[id]) rebuildAccessory(def);
+          });
         }],
         ['costume', () => {
           // Restore the costume first, then accessories with their saved slot priority.
@@ -19291,7 +18508,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         rightArmZ += state.pettingStrength * 0.28;
       }
 
-      const accArms = ep ? null : getAccessoryArms();
+      const accArms = ep && !ep.keep ? null : getAccessoryArms();
       if (accArms) {
         if (accArms.l) { leftArmZ = accArms.l.z - breathe * 0.02; leftArmX = accArms.l.x; }
         if (accArms.r) { rightArmZ = accArms.r.z + breathe * 0.02; rightArmX = accArms.r.x; }
@@ -19388,6 +18605,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
   </script>
   <script src="hoop-court.js"></script>
   <script src="new-emotes.js"></script>
+  <script src="play-moves.js"></script>
   <script src="effects-core.js"></script>
   <script src="game-effects.js"></script>
 </body>

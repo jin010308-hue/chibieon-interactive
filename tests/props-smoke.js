@@ -490,7 +490,7 @@ function serve() {
     check('텀블러 전체 스케일이 2/3', Math.abs(geometry.tumblerScale - 2 / 3) < 0.0001, String(geometry.tumblerScale));
     check('텀블러 모델에 로고·문자 텍스처를 넣지 않음',
       (() => {
-        const start = src.indexOf('function buildQuencherShapeTumbler()');
+        const start = src.indexOf('function buildQuencherShapeTumbler(');
         const end = src.indexOf('// ---------- 🏍️ Scooter-style motorcycle', start);
         const block = src.slice(start, end);
         return start >= 0 && end > start && !block.includes('fillText') && !block.includes('CanvasTexture') &&
