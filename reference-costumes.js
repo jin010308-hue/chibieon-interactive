@@ -1013,8 +1013,11 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     { const sp = lathe([[47, 0], [50, 6], [44, 20], [28, 142], [31, 146], [28, 150], [22, 144], [30, 60]], M, 32); at(sp, -2, 192, 0, 0, 0, 0.06); hat.add(sp, at(cyl(0.1, 27, 0, 0.1, dark, 20), -10, 332, 0, 0, 0, 0.06)); }
     hat.add(tube([[118, 118, 30], [128, 170, 34], [162, 186, 34], [196, 152, 34], [190, 104, 32], [166, 68, 30]], 9.5, M, 40, 10));
     { const cone = (y) => 196 - (y - 24) * 0.838, A = -0.42; hat.add(tube([24, 70, 120, 180].map((y) => on(cone(y) + 1, A - 0.12, y)), 2.6, dark, 12, 5)); [44, 88, 130, 170].forEach((y) => hat.add(rivet(on(cone(y) + 1, A, y), 8))); }
-    return fuse(g);
+    return fuseFriend(g, hd);
   }
+  // The head turns on its own (pet-play.js), so it is welded by itself. Old: one fuse() for the whole friend put every part whose
+  // material the body shares (mouth, brows' ink, straw hair, hat rope) into the body, and those stayed behind when the head moved.
+  function fuseFriend(g, hd) { fuse(hd); hd.traverse((o) => { if (o.isMesh) o.userData.keep = true; }); return fuse(g); }
   function burlap(hex, dark, light, n = 64) {
     const rnd = seeded(31);
     return clothMat(wafukuTexture(512, 512, (ctx) => { ctx.fillStyle = dark; ctx.fillRect(0, 0, 512, 512); const s = 512 / n;
@@ -1083,7 +1086,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     { const m = mesh(gridGeo(72, 34, (u, v) => { const a = u * PI * 2, y = -186 * Math.cos(v * PI); const r = Math.max(0.5, HR(a, y)); return V3(Math.sin(a) * r, y, Math.cos(a) * r * 0.96); }, (u, v) => [u * 5, v * 2]), face); hd.add(weldSeam(m, 72)); }
     const onH = (x, y, o = 0) => { const r = HR(0, y), z = Math.sqrt(Math.max(0, 1 - (x * x) / (r * r))) * r * 0.96; const n = V3(x / r, y / 300, z / r).normalize(); return [x + n.x * o, y + n.y * o, z + n.z * o]; };
     [[-104, 54], [82, 28]].forEach(([x, y]) => { const e = sphere(34, black, onH(x, y, -4), [0.92, 1.08, 0.5], 26, 18); e.rotation.y = x / 214; hd.add(e); });
-    { const n = blob((x, y, z) => { const h = (y + 48) / 96, w = 36 * (1 - h) + 5; return Math.max(Math.hypot(Math.max(0, Math.abs(x) - w), z / 0.8) - 14 * (1 - h * 0.4), Math.abs(y) - 48); }, [0, -18, 0], noseM, { max: 90 }); at(n, ...onH(-34, 6, 6), -0.1, -0.12, 0); hd.add(n); }
+    { const n = blob((x, y, z) => { const h = clamp01((y + 34) / 68), w = 23 * (1 - h), dy = Math.max(0, Math.abs(y) - 27); return Math.hypot(Math.max(0, Math.abs(x) - w), dy, z / 0.9) - 13 * (1 - h * 0.3); }, [0, -10, 0], noseM, { max: 70 }); at(n, ...onH(-34, 6, 6), -0.1, -0.12, 0); hd.add(n); }
     hd.add(tube([[-104, -46], [-84, -72], [-40, -92], [0, -92], [30, -74], [46, -50]].map(([x, y]) => onH(x, y, 2)), 4.4, ink, 40, 7), tube([[-116, -46], [-104, -44], [-94, -42]].map(([x, y]) => onH(x, y, 2)), 4, ink, 8, 6), tube([[34, -60], [46, -50], [58, -46]].map(([x, y]) => onH(x, y, 2)), 4, ink, 8, 6));
     [[[-134, 108], [-108, 134], [-76, 130]], [[56, 112], [92, 112], [122, 84]]].forEach((p) => hd.add(limb(p.map(([x, y], i) => [...onH(x, y, 2), i === 1 ? 11 : 6]), accMat('#4a2a1c', 0.8), { seg: 12, rad: 8 })));
     { const bm = new THREE.MeshStandardMaterial({ color: srgbColor('#d9756a'), transparent: true, opacity: 0.62, roughness: 0.9, map: wafukuTexture(64, 64, (c) => { const q = c.createRadialGradient(32, 32, 8, 32, 32, 31); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = q; c.fillRect(0, 0, 64, 64); }), polygonOffset: true, polygonOffsetFactor: -2 });
@@ -1104,7 +1107,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       [0, 1].forEach((k) => hat.add(twist(Array.from({ length: 33 }, (_, i) => { const a = i / 32 * PI * 2; return [Math.sin(a) * (208 - k * 5) - 2, 26 + k * 22, Math.cos(a) * (208 - k * 5) * 0.95]; }), 13, 150)));
       const pm = patch('#7d6a50'), Q = (u, v, o) => { const b = 0.18 + (u - 0.5) * 0.36 + v * 0.1, y = 120 + v * 76, r = 172 - v * 26 + o; return V3(Math.sin(b) * r + 14, y, Math.cos(b) * r * 0.95 - 4); };
       hat.add(mesh(gridGeo(6, 6, (u, v) => Q(u, v, 6)), pm)); [0.05, 0.25, 0.45, 0.65, 0.85].forEach((v) => [0, 1].forEach((u) => { const a = Q(u - 0.10, v, 8), b = Q(u + 0.12, v + 0.05, 8); hat.add(limb([[a.x, a.y, a.z, 3], [b.x, b.y, b.z, 3]], collarM, { seg: 1, rad: 5 })); })); }
-    return fuse(g);
+    return fuseFriend(g, hd);
   }
   LIST.push({
     id: 'ref_lion', armMax: 1.42, armForward: true, hideBangs: true, ownBangs: true,
