@@ -18087,6 +18087,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       // 배경(카지노 홀)은 일반 화면 전용. AR 모드에서는 첫 프레임부터 숨긴다.
       updateBackground();
 
+      // No pedestal inside the mini games (user 12-26): it stood behind the tables and showed up through Lucky Pop's pits.
+      // Where a game has its own floor (Lucky Pop, Cup Shuffle) Chibion steps down onto it.
+      pedestalGroup.visible = !(AR.mode || document.body.classList.contains('lp-on'));
+      if (!AR.mode) turntableGroup.position.y = LP.on || CS.on ? LP_FLOOR_Y : 0;
+
       // 1. Smooth Orbit Camera Interpolation (ignored by WebXR, which drives the camera itself)
       const camLerp = 1 - Math.exp(-9.5 * dt);
       state.camTheta += (state.targetTheta - state.camTheta) * camLerp;

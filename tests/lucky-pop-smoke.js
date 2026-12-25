@@ -158,10 +158,15 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('60초 끝 → 결과 창(점수·최대 콤보·최고 점수)', ended.phase === 'end' && ended.modal && ended.final === '4,321' && ended.combo === '12' && ended.best === 4321, ended);
     if (shot) await page.screenshot({ path: `${shot}-result.jpg`, type: 'jpeg', quality: 80 });
 
+    const stand = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done([pedestalGroup.visible, turntableGroup.position.y, LP_FLOOR_Y])))));
+    const inGame = await stand();
+    check('게임 중 단상 숨김 · 치비언이 게임 바닥에 섬 (구덩이를 뚫던 단상)', !inGame[0] && inGame[1] === inGame[2], inGame);
     await page.evaluate(() => document.getElementById('lp-close').click());
     const exited = await page.evaluate(() => ({ on: LP.on, stage: LP.stage.visible, overlay: document.getElementById('lucky-pop').classList.contains('open'),
       turntable: state.turntableActive, bg: BG.mode, ui: getComputedStyle(document.getElementById('top-controls')).visibility }));
     check('나가기: 무대·오버레이 닫힘, 회전·배경·버튼 원래대로', !exited.on && !exited.stage && !exited.overlay && exited.turntable === before.turntable && exited.bg === before.bg && exited.ui === 'visible', exited);
+    const after = await stand();
+    check('나가면 단상과 치비언 높이 원래대로', after[0] && after[1] === 0, after);
 
     // ---- Golden Cup Shuffle ----
     await page.click('#btn-group-play'); await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="cup"]'); await page.click('#mini-start-begin');
