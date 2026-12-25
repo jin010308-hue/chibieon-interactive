@@ -3437,12 +3437,38 @@ function serve() {
         }
         closeMenuPanels(); click('btn-costume'); await Promise.resolve();
         const on = document.body.classList.contains('menu-open') && document.getElementById('btn-costume').classList.contains('menu-current');
-        const cols = getComputedStyle(document.getElementById('top-controls')).gridTemplateColumns.split(' ').length;
+        const seen = (el) => el.getClientRects().length > 0, buttons = () => [...document.querySelectorAll('#top-controls button')].filter(seen).map((b) => b.id);
+        const strip = buttons().length;   // 4 groups + the 7 tools of 꾸미기
         closeMenuPanels(); await Promise.resolve();
-        return { bad, on, cols, off: !document.body.classList.contains('menu-open') };
+        // the four-button phone menu (user 12-25)
+        const tray = () => Object.keys(MENU_GROUPS).filter((k) => seen(MENU_GROUPS[k].tray)).join(), t = { main: buttons().join() };
+        click('btn-group-dress'); t.dress = tray(); t.tools = buttons().length;
+        click('btn-badge'); t.badge = tray(); click('btn-badge');
+        click('btn-group-play'); t.play = tray(); click('btn-games'); await Promise.resolve(); t.games = [open(), tray()].join('/');
+        click('btn-group-dress'); await Promise.resolve(); t.back = [open(), tray()].join('/');
+        document.getElementById('canvas-container').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); t.away = tray();
+        t.words = [...document.querySelectorAll('#top-controls button:not(#btn-toggle-modes)')].filter((b) => !/[가-힣A-Z]/.test([...b.children].filter((c) => !c.matches('.mg-wide, #btn-sound-icon')).map((c) => c.textContent).join(''))).map((b) => b.id).join();
+        const level = state.level; state.level = 4; syncMenuLocks(); t.locks = [...document.querySelectorAll('[data-lock]')].map((b) => b.dataset.lock).join(); state.level = level; syncMenuLocks();
+        return { bad, on, strip, t, off: !document.body.classList.contains('menu-open') };
       });
       check('어떤 메뉴에서 어떤 버튼을 눌러도 누른 것만 열림', !r.bad.length, r.bad.slice(0, 4).join(' | '));
-      check('폰: 창이 열리면 버튼이 위쪽 8칸 줄로 접혀 계속 눌림, 닫으면 원래대로', r.on && r.cols === 8 && r.off, JSON.stringify(r));
+      check('폰: 창이 열리면 네 묶음 + 같은 묶음 도구 7개가 위에 남아 계속 눌림, 닫으면 원래대로', r.on && r.strip === 11 && r.off, JSON.stringify(r));
+      check('폰 메뉴: 꾸미기·놀기·AR·설정 네 개, 묶음 열기·전환·바깥 눌러 닫기, 잠긴 도구의 레벨 표시, 모든 버튼에 글자',
+        r.t.main === 'btn-group-dress,btn-group-play,btn-ar,btn-sound' && r.t.dress === 'dress' && r.t.tools === 11 && r.t.badge === 'dress' && r.t.play === 'play'
+        && r.t.games === 'games/play' && r.t.back === '/dress' && r.t.away === '' && !r.t.words && r.t.locks === 'Lv.5,Lv.6,Lv.7', JSON.stringify(r.t));
+      const rules = await mp.evaluate(() => {
+        const out = [], count = () => document.querySelectorAll('#mini-start-description li').length;
+        for (const [start, exit] of [[lpStart, lpExit], [csStart, csExit], [cfStart, cfExit], [bcStart, bcExit], [hpStart, hpExit], [llStart, llExit]]) { start(); out.push(count()); exit(); }
+        rbjPrepare(); out.push(count()); document.getElementById('mini-start-cancel').click();
+        return out.join();
+      });
+      check('게임 시작 카드 7개: 규칙이 한 줄씩 네 개', rules === '4,4,4,4,4,4,4', rules);
+      // 치비언 팡 has its own page. Sideways its start button was below the screen until the card got two columns.
+      const pp = await mctx.newPage(); await pp.setViewportSize({ width: 740, height: 360 }); await pp.goto(url + 'pang.html?test=1', { waitUntil: 'domcontentloaded' });
+      const pr = await pp.evaluate(() => ({ rules: document.querySelectorAll('#pangRules li').length, h: document.querySelector('#readyModal > div').offsetHeight,
+        row: document.getElementById('startBtn').offsetTop - document.querySelector('#readyModal a').offsetTop }));
+      check('치비언 팡 시작 카드: 규칙 네 개, 가로 화면에서도 두 버튼이 한 줄로 화면 안', pr.rules === 4 && pr.h <= 344 && Math.abs(pr.row) < 6, JSON.stringify(pr));
+      await pp.close();
       // Sideways phones: the prop and costume lists were 0 px high (found 2026-12-25). This page has no Tailwind (CDN blocked),
       // so the utility classes that matter for the panel height are given here.
       await mp.addStyleTag({ content: '.fixed{position:fixed}.flex{display:flex}.flex-col{flex-direction:column}.grid{display:grid}.grid-cols-4{grid-template-columns:repeat(4,1fr)}.grid-cols-2{grid-template-columns:1fr 1fr}.overflow-y-auto{overflow-y:auto}.hidden{display:none}aside{box-sizing:border-box;width:340px;right:12px}' });

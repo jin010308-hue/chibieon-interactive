@@ -50,7 +50,7 @@ function serve() {
     const url = 'http://127.0.0.1:' + server.address().port + '/?test=1';
     await page.goto(url, { waitUntil:'load' });
     await page.waitForFunction(() => typeof state !== 'undefined' && typeof renderer !== 'undefined' && renderer.info.render.frame > 5, null, { timeout:20000 });
-    await page.locator('#btn-games').click();
+    await page.locator('#btn-group-play').click(); await page.locator('#btn-games').click();
     await page.locator('#game-picker [data-game="russian-blackjack"]').click();
     await page.waitForFunction(() => document.getElementById('mini-start-gate').classList.contains('open'));
     check('러시안 블랙잭이 미니게임 선택창에 등록됨', await page.locator('#game-picker').evaluate((el) => !el.classList.contains('open')));

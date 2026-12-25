@@ -28,7 +28,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     const ready = () => page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
     await page.goto(home); await ready();
     if (shot) await page.screenshot({ path: shot + '-menu.jpg', type: 'jpeg' });
-    await page.click('#btn-walk', { noWaitAfter: true });
+    await page.click('#btn-group-play'); await page.click('#btn-walk', { noWaitAfter: true });
     await page.waitForURL(/walk\.html\?from=chibion&test=1/, { waitUntil: 'commit' });
     const enter = async () => { await page.waitForSelector('#enter:not([disabled])', { timeout: 90000 }); await page.tap('#enter'); await page.waitForTimeout(6000); };
     const look = () => page.evaluate(() => ({ playing: document.body.classList.contains('playing'), place: document.querySelector('#zone').textContent, home: !document.querySelector('#home').hidden,
@@ -53,7 +53,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('걸어서 이동 + 도장', Math.hypot(left.at[0] - first.at[0], left.at[1] - first.at[1]) > 5 && /[1-9]\d*\/12/.test(left.count), { first, left });
     await page.tap('#home', { noWaitAfter: true }); await page.waitForURL(home, { waitUntil: 'commit' }); await ready();
     check('돌아가기 → 치비언 메인', await page.evaluate(() => !!document.getElementById('btn-walk')));
-    await page.click('#btn-walk', { noWaitAfter: true }); await page.waitForURL(/walk\.html/, { waitUntil: 'commit' }); await enter();
+    await page.click('#btn-group-play'); await page.click('#btn-walk', { noWaitAfter: true }); await page.waitForURL(/walk\.html/, { waitUntil: 'commit' }); await enter();
     const again = await look(); if (shot) await page.screenshot({ path: shot + '-again.jpg', type: 'jpeg' });
     check('다시 들어오면 위치·시점·방·도장·언어가 이어짐', same(left.at, again.at) && again.place === left.place && again.count === left.count, { left, again });
     check('소리 설정 유지', await page.evaluate(() => document.querySelector('#sound').getAttribute('aria-pressed') === 'false'));

@@ -37,7 +37,7 @@ async function trip(browser, query) {
   });
   const before = await look(page); if (shot) { await page.waitForTimeout(2500); await page.screenshot({ path: `${shot}-${query ? 'test' : 'live'}-before.jpg`, type: 'jpeg' }); }
   check(`${name}: 옷·소품·배경을 바꿈`, before.costume === 't_seoul' && !!before.worn && before.theme === 'snow' && before.texture === 'jelly' && before.background === 'lotte', before);
-  await page.click('#btn-walk', { noWaitAfter: true }); await page.waitForURL(/walk\.html/, { waitUntil: 'commit' });
+  await page.click('#btn-group-play'); await page.click('#btn-walk', { noWaitAfter: true }); await page.waitForURL(/walk\.html/, { waitUntil: 'commit' });
   await page.waitForSelector('#enter:not([disabled])', { timeout: 90000 });
   await page.evaluate(() => { document.querySelector('#home').click(); }); await page.waitForURL(home, { waitUntil: 'commit' }); await ready();
   const walked = await look(page); if (shot) { await page.waitForTimeout(2500); await page.screenshot({ path: `${shot}-${query ? 'test' : 'live'}-after.jpg`, type: 'jpeg' }); }

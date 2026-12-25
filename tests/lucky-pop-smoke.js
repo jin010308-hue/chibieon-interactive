@@ -45,7 +45,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('두더지 고정 외형 회귀 조건: 다른 컬러·테라조·마스크·코스튬을 먼저 장착', equippedLook.baseSnapshot &&
       equippedLook.theme !== 'original' && equippedLook.texture === 'terrazzo' && equippedLook.mask === 'kf94Mask' && !!equippedLook.costume, equippedLook);
 
-    await page.click('#btn-games');
+    await page.click('#btn-group-play'); await page.click('#btn-games');
     const picker = await page.evaluate(() => {
       const grid = document.querySelector('#game-picker .gp-grid'), cells = [...grid.children];
       const rects = cells.map((el) => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height }; });
@@ -164,7 +164,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('나가기: 무대·오버레이 닫힘, 회전·배경·버튼 원래대로', !exited.on && !exited.stage && !exited.overlay && exited.turntable === before.turntable && exited.bg === before.bg && exited.ui === 'visible', exited);
 
     // ---- Golden Cup Shuffle ----
-    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="cup"]'); await page.click('#mini-start-begin');
+    await page.click('#btn-group-play'); await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="cup"]'); await page.click('#mini-start-begin');
     const cs = await page.evaluate(() => {
       const step = (sec) => { for (let i = 0; i < sec / 0.05; i++) cupShuffleFrame(0.05); };
       const out = { on: CS.on, overlay: document.getElementById('cup-shuffle').classList.contains('open'), picker: document.getElementById('game-picker').classList.contains('open') };
@@ -208,7 +208,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       && /^7라운드 · /.test(csb.end[3]) && csb.not5 === 'SUMMARY', csb);
 
     // ---- Lucky Card Flip ----
-    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="card"]'); await page.click('#mini-start-begin');
+    await page.click('#btn-group-play'); await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="card"]'); await page.click('#mini-start-begin');
     const cf = await page.evaluate(() => {
       const out = { on: CF.on, cards: document.querySelectorAll('#cf-grid .cf-card').length, time: CF.time };
       const em = document.querySelector('#cf-grid .cf-back .cf-emblem');
@@ -244,7 +244,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('카드 플립: 16장·45초, 시간 종료 → 결과, 다시 하기·나가기', cf.c16 === 16 && cf.t16 === 45 && cf.timeout === 'end' && cf.timeoutTitle === '시간 종료!' && cf.replay && cf.closed, cf);
 
     // ---- Point Duel (simplified baccarat) ----
-    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="duel"]'); await page.click('#mini-start-begin');
+    await page.click('#btn-group-play'); await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="duel"]'); await page.click('#mini-start-begin');
     const bc = await page.evaluate(() => {
       const out = { on: BC.on, overlay: document.getElementById('baccarat').classList.contains('open') };
       out.emblem = document.querySelectorAll('#baccarat .cf-back .cf-emblem').length;
@@ -296,7 +296,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       JSON.stringify(bcb.rounds.map((r) => r[0])) === '[2,3,4,5,6,7,8]' && bcb.hud === '8★' && JSON.stringify(bcb.end) === '["summary",8,"7/8"]' && JSON.stringify(bcb.push) === '["summary",5]', bcb);
 
     // ---- Golden Ball Hoop ----
-    await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="hoop"]'); await page.click('#mini-start-begin');
+    await page.click('#btn-group-play'); await page.click('#btn-games'); await page.click('#game-picker .gp-item[data-game="hoop"]'); await page.click('#mini-start-begin');
     const hp = await page.evaluate(() => {
       const out = { on: HP.on, overlay: document.getElementById('hoop').classList.contains('open'), time: HP.time };
       out.pts = [hpGoalPoints(true, 1), hpGoalPoints(false, 1), hpGoalPoints(true, 2), hpGoalPoints(true, 3), hpGoalPoints(false, 3)];

@@ -35,9 +35,10 @@ function staticXRGuards() {
   const xrBlock = src.slice(src.indexOf('function updateXRHitTest'), src.indexOf('function placeCharacterAtReticle'));
   check('XR 히트테스트 전/실패 시에도 turntableGroup.visible = true',
     (xrBlock.match(/turntableGroup\.visible = true/g) || []).length >= 3);
-  // A single column of mode buttons ran under the bottom bar on iPhone Safari.
-  check('폰 모드 버튼은 2열 그리드(아이폰 하단 잘림 방지)',
-    /@media \(max-width: 639px\)\s*\{\s*#top-controls\s*\{[^}]*display: grid !important;[^}]*grid-template-columns: repeat\(2, 1fr\)/.test(src));
+  // A single column of 12 mode buttons ran under the bottom bar on iPhone Safari. Phones now show four group buttons (user 12-25).
+  const main = (src.match(/<div id="top-controls"[\s\S]*?id="menu-group-dress"/) || [''])[0].match(/^    <button id="[\w-]+"/gm) || [];
+  check('폰 메뉴는 꾸미기·놀기·AR·설정 네 개(모드 접기는 넓은 화면 전용)',
+    main.length === 5 && /#top-controls #btn-toggle-modes, #hud-shortcuts[^{]*\{ display: none !important; \}/.test(src), main.join(' '));
 }
 
 function serve() {

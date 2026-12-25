@@ -61,6 +61,20 @@
     .combo-pop{animation:comboBounce .35s cubic-bezier(.34,1.56,.64,1)}
     @keyframes comboBounce{0%{transform:scale(.6)}70%{transform:scale(1.18)}100%{transform:scale(1)}}
     .streak-active{border-color:#f43f5e!important;background:linear-gradient(135deg,#fff1f2 0%,#fffdf9 100%)!important;box-shadow:0 4px 14px rgba(244,63,94,.16)}
+    #pangRules{display:grid;gap:9px;margin:12px 0 18px;padding:13px 14px;border-radius:16px;background:#fff7eb;color:#6d4528;text-align:left;font-size:14px;font-weight:700;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+    #pangRules li{display:grid;grid-template-columns:24px 1fr;gap:6px}
+    #pangRules li>:last-child{white-space:pre-line;text-wrap:balance}
+    /* phone held sideways: the card is 360 px high at most, so rules go one per line and the two buttons share a row */
+    @media (max-height:500px) and (orientation:landscape){
+      #readyModal{padding:8px}
+      #readyModal>div{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:560px;max-height:calc(100dvh - 16px);overflow-y:auto;padding:12px 16px}
+      #readyModal>div>div:first-child{display:none}
+      #readyModal h2,#pangRules{grid-column:1/-1;margin:0}
+      #pangRules{gap:6px;padding:10px 14px}
+      #pangRules li>:last-child{white-space:normal;text-wrap:wrap}
+      #startBtn{order:2} #startBtn,#readyModal a{margin:0;padding:10px 0}
+    }
+    #readyModal>div{max-height:100%;overflow-y:auto}
     .blast-ring{position:absolute;border-radius:9999px;pointer-events:none;z-index:30;border:3px solid rgba(251,146,60,.9);animation:ringExpand .42s ease-out forwards}
     @keyframes ringExpand{0%{transform:translate(-50%,-50%) scale(.2);opacity:1}100%{transform:translate(-50%,-50%) scale(1.9);opacity:0}}
     .line-beam{position:absolute;pointer-events:none;z-index:28;background:linear-gradient(90deg,rgba(239,68,68,0),rgba(251,113,133,.95),rgba(254,240,138,1),rgba(251,113,133,.95),rgba(239,68,68,0));border-radius:9999px;animation:beamFade .35s ease-out forwards}
@@ -123,8 +137,12 @@
 
   <div id="readyModal" class="fixed inset-0 z-[60] bg-[#3a2214]/65 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-[#fffdf9] border-2 border-[#eed7bc] rounded-3xl p-6 max-w-sm w-full text-center shadow-2xl">
-      <div class="text-4xl mb-2">💥</div><h2 class="font-jua text-2xl text-[#4a2e1f] mb-2">치비언 팡! 준비 완료</h2>
-      <p class="text-sm text-[#8a6346] mb-5">시작하기를 누르는 순간부터 60초가 시작돼요.</p>
+      <div class="text-4xl mb-2">💥</div><h2 class="font-jua text-2xl text-[#4a2e1f] mb-2">치비언 팡!</h2>
+      <ul id="pangRules"><li><span aria-hidden="true">👆</span><span>칩을 상하좌우로 밀어
+같은 색 3개를 나란히 맞추세요.</span></li><li><span aria-hidden="true">✨</span><span>4개 이상 맞추면 특수 칩이 생겨요.
+누르면 터져요.</span></li><li><span aria-hidden="true">❤️</span><span>2×2로 맞추면 나오는 하트는
+시간을 5초 늘려 줘요.</span></li><li><span aria-hidden="true">⚡</span><span>2초 안에 계속 터뜨리면
+3번째부터 보너스를 받아요.</span></li></ul>
       <button id="startBtn" type="button" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-jua text-xl shadow-lg active:scale-95 transition">게임 시작하기</button>
       <a data-pang-exit href="./" class="block w-full mt-2 py-3 rounded-2xl bg-white border-2 border-[#eed7bc] text-[#6d4528] font-jua text-lg active:scale-95 transition">나가기</a>
     </div>

@@ -48,7 +48,7 @@ const LANGS = ['en', 'zh', 'ja', 'ru', 'vi'];
 
     // Turn the dial with a finger/mouse: from the 70 mark to both ends
     const at = (v, k = 0.8) => { const a = (v * 2.7 - 135) * Math.PI / 180; return [open.dial.x + Math.sin(a) * open.dial.r * k, open.dial.y - Math.cos(a) * open.dial.r * k]; };
-    const turn = async (from, to) => { await page.mouse.move(...at(from)); await page.mouse.down(); for (let i = 1; i <= 24; i++) await page.mouse.move(...at(from + (to - from) * i / 24)); await page.mouse.up(); return page.evaluate(() => ({ v: ChibiSettings.volume, on: SoundFX.enabled, icon: document.getElementById('btn-sound').textContent.trim(), aria: document.getElementById('volume-dial').getAttribute('aria-valuenow') })); };
+    const turn = async (from, to) => { await page.mouse.move(...at(from)); await page.mouse.down(); for (let i = 1; i <= 24; i++) await page.mouse.move(...at(from + (to - from) * i / 24)); await page.mouse.up(); return page.evaluate(() => ({ v: ChibiSettings.volume, on: SoundFX.enabled, icon: document.getElementById('btn-sound-icon').textContent.trim(), aria: document.getElementById('volume-dial').getAttribute('aria-valuenow') })); };
     const half = await turn(70, 40), zero = await turn(40, -4), full = await turn(0, 104);
     check('다이얼 돌리기: 70 → 40', Math.abs(half.v - 40) <= 1 && half.on, half);
     check('다이얼 0 = 무음(🔇)', zero.v === 0 && !zero.on && zero.icon === '🔇' && zero.aria === '0', zero);

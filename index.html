@@ -575,34 +575,50 @@
       right: auto;
       top: auto;
     }
-    #top-controls.collapsed > button:not(#btn-toggle-modes) {
-      display: none !important;
+    /* Wide screens only: phones have no 모드 button, so a folded state from a rotated or resized window must not hide the tools there. */
+    @media (min-width: 640px) and (min-height: 501px), (min-width: 640px) and (orientation: portrait) {
+      #top-controls.collapsed button:not(#btn-toggle-modes) { display: none !important; }
+      #top-controls.collapsed { gap: 0 !important; }
+      #top-controls #btn-toggle-modes { min-height: 38px; }
     }
-    #top-controls #btn-toggle-modes {
-      min-height: 38px;
+    /* The tools sit in two groups (꾸미기, 놀기). Wide screens ignore the groups and keep the old order. */
+    .menu-group { display: contents; }
+    .mg-main, .mg-phone, .mg-title { display: none; }
+    @media (min-width: 640px) and (min-height: 501px), (min-width: 640px) and (orientation: portrait) {
+      #btn-toggle-modes { order: -9; } #btn-ar { order: -8; } #btn-clay { order: -7; } #btn-emote { order: -6; } #btn-accessory { order: -5; }
+      #btn-costume { order: -4; } #btn-fur { order: -3; } #btn-bg { order: -2; } #btn-color-studio, #btn-badge { order: -1; }
+      #btn-sound { order: 1; } #btn-games { order: 2; } #btn-stamp { order: 3; } #btn-walk { order: 4; }
     }
-    #top-controls.collapsed {
-      gap: 0 !important;
+    /* Phones, upright or sideways: four labelled buttons (user 12-25, "B안"). A group opens as a tray above the bottom bar.
+       Old: a 2-column grid of 14 buttons, 12 of them an emoji without a word, over the right side of the chip ring; the same five
+       tools were listed again in the status card. */
+    @media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
+      #top-controls #btn-toggle-modes, #hud-shortcuts, #top-controls .mg-wide, #top-controls #btn-sound-icon { display: none !important; }
+      #top-controls { display: flex !important; flex-flow: column !important; align-items: stretch !important; gap: 7px !important; }
+      #top-controls > button { display: flex !important; flex-direction: column; align-items: center; justify-content: center; order: 3;
+        gap: 1px; width: 62px; height: 60px; padding: 0; font-size: 12px; line-height: 1.25; white-space: nowrap; }
+      #top-controls > button > span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+      #top-controls > button > span:not(:last-child) { font-size: 22px; }
+      #top-controls > #btn-group-dress { order: 1; } #top-controls > #btn-group-play { order: 2; } #top-controls > #btn-sound { order: 4; }
+      .menu-group { display: none; }
+      .menu-group.open { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; position: fixed; left: 12px; right: 12px;
+        bottom: calc(88px + env(safe-area-inset-bottom, 0px)); padding: 12px; border-radius: 24px; background: rgba(255, 253, 247, 0.97);
+        box-shadow: 0 10px 34px rgba(58, 38, 24, 0.22); }
+      .menu-group .mg-title { display: block; grid-column: 1 / -1; margin: 0 4px; color: #451a03; font-size: 17px; line-height: 1.2; }
+      #top-controls .menu-group button { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 1px; order: 0;
+        min-width: 0; height: 66px; padding: 0 2px; font-size: 12.5px; line-height: 1.25; text-align: center; background: #fff; box-shadow: none; }
+      .menu-group button > span { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .menu-group button > span:first-child { font-size: 22px; }
+      .mg-phone::first-letter { text-transform: uppercase; }
+      .menu-group.open button[data-lock]::after { content: '🔒 ' attr(data-lock); color: #92400e; font-size: 11px; line-height: 1.2; }
+      .menu-group.open button[data-lock] > span:first-child { opacity: 0.5; font-size: 18px; }
+      body.tray-open #top-controls { z-index: 46; }
     }
-    /* Phones: the open mode drawer is a 2-column grid. A single column of 12 buttons
-       (~524 px tall) ran under the bottom bar on iPhone Safari (375x548 visible), hiding
-       sound and games. Mode toggle and AR keep their labels and span both columns. */
-    @media (max-width: 639px) {
-      #top-controls {
-        display: grid !important;
-        grid-template-columns: repeat(2, 1fr);
-        justify-content: end;
-        align-items: stretch !important;
-        gap: 6px;
-      }
-      #top-controls > button {
-        width: 100%;
-        justify-content: center;
-      }
-      #top-controls > #btn-toggle-modes,
-      #top-controls > #btn-ar {
-        grid-column: 1 / -1;
-      }
+    @media (max-height: 500px) and (orientation: landscape) {
+      #top-controls { flex-flow: row wrap !important; width: 131px; }
+      .menu-group.open { grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 640px; margin: 0 auto; }
+      .menu-group .mg-title { display: none; }
+      #menu-group-play.open { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 420px; }
     }
     /* One menu at a time (user 12-23): the other menu buttons must stay tappable while a panel is open, so pressing one
        switches straight to it. --menu-bottom = bottom edge of the buttons, set by syncMenuOpen().
@@ -616,31 +632,33 @@
     body.menu-open #top-controls { z-index: 46; } /* above the mini-game picker (45) */
     body.menu-open #game-picker { box-sizing: border-box; padding-top: var(--menu-bottom, 80px); }
     body.menu-open #game-picker .gp-card { max-height: calc(100% - 8px); }
-    #top-controls > .menu-current { outline: 2px solid #f59e0b; outline-offset: -2px; background: #fff1c9; }
-    @media (max-width: 639px) {
-      /* Phones: the grid folds into two rows at the top (13 buttons, the mode toggle is two cells wide), the panel sits below. */
+    #top-controls .menu-current { outline: 2px solid #f59e0b; outline-offset: -2px; background: #fff1c9; }
+    @media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
+      /* A panel is open: the four buttons lie in one row at the top, the open panel's group in a second, the panel sits below. */
       body.menu-open #hud-profile { visibility: hidden; }
-      body.menu-open #top-controls { left: 12px; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px !important; }
-      body.menu-open #top-controls > button { grid-column: auto; height: 38px; min-height: 0; padding: 0; white-space: nowrap; }
-      body.menu-open #top-controls > #btn-toggle-modes { grid-column: span 2; }
-      body.menu-open #top-controls > #btn-ar, body.menu-open #top-controls > #btn-walk { grid-column: auto; }
-      body.menu-open #top-controls > #btn-ar > span:first-child { display: none; }
-      body.menu-open #top-controls.collapsed > button:not(#btn-toggle-modes) { display: flex !important; }
+      body.menu-open #top-controls { display: grid !important; left: 12px; width: auto; max-width: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px !important; }
+      body.menu-open #top-controls > button { flex-direction: row; gap: 4px; width: auto; height: 38px; min-height: 0; }
+      body.menu-open #top-controls > button > span:not(:last-child) { flex: none; font-size: 16px; }
+      body.menu-open .menu-group.current { display: flex; gap: 5px; grid-column: 1 / -1; order: 9; min-width: 0; }
+      body.menu-open .menu-group.current .mg-title { display: none; }
+      body.menu-open #top-controls .menu-group.current button { flex: 1 1 0; height: 44px; padding: 0 1px; border-radius: 13px; font-size: 11px; }
+      body.menu-open .menu-group.current button > span:first-child { font-size: 17px; }
+      /* longer words in the other languages */
+      html:not([lang="ko"]) #top-controls > button { font-size: 11px; letter-spacing: -0.02em; }
+      html:not([lang="ko"]) #top-controls .menu-group button { font-size: 11.5px; letter-spacing: -0.02em; }
+      html:not([lang="ko"]) body.menu-open #top-controls .menu-group.current button { font-size: 9.5px; letter-spacing: -0.03em; }
+    }
+    @media (max-height: 500px) and (min-width: 700px) and (orientation: landscape) {
+      body.menu-open #top-controls { display: flex !important; flex-flow: row nowrap !important; }
+      body.menu-open #top-controls > button { flex: 0 0 74px; height: 44px; }
+      body.menu-open .menu-group.current { flex: 1 1 0; }
     }
     /* A phone held sideways: the menu starts right of the status card, and the volume dial scrolls into reach */
     @media (max-height: 500px) and (orientation: landscape) {
-      #top-controls { max-width: calc(100vw - 250px); }
       #sound-panel { overflow-y: auto; }
-      /* While a panel is open: icons only, as on an upright phone, and the panel may run down over the bottom bar.
+      /* While a panel is open it may run down over the bottom bar.
          Old: three rows of labelled buttons plus the room kept for the bottom bar left 79-129 px for a panel, so the prop and
          costume lists were 0 px high (nothing could be picked) and the texture and background tiles spilled out of it. */
-      body.menu-open #hud-profile { visibility: hidden; }
-      body.menu-open #top-controls { display: grid !important; left: 12px; max-width: none; gap: 5px !important; }
-      body.menu-open #top-controls > button { grid-column: auto; width: 100%; height: 38px; min-height: 0; padding: 0; justify-content: center; white-space: nowrap; }
-      body.menu-open #top-controls > #btn-toggle-modes { grid-column: span 2; }
-      body.menu-open #top-controls > button:not(#btn-toggle-modes):not(#btn-ar) > .hidden { display: none; }
-      body.menu-open #top-controls > #btn-ar > span:first-child { display: none; }
-      body.menu-open #top-controls.collapsed > button:not(#btn-toggle-modes) { display: flex !important; }
       body.menu-open #touch-panel, body.menu-open #bg-panel, body.menu-open #texture-panel, body.menu-open #accessory-panel,
       body.menu-open #costume-panel, body.menu-open #color-studio-panel, body.menu-open #sound-panel {
         max-height: calc(100dvh - var(--menu-bottom, 80px) - 8px); overflow-y: auto; z-index: 40;
@@ -651,9 +669,6 @@
       :is(#accessory-panel, #costume-panel, #color-studio-panel):not(.mask-mini) > :first-child { padding-bottom: 6px; }
       :is(#accessory-panel, #costume-panel, #color-studio-panel):not(.mask-mini) > .studio-scroll { margin-top: 6px; grid-auto-rows: max-content; }
       :is(#accessory-panel, #costume-panel, #color-studio-panel):not(.mask-mini) > :last-child { margin-top: 6px; padding-top: 6px; }
-    }
-    @media (max-height: 500px) and (min-width: 640px) and (orientation: landscape) {
-      body.menu-open #top-controls { grid-template-columns: repeat(15, minmax(0, 1fr)); }
     }
     /* Mask pickers (경극 · 봉산탈춤 · 가부키): a small popup at the bottom right, above the action dock, so the mask being tried on
        stays in view (user 12-23). --dock-top is set by syncMaskPicker(); frameMaskView() keeps the head clear of the popup.
@@ -781,7 +796,21 @@
       background: #fff8e8; color: #4a2410; text-align: center; box-shadow: 0 12px 44px rgba(0,0,0,.4); }
     #mini-start-gate .msg-icon { font-size: 38px; line-height: 1.1; margin-bottom: 8px; }
     #mini-start-gate h2 { margin: 0 0 7px; color: #c8283c; font-size: 23px; font-weight: 900; }
-    #mini-start-gate p { margin: 0 0 18px; color: #8a5a2a; font-size: 13px; font-weight: 700; }
+    #mini-start-gate .msg-card { max-height: 100%; overflow-y: auto; }
+    /* How to play, one rule a line (user 12-25). Old: a sentence that only said the clock starts. */
+    .rule-list { display: grid; gap: 9px; margin: 12px 0 18px; padding: 13px 14px; list-style: none; border-radius: 16px; background: #fff; color: #6b3f1a;
+      text-align: left; font-size: 14px; font-weight: 700; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+    .rule-list li { display: grid; grid-template-columns: 24px 1fr; gap: 6px; }
+    .rule-list li > :last-child { white-space: pre-line; text-wrap: balance; } /* Korean breaks are written in the text, other languages balance */
+    @media (max-height: 500px) and (orientation: landscape) {
+      #mini-start-gate { padding: 8px; }
+      #mini-start-gate .msg-card { width: min(94vw, 560px); padding: 12px 16px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 8px; }
+      #mini-start-gate .msg-card > :not(button) { grid-column: 1 / -1; }
+      #mini-start-gate .msg-icon { display: none; }
+      #mini-start-gate .rule-list { gap: 5px; margin: 4px 0 10px; padding: 9px 12px; }
+      #mini-start-gate #mini-start-begin { order: 2; } #mini-start-gate #mini-start-cancel { margin-top: 0; }
+      .rule-list li > :last-child { white-space: normal; }
+    }
     #mini-start-begin, #mini-start-cancel { width: 100%; min-height: 48px; border: 0; border-radius: 15px; font-size: 16px; font-weight: 900; }
     #mini-start-begin { background: linear-gradient(#ffd166,#f0a21a); color: #5a2a00; }
     #mini-start-cancel { margin-top: 8px; background: #4a2a5e; color: #fff; }
@@ -1382,7 +1411,7 @@
     <div class="msg-card">
       <div class="msg-icon">🎮</div>
       <h2 id="mini-start-title">게임 준비 완료</h2>
-      <p id="mini-start-description">시작 버튼을 누르면 게임 시간이 시작돼요.</p>
+      <ul id="mini-start-description" class="rule-list"></ul>
       <button type="button" id="mini-start-begin">게임 시작하기</button>
       <button type="button" id="mini-start-cancel">나가기</button>
     </div>
@@ -1665,7 +1694,7 @@
       </div>
 
       <!-- Level unlock shortcuts: Lv.3 emotes · Lv.5 accessories · Lv.6 fur · Lv.7 colours -->
-      <div class="mt-2.5 grid grid-cols-2 gap-1.5">
+      <div id="hud-shortcuts" class="mt-2.5 grid grid-cols-2 gap-1.5">
         <button id="btn-emote-shortcut" type="button"
                 class="action-btn w-full min-w-0 rounded-2xl px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between border border-amber-400/50 bg-amber-100/70 hover:bg-amber-200/70 text-amber-950">
           <span class="flex items-center gap-1 truncate min-w-0">
@@ -1711,12 +1740,22 @@
   </header>
 
   <!-- Top-Right Quick Controls -->
+  <!-- Phones show four buttons, 꾸미기 · 놀기 · AR · 설정; the first two open a tray with their group (user 12-25).
+       Wide screens show every tool in one row as before: the groups are display: contents there and `order` keeps the old order. -->
   <div id="top-controls" class="fixed top-3 right-3 sm:top-5 sm:right-5 z-20 flex flex-col items-end gap-1.5 sm:flex-row sm:flex-wrap sm:justify-end sm:gap-2">
     <button id="btn-toggle-modes" type="button" aria-expanded="true" aria-controls="top-controls"
             title="모드 창 접기"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5">
       <span aria-hidden="true">⌃</span>
       <span>모드</span>
+    </button>
+    <button id="btn-group-dress" type="button" class="mg-main action-btn glass-panel rounded-2xl font-bold text-amber-950" aria-expanded="false" aria-controls="menu-group-dress">
+      <span>🎨</span>
+      <span>꾸미기</span>
+    </button>
+    <button id="btn-group-play" type="button" class="mg-main action-btn glass-panel rounded-2xl font-bold text-amber-950" aria-expanded="false" aria-controls="menu-group-play">
+      <span>🎮</span>
+      <span>놀기</span>
     </button>
     <button id="btn-ar"
             type="button"
@@ -1725,31 +1764,17 @@
       <span>📸</span>
       <span>AR</span>
     </button>
-
-    <button id="btn-clay"
+    <button id="btn-sound"
             type="button"
-            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="찰흙 모드: 눌러서 모양 바꾸기">
-      <span>🪨</span>
-      <span class="hidden sm:inline">찰흙</span>
+            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center justify-center"
+            title="언어·음량 설정"
+            aria-label="언어·음량 설정">
+      <span id="btn-sound-icon">🔊</span>
+      <span class="mg-phone" aria-hidden="true">⚙️</span>
+      <span class="mg-phone">설정</span>
     </button>
-
-    <button id="btn-emote"
-            type="button"
-            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="감정표현 13종 열기">
-      <span>😊</span>
-      <span class="hidden sm:inline">감정표현</span>
-    </button>
-
-    <button id="btn-accessory"
-            type="button"
-            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="소품 29종 착용하기">
-      <span>🎒</span>
-      <span class="hidden sm:inline">소품</span>
-    </button>
-
+    <div id="menu-group-dress" class="menu-group">
+      <p class="mg-title font-cute">꾸미기</p>
     <button id="btn-costume"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
@@ -1757,7 +1782,20 @@
       <span>👘</span>
       <span class="hidden sm:inline">코스튬</span>
     </button>
-
+    <button id="btn-accessory"
+            type="button"
+            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
+            title="소품 29종 착용하기">
+      <span>🎒</span>
+      <span class="hidden sm:inline">소품</span>
+    </button>
+    <button id="btn-emote"
+            type="button"
+            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
+            title="감정표현 13종 열기">
+      <span>😊</span>
+      <span class="hidden sm:inline">감정표현</span>
+    </button>
     <button id="btn-fur"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
@@ -1765,7 +1803,14 @@
       <span id="btn-fur-icon">🧱</span>
       <span class="hidden sm:inline">질감</span>
     </button>
-
+    <button id="btn-color-studio"
+            type="button"
+            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
+            title="8종 컬러 스튜디오 열기">
+      <span>🎨</span>
+      <span class="mg-wide">컬러 스튜디오</span>
+      <span class="mg-phone">컬러</span>
+    </button>
     <button id="btn-bg"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
@@ -1773,15 +1818,6 @@
       <span id="btn-bg-icon">🏛️</span>
       <span class="hidden sm:inline">배경</span>
     </button>
-
-    <button id="btn-color-studio"
-            type="button"
-            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="8종 컬러 스튜디오 열기">
-      <span>🎨</span>
-      <span class="hidden sm:inline">컬러 스튜디오</span>
-    </button>
-
     <button id="btn-badge"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
@@ -1789,20 +1825,22 @@
       <span>🪪</span>
       <span class="hidden sm:inline">사원증</span>
     </button>
-
-    <button id="btn-sound"
-            type="button"
-            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center justify-center"
-            title="언어·음량 설정"
-            aria-label="언어·음량 설정">
-      🔊
-    </button>
+    </div>
+    <div id="menu-group-play" class="menu-group">
+      <p class="mg-title font-cute">놀기</p>
     <button id="btn-games"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
             title="미니 게임" aria-label="미니 게임 고르기">
       <span>🎮</span>
       <span class="hidden sm:inline">게임</span>
+    </button>
+    <button id="btn-clay"
+            type="button"
+            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
+            title="찰흙 모드: 눌러서 모양 바꾸기">
+      <span>🪨</span>
+      <span class="hidden sm:inline">찰흙</span>
     </button>
     <button id="btn-stamp"
             type="button"
@@ -1818,6 +1856,7 @@
       <span>🗺️</span>
       <span class="hidden sm:inline">워크</span>
     </button>
+    </div>
   </div>
 
   <!-- Zoom level indicator (1 = farthest full view, 100 = face close-up) -->
@@ -14216,7 +14255,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     });
     ChibiSettings.onChange(({ lang, volume }) => {
       SoundFX.enabled = volume > 0;
-      btnSound.textContent = volume === 0 ? '🔇' : volume < 35 ? '🔉' : '🔊';
+      document.getElementById('btn-sound-icon').textContent = volume === 0 ? '🔇' : volume < 35 ? '🔉' : '🔊';
       langGridEl.querySelectorAll('.lang-opt').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.lang === lang)));
       volumeDialEl.style.setProperty('--turn', `${volume * 2.7}deg`);
       volumeDialEl.setAttribute('aria-valuenow', volume);
@@ -15611,11 +15650,48 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const button = e.target.closest('button');
       if (button) closeMenuPanels(MENU_BUTTONS[button.id]);
     }, true));
+    // Phones: 꾸미기 and 놀기 open a tray with their tools (user 12-25). It closes when a tool opens something or on a tap elsewhere;
+    // the badge (on/off) and a locked tool leave it open.
+    const MENU_GROUPS = {};
+    ['dress', 'play'].forEach((id) => {
+      const button = document.getElementById(`btn-group-${id}`), tray = document.getElementById(`menu-group-${id}`);
+      MENU_GROUPS[id] = { button, tray };
+      button.addEventListener('click', () => setMenuTray(tray.classList.contains('open') ? null : id)); // the capture listener above closed any panel
+    });
+    function setMenuTray(id) {
+      if (id) syncMenuLocks();
+      Object.keys(MENU_GROUPS).forEach((key) => {
+        MENU_GROUPS[key].tray.classList.toggle('open', key === id);
+        MENU_GROUPS[key].button.setAttribute('aria-expanded', String(key === id));
+      });
+      document.body.classList.toggle('tray-open', !!id);
+    }
+    function syncMenuLocks() {
+      const need = { 'btn-emote': EMOTE_UNLOCK_LEVEL, 'btn-costume': COS_GROUPS[0].level, 'btn-accessory': ACCESSORY_UNLOCK_LEVEL, 'btn-fur': FUR_UNLOCK_LEVEL, 'btn-color-studio': UNLOCK_LEVEL };
+      Object.keys(need).forEach((id) => {
+        const b = document.getElementById(id);
+        if (state.level < need[id]) b.dataset.lock = `Lv.${need[id]}`; else delete b.dataset.lock;
+      });
+    }
+    document.getElementById('top-controls').addEventListener('click', (e) => {
+      const button = e.target.closest('button');
+      if (button && ['btn-ar', 'btn-sound', 'btn-clay', 'btn-stamp', 'btn-walk'].includes(button.id)) setMenuTray(null);
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (document.body.classList.contains('tray-open') && !e.target.closest('#top-controls')) setMenuTray(null);
+    }, true);
+    window.addEventListener('resize', () => setMenuTray(null));
     // The phone emote panel is a strip above the bottom bar and covers no button, so it does not fold the grid.
     function syncMenuOpen() {
       const open = Object.keys(MENU_PANELS).filter(menuPanelOpen);
       document.body.classList.toggle('menu-open', open.some((id) => id !== 'emote'));
-      document.querySelectorAll('#top-controls > button').forEach((b) => b.classList.toggle('menu-current', open.includes(MENU_BUTTONS[b.id])));
+      document.querySelectorAll('#top-controls button').forEach((b) => b.classList.toggle('menu-current', open.includes(MENU_BUTTONS[b.id])));
+      Object.values(MENU_GROUPS).forEach((g) => {
+        const current = !!g.tray.querySelector('.menu-current');
+        g.tray.classList.toggle('current', current);
+        if (current) g.button.classList.add('menu-current');
+      });
+      if (open.length) setMenuTray(null); // a panel opened from the tray, a status shortcut or a level-up
       const bottom = document.getElementById('top-controls').getBoundingClientRect().bottom;
       document.body.style.setProperty('--menu-bottom', `${Math.round(bottom + 8)}px`);
     }
@@ -17003,7 +17079,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       lpEl('lucky-pop').classList.add('open'); lpEl('lp-result').classList.remove('open');
       lpEl('lp-banner').textContent = 'READY'; lpEl('lp-banner').classList.remove('show');
       lpHud(); SoundFX.boing();
-      miniStartShow('럭키 팝', '시작 버튼을 누르면 준비 카운트다운이 시작돼요.', () => {
+      miniStartShow('럭키 팝', [
+        ['👆', '60초 동안 통에서 나오는\n치비언과 금화를 톡 치세요.'],
+        ['🪙', '치비언은 100점, 금화는 250점이에요.'],
+        ['💣', '폭탄을 치면 150점을 잃고\n콤보도 끊겨요.'],
+        ['🔥', '실수 없이 이어 치면\n점수가 최대 2배가 돼요.']
+      ], () => {
         LP.phase = 'ready'; LP.ready = LP_READY_SEC; lpEl('lp-banner').classList.add('show');
       }, lpExit);
     }
@@ -17403,7 +17484,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       csEl('cup-shuffle').classList.add('open'); csEl('cs-result').classList.remove('open');
       csPlaceCups(); CS.chip.visible = false;
       CS.phase = 'WAIT'; CS.t = 0; csPrompt(`ROUND 1 / ${CS_ROUNDS}`, 'WAIT'); csHud(); SoundFX.boing();
-      miniStartShow('골든 컵 셔플', '시작 버튼을 누른 뒤 황금 칩이 공개되고 컵이 섞여요.', () => {
+      miniStartShow('골든 컵 셔플', [
+        ['👀', '황금 칩이 어느 컵에\n들어가는지 잘 보세요.'],
+        ['👆', '컵이 다 섞이면\n칩이 든 컵을 고르세요.'],
+        ['🏆', '모두 5라운드예요.\n갈수록 빨라지고 점수도 커져요.'],
+        ['🌟', '5번 다 맞히면\n보너스 라운드가 이어져요.']
+      ], () => {
         CS.phase = 'IDLE'; CS.t = 0; csPrompt(`ROUND 1 / ${CS_ROUNDS}`, 'IDLE'); csHud();
       }, csExit);
     }
@@ -17632,7 +17718,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       cfEl('cf-banner').classList.remove('show'); // a leftover banner animated again whenever the screen reopened
       cfEl('card-flip').classList.add('open'); cfEl('cf-result').classList.remove('open');
       cfRender(); cfHud(); cfSay('행운의 카드를 찾아봐!'); SoundFX.boing();
-      miniStartShow('럭키 카드 플립', '게임 시작을 누르면 제한 시간이 시작돼요.', () => { CF.phase = 'play'; cfHud(); }, cfExit);
+      miniStartShow('럭키 카드 플립', [
+        ['🃏', '카드를 두 장씩 뒤집어\n숫자나 글자가 같은 짝을 찾으세요.'],
+        ['⏱️', '제한 시간은\n12장이 35초, 16장이 45초예요.'],
+        ['🔥', '연속으로 맞히면 보너스,\n틀리면 20점을 잃어요.'],
+        ['⭐', '다 맞히면 남은 시간만큼\n점수를 더 받아요.']
+      ], () => { CF.phase = 'play'; cfHud(); }, cfExit);
     }
     function cfExit() {
       if (!CF.on) return;
@@ -17824,7 +17915,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       bcRenderCards(null); bcEl('bc-outcome').textContent = '플레이어 · 뱅커 · 타이 중 하나에 베팅하세요.';
       bcSetPick(null);
       bcSay('시작 버튼을 누르면 베팅할 수 있어요.'); bcHud(); SoundFX.boing();
-      miniStartShow('포인트 배틀', '게임 시작을 누른 다음 플레이어·뱅커·타이 중 하나에 베팅하세요.', () => {
+      miniStartShow('포인트 배틀', [
+        ['👆', '플레이어, 뱅커, 타이(무승부) 중\n하나에 베팅하세요.'],
+        ['🎴', '두 장을 더한 끝자리가\n9에 가까운 쪽이 이겨요.'],
+        ['🪙', '맞히면 플레이어 100점,\n뱅커 95점, 타이 400점이에요.'],
+        ['🌟', '모두 5판이고, 다 맞히면\n보너스 판이 이어져요.']
+      ], () => {
         BC.phase = 'ready'; bcSetPick(null); bcHud(); bcSay('어디에 걸래? 마음 가는 곳을 골라 봐!');
       }, bcExit);
     }
@@ -18199,7 +18295,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       hpEl('hp-banner').classList.remove('show');
       hpEl('hoop').classList.add('open'); hpEl('hp-result').classList.remove('open');
       hpSay('시작 버튼을 누르면 60초가 시작돼요.'); hpHud(); SoundFX.boing();
-      miniStartShow('골든 볼 농구', '시작 버튼을 누르면 60초 동안 슛을 시도할 수 있어요.', () => {
+      miniStartShow('골든 볼 농구', [
+        ['👆', '공을 뒤로 당겼다 놓거나,\n던질 곳을 톡 누르세요.'],
+        ['🏀', '60초 동안 한 골에 100점,\n림에 안 닿으면 160점이에요.'],
+        ['🔥', '3번 연속 넣으면\n점수가 1.5배가 돼요.'],
+        ['↔️', '15초가 지나거나 800점이 되면\n골대가 움직여요.']
+      ], () => {
         HP.clock = 0; HP.phase = 'play'; hpSay('금색 공을 뒤로 당겼다가 놔서 골대에 넣어줘!'); hpHud();
       }, hpExit);
     }
@@ -18488,7 +18589,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (!LL.tiles.length) llBuildTiles();
       llEl('ll-path').innerHTML = '';
       llPaint(); llHud(); SoundFX.boing();
-      miniStartShow('치비언 럭키 링크', '시작 버튼을 누르면 2분 제한 시간이 시작돼요.', () => {
+      miniStartShow('치비언 럭키 링크', [
+        ['👆', '같은 그림 두 개를\n차례로 누르세요.'],
+        ['📐', '사이를 잇는 선이\n두 번까지만 꺾여야 사라져요.'],
+        ['🔥', '4초 안에 계속 맞히면\n점수가 최대 2배가 돼요.'],
+        ['⏱️', '2분 안에 모두 없애면\n남은 시간만큼 점수를 더 받아요.']
+      ], () => {
         LL.phase = 'play'; LL.clock = 0; LL.time = LL_SEC; llHud();
       }, llExit);
     }
@@ -18736,9 +18842,15 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       GAME_BACK.held = false;
       closeOpenGame();
     });
-    function miniStartShow(title, description, onStart, onCancel) {
+    // rules: [icon, sentence] pairs, one line each. Numbers come from the games' own constants: change both together.
+    function miniStartShow(title, rules, onStart, onCancel) {
       document.getElementById('mini-start-title').textContent = title;
-      document.getElementById('mini-start-description').textContent = description;
+      document.getElementById('mini-start-description').replaceChildren(...rules.map(([icon, text]) => {
+        const li = document.createElement('li'), mark = document.createElement('span'), line = document.createElement('span');
+        mark.textContent = icon; mark.setAttribute('aria-hidden', 'true'); line.textContent = text;
+        li.append(mark, line);
+        return li;
+      }));
       MINI_START_ACTION = onStart;
       MINI_START_CANCEL = onCancel;
       document.getElementById('mini-start-gate').classList.add('open');
@@ -18793,7 +18905,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function rbjPrepare() {
       if (AR.mode) { showToast('🃏', 'AR 화면에서는 미니 게임을 할 수 없어요'); return; }
       if (state.clayMode || (typeof BUBBLE !== 'undefined' && BUBBLE.on)) { showToast('🃏', '촉감 모드를 끄고 다시 눌러 주세요'); return; }
-      miniStartShow('치비언 러시안 블랙잭', '1,000칩으로 시작하는 최대 5판 매치예요. 매 판 베팅을 정하고, 카드 쪼기와 더블 업 또는 강제 교환으로 승부하세요. 최종 보유 칩은 월드 랭킹에 기록할 수 있어요.', rbjStart, function () {});
+      miniStartShow('치비언 러시안 블랙잭', [
+        ['🃏', '카드 합이 21에 가까운 쪽이 이겨요.\n21을 넘으면 져요.'],
+        ['🪙', '1,000칩으로 최대 5판,\n판마다 베팅을 정하세요.'],
+        ['👆', '내 비공개 카드를 확인하고,\n더 받을지 멈출지 고르세요.'],
+        ['✨', '마지막에 더블 업, 강제 교환,\n그대로 승부 중 하나를 골라요.']
+      ], rbjStart, function () {});
     }
 
     function rbjStart() {

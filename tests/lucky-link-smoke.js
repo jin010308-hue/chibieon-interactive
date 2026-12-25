@@ -32,7 +32,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     const turntable0 = await page.evaluate(() => state.turntableActive);
 
     // Open from the picker.
-    await page.click('#btn-games');
+    await page.click('#btn-group-play'); await page.click('#btn-games');
     await page.click('#game-picker .gp-item[data-game="link"]');
     await page.click('#mini-start-begin');
     const deal = await page.evaluate(() => {
