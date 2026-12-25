@@ -45,7 +45,7 @@ window.LevelJourney = (() => {
   const nextTitle = () => P.TITLES.find(([lv]) => lv > state.level);
   let shown = '';
   function refresh() {
-    const lv = nextLevel(), job = nextTitle(), key = `${state.level}/${lv}/${state.legacyLevel}`;
+    const lv = nextLevel(), job = nextTitle(), key = `${state.level}/${lv}/${state.legacyLevel}/${JSON.stringify(state.keptOpen)}`;
     if (page.classList.contains('open')) drawHead();
     if (key === shown) return; shown = key; // called on every bit of affection
     const text = lv ? `다음 Lv.${lv}` : job ? `다음 승진 Lv.${job[0]}` : '모두 열었어요!', icons = lv ? grouped(itemsAt(lv).filter((x) => !open(x))) : [];
