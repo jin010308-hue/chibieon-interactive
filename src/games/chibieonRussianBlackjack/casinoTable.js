@@ -1,4 +1,4 @@
-/* The 3D table of the Russian Blackjack game: half-oval felt, wood track, padded leather rail, dealer's chip tray, shoe,
+/* The 3D casino table of Russian Blackjack and Point Battle (options.felt, options.print and options.house make the second one): half-oval felt, wood track, padded leather rail, dealer's chip tray, shoe,
    discard holder, live bet stacks and a blurred casino hall behind.
    Old table: flat ShapeGeometry layers at almost the same height with colours that three.js r128 read as linear, so wood and
    leather came out pink and grey, nothing had a shadow, and a phone saw only a flat green rectangle.
@@ -18,6 +18,8 @@
   function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
 
   function create(THREE, options) {
+    const F = Object.assign({ base: '#0c5a3d', lamp: 'rgba(66,160,104,.62)', mid: 'rgba(24,104,68,.28)', edge: 'rgba(0,22,14,.62)', fibre: '190,255,214', line: 'rgba(236,205,132,.82)', deck: '#0f3f33',
+      words: { slim: 'CHIBION   RUSSIAN   BLACKJACK', wide: 'CHIBION  RUSSIAN  BLACKJACK', small: 'DEALER STANDS ON 17  ·  SWAP OR DOUBLE ON THE LAST MOVE' } }, options.felt);
     const W = options.halfWidth, D = options.depth || 4.5, slim = W < 2 ? 0.55 : 1; // slim: thinner rail on a phone, so it fits beside the felt
     const group = new THREE.Group();
     group.name = 'rbj-table-world';
@@ -81,23 +83,23 @@
     function feltTexture() {
       const S = 2048, [c, x] = canvas(S, S), r = rng(918273), PX = S / (2 * W), PZ = S / D;
       const X = (v) => (v + W) * PX, Z = (v) => (v - BACK) * PZ;
-      x.fillStyle = '#0c5a3d'; x.fillRect(0, 0, S, S);
+      x.fillStyle = F.base; x.fillRect(0, 0, S, S);
       const pool = x.createRadialGradient(S / 2, S * 0.46, S * 0.05, S / 2, S * 0.46, S * 0.72); // the lamp over the table
-      pool.addColorStop(0, 'rgba(66,160,104,.62)'); pool.addColorStop(0.5, 'rgba(24,104,68,.28)'); pool.addColorStop(1, 'rgba(0,22,14,.62)');
+      pool.addColorStop(0, F.lamp); pool.addColorStop(0.5, F.mid); pool.addColorStop(1, F.edge);
       x.fillStyle = pool; x.fillRect(0, 0, S, S);
       for (let i = 0; i < 42000; i++) { // short wool fibres in every direction, not square noise
         const px = r() * S, py = r() * S, a = r() * Math.PI, l = 2 + r() * 6;
-        x.strokeStyle = r() > 0.5 ? 'rgba(190,255,214,' + (0.02 + r() * 0.05) + ')' : 'rgba(0,18,10,' + (0.03 + r() * 0.08) + ')';
+        x.strokeStyle = r() > 0.5 ? 'rgba(' + F.fibre + ',' + (0.02 + r() * 0.05) + ')' : 'rgba(0,18,10,' + (0.03 + r() * 0.08) + ')';
         x.lineWidth = 0.7 + r() * 0.8;
         x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke();
       }
-      const gold = 'rgba(236,205,132,.82)', cream = 'rgba(248,238,212,.80)';
+      const gold = F.line, cream = 'rgba(248,238,212,.80)';
       const curve = (k, zShift) => { // same curve as the player's edge, k times smaller
         x.beginPath();
         for (let i = 6; i <= N - 6; i++) { const q = base[i], px = X(q[0] * k), pz = Z(BACK + zShift + (q[1] - BACK) * k); if (i === 6) x.moveTo(px, pz); else x.lineTo(px, pz); }
         x.stroke();
       };
-      x.strokeStyle = gold; x.lineWidth = 7; curve(0.93, 0); x.lineWidth = 2.5; curve(0.905, 0);
+      if (gold) { x.strokeStyle = gold; x.lineWidth = 7; curve(0.93, 0); x.lineWidth = 2.5; curve(0.905, 0); }
       // The words follow the table's curve in a band between the two hands. Only rules this game really has are printed.
       const band = (text, size, k, colour, spread) => {
         x.font = '700 ' + size + 'px Georgia, "Times New Roman", serif'; x.fillStyle = colour; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -116,8 +118,10 @@
           x.rotate(Math.atan2((q[1] - p[1]) / PZ, (q[0] - p[0]) / PX)); x.fillText(ch, 0, 0); x.restore();
         });
       };
-      if (W < 2) band('CHIBION   RUSSIAN   BLACKJACK', 84, 0.82, gold, 1.1);
-      else { band('CHIBION  RUSSIAN  BLACKJACK', 118, 0.70, gold, 1.12); band('DEALER STANDS ON 17  ·  SWAP OR DOUBLE ON THE LAST MOVE', 54, 0.795, cream, 1.10); }
+      if (options.print) { x.save(); x.translate(X(0), Z(0)); x.scale(PX / 100, PZ / 100); options.print(x); x.restore(); } // drawn in hundredths of a table unit
+      if (!F.words) return tex(c);
+      if (W < 2) band(F.words.slim, 84, 0.82, gold, 1.1);
+      else { band(F.words.wide, 118, 0.70, gold, 1.12); band(F.words.small, 54, 0.795, cream, 1.10); }
       return tex(c);
     }
     function weaveBump() {
@@ -187,13 +191,13 @@
       x.fillStyle = v.spot; for (let i = 0; i < 6; i++) { x.beginPath(); x.arc(0, 0, 128, i * Math.PI / 3 - 0.17, i * Math.PI / 3 + 0.17); x.arc(0, 0, 96, i * Math.PI / 3 + 0.17, i * Math.PI / 3 - 0.17, true); x.fill(); }
       x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 3; x.beginPath(); x.arc(0, 0, 92, 0, 6.3); x.stroke();
       x.strokeStyle = v.ink; x.lineWidth = 3; x.beginPath(); x.arc(0, 0, 78, 0, 6.3); x.stroke();
-      x.fillStyle = v.ink; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 ' + (v.value > 999 ? 54 : 66) + 'px Georgia, serif'; x.fillText(v.value, 0, 4);
+      x.fillStyle = v.ink; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 ' + (v.value > 999 ? 54 : 66) + 'px Georgia, serif'; x.fillText(v.label || v.value, 0, 4);
       return tex(c);
     };
     const chipSide = (v) => { const [c, x] = canvas(384, 16); x.fillStyle = v.face; x.fillRect(0, 0, 384, 16); x.fillStyle = v.spot; for (let i = 0; i < 6; i++) x.fillRect(i * 64 + 21, 0, 21, 16); x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(0, 0, 384, 2); x.fillRect(0, 14, 384, 2); return tex(c); };
     const CHIP_R = options.chipRadius || 0.15, CHIP_H = 0.04;
     const chipGeo = new THREE.CylinderGeometry(CHIP_R, CHIP_R, CHIP_H, 36);
-    const kinds = CHIP_VALUES.map((v) => {
+    const kinds = (options.house ? CHIP_VALUES.concat(options.house) : CHIP_VALUES).map((v) => {
       const face = new THREE.MeshStandardMaterial({ map: chipFace(v), roughness: 0.5, envMapIntensity: 0.5 });
       return { value: v.value, mats: [new THREE.MeshStandardMaterial({ map: chipSide(v), roughness: 0.55, envMapIntensity: 0.5 }), face, face] };
     });
@@ -236,23 +240,23 @@
       for (let j = 0; j < n; j++) { dummy.position.set((i + 0.5) * laneW - TW / 2, 0.07, -0.25 + j * 0.0352); dummy.rotation.set(Math.PI / 2 + 0.05, 0, 0); dummy.updateMatrix(); im.setMatrixAt(j, dummy.matrix); }
       im.castShadow = true; im.receiveShadow = true; tray.add(im);
     }
-    const sideX = Math.min(W * (W < 2 ? 0.86 : 0.74), 2.7), things = W < 1.3 ? 0.72 : W < 2 ? 0.85 : 1, wide = W > 2.6;
-    const shoe = new THREE.Group(); shoe.name = 'rbj-card-shoe'; shoe.position.set(sideX, TOP, BACK + 0.62); shoe.rotation.y = -0.42; shoe.scale.setScalar(things); group.add(shoe);
+    const sideX = Math.min(W * (W < 2 ? 0.86 : 0.74), 2.7), things = options.aside ? options.aside.scale : W < 1.3 ? 0.72 : W < 2 ? 0.85 : 1, asideZ = options.aside ? options.aside.z : 0.62, wide = W > 2.6;
+    const shoe = new THREE.Group(); shoe.name = 'rbj-card-shoe'; shoe.position.set(sideX, TOP, BACK + asideZ); shoe.rotation.y = -0.42; shoe.scale.setScalar(things); group.add(shoe);
     const smoked = new THREE.MeshStandardMaterial({ color: col('#20262c'), roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.62, envMapIntensity: 1.2 });
     box('rbj-shoe-base', [0, 0.03, 0], [0.56, 0.06, 0.96], dark, shoe);
     [-1, 1].forEach((s) => box('rbj-shoe-wall', [s * 0.255, 0.2, -0.08], [0.035, 0.32, 0.8], smoked, shoe));
     box('rbj-shoe-back', [0, 0.23, -0.46], [0.54, 0.4, 0.035], smoked, shoe);
-    const paper = mat('#b9ae98', 0.8), cardBack = mat('#0f3f33', 0.6);
+    const paper = mat('#b9ae98', 0.8), cardBack = mat(F.deck, 0.6);
     box('rbj-shoe-cards', [0, 0.2, -0.12], [0.43, 0.27, 0.56], paper, shoe, 0, -0.18);
     box('rbj-shoe-face', [0, 0.16, 0.36], [0.54, 0.035, 0.42], dark, shoe, 0, 0.62);
     box('rbj-shoe-card-slot', [0, 0.115, 0.5], [0.4, 0.012, 0.24], cardBack, shoe, 0, 0.3);
-    const discard = new THREE.Group(); discard.name = 'rbj-discard-tray'; discard.position.set(-sideX, TOP, BACK + 0.6); discard.rotation.y = 0.36; discard.scale.setScalar(things); group.add(discard);
+    const discard = new THREE.Group(); discard.name = 'rbj-discard-tray'; discard.position.set(-sideX, TOP, BACK + asideZ - 0.02); discard.rotation.y = 0.36; discard.scale.setScalar(things); group.add(discard);
     const ruby = new THREE.MeshStandardMaterial({ color: col('#a3162a'), roughness: 0.14, transparent: true, opacity: 0.6, envMapIntensity: 1.2 });
     box('rbj-discard-base', [0, 0.02, 0], [0.6, 0.04, 0.76], dark, discard);
     [-1, 1].forEach((s) => box('rbj-discard-wall', [s * 0.27, 0.19, -0.05], [0.03, 0.34, 0.6], ruby, discard));
     box('rbj-discard-back', [0, 0.19, -0.34], [0.56, 0.34, 0.03], ruby, discard);
     for (let i = 0; i < 5; i++) box('rbj-discard-card', [0.01 * ((i * 7) % 3 - 1), 0.055 + i * 0.024, 0.01], [0.42, 0.022, 0.6], i % 2 ? paper : cardBack, discard, 0.02 * ((i * 5) % 3 - 1));
-    if (wide) { // stacked side bank and two cup holders only where there is room
+    if (wide && !options.aside) { // stacked side bank and two cup holders only where there is room
       [[0, -0.36], [1, -0.02], [3, 0.32]].forEach(([k, dx], i) => { const s = stack(k, 8 - i * 2); s.position.set(-sideX + 0.1 + dx, TOP, BACK + 1.42 + Math.abs(dx) * 0.3); group.add(s); });
     }
     const cup = new THREE.TorusGeometry(0.1 * slim, 0.018 * slim, 10, 32), cupIn = new THREE.CircleGeometry(0.095 * slim, 28), ringAt = edge(0.165 * slim);
@@ -287,15 +291,15 @@
       }
       return tex(c);
     }
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(22, 16.5), new THREE.MeshBasicMaterial({ map: hall(), toneMapped: false }));
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(22 * (options.wallScale || 1), 16.5 * (options.wallScale || 1)), new THREE.MeshBasicMaterial({ map: hall(), toneMapped: false }));
     wall.name = 'rbj-casino-backdrop'; wall.position.set(0, options.wallY || 0.6, -7); wall.lookAt(options.eye || new THREE.Vector3(0, 4, 9)); group.add(wall);
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 30), new THREE.MeshBasicMaterial({ color: '#1b0a10', toneMapped: false }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 30), new THREE.MeshBasicMaterial({ color: options.floor ? col(options.floor) : '#1b0a10', toneMapped: false }));
     floor.name = 'rbj-floor'; floor.rotation.x = -Math.PI / 2; floor.position.set(0, -2.2, 0); group.add(floor);
 
     let count = 0; group.traverse((o) => { if (o.isMesh) { count++; o.frustumCulled = false; } });
     group.userData = { tableMeshCount: count, hasFelt: true, hasLeatherRail: true, hasWoodApron: true, hasCardShoe: true, hasDiscardTray: true, hasDealerChipRack: true, betStacks,
-      halfWidth: W, top: TOP, setBet, placeBet, placeHand,
+      halfWidth: W, top: TOP, back: BACK, sideX, asideZ, chipHeight: CHIP_H, stack, setBet, placeBet, placeHand,
       update(dt) { // new chips fall onto their stack
         betStacks.forEach((s) => { const u = s.userData; if (u.drop > 0) { u.drop = Math.max(0, u.drop - dt * 3.4); s.position.y = u.drop * u.drop * 0.55; } });
       } };

@@ -1,12 +1,12 @@
 /* Mini-game effects (user 12-25): sparks, coins into the score box, combo, shake, late timer, and a stage behind Chibion in
-   four games. It only watches the score texts and draws on top: rules, scores and timing stay in index.html.
+   three games. It only watches the score texts and draws on top: rules, scores and timing stay in index.html.
    Chibion Pang and Russian Blackjack call the same effects from their own code. Particles: effects-core.js, styles: candy-ui.css. */
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
 
   // ---------- 1. Particles, shake, combo slam: effects-core.js ----------
-  const CORE = window.GfxCore(() => $($('rbj-game').classList.contains('open') ? 'rbj-dealer-view' : 'canvas-container'));
+  const CORE = window.GfxCore(() => $($('rbj-game').classList.contains('open') ? 'rbj-dealer-view' : $('baccarat').classList.contains('open') ? 'bc-view' : 'canvas-container'));
   const { calm, burst, rain, shake, bad, edge } = CORE;
 
   // ---------- 2. Watch the games: score, combo, time and the floating "+100" ----------
@@ -44,8 +44,8 @@
     const v = new THREE.Vector3(0, id === 'accessory-grid' ? 1.9 : 0.75, 0.6).project(camera); burst((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, 1.4);
   }));
 
-  // ---------- 3. Stage behind Chibion in the four games that stood in the empty studio ----------
-  const STAGE_GAMES = ['card-flip', 'baccarat', 'hoop', 'lucky-link'];
+  // ---------- 3. Stage behind Chibion in the games that stood in the empty studio ----------
+  const STAGE_GAMES = ['card-flip', 'hoop', 'lucky-link']; // Point Battle has its own table (pointBattleTable.js)
   const uni = { t: { value: 0 }, heat: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, c: { value: new THREE.Vector2(0.5, 0.7) } };
   const stage = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: uni, depthTest: false, depthWrite: false,

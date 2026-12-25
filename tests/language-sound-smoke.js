@@ -92,7 +92,8 @@ const LANGS = ['en', 'zh', 'ja', 'ru', 'vi'];
         LevelJourney.show(); await wait(); scan(document.body); LevelJourney.close(); LevelJourney.levelUp(9); await wait(); scan(document.body); LevelJourney.hideCard();
         for (const m of ['peking', 'bongsan', 'kabuki']) { ACC_UI.maskMenu = m; toggleAccessoryPanel(true); renderAccessoryGrid(); await wait(); scan(document.body); ACC_UI.maskMenu = null; toggleAccessoryPanel(false); }
         ['친밀도 Lv.9이 되면 \'포인트 배틀\'을(를) 할 수 있어요!', '친밀도 Lv.19이 되면 \'별밤\' 프레임을 쓸 수 있어요!', '친밀도 Lv.10이 되면 \'고추\'을(를) 먹을 수 있어요!', '친밀도 Lv.30에 열려요!', '다음 Lv.2', '다음 승진 Lv.40', '모두 열었어요!', '승진했어요! 이제 대리예요', '외 3개 더 · 레벨 여정 보기', '✓ 이미 열림', '다음 목표', '강남 코엑스점 도착! 도장을 찍는 중…', '안경 대신 선글라스(으)로 바꿨어요 (얼굴는 하나만!)', '관우(적색) 가면! 충의와 용맹 🎭',
-          '치비언 팀 승리! (+100점) · 베팅 적중 +95', '내 최고 기록 1,250점 · 12위', '나 18점 · 딜러 22점 · 딜러 버스트 · 더블 업 적용 · 판돈 200칩', '5판 완료 · 3승 1무 1패 · 총 베팅 900칩 · 순손익 +350칩'].forEach((s) => { const o = ChibiSettings.t(s); if (/[가-힣]/.test(o)) seen.add(o); });
+          '플레이어 승리! (+145점) · 베팅 적중 +100', '뱅커 승리 (+20점) · 베팅 빗나감', '타이(TIE) 보너스! (+180점 · 연승 유지) · 타이라 베팅은 무승부', '플레이어에 베팅 · 카드 받기', '타이에 베팅했어요.', '플레이어에 걸었구나! 좋은 카드 줄게~',
+          '뱅커에 걸었구나! 어떤 카드가 나올까?', '⚡ 바로 열기', '마지막 한 장은 직접 열어 보세요!', '두근두근… 어떤 카드일까?', '플레이어 3연승! 이 기세 그대로 가자!', '7점 대 4점, 플레이어 승리!', '2점 대 6점, 뱅커 승리!', '플레이어 7점', '뱅커 4점', '게임을 시작하지 못했어요. 화면을 새로고침해 주세요.', '내 최고 기록 1,250점 · 12위', '나 18점 · 딜러 22점 · 딜러 버스트 · 더블 업 적용 · 판돈 200칩', '5판 완료 · 3승 1무 1패 · 총 베팅 900칩 · 순손익 +350칩'].forEach((s) => { const o = ChibiSettings.t(s); if (/[가-힣]/.test(o)) seen.add(o); });
         state.level = lv;
         const name = ChibiSettings.t('오늘부터 제 이름은 사자예요!'); // a typed name is never translated
         return { left: [...seen], missing: [...ChibiSettings.missing], name: name.includes('사자') && !/오늘부터/.test(name), html: document.documentElement.lang };

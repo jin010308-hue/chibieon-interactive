@@ -80,7 +80,7 @@ function serve() {
     const mounted = await page.evaluate(() => {
       const debug = window.ChibieonRussianBlackjack.debug();
       const host = document.getElementById('rbj-dealer-view').getBoundingClientRect();
-      const table = document.querySelector('.rbj-table').getBoundingClientRect();
+      const table = document.querySelector('#rbj-game .rbj-table').getBoundingClientRect();
       return {
         canvas:!!document.querySelector('#rbj-dealer-view canvas'),
         active:window.ChibieonRussianBlackjack.isActive(),
@@ -139,7 +139,7 @@ function serve() {
     check('카드가 펠트 위에 놓인 듯한 원근·두께·접촉 그림자 적용',
       !!cardSurface && cardSurface.hasPhysicalTilt && cardSurface.hasContactShadows
         && cardSurface.hasTableTransparency, JSON.stringify(cardSurface));
-    check('정식 게임 타이틀 표시', await page.locator('.rbj-header h1').textContent() === '치비언 러시안 블랙잭');
+    check('정식 게임 타이틀 표시', await page.locator('#rbj-game .rbj-header h1').textContent() === '치비언 러시안 블랙잭');
     await page.locator('[data-rbj-action="rules"]').click();
     check('룰 모달 열기', await page.locator('#rbj-rules-modal').evaluate((el) => el.classList.contains('open')));
     await page.locator('[data-rbj-action="rules-close"]').click();
