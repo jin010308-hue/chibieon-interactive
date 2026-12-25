@@ -1,6 +1,6 @@
 /* Play for the costumes and props of fun-wardrobe.js (user 12-25: "추가하면 재밌을 컨텐츠"). Loaded after play-moves.js.
    FunPlay.frame(dt) runs with the props every frame; press/drag get a finger before Chibion's own touch reactions, so soap bubbles
-   can be popped, the xylophone played (sliding too) and the duckling poked. The moves behind the 상호작용 button are hidden emotes
+   can be popped, the xylophone played (sliding too) and the friends of pet-play.js poked. The moves behind the 상호작용 button are hidden emotes
    with `keep`, like those of play-moves.js. All models, tunes and texts are our own. */
 window.FunPlay = (() => {
   'use strict';
@@ -102,50 +102,27 @@ window.FunPlay = (() => {
     });
   }
 
-  // ---------- duckling: lives on the pedestal, not on the body ----------
-  const PAL_HOME = { x: -0.6, z: 0.43 }, PAL = { hop: 0, spin: 0, act: null, t: 0, wait: 3, quack: 0, x: PAL_HOME.x, z: PAL_HOME.z, dir: 0.45 };
-  const quack = (n = 2) => { PAL.quack = 0.18 * n; for (let i = 0; i < n; i++) { SoundFX.playTone(560, 400, 0.09, 'sawtooth', 0.035, i * 0.17); SoundFX.playTone(1050, 760, 0.08, 'triangle', 0.03, i * 0.17); } };
-  const DUCK_LINES = ['꽥꽥! 아기 오리가 인사하네요 🐥', '꽥! 간지럽대요~ 히히', '아기 오리가 신나서 폴짝 뛰었어요!', '꽥꽥~ 같이 놀자고 하는 것 같아요!'];
-  function duckFrame(dt) {
-    const g = worn('duckling'); if (!g) return;
-    const u = g.userData, m = moving('duckling'), walk = m >= 0; PAL.t += dt; PAL.quack = Math.max(0, PAL.quack - dt); PAL.hop = Math.max(0, PAL.hop - dt / 0.5); PAL.spin = Math.max(0, PAL.spin - dt / 0.6);
-    let step = 0, dir = PAL.dir, headY = Math.sin(T * 0.8) * 0.25, headX = Math.sin(T * 1.6) * 0.04, flap = 0;
-    if (walk) { // once around Chibion
-      const k = smooth(0.25, 4.6, m), a0 = Math.atan2(PAL_HOME.x, PAL_HOME.z), a = a0 - TAU * k, R = Math.hypot(PAL_HOME.x, PAL_HOME.z); PAL.x = Math.sin(a) * R; PAL.z = Math.cos(a) * R;
-      dir = a - PI / 2; step = hill(0.2, 0.4, 4.4, 4.7, m); headY = 0; flap = step * 0.35; if (m > 4.6) dir = PAL.dir + TAU * Math.round((a - PAL.dir) / TAU);
-    } else {
-      PAL.x += (PAL_HOME.x - PAL.x) * (1 - Math.exp(-8 * dt)); PAL.z += (PAL_HOME.z - PAL.z) * (1 - Math.exp(-8 * dt));
-      PAL.wait -= dt; if (PAL.wait <= 0) { PAL.act = ['peck', 'flap', 'look'][Math.floor(Math.random() * 3)]; PAL.t = 0; PAL.wait = rnd(4, 7); }
-      if (PAL.act === 'peck' && PAL.t < 1.3) headX = 0.95 * Math.abs(Math.sin(PAL.t / 1.3 * PI * 3)) * hill(0, 0.2, 1.0, 1.3, PAL.t);
-      if (PAL.act === 'flap' && PAL.t < 0.9) flap = hill(0, 0.15, 0.65, 0.9, PAL.t);
-      if (PAL.act === 'look' && PAL.t < 1.8) { headX = -0.45 * hill(0, 0.4, 1.3, 1.8, PAL.t); headY = 0.75 * hill(0, 0.4, 1.3, 1.8, PAL.t); } // looks up at Chibion
-    }
-    const hop = Math.sin(PAL.hop * PI) * 0.2, w = T * 13; if (PAL.hop > 0) flap = Math.max(flap, 0.9);
-    g.position.set(PAL.x, hop, PAL.z); g.rotation.y = dir + TAU * smooth(0, 1, PAL.spin);
-    u.body.rotation.z = Math.sin(w) * 0.13 * step; u.body.position.y = Math.abs(Math.cos(w)) * 0.012 * step + Math.sin(T * 2.6) * 0.0025; u.feet.forEach((f, i) => { const s = Math.sin(w + i * PI); f.position.z = s * 0.045 * step; f.position.y = Math.max(0, Math.cos(w + i * PI)) * 0.03 * step; });
-    u.wings.forEach((x, i) => { x.rotation.z = (i ? 1 : -1) * (0.08 + flap * (0.65 + 0.55 * Math.sin(T * 34))); }); u.tail.rotation.y = Math.sin(T * (step || PAL.act === 'flap' ? 16 : 3)) * 0.2;
-    u.head.rotation.set(headX, headY, 0); u.low.rotation.x = 0.2 + (PAL.quack > 0 ? 0.42 * Math.abs(Math.sin(PAL.quack * 17)) : 0);
-  }
-
   // ---------- fingers ----------
-  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), touchBox = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.16, 0.5), new THREE.MeshBasicMaterial()), duckBall = new THREE.Mesh(sph, touchBox.material);
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), touchBox = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.16, 0.5), new THREE.MeshBasicMaterial());
+  // others (pet-play.js) add their own: () => [{ proxy: mesh with a ready matrixWorld, act(x, y) }]; one touch, no sliding
+  const targets = [];
   let drag = null, lastBar = -1;
   function hitAt(x, y) {
     const r = renderer.domElement.getBoundingClientRect(); ndc.set((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2); ray.setFromCamera(ndc, camera);
     const list = []; pool.forEach((b) => { if (b.visible && b.userData.pop < 0) list.push(b); });
-    const xy = worn('xylophone'), duck = worn('duckling');
+    const xy = worn('xylophone'), others = targets.flatMap((f) => f());
     if (xy) { touchBox.matrixWorld.copy(xy.userData.stand.matrixWorld); list.push(touchBox); }
-    if (duck) { duckBall.matrixWorld.copy(duck.matrixWorld).multiply(new THREE.Matrix4().makeTranslation(0, 0.17, 0)).scale(_a.set(0.2, 0.22, 0.2)); list.push(duckBall); }
+    others.forEach((o) => list.push(o.proxy));
     if (!list.length) return null;
     const h = ray.intersectObjects(list, false)[0]; if (!h) return null;
     const own = ray.intersectObjects(interactiveMeshes, false)[0]; if (own && own.distance < h.distance) return null;
     if (h.object === touchBox) { const p = xy.userData.stand.worldToLocal(h.point.clone()); return { kind: 'bar', i: Math.max(0, Math.min(7, Math.round((p.x + 0.36) / 0.103))) }; }
-    return h.object === duckBall ? { kind: 'duck' } : { kind: 'bubble', b: h.object };
+    const o = others.find((q) => q.proxy === h.object); return o ? { kind: 'other', act: o.act } : { kind: 'bubble', b: h.object };
   }
   function act(h, x, y) {
     if (h.kind === 'bubble') popBubble(h.b, x, y);
     else if (h.kind === 'bar') { if (h.i !== lastBar) { lastBar = h.i; strike(h.i); addTouchAffection(4, x, y); if (state.expression === 'normal') setFace({ eyes: 'happy', mouth: 'w' }, 1.4); if (Math.random() < 0.4) spawnParticles(['🎵', '🎶'], x, y - 20, 1); } }
-    else if (h.kind === 'duck' && drag !== 'duck') { PAL.hop = 1; PAL.spin = Math.random() < 0.4 ? 1 : 0; quack(); showSpeech(pickRandom(DUCK_LINES), 2000); spawnParticles(['💛', '🐥'], x, y - 24, 3); addTouchAffection(18, x, y); }
+    else if (h.kind === 'other' && drag !== 'other') h.act(x, y);
   }
   function press(x, y) {
     drag = null; const b = busy(); if (b) return b;
@@ -153,7 +130,7 @@ window.FunPlay = (() => {
     const h = hitAt(x, y); if (!h) return false;
     lastBar = -1; act(h, x, y); drag = h.kind; return true;
   }
-  function slide(x, y) { if (busy() || !drag || drag === 'duck') return; const h = hitAt(x, y); if (h && h.kind === drag) act(h, x, y); else if (!h) lastBar = -1; }
+  function slide(x, y) { if (busy() || !drag || drag === 'other') return; const h = hitAt(x, y); if (h && h.kind === drag) act(h, x, y); else if (!h) lastBar = -1; }
 
   // ---------- moves ----------
   const lazy = {};
@@ -175,9 +152,6 @@ window.FunPlay = (() => {
   move('xylophone', '🎶', { duration: 5.4, face: calm, speech: '제가 만든 노래예요. 들어 보세요~ 🎶', symbols: { emojis: ['🎵', '🎶'], every: 0.55, count: 1 },
     pose(p, t) { const em = state.emote, N = TUNES[tune % 2], beat = 0.3; em.i = em.i || 0; while (em.i < N.length && t >= 0.4 + N[em.i][1] * beat) strike(N[em.i++][0], true); p.headZ = Math.sin(t * PI / beat / 2) * 0.09; p.rotZ = -Math.sin(t * PI / beat / 2) * 0.03; p.rootY = Math.abs(Math.sin(t * PI / beat / 2)) * 0.018;
       once(t, 4.8, 'z', () => { setFace(happy, 1); puff(['👏', '✨'], 5); }); }, end() { tune++; } });
-
-  move('duckling', '🐥', { duration: 5.0, face: calm, speech: '아기 오리야, 한 바퀴 산책하자! 꽥꽥~ 🐥',
-    pose(p, t) { const a = Math.atan2(PAL.x, PAL.z), front = Math.cos(a) > -0.2; p.headY = front ? a * 0.32 : 0; p.headX = front ? 0.1 : 0; p.arms = { lz: -0.75 - Math.sin(t * 6) * 0.15, rz: 0.75 + Math.sin(t * 6) * 0.15 }; p.rootY = Math.abs(Math.sin(t * 6)) * 0.02; for (let i = 0; i < 4; i++) once(t, 0.3 + i * 1.15, 'q' + i, () => quack(i === 3 ? 3 : 1)); once(t, 4.5, 'z', () => { PAL.hop = 1; setFace(happy, 1); puff(['💛', '🐥'], 4); }); } });
 
   move('f_bee', '🐝', { duration: 4.4, face: happy, speech: '부웅~ 꽃밭 순찰 다녀올게요! 🐝', symbols: { emojis: ['🌼', '🌸'], every: 0.5, count: 1 },
     pose(p, t) { const k = hill(0.15, 0.8, 3.5, 4.2, t), a = (t - 0.5) * 2.1; COS_BY_ID.f_bee.buzz = k; p.rootY = 0.3 * k + Math.sin(t * 7) * 0.02 * k; p.offX = Math.sin(a) * 0.26 * k; p.offZ = Math.sin(a * 2) * 0.12 * k; p.rotZ = -Math.cos(a) * 0.13 * k; p.rotY = Math.cos(a) * 0.4 * k; p.arms = { lz: -0.8 }; p.tail = 1;
@@ -225,11 +199,11 @@ window.FunPlay = (() => {
   let busy = () => false;
   function frame(dt) {
     T += dt; FUN_PROPS.FILM_TIME.value = T;
-    bubbleFrame(dt); balloonFrame(); xyloFrame(dt); duckFrame(dt);
+    bubbleFrame(dt); balloonFrame(); xyloFrame(dt);
     air.visible = accBodyGroup.visible;
     hooks.forEach((f) => f(dt, T));
   }
   void _q; void mix;
   updateItemActionButton();
-  return { frame, press, slide, hooks, berry, setBusy(f) { busy = f; }, pool, PAL, strike };
+  return { frame, press, slide, hooks, berry, setBusy(f) { busy = f; }, pool, strike, targets, kit: { worn, moving, move, model, once, puff, clamp01, smooth, hill, rnd, sph } };
 })();

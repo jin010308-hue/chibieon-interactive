@@ -1834,7 +1834,7 @@
     <button id="btn-accessory"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="소품 33종 착용하기">
+            title="소품 39종 착용하기">
       <span>🎒</span>
       <span class="hidden sm:inline">소품</span>
     </button>
@@ -2314,6 +2314,7 @@
   <script src="wardrobe-looks.js"></script>
   <script src="props-atelier.js"></script>
   <script src="fun-wardrobe.js"></script>
+  <script src="pets.js"></script>
   <script src="reference-costumes.js"></script>
   <script src="halloween-costumes.js"></script>
   <script src="secret-costumes.js"></script>
@@ -5633,7 +5634,7 @@
     const ACCESSORY_UNLOCK_LEVEL = 5;
     const ZODIAC_HAT_LEVEL = 9; // 십이지 수호단 모자 (accessory head slot)
     const ACC_SLOTS = {
-      head: '머리', eyes: '눈', face: '얼굴', mask: '가면', neck: '목', back: '등', hand: '손', ride: '탈것', pal: '친구'
+      head: '머리', eyes: '눈', face: '얼굴', mask: '가면', neck: '목', back: '등', hand: '손', ride: '탈것', pal: '펫'
     };
 
     function accMat(hex, rough = 0.6, metal = 0.04, extra = {}) {
@@ -6915,7 +6916,7 @@
       { id: 'moto', name: '오토바이', icon: '🏍️', slot: 'ride', build: buildMotorcycle, rideLift: BIKE_LIFT, speech: '부릉부릉~ 출발합니다! 🏍️',
         arms: { l: { z: -0.08, x: -0.68 }, r: { z: 0.08, x: -0.68 } } }
     ];
-    ACCESSORIES.push(...FUN_PROPS.list); // fun-wardrobe.js
+    ACCESSORIES.push(...FUN_PROPS.list, ...PET_PROPS.list); // fun-wardrobe.js, pets.js
     const ACC_BY_ID = {};
     // Independent prop toggles saved in addition to the legacy slot map for robust v1 save migration.
     const CHIBION_PROP_IDS = ['wings', 'kf94Mask', 'tumbler2_3'];
@@ -13172,7 +13173,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       state.startX = x;
       state.startY = y;
       state.dragDist = 0;
-      const fun = window.FunPlay && FunPlay.press(x, y); // bubbles, xylophone, duckling; 'orbit': only turning is allowed (photo booth)
+      const fun = window.FunPlay && FunPlay.press(x, y); // bubbles, xylophone, pets, the lion's friends; 'orbit': only turning is allowed (photo booth)
       if (fun) { state.pointerMode = fun === 'orbit' ? 'orbit' : 'fun'; state.downPart = 'fun'; return; }
 
       const part = pickPart(x, y);
@@ -18666,6 +18667,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
   <script src="classic-emotes.js"></script>
   <script src="play-moves.js"></script>
   <script src="fun-play.js"></script>
+  <script src="pet-play.js"></script>
   <script src="snack-time.js"></script>
   <script src="four-cut.js"></script>
   <script src="effects-core.js"></script>
