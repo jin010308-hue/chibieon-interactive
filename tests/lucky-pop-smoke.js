@@ -240,7 +240,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('카드 플립: 오답 -20 · 콤보 0 · 카드 다시 덮임, 점수 0 아래로 안 내려감', cf.miss === 'miss' && cf.s2 === 100 && cf.c2 === 0 && cf.backDown && cf.floor === 0, cf);
     check('카드 플립: 콤보 가산 120/180/210/240/270(+시간 보너스) · 로열 플러시', JSON.stringify(cf.gains) === '[120,180,210,240,270]'
       && cf.final === 1020 + cf.left * 15 && cf.hand === 'ROYAL FLUSH' && cf.phase === 'end' && cf.modal, cf);
-    check('카드 플립: 친밀도 = 50점당 1% + 올클리어 5% (최대 50%)', cf.aff === Math.min(50, Math.floor(cf.final / 50) + 5), cf);
+    check('카드 플립: 친밀도 = 10점당 1 + 올클리어 25 (최대 250)', cf.aff === Math.min(250, Math.floor(cf.final / 10) + 25), cf);
     check('카드 플립: 16장·45초, 시간 종료 → 결과, 다시 하기·나가기', cf.c16 === 16 && cf.t16 === 45 && cf.timeout === 'end' && cf.timeoutTitle === '시간 종료!' && cf.replay && cf.closed, cf);
 
     // ---- Point Duel (simplified baccarat) ----
@@ -278,8 +278,8 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('포인트 배틀: 베팅 적중 플레이어 +100 · 뱅커 +95 · 타이 +400, 빗나감 0, 타이면 플레이어·뱅커 베팅 무승부',
       JSON.stringify(bc.rows) === '[[5,4,"win",100,245,1],[9,7,"win",0,170,2],[8,8,"tie",400,580,2],[4,8,"lose",95,115,0],[4,4,"tie",0,180,0]]' && bc.hits === 3, bc.rows);
     check('포인트 배틀: 5라운드 후 정산(친밀도 = 50점당 1% + 3승 이상 +5%) · onBattleComplete · 다시 하기 · 나가기',
-      bc.score === 1290 && bc.wins === 2 && bc.phase === 'summary' && bc.aff === 25 && bc.modal && bc.payload && bc.payload.score === 1290
-      && bc.payload.maxCombo === 2 && bc.payload.affectionGain === 25 && bc.payload.coinGain === 51 && bc.replay && bc.closed, bc);
+      bc.score === 1290 && bc.wins === 2 && bc.phase === 'summary' && bc.aff === 129 && bc.modal && bc.payload && bc.payload.score === 1290
+      && bc.payload.maxCombo === 2 && bc.payload.affectionGain === 129 && bc.payload.coinGain === 51 && bc.replay && bc.closed, bc);
     const bcb = await page.evaluate(() => {            // bonus rounds (user 12-16)
       const run = () => { for (let i = 0; i < 40 && BC.phase !== 'ready' && BC.phase !== 'summary'; i++) bcFrame(0.25); };
       const win = { p: ['9', 'K'], b: ['2', '2'] }, o = { rounds: [] };
@@ -330,7 +330,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       hp.s1[0] === true && hp.s1[1] === false && JSON.stringify(hp.r1) === '[160,1]' && JSON.stringify(hp.r2) === '[380,2]' && JSON.stringify(hp.r3) === '[755,3,"hot"]', hp);
     check('농구: 빗나가면 연속 골 0, 15초 전엔 골대 고정 → 15초 지나면 이동', JSON.stringify(hp.miss) === '[755,0,1]' && hp.still && hp.moved, hp);
     check('농구: 끝 → 결과 창, 친밀도 = 100점당 1% + 3연속 +5%, onHoopComplete · 다시 하기 · 나가기',
-      hp.phase === 'end' && hp.modal && hp.aff === 12 && hp.payload && hp.payload.score === 755 && hp.payload.bestCombo === 3 && hp.payload.affectionGain === 12 && hp.payload.coinGain === 30 && hp.replay && hp.closed, hp);
+      hp.phase === 'end' && hp.modal && hp.aff === 62 && hp.payload && hp.payload.score === 755 && hp.payload.bestCombo === 3 && hp.payload.affectionGain === 62 && hp.payload.coinGain === 30 && hp.replay && hp.closed, hp);
 
     // ?test=1 never writes progress (by design), so check the saved field on the normal URL.
     const base = `http://127.0.0.1:${server.address().port}/`;

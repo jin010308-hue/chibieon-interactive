@@ -158,8 +158,8 @@ window.SnackTime = (() => {
   function crunch(n) { [0, 0.05, 0.1].forEach((d, i) => tone(190 - i * 30 + n * 14, 80, 0.05, 'square', 0.045, d)); tone(900, 300, 0.04, 'triangle', 0.05); }
   function tasted() {
     const def = BY_ID[S.id], first = !SNACK_LOG.tasted[S.id], want = S.craving === S.id, h = getHeadScreenPos(0.2), before = goldOpen(); SNACK_LOG.tasted[S.id] = (SNACK_LOG.tasted[S.id] || 0) + 1;
-    addAffection(want ? 100 : 40, h.x, h.y); showSpeech(def.line, 2600); const gain = want ? 5 : 2;
-    if (want) { showToast('💛', `딱 먹고 싶던 거예요! 친밀도 +${gain}%`, 2600); spawnParticles(['💛', '💗', '✨'], h.x, h.y, 9); nextCraving(); } else showToast('😋', first ? `새로운 맛 발견: ${def.name}! 친밀도 +${gain}%` : `냠냠! 친밀도 +${gain}%`, 2200);
+    const gain = want ? 25 : 10; addAffection(gain / AFFECTION_RATE, h.x, h.y); showSpeech(def.line, 2600);
+    if (want) { showToast('💛', `딱 먹고 싶던 거예요! 친밀도 +${gain}`, 2600); spawnParticles(['💛', '💗', '✨'], h.x, h.y, 9); nextCraving(); } else showToast('😋', first ? `새로운 맛 발견: ${def.name}! 친밀도 +${gain}` : `냠냠! 친밀도 +${gain}`, 2200);
     if (!before && goldOpen()) setTimeout(() => { if (S.on) { SoundFX.fanfare(); showToast('🌟', '모든 맛을 찾았어요! 황금 붕어빵이 나타났어요', 3600); } }, 2700);
     renderTray(); saveProgress();
   }
@@ -226,16 +226,16 @@ window.SnackTime = (() => {
     SNACKS.forEach((s) => { const m = build(s.id), par = m.parent; m.position.set(0, 0, 0); m.rotation.set(0.05, -0.3, 0); m.scale.setScalar(1); m.visible = true; whole(m); sc.add(m); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(sc, cam); renderer.readRenderTargetPixels(rt, 0, 0, Z, Z, px); icons[s.id] = pixelsToCanvas(px, Z, Z).toDataURL('image/png'); sc.remove(m); m.rotation.set(0, 0, 0); if (par) par.add(m); });
     renderer.setRenderTarget(null); renderer.setClearColor(col, al); rt.dispose();
   }
-  function nextCraving() { const list = BASIC.filter((s) => s.id !== S.craving && s.id !== S.id), fresh = list.filter((s) => !SNACK_LOG.tasted[s.id]); S.craving = pickRandom(fresh.length && Math.random() < 0.6 ? fresh : list).id; $('.ps-hint b').textContent = BY_ID[S.craving].hint; $('.ps-hint').classList.remove('new'); void root.offsetWidth; $('.ps-hint').classList.add('new'); }
+  function nextCraving() { const list = BASIC.filter((s) => isOpen('snack', s.id) && s.id !== S.craving && s.id !== S.id), fresh = list.filter((s) => !SNACK_LOG.tasted[s.id]); S.craving = pickRandom(fresh.length && Math.random() < 0.6 ? fresh : list).id; $('.ps-hint b').textContent = BY_ID[S.craving].hint; $('.ps-hint').classList.remove('new'); void root.offsetWidth; $('.ps-hint').classList.add('new'); }
   function renderTray() {
     const n = BASIC.filter((s) => SNACK_LOG.tasted[s.id]).length; $('.ps-count').textContent = `맛본 간식 ${n}/9`;
-    grid.replaceChildren(...SNACKS.map((s) => { const b = document.createElement('button'), locked = s.id === 'gold' && !goldOpen(); b.type = 'button'; b.dataset.snack = s.id; b.className = `snack${SNACK_LOG.tasted[s.id] ? ' done' : ''}${locked ? ' locked' : ''}`; b.innerHTML = `<img alt="" draggable="false" src="${icons[s.id]}"><span></span>`; b.lastElementChild.textContent = locked ? '???' : s.name; return b; }));
+    grid.replaceChildren(...SNACKS.map((s) => { const b = document.createElement('button'), shut = !isOpen('snack', s.id), locked = shut || (s.id === 'gold' && !goldOpen()); b.type = 'button'; b.dataset.snack = s.id; b.className = `snack${SNACK_LOG.tasted[s.id] ? ' done' : ''}${locked ? ' locked' : ''}`; b.innerHTML = `<img alt="" draggable="false" src="${icons[s.id]}"><span></span>`; b.lastElementChild.textContent = shut ? `🔒 Lv.${lockLevel('snack', s.id)}` : locked ? '???' : s.name; return b; }));
   }
   // drag from the tray, or a plain tap: the snack flies over by itself
   let press = null;
   grid.addEventListener('pointerdown', (e) => {
     const b = e.target.closest('.snack'); if (!b || press) return; e.preventDefault();
-    if (b.classList.contains('locked')) { SoundFX.locked(); showToast('🔒', '9가지 맛을 모두 찾으면 열려요!'); return; }
+    if (b.classList.contains('locked')) { const id = b.dataset.snack; SoundFX.locked(); showToast('🔒', isOpen('snack', id) ? '9가지 맛을 모두 찾으면 열려요!' : `친밀도 Lv.${lockLevel('snack', id)}이 되면 '${BY_ID[id].name}'을(를) 먹을 수 있어요!`); return; }
     if (S.phase !== 'idle' && !(S.phase === 'react' && S.t > 1.2)) return;
     press = { id: b.dataset.snack, x: e.clientX, y: e.clientY, p: e.pointerId, t: performance.now(), far: false }; S.drag = { x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' }; S.auto = 0; S.done = {}; if (!pick(press.id, e.clientX, e.clientY)) press = null;
   });
@@ -249,7 +249,7 @@ window.SnackTime = (() => {
 
   // ---------- fortune cookie: one a day; the same day shows the same slip ----------
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  function wearables() { return [...(accessoriesUnlocked() ? ACCESSORIES.filter((d) => !d.mask && d.slot !== 'mask' && state.level >= (d.level || 0)) : []), ...COSTUMES.filter((d) => costumeUnlocked(d))]; }
+  function wearables() { return [...ACCESSORIES.filter((d) => !d.mask && d.slot !== 'mask' && accessoryItemUnlocked(d)), ...COSTUMES.filter((d) => costumeUnlocked(d))]; }
   function openFortune() {
     let f = SNACK_LOG.fortune; if (!f || f.day !== today()) { const w = wearables(), last = f ? f.line : -1; let line; do line = Math.floor(Math.random() * FORTUNES.length); while (line === last); f = SNACK_LOG.fortune = { day: today(), line, item: w.length ? pickRandom(w).id : null }; saveProgress(); }
     const item = f.item && (ACC_BY_ID[f.item] || COS_BY_ID[f.item]); $('.f-line').textContent = FORTUNES[f.line]; $('.f-item').hidden = $('.f-wear').hidden = !item; if (item) $('.f-item').innerHTML = '<span>오늘의 행운 아이템</span><b></b>', $('.f-item b').textContent = item.name;

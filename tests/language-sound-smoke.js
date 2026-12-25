@@ -89,8 +89,9 @@ const LANGS = ['en', 'zh', 'ja', 'ru', 'vi'];
         const lv = state.level; state.level = 40;
         Object.values(ACC_BY_ID).forEach((a) => { ChibiSettings.t(a.name || a.label || ''); ChibiSettings.t(a.speech || ''); });
         for (const f of [toggleEmotePanel, toggleAccessoryPanel, toggleCostumePanel, toggleTexturePanel, toggleTouchPanel, toggleBgPanel, toggleColorStudio, toggleSoundPanel]) { f(true); await wait(); scan(document.body); f(false); }
+        LevelJourney.show(); await wait(); scan(document.body); LevelJourney.close(); LevelJourney.levelUp(9); await wait(); scan(document.body); LevelJourney.hideCard();
         for (const m of ['peking', 'bongsan', 'kabuki']) { ACC_UI.maskMenu = m; toggleAccessoryPanel(true); renderAccessoryGrid(); await wait(); scan(document.body); ACC_UI.maskMenu = null; toggleAccessoryPanel(false); }
-        ['친밀도 Lv.12 달성! \'한국여행\' 코스튬 8종이 해금되었어요!', '강남 코엑스점 도착! 도장을 찍는 중…', '안경 대신 선글라스(으)로 바꿨어요 (얼굴는 하나만!)', '관우(적색) 가면! 충의와 용맹 🎭',
+        ['친밀도 Lv.9이 되면 \'포인트 배틀\'을(를) 할 수 있어요!', '친밀도 Lv.19이 되면 \'별밤\' 프레임을 쓸 수 있어요!', '친밀도 Lv.10이 되면 \'고추\'을(를) 먹을 수 있어요!', '친밀도 Lv.30에 열려요!', '다음 Lv.2', '다음 승진 Lv.40', '모두 열었어요!', '승진했어요! 이제 대리예요', '외 3개 더 · 레벨 여정 보기', '✓ 이미 열림', '다음 목표', '강남 코엑스점 도착! 도장을 찍는 중…', '안경 대신 선글라스(으)로 바꿨어요 (얼굴는 하나만!)', '관우(적색) 가면! 충의와 용맹 🎭',
           '치비언 팀 승리! (+100점) · 베팅 적중 +95', '내 최고 기록 1,250점 · 12위', '나 18점 · 딜러 22점 · 딜러 버스트 · 더블 업 적용 · 판돈 200칩', '5판 완료 · 3승 1무 1패 · 총 베팅 900칩 · 순손익 +350칩'].forEach((s) => { const o = ChibiSettings.t(s); if (/[가-힣]/.test(o)) seen.add(o); });
         state.level = lv;
         const name = ChibiSettings.t('오늘부터 제 이름은 사자예요!'); // a typed name is never translated

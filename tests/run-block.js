@@ -31,7 +31,7 @@ if (args.includes('--list') || !key) { blocks.forEach((b, i) => console.log(`${i
 const picked = /^\d+$/.test(key) ? blocks.filter((b, i) => String(i) === key) : blocks.filter((b) => b.title.includes(key));
 if (!picked.length) { console.error(`no block matches "${key}" (use --list)`); process.exit(2); }
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.json': 'application/json', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.css': 'text/css; charset=utf-8' };
 (async () => {
   const srv = http.createServer((q, r) => {
     const p = decodeURIComponent(q.url.split('?')[0]), f = path.join(ROOT, p === '/' ? 'index.html' : p);
