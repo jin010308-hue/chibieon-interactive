@@ -2303,6 +2303,8 @@
   <script src="peking-masks.js"></script>
   <script src="bongsan-masks.js"></script>
   <script src="kabuki-masks.js"></script>
+  <script src="mask-change.js"></script>
+  <script src="zodiac-hats.js"></script>
   <script src="mask-sounds.js"></script>
   <script src="venue-carpet-dragon.js"></script>
   <script src="venue-halls.js"></script>
@@ -6920,7 +6922,7 @@
     function ensureAccessoryBuilt(def) {
       if (!def.lazy || def.built) return;
       const m = buildAccessoryModel(def);
-      m.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      m.traverse((o) => { if (o.isMesh) o.castShadow = !o.userData.noShadow; });
       def.group.add(m);
       def.built = true;
     }
@@ -7066,6 +7068,7 @@
         showToast(def.icon, `${def.name}을(를) 벗었어요`);
       } else {
         const prev = accEquipped[def.slot] && ACC_BY_ID[accEquipped[def.slot]];
+        if (prev && prev.mask) keepMaskUntilReady(prev);
         if (prev) { prev.group.visible = false; disposeAccessoryModel(prev); }
         accEquipped[def.slot] = id;
         ACC_TIME[def.slot] = ++COS.seq;
@@ -7073,7 +7076,7 @@
         if (!def.mask || !SoundFX.mask(def.section)) SoundFX.pop();
         if (def.mask) {
           const m = def.mask;
-          startMaskPop(def);
+          startMaskPop(def, prev);
           showToast(def.icon, `${maskLabel(def).slice(def.icon.length + 1)}${maskRemoved.length ? ` · ${maskRemoved.join('·')} 벗음` : ''}`, 3400);
         } else if (prev) showToast(def.icon, `${prev.name} 대신 ${def.name}(으)로 바꿨어요 (${ACC_SLOTS[def.slot]}는 하나만!)`);
         showSpeech(def.speech, 2400);
@@ -7096,22 +7099,77 @@
       });
       return removed;
     }
-    // 변검 pop: the new mask springs out 0.2 → 1.08 → 1.0 in ~0.3 s
-    const MASK_POP = { def: null, t: 0 };
-    function startMaskPop(def) { MASK_POP.def = def; MASK_POP.t = 0; def.group.scale.setScalar(0.2); MASK_STEP.def = def; MASK_STEP.t = 0; }
+    // How a new mask arrives. It waits for its model, and the mask it replaces stays on until then: the face is never bare
+    // (old: the worn mask was removed at the tap and the pop played on an empty group while the files were still loading).
+    //   first mask, or one of another family: springs out 0.2 → 1.08 → 1.0 in 0.3 s
+    //   another mask of the same family: 변검. A cloth sweeps over the face (0.17 s), the mask changes under it, and the cloth
+    //   runs off while the head snaps back to the front (0.24 s). The cloth stays over the face if the model is not there yet.
+    const MASK_POP = { def: null, t: 0, veil: false, phase: '', dir: 1, turn: 0, old: null };
+    const maskModel = (def) => def.group.children[0];
+    const calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    function dropOldMask() {
+      if (!MASK_POP.old) return;
+      const g = MASK_POP.old; MASK_POP.old = null;
+      disposeAccessoryModel({ disposeOnUnequip: true, built: true, group: g });
+      if (g.parent) g.parent.remove(g);
+    }
+    // Moves the worn model into a group of its own, so that its def can be emptied at once as before.
+    function keepMaskUntilReady(prev) {
+      const m = maskModel(prev);
+      if (!m || !m.userData.pkReady || !m.visible) return; // tapped again before it was ever seen: the older one is still there
+      dropOldMask();
+      const g = MASK_POP.old = new THREE.Group();
+      g.add(m); prev.group.parent.add(g);
+      prev.built = false;
+    }
+    function startMaskPop(def, prev) {
+      const m = maskModel(def), P = MASK_POP;
+      const veil = !!prev && prev.section === def.section && !calmMotion.matches;
+      if (!(veil && P.veil && P.phase === 'cover')) { P.t = 0; P.dir = -P.dir; } // a quick second tap keeps the cloth where it is
+      P.def = def; P.veil = veil; P.phase = veil ? 'cover' : 'wait';
+      MASK_STEP.def = null;
+      m.visible = false;
+      if (veil) MaskVeil.show(def.group.parent, def.section, P.dir, [prev, def].some((d) => d.mask.id === 'tengu') ? 1.62 : 1.06); // 텐구: long nose
+      else MaskVeil.hide();
+    }
+    function endMaskPop() { dropOldMask(); MaskVeil.hide(); MASK_POP.def = null; MASK_POP.veil = false; MASK_POP.phase = ''; MASK_POP.turn = 0; }
     function updateMaskPop(dt) {
-      const def = MASK_POP.def;
+      const P = MASK_POP, def = P.def;
       if (!def) return;
-      MASK_POP.t += Math.min(dt, 0.05);
-      const k = Math.min(1, MASK_POP.t / 0.3);
-      const s = k < 0.65 ? 0.2 + 0.88 * Math.sin((k / 0.65) * Math.PI / 2) : 1.08 - 0.08 * ((k - 0.65) / 0.35);
-      def.group.scale.setScalar(s);
-      if (k >= 1) { def.group.scale.setScalar(1); MASK_POP.def = null; }
+      const m = maskModel(def);
+      if (accEquipped.mask !== def.id || !m) { endMaskPop(); return; } // taken off half way
+      if (P.old) P.old.visible = def.group.visible;
+      if (m.userData.ready && !m.userData.pkReady && !m.userData.waiting) { // a file that never comes must not leave the cloth hanging
+        m.userData.waiting = true; m.userData.ready.then((ok) => { m.userData.failed = !ok; });
+      }
+      const ready = m.userData.pkReady || m.userData.failed;
+      const step = Math.min(dt, 0.05);
+      const arrive = () => { dropOldMask(); m.visible = true; MASK_STEP.def = def; MASK_STEP.t = 0; };
+      if (P.phase === 'cover') {
+        P.t = Math.min(1, P.t + step / 0.17);
+        const k = P.t * (2 - P.t);
+        MaskVeil.set(k, 0); P.turn = 0.34 * k * P.dir;
+        if (P.t >= 1 && ready) { arrive(); P.phase = 'reveal'; P.t = 0; }
+      } else if (P.phase === 'reveal') {
+        P.t = Math.min(1, P.t + step / 0.24);
+        MaskVeil.set(1, P.t * P.t * (3 - 2 * P.t));
+        // the head swings past the front and stops there
+        P.turn = P.dir * (P.t < 0.6 ? 0.34 - 0.46 * Math.sin((P.t / 0.6) * Math.PI / 2) : -0.12 * (1 - P.t) / 0.4);
+        def.group.scale.setScalar(1 + 0.06 * (1 - P.t));
+        if (P.t >= 1) { def.group.scale.setScalar(1); endMaskPop(); }
+      } else {
+        if (P.phase === 'wait') { if (!ready) return; arrive(); P.phase = 'pop'; P.t = 0; }
+        P.t += step;
+        const k = Math.min(1, P.t / 0.3);
+        def.group.scale.setScalar(k < 0.65 ? 0.2 + 0.88 * Math.sin((k / 0.65) * Math.PI / 2) : 1.08 - 0.08 * ((k - 0.65) / 0.35));
+        if (k >= 1) { def.group.scale.setScalar(1); endMaskPop(); }
+      }
     }
     // A mask family (or a single mask) may add a short body or head move when its mask goes on:
     // step: { seconds, apply(k, mask) }, k = 0 → 1, called each frame after the normal pose has been set.
     const MASK_STEP = { def: null, t: 0 };
     function updateMaskStep(dt) {
+      if (MASK_POP.turn) { headPivot.rotation.y += MASK_POP.turn; headPivot.rotation.z += MASK_POP.turn * 0.25; }
       const def = MASK_STEP.def;
       if (!def) return;
       const step = def.mask.step || MASK_FAMILIES[def.section].step;
@@ -7235,7 +7293,8 @@
     // Mask families (경극 · 봉산탈춤 · …) share the 'mask' slot, so wearing any mask takes the other off and frees it.
     // One entry gives a family its button in 소품 › 가면 and its picker: 뒤로 · 해제 bar, badge, 랜덤 + its masks.
     //   key, label, icon, prefix (accessory id = prefix + mask.id, also what gets saved), masks: [{ id, name, colorLabel, meaning, … }],
-    //   thumb(id) → image url, build(mask) → THREE.Group, title(mask) → 'name (…)', speech(mask), randomSub, step (see MASK_STEP; optional)
+    //   thumb(id) → image url, build(mask) → THREE.Group, title(mask) → 'name (…)', speech(mask), randomSub, preload(ids, still) → loads their files early,
+    //   step (see MASK_STEP; optional)
     const MASK_FAMILIES = {};
     function registerMaskFamily(fam) {
       MASK_FAMILIES[fam.key] = fam;
@@ -7370,7 +7429,7 @@
             const mine = worn && worn.section === key ? worn : null;
             addTile({ key: `mask-${key}`, iconHtml: mine ? maskMenuIcon(mine) : `<span class="text-2xl leading-none">${menu.icon}</span>`, label: menu.label,
               sub: mine ? mine.name : '8종', on: !!mine, aria: `${menu.label} 가면 고르기${mine ? ` · ${mine.name} 착용 중` : ''}`,
-              onClick: () => { ACC_UI.maskMenu = key; SoundFX.pop(); MaskSounds.prepare(SoundFX.ctx, key); renderAccessoryGrid(); } });
+              onClick: () => { ACC_UI.maskMenu = key; SoundFX.pop(); MaskSounds.prepare(SoundFX.ctx, key); renderAccessoryGrid(); menu.preload(menu.masks.map((m) => m.id), () => ACC_UI.maskMenu === key && state.accessoryPanelOpen); } });
           });
           return;
         }
@@ -11226,36 +11285,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       rat: {
         name: '쥐', icon: '🐭', color: '#a8aab6',
         paint(ctx, side) { if (side === 'front') PT.ellipse(ctx, 0, 0.605, 0.17, 0.085, '#c7c9d2'); },
-        features(K) {
-          [-1, 1].forEach((s) => {
-            K.blob('#a8aab6', s * 0.63, 0.88, [0.335, 0.335, 0.075], -0.27, 0.7);
-            K.blob('#f39fab', s * 0.63, 0.88, [0.235, 0.235, 0.04], -0.2, 0.7);
-            [[0.645, 0.665], [0.625, 0.625], [0.605, 0.585]].forEach(([y0, y1], i) =>
-              K.stroke([[s * 0.1, y0 - 0.02 + i * 0.0], [s * 0.2, y1 + 0.005], [s * 0.31, y1 - 0.004 + (1 - i) * 0.012]], 0.0055, '#4b4b58'));
-          });
-          K.eye(-0.13, 0.735); K.eye(0.13, 0.735);
-          K.blob('#f08fa0', 0, 0.645, [0.045, 0.034, 0.03], 0.012, 0.4);
-          K.mouthW(0, 0.592, 0.06);
-        },
         tail(g) { g.add(taperTube([[0, 0, 0], [0, -0.05, -0.12], [0.04, -0.02, -0.26], [0.12, 0.08, -0.34], [0.18, 0.2, -0.3], [0.15, 0.28, -0.21], [0.08, 0.27, -0.17]], lin(0.03, 0.011), accMat('#f2a7b0', 0.6))); }
       },
       ox: {
         name: '소', icon: '🐮', color: '#b87336',
         paint(ctx, side) { if (side === 'front') PT.ellipse(ctx, 0, 0.83, 0.2, 0.06, '#c4824a'); },
-        features(K) {
-          [-1, 1].forEach((s) => {
-            // crescent horns: thick base, curving out, up and back in
-            K.tube([[s * 0.34, 0.80, -0.03], [s * 0.49, 0.90, -0.03], [s * 0.6, 1.03, -0.02], [s * 0.62, 1.16, -0.01], [s * 0.55, 1.27, 0.0], [s * 0.45, 1.31, 0.0]],
-              (t) => 0.078 * (1 - t) + 0.012 * t + 0.01 * Math.sin(t * Math.PI), '#f1b23c', 0.4, 0.05, { seg: 56 });
-            const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.018, 10, 28), accMat('#c6862a', 0.5));
-            ringM.position.set(s * 0.405, 0.84, -0.03); ringM.rotation.set(Math.PI / 2, 0, s * -0.6); K._g.add(ringM);
-            K.ear('#b87336', '#f2a3a3', [s * 0.86, 0.47, -0.02], [0.09, 0.2, 0.05], [0, 0, -s * 1.95], { pinch: 0.75 });
-          });
-          K.blob('#f3a8b1', 0, 0.638, [0.16, 0.09, 0.055], 0.012, 0.5);
-          K.blob('#7a3c3c', -0.06, 0.64, [0.022, 0.032, 0.012], 0.058, 0.5);
-          K.blob('#7a3c3c', 0.06, 0.64, [0.022, 0.032, 0.012], 0.058, 0.5);
-          K.eye(-0.21, 0.775, 0.028); K.eye(0.21, 0.775, 0.028);
-        },
         tail(g) {
           g.add(taperTube([[0, 0, 0], [0, -0.06, -0.14], [0.03, -0.04, -0.27], [0.06, 0.04, -0.34]], lin(0.026, 0.02), accMat('#b87336', 0.6)));
           [[0, 0], [0.03, 0.6], [-0.03, -0.6]].forEach(([dx, a]) => {
@@ -11285,18 +11319,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             });
           }
         },
-        features(K) {
-          [-1, 1].forEach((s) => {
-            K.blob('#f3a12d', s * 0.55, 0.83, [0.155, 0.145, 0.07], -0.06, 0.7);
-            K.blob('#fff1d6', s * 0.55, 0.83, [0.095, 0.085, 0.03], -0.005, 0.7);
-            K.blob('#2a1b12', s * 0.6, 0.92, [0.05, 0.03, 0.03], -0.04, 0.7);
-          });
-          K.eye(-0.15, 0.735); K.eye(0.15, 0.735);
-          K.blob('#fff1d6', -0.062, 0.578, [0.075, 0.055, 0.035], 0.004, 0.6);
-          K.blob('#fff1d6', 0.062, 0.578, [0.075, 0.055, 0.035], 0.004, 0.6);
-          K.blob('#4a2818', 0, 0.628, [0.05, 0.03, 0.03], 0.03, 0.4);
-          K.stroke([[0, 0.61], [0, 0.585]], 0.006, '#4a2818', 0.035);
-        },
         tail(g) {
           const m = new THREE.MeshStandardMaterial({ map: bandTexture(['#f3a12d', '#f3a12d', '#2a1b12'], 15), roughness: 0.7 });
           g.add(taperTube([[0, 0, 0], [0, -0.03, -0.15], [0.04, 0.06, -0.29], [0.09, 0.2, -0.34], [0.12, 0.32, -0.28]], lin(0.05, 0.036), m, { caps: false }));
@@ -11307,38 +11329,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       rabbit: {
         name: '토끼', icon: '🐰', color: '#f8f5f0',
         paint(ctx, side) { if (side === 'front') { PT.ellipse(ctx, -0.28, 0.6, 0.06, 0.036, '#f7b2c0'); PT.ellipse(ctx, 0.28, 0.6, 0.06, 0.036, '#f7b2c0'); } },
-        features(K) {
-          [-1, 1].forEach((s) => K.ear('#f8f5f0', '#f6a9b8', [s * 0.3, 1.13, -0.04], [0.115, 0.36, 0.07], [0, 0, -s * 0.13], { pinch: 0.45, power: 2.2, innerScale: 0.6 }));
-          K.eye(-0.145, 0.73, 0.032); K.eye(0.145, 0.73, 0.032);
-          K.blob('#f08fa0', 0, 0.658, [0.028, 0.02, 0.018], 0.01, 0.4);
-          K.stroke([[0, 0.645], [0, 0.625]], 0.006, '#8a5a5a');
-          K.stroke([[-0.04, 0.6], [-0.018, 0.61], [0, 0.625]], 0.006, '#8a5a5a');
-          K.stroke([[0, 0.625], [0.018, 0.61], [0.04, 0.6]], 0.006, '#8a5a5a');
-        },
         tail(g) { [[0, 0, -0.07, 0.085], [0.05, 0.03, -0.09, 0.06], [-0.05, 0.03, -0.09, 0.06], [0, 0.07, -0.08, 0.06], [0, -0.04, -0.1, 0.055]].forEach(([x, y, z, r]) => g.add(ball(r, '#ffffff', [x, y, z], [1, 1, 1], 0.9))); }
       },
       dragon: {
         name: '용', icon: '🐲', color: '#56a64a', polar: true,
         // scales run all the way down to the hood's lower edge (front, round the ring and back)
         paint(ctx, side, T) { ringScales(ctx, side, T, '#4a9240', 0.085, 0.01); if (side === 'front') PT.ellipse(ctx, 0, 0.86, 0.16, 0.05, '#66b85a'); },
-        features(K) {
-          const gold = '#f2b53a';
-          [-1, 1].forEach((s) => {
-            K.tube([[s * 0.3, 0.84, -0.05], [s * 0.36, 0.98, -0.06], [s * 0.45, 1.12, -0.07], [s * 0.52, 1.22, -0.07]], lin(0.042, 0.016), gold, 0.4, 0.1);
-            K.tube([[s * 0.37, 1.0, -0.06], [s * 0.48, 1.03, -0.06], [s * 0.57, 1.08, -0.06]], lin(0.026, 0.012), gold, 0.4, 0.1);
-            K.tube([[s * 0.44, 1.1, -0.07], [s * 0.39, 1.19, -0.07], [s * 0.36, 1.26, -0.07]], lin(0.022, 0.01), gold, 0.4, 0.1);
-            // side fins: fan of three golden spines
-            [0, 1, 2].forEach((k) => K.tube([[s * 0.83, 0.18 + k * 0.1, -0.02], [s * 0.95, 0.22 + k * 0.13, -0.02], [s * 1.04, 0.24 + k * 0.17, -0.02]], lin(0.035, 0.008), gold, 0.45, 0.1));
-            // long curling whiskers
-            K.tube([[s * 0.14, 0.6, 0.27], [s * 0.4, 0.56, 0.26], [s * 0.7, 0.36, 0.22], [s * 0.86, 0.08, 0.2], [s * 0.98, -0.04, 0.2], [s * 1.04, 0.02, 0.2]], lin(0.016, 0.008), gold, 0.4, 0.1, { seg: 60 });
-            K.blob('#1b1411', s * 0.055, 0.64, [0.018, 0.012, 0.01], 0.075);
-          });
-          K.blob('#94cf6c', 0, 0.62, [0.17, 0.09, 0.065], 0.008, 0.55);
-          K.eye(-0.19, 0.775, 0.034); K.eye(0.19, 0.775, 0.034);
-          [[0, 0.95, 0.08, 0.06], [-0.06, 0.93, 0.03, 0.045], [0.06, 0.93, 0.03, 0.045]].forEach(([x, y, z, r]) => {
-            const f = new THREE.Mesh(earGeo(0.9, 1.1), accMat(gold, 0.4, 0.1)); f.scale.set(r * 0.8, r * 1.6, r * 0.6); f.position.set(x, y, z); f.rotation.z = -x * 4; K._g.add(f);
-          });
-        },
         tail(g) {
           g.add(taperTube([[0, 0, 0], [0.02, 0.0, -0.16], [0.08, 0.12, -0.28], [0.15, 0.28, -0.3], [0.2, 0.4, -0.24]], lin(0.06, 0.022), accMat('#56a64a', 0.6)));
           const c = taperTube([[0, 0, 0], [0.02, 0.0, -0.16], [0.08, 0.12, -0.28], [0.15, 0.28, -0.3], [0.2, 0.4, -0.24]], () => 0.01, accMat('#000'), {}).userData.curve;
@@ -11356,13 +11352,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       snake: {
         name: '뱀', icon: '🐍', color: '#7ab94b', polar: true, // scales wrap the ring continuously
         paint(ctx, side, T) { ringScales(ctx, side, T, '#5a9636', 0.07, 0.012); if (side === 'front') PT.ellipse(ctx, 0, 0.64, 0.14, 0.07, '#8fca60'); },
-        features(K) {
-          K.eye(-0.14, 0.775, 0.04); K.eye(0.14, 0.775, 0.04);
-          K.blob('#2f4a1c', -0.03, 0.7, [0.012, 0.009, 0.008], 0.012); K.blob('#2f4a1c', 0.03, 0.7, [0.012, 0.009, 0.008], 0.012);
-          K.stroke([[0, 0.6], [0, 0.52]], 0.009, '#d8232a', 0.01);
-          K.stroke([[0, 0.525], [-0.025, 0.48]], 0.007, '#d8232a', 0.01);
-          K.stroke([[0, 0.525], [0.025, 0.48]], 0.007, '#d8232a', 0.01);
-        },
         tail(g) {
           const m = new THREE.MeshStandardMaterial({ map: bandTexture(['#7ab94b', '#5a9636'], 18), roughness: 0.55 });
           g.add(taperTube([[0, 0, 0], [0.02, -0.03, -0.16], [0.1, 0.06, -0.28], [0.19, 0.22, -0.29], [0.24, 0.36, -0.2], [0.22, 0.42, -0.12]], (t) => 0.072 * (1 - t) + 0.014, m));
@@ -11372,26 +11361,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         name: '말', icon: '🐴', color: '#b4672f',
         // white blaze down the forehead
         paint(ctx, side) { if (side === 'front') PT.ellipse(ctx, 0, 0.79, 0.04, 0.1, '#f6e3c8'); },
-        features(K) {
-          [-1, 1].forEach((s) => K.ear('#b4672f', '#f0b49e', [s * 0.48, 0.93, -0.03], [0.11, 0.19, 0.065], [0, 0, -s * 0.28], { pinch: 0.8 }));
-          // round shiny eyes
-          K.eye(-0.2, 0.79, 0.036); K.eye(0.2, 0.79, 0.036);
-          // muzzle that sticks out, with nostrils and a little smile on its front
-          const MY = 0.625, MR = [0.19, 0.115, 0.14], MD = 0.05;
-          K.blob('#e2a46c', 0, MY, MR, MD, 0.55);
-          const base = K.at(0, MY, MD);
-          const front = (x, y) => base.z + MR[2] * Math.sqrt(Math.max(0, 1 - (x / MR[0]) ** 2 - ((y - MY) / MR[1]) ** 2));
-          [-1, 1].forEach((s) => {
-            const n = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), accMat('#6b3a1e', 0.6));
-            n.scale.set(0.024, 0.032, 0.014); n.position.set(s * 0.068, MY + 0.025, front(s * 0.068, MY + 0.025) - 0.004); n.rotation.z = s * 0.35; K._g.add(n);
-          });
-          const smile = [[-0.06, MY - 0.045], [-0.03, MY - 0.062], [0, MY - 0.05], [0.03, MY - 0.062], [0.06, MY - 0.045]].map(([x, y]) => [x, y, front(x, y) + 0.002]);
-          K.tube(smile, () => 0.007, '#6b3a1e', 0.6);
-          const mane = '#4a2815';
-          [[-0.07, 0.3], [0, 0], [0.07, -0.3]].forEach(([dx, a]) =>
-            K.tube([[dx * 0.6, 0.9, -0.12], [dx, 0.96, 0.04], [dx * 1.4, 0.92, 0.18], [dx * 1.8 + a * 0.04, 0.84, 0.27]], lin(0.05, 0.016), mane, 0.8));
-          for (let i = 0; i < 5; i++) K.tube([[0, 0.92, -0.1 - i * 0.12], [0, 0.99, -0.14 - i * 0.12], [0, 0.95, -0.2 - i * 0.12]], lin(0.045, 0.02), mane, 0.8);
-        },
         tail(g) {
           const m = accMat('#4a2815', 0.85);
           for (let i = -2; i <= 2; i++) g.add(taperTube([[0, 0.02, 0], [i * 0.025, -0.02, -0.12], [i * 0.04, -0.12, -0.24], [i * 0.05, -0.2, -0.3]], lin(0.03, 0.01), m));
@@ -11401,26 +11370,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         name: '양', icon: '🐑', color: '#f7f3ea',
         // 무늬 없는 단색 양털 (사용자 결정, 2026-12-14: 곱슬 무늬 없앰). 뿔·털뭉치·귀·얼굴로 양을 알아본다.
         paint() {},
-        features(K) {
-          const gold = '#e3a33a';
-          [-1, 1].forEach((s) => {
-            const pts = [];
-            for (let k = 0; k <= 12; k++) {
-              const a = k / 12 * Math.PI * 1.75, R = 0.13 * (1 - k / 17);
-              const th = Math.PI - a;
-              // 뿔 뿌리가 모자 윗면에 박히도록 중심을 0.9 → 0.77로 내림 (예전엔 뿔 전체가 모자 위 0.04 허공에 떠 있었다)
-              pts.push([s * (0.55 + Math.cos(th) * R), 0.77 + Math.sin(th) * R, 0.02 + k * 0.008]);
-            }
-            const m = new THREE.MeshStandardMaterial({ map: bandTexture(['#e3a33a', '#c98a28'], 24), roughness: 0.45 });
-            const t = taperTube(pts, lin(0.055, 0.02), m, { seg: 64 }); K._g.add(t);
-            K.ear('#f7f3ea', '#f5a9b3', [s * 0.86, 0.44, -0.02], [0.085, 0.18, 0.045], [0, 0, -s * 2.0], { pinch: 0.7 });
-          });
-          [[0, 0.88, 0.2, 0.07], [-0.08, 0.86, 0.19, 0.06], [0.08, 0.86, 0.19, 0.06], [-0.04, 0.93, 0.15, 0.06], [0.04, 0.93, 0.15, 0.06]].forEach(([x, y, z, r]) => K._g.add(ball(r, '#ffffff', [x, y, z], [1, 0.9, 0.8], 0.95)));
-          K.eye(-0.13, 0.73, 0.032); K.eye(0.13, 0.73, 0.032);
-          K.blob('#d39a5a', 0, 0.655, [0.03, 0.02, 0.015], 0.01, 0.5);
-          K.stroke([[0, 0.64], [0, 0.615]], 0.006, '#a0703a');
-          K.stroke([[-0.035, 0.595], [0, 0.615], [0.035, 0.595]], 0.006, '#a0703a');
-        },
         tail(g) { [[0, 0, -0.06, 0.07], [0, 0.05, -0.1, 0.06], [0.03, -0.03, -0.11, 0.055], [-0.03, 0.02, -0.12, 0.05]].forEach(([x, y, z, r]) => g.add(ball(r, '#ffffff', [x, y, z], [1, 1, 1], 0.95))); }
       },
       monkey: {
@@ -11432,31 +11381,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           // 턱 끝은 모자 구멍 안쪽 모서리(r ≈ 0.5)보다 위에서 끝낸다. 예전(0.505)엔 안쪽 벽으로 흘러내려 삐져나와 보였다.
           PT.ellipse(ctx, 0, 0.628, 0.155, 0.066, c); // 둥근 주둥이, 맨 아래 y = 0.562
         },
-        features(K) {
-          [-1, 1].forEach((s) => {
-            K._g.add(ball(1, '#a35e2b', [s * 0.92, 0.33, -0.03], [0.15, 0.15, 0.08], 0.7));
-            K._g.add(ball(1, '#f5cf9a', [s * 0.93, 0.33, 0.03], [0.09, 0.09, 0.035], 0.7));
-          });
-          K.eye(-0.1, 0.735, 0.03); K.eye(0.1, 0.735, 0.03);
-          K.blob('#5a3520', -0.02, 0.665, [0.01, 0.012, 0.008], 0.008); K.blob('#5a3520', 0.02, 0.665, [0.01, 0.012, 0.008], 0.008);
-          K.stroke([[-0.055, 0.625], [0, 0.6], [0.055, 0.625]], 0.0065, '#5a3520');
-          const pts = []; for (let k = 0; k <= 10; k++) { const a = k / 10 * Math.PI * 1.6, R = 0.07 * (1 - k / 14); pts.push([Math.sin(a) * R, 0.94 + (1 - Math.cos(a)) * R * 0.9, -0.02]); }
-          K.tube(pts, lin(0.035, 0.016), '#a35e2b', 0.7);
-        },
         tail(g) { g.add(taperTube([[0, 0, 0], [0, -0.06, -0.15], [0.05, -0.02, -0.3], [0.13, 0.1, -0.39], [0.21, 0.24, -0.37], [0.23, 0.33, -0.28], [0.17, 0.35, -0.21], [0.13, 0.29, -0.23]], lin(0.034, 0.025), accMat('#a35e2b', 0.7), { seg: 64 })); }
       },
       rooster: {
         name: '닭', icon: '🐔', color: '#faf8f3',
         paint() {},
-        features(K) {
-          const red = '#e2382f';
-          [[-0.13, 0.95, 0.06, 0.06], [-0.065, 1.0, 0.07, 0.07], [0, 1.03, 0.07, 0.08], [0.065, 1.0, 0.07, 0.07], [0.13, 0.95, 0.06, 0.06]].forEach(([x, y, z, r]) => K._g.add(ball(r, red, [x, y, z], [0.9, 1.1, 0.55], 0.45)));
-          K._g.add(ball(0.1, red, [0, 0.93, 0.06], [1.6, 0.5, 0.5], 0.45));
-          const bk = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 18), accMat('#f5a32b', 0.4));
-          bk.position.copy(K.at(0, 0.64, 0.045)); bk.rotation.x = Math.PI / 2 + 0.5; bk.scale.set(1.2, 1, 0.7); K._g.add(bk);
-          K.blob(red, -0.024, 0.565, [0.03, 0.05, 0.03], 0.01, 0.45); K.blob(red, 0.024, 0.565, [0.03, 0.05, 0.03], 0.01, 0.45);
-          K.eye(-0.13, 0.725, 0.032); K.eye(0.13, 0.725, 0.032);
-        },
         tail(g) {
           [['#3a2216', 0.0, 0.42], ['#1d1916', 0.12, 0.36], ['#5b3a22', -0.12, 0.34], ['#1d1916', 0.0, 0.28]].forEach(([c, dx, h]) =>
             g.add(taperTube([[0, 0, 0], [dx * 0.5, 0.1, -0.12], [dx, h * 0.75, -0.2], [dx * 1.2, h, -0.12], [dx * 1.1, h * 0.95, -0.04]], (t) => 0.045 * Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.08)) + 0.004, accMat(c, 0.5), { seg: 40 })));
@@ -11470,13 +11399,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           PT.ellipse(ctx, 0, 0.585, 0.2, 0.1, w);
           PT.circle(ctx, -0.135, 0.83, 0.032, w); PT.circle(ctx, 0.135, 0.83, 0.032, w);
         },
-        features(K) {
-          [-1, 1].forEach((s) => K.ear('#e8943a', '#fff5e4', [s * 0.52, 0.93, -0.03], [0.15, 0.19, 0.07], [0, 0, -s * 0.32], { pinch: 0.82 }));
-          K.eye(-0.135, 0.745, 0.032); K.eye(0.135, 0.745, 0.032);
-          K.blob('#1d1411', 0, 0.638, [0.045, 0.032, 0.03], 0.012, 0.25);
-          K.stroke([[0, 0.615], [0, 0.6]], 0.0065, '#4a2a22', 0.012);
-          K.mouthW(0, 0.592, 0.055);
-        },
         tail(g) {
           g.add(taperTube([[0, 0, 0], [0, 0.07, -0.12], [0.03, 0.2, -0.18], [0.05, 0.3, -0.1], [0.03, 0.27, -0.02]], lin(0.06, 0.045), accMat('#e8943a', 0.75)));
           g.add(ball(0.046, '#fff5e4', [0.03, 0.27, -0.02], [1, 1, 1], 0.8));
@@ -11485,13 +11407,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       pig: {
         name: '돼지', icon: '🐷', color: '#f4a9b7',
         paint() {},
-        features(K) {
-          [-1, 1].forEach((s) => K.ear('#f4a9b7', '#ec8a9e', [s * 0.72, 0.84, -0.02], [0.17, 0.21, 0.05], [0.15, 0, -s * 0.85], { pinch: 0.85, innerScale: 0.66 }));
-          const sn = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.115, 0.06, 36), accMat('#f08a9d', 0.5));
-          sn.rotation.x = Math.PI / 2; sn.scale.set(1.25, 1, 0.85); sn.position.copy(K.at(0, 0.64, 0.02)); K._g.add(sn);
-          [-1, 1].forEach((s) => { const n = ball(1, '#8e3f52', [s * 0.045, 0.64, sn.position.z + 0.032], [0.02, 0.032, 0.008], 0.5); K._g.add(n); });
-          K.eye(-0.2, 0.77, 0.028); K.eye(0.2, 0.77, 0.028);
-        },
         tail(g) {
           const pts = []; for (let k = 0; k <= 24; k++) { const a = k / 24 * Math.PI * 4; pts.push([Math.cos(a) * 0.045 - 0.045, Math.sin(a) * 0.045 + k * 0.004, -0.03 - k * 0.007]); }
           g.add(taperTube(pts, lin(0.02, 0.014), accMat('#f4a9b7', 0.6), { seg: 80 }));
@@ -11499,7 +11414,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       }
     };
 
-    function buildHood(spec) {
+    function buildHood(spec, id) {
       const g = new THREE.Group();
       g.add(paintedSDF(hoodSdf, HOOD_BOUNDS, [92, 50, 57], (ctx, side, T) => {
         PT.fill(ctx, T, spec.color);
@@ -11507,9 +11422,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         PROP_KIT.hoodShade(ctx, side, spec);
       }, { frontFn: (x, y, z) => z > -0.04, px: 1100, rough: 0.82, top: !!spec.evenTop, polar: spec.polar ? HOOD_POLAR : null }));
       const K = hoodKit(g); K._g = g;
-      spec.features(K);
+      ZODIAC_HATS.dress(id, g, K); // fur, scales or feathers, and the face: zodiac-hats.js
       PROP_KIT.hoodTrim(g);
-      g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       return g;
     }
     function buildZodiacTail(spec) { const g = new THREE.Group(); spec.tail(g); return g; }
@@ -11519,7 +11433,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     Object.entries(ZODIAC_DEFS).forEach(([id, spec]) => {
       registerAccessory({
         id: 'zh_' + id, name: spec.name, icon: spec.icon, slot: 'head', section: 'zodiac', level: ZODIAC_HAT_LEVEL,
-        hideEars: true, hideBangs: true, lazy: true, disposeOnUnequip: true, build: () => buildHood(spec),
+        hideEars: true, hideBangs: true, lazy: true, disposeOnUnequip: true, build: () => buildHood(spec, id),
         speech: `${spec.name} 수호대 출동! ${spec.icon}`
       });
     });
@@ -11542,13 +11456,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // The models themselves live in peking-masks.js (geometry) and assets/peking/ (baked parts).
     const PK_THUMB = (id) => `assets/peking/${id}-thumb.jpg`; // renders of the 3D model
     registerMaskFamily({
-      key: 'peking', label: '경극', icon: '🎭', prefix: 'pk_', masks: PEKING_MASKS, thumb: PK_THUMB, build: (m) => buildPekingMask(m),
+      key: 'peking', label: '경극', icon: '🎭', prefix: 'pk_', masks: PEKING_MASKS, thumb: PK_THUMB, build: (m) => buildPekingMask(m), preload: preloadPekingMasks,
       title: (m) => `${m.name} (${m.hanja})`, speech: (m) => `${m.name}(${m.hanja}) 가면! ${m.meaning} 🎭`, randomSub: '변검'
     });
 
     // ---------- 👹 가면 · 봉산탈춤 (Bongsan talchum masks, user request 2026-12-23): list and models in bongsan-masks.js ----------
     registerMaskFamily({
-      key: 'bongsan', label: '봉산탈춤', icon: '👹', prefix: 'bs_', masks: BONGSAN_MASKS, thumb: BONGSAN_THUMB, build: (m) => buildBongsanMask(m),
+      key: 'bongsan', label: '봉산탈춤', icon: '👹', prefix: 'bs_', masks: BONGSAN_MASKS, thumb: BONGSAN_THUMB, build: (m) => buildBongsanMask(m), preload: preloadBongsanMasks,
       title: (m) => m.name, speech: (m) => `얼쑤! ${m.name} 탈이오~ ${m.meaning} 👹`, randomSub: '얼쑤',
       // 얼쑤: one light hop with a shoulder sway, on top of the mask pop
       step: { seconds: 0.6, apply: (k) => {
@@ -11570,7 +11484,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       { id: 'nohgaku', name: '노가쿠', hanja: '能楽', colorLabel: '상아빛 노면', meaning: '절제된 전통미' }
     ];
     registerMaskFamily({
-      key: 'kabuki', label: '가부키', icon: '🦊', prefix: 'kb_', masks: KABUKI_MASKS, thumb: (id) => `assets/kabuki/${id}-thumb.jpg`, build: (m) => buildKabukiMask(m),
+      key: 'kabuki', label: '가부키', icon: '🦊', prefix: 'kb_', masks: KABUKI_MASKS, thumb: (id) => `assets/kabuki/${id}-thumb.jpg`, build: (m) => buildKabukiMask(m), preload: preloadKabukiMasks,
       title: (m) => `${m.name} (${m.hanja})`, speech: (m) => `${m.name}(${m.hanja}) 가면! ${m.meaning} 🦊`, randomSub: '미에',
       // 미에(見得): the head snaps to one side, then the other, and stops dead facing front (~0.3 s)
       step: { seconds: 0.3, apply(k) {

@@ -17,6 +17,7 @@
     }
     return cache[id];
   }
+  window.preloadKabukiMasks = (ids, still) => KIT.preload(ASSET, ids, fetchMask, still);
   const KINDS = {
     hair: { roughness: 0.46, metalness: 0, envMapIntensity: 0.6 },
     lacquer: { roughness: 0.4, metalness: 0.04, envMapIntensity: 0.6 },

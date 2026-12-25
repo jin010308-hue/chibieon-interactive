@@ -18,8 +18,21 @@
     }
     return cache[id];
   }
+  // Atlas files stay in memory once loaded (as files, not as decoded pixels), so a mask goes on without waiting for the network.
+  // decode() unpacks the picture away from the main thread; without it the first frame with the mask stopped for that long.
+  const images = {};
+  function loadImage(url) {
+    return images[url] || (images[url] = new Promise((resolve, reject) => { const im = new Image(); im.onload = () => resolve(im); im.onerror = () => { delete images[url]; reject(new Error(url)); }; im.src = url; }));
+  }
   function loadTexture(url) {
-    return new Promise((resolve, reject) => new THREE.TextureLoader().load(url, resolve, undefined, () => reject(new Error(url))));
+    return loadImage(url).then((im) => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => { const t = new THREE.Texture(im); t.format = THREE.RGBFormat; t.needsUpdate = true; return t; }));
+  }
+  // Files of a whole family, two masks at a time, from the moment its picker opens (user 12-25: "가면도 착용이 더 빨리").
+  // Stops when still() says no; not on a data-saving connection.
+  async function preload(asset, ids, bin, still) {
+    if (navigator.connection && navigator.connection.saveData) return;
+    const queue = ids.slice(), run = async () => { while (queue.length && still()) { const id = queue.shift(); await Promise.all([bin(id), loadImage(`${asset}${id}-c.jpg`), loadImage(`${asset}${id}-n.jpg`)]).catch(() => {}); } };
+    await Promise.all([run(), run()]);
   }
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -363,7 +376,8 @@
   }
 
   // shared with the other mask sets (kabuki-masks.js)
-  window.MaskKit = { readParts, partGeometries, loadTexture };
+  window.MaskKit = { readParts, partGeometries, loadTexture, preload };
+  window.preloadPekingMasks = (ids, still) => preload(ASSET, ids, fetchMask, still);
 
   // returns the group at once; the model fills in when its files have arrived (userData.ready resolves true / false)
   window.buildPekingMask = function buildPekingMask(spec) {

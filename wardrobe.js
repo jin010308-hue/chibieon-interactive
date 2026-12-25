@@ -248,22 +248,41 @@ const WARDROBE = (() => {
   }
   const sway = (c, o, base, amp = 0.07, w = 2.1) => { if (o) c.onUpdate((t) => { o.rotation.z = Math.sin(t * w) * amp; o.rotation.x = base + Math.sin(t * w * 0.7) * amp * 0.4; }); };
 
-  // webbing strap: a flat band with real thickness swept along points that lie on a surface
-  function webbing(pts, normal, w, t, mat) {
-    const pos = [], idx = [], n = pts.length;
-    pts.forEach((p, i) => { const d = pts[Math.min(i + 1, n - 1)].clone().sub(pts[Math.max(i - 1, 0)]).normalize(), nn = normal(p), s = new THREE.Vector3().crossVectors(d, nn).normalize(), u = new THREE.Vector3().crossVectors(s, d).normalize(); [[-1, 0], [-0.86, 1], [0.86, 1], [1, 0]].forEach(([a, b]) => { const q = p.clone().addScaledVector(s, a * w / 2).addScaledVector(u, (b - 0.5) * t); pos.push(q.x, q.y, q.z); }); });
-    for (let i = 0; i < n - 1; i++) for (let k = 0; k < 3; k++) { const a = i * 4 + k, b = a + 4; idx.push(a, b, a + 1, a + 1, b, b + 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.material.side = THREE.DoubleSide; return m;
+  // A strap as real webbing: flat, pulled tight, and as wide as it says. Every column of the band is a slice through the clothes
+  // (sdf), rays from inside find the surface and the convex hull of that slice is the line a tight strap takes, so it never
+  // dips into a fold or kinks. (The old straps joined a few surface points with a round tube: ropes that zigzagged at the back.)
+  // way 'over' = over the shoulder: at(u) = x, a = angle from the front (0) up over the top (PI/2) to the back (PI), around y = mid.
+  // way 'round' = around the body: at(u) = y, a = angle from the front (0) to the side (PI/2) and the back, side = +1 / -1.
+  function strap(sdf, { way = 'over', at, a0, a1, w, t = 0.016, off = 0.005, mat, mid = 0.6, zc = 0.02, side = 1, stitch = null, n = 72 }) {
+    const over = way === 'over', cols = [-1, -0.82, -0.4, 0, 0.4, 0.82, 1], pt = (a, r, k) => (over ? V(k, mid + Math.sin(a) * r, zc + Math.cos(a) * r) : V(side * Math.sin(a) * r, k, zc + Math.cos(a) * r));
+    const line = (c) => {
+      const pad = 10, P = []; for (let i = -pad; i <= n + pad; i++) { const u = clamp01(i / n), a = a0 + (a1 - a0) * i / n, k = at(u) + c * w / 2; let lo = 0.02, hi = 0.95; for (let q = 0; q < 24; q++) { const m = (lo + hi) / 2, p = pt(a, m, k); if (sdf(p.x, p.y, p.z) < 0) lo = m; else hi = m; } P.push([Math.cos(a) * hi, Math.sin(a) * hi, a, hi]); }
+      const H = []; P.forEach((p) => { while (H.length > 1) { const [o, q] = H.slice(-2); if (((q[0] - o[0]) * (p[1] - o[1]) - (q[1] - o[1]) * (p[0] - o[0])) * Math.sign(a1 - a0) <= 0) H.pop(); else break; } H.push(p); });
+      let R = P.map((p) => { for (let i = 0; i < H.length - 1; i++) { const A = H[i], B = H[i + 1]; if ((p[2] - A[2]) * (p[2] - B[2]) <= 1e-9) { const c1 = Math.cos(p[2]), s1 = Math.sin(p[2]), ex = B[0] - A[0], ey = B[1] - A[1], d = c1 * ey - s1 * ex; return Math.abs(d) < 1e-6 ? p[3] : Math.max(p[3], (A[0] * ey - A[1] * ex) / d); } } return p[3]; });
+      for (let q = 0; q < 6; q++) R = R.map((r, i) => Math.max(P[i][3], (R[Math.max(0, i - 1)] + 2 * r + R[Math.min(R.length - 1, i + 1)]) / 4)); return R.slice(pad, pad + n + 1);
+    };
+    const L = cols.map(line), pos = [], uv = [], idx = [], M = 9, top = (i, j) => pt(a0 + (a1 - a0) * i / n, L[j][i] + off + t * (j === 0 || j === 6 ? 0.45 : 1), at(i / n) + cols[j] * w / 2), low = (i, j) => pt(a0 + (a1 - a0) * i / n, L[j][i] + off * 0.4, at(i / n) + cols[j] * w / 2);
+    for (let i = 0; i <= n; i++) { cols.forEach((c, j) => { const p = top(i, j); pos.push(p.x, p.y, p.z); uv.push(j / 6 * 0.3, i / n * 3); }); [6, 0].forEach((j) => { const p = low(i, j); pos.push(p.x, p.y, p.z); uv.push(j / 6 * 0.3, i / n * 3); }); }
+    for (let i = 0; i < n; i++) for (let j = 0; j < M; j++) { const a = i * M + j, b = i * M + (j + 1) % M; idx.push(a, b, a + M, b, b + M, a + M); }
+    [0, n].forEach((i) => { for (let j = 1; j < M - 1; j++) idx.push(i * M, i * M + j, i * M + j + 1); });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); mat.side = THREE.DoubleSide;
+    const o = new THREE.Group(); o.name = 'strap'; o.add(new THREE.Mesh(g, mat)); if (stitch) [1, 5].forEach((j) => { const c = []; for (let i = 0; i <= n; i += 2) { const p = top(i, j); c.push(p.lerp(top(i, 3), 0.12)); } o.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(c), n, 0.0026, 5), accMat(stitch, 0.8))); });
+    // pin(thing, u, up): put a buckle on the strap at u, facing out, its y along the strap
+    o.userData.pin = (thing, u, up = 0) => { const i = Math.min(n - 1, Math.max(1, Math.round(u * n))), p = top(i, 3), d = top(i + 1, 3).sub(top(i - 1, 3)).normalize(), x = top(i, 5).sub(top(i, 1)).normalize(), z = new THREE.Vector3().crossVectors(x, d).normalize(), c = pt(0, 0, at(u)); if (z.dot(p.clone().sub(c)) < 0) { z.negate(); x.negate(); } thing.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, new THREE.Vector3().crossVectors(z, x), z)); thing.position.copy(p).addScaledVector(z, up); o.add(thing); return thing; };
+    return o;
   }
+  // slide buckle: an open metal frame with a middle bar
+  function buckle(w, h, mat, r = 0.005) { const g = new THREE.Group(), s = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => V(x * w / 2, y * h / 2, 0)); s.forEach((p, i) => { g.add(accRod(p, s[(i + 1) % 4], r, mat, 8), mesh(new THREE.SphereGeometry(r, 10, 8), mat, p.toArray())); }); g.add(accRod(V(-w / 2, 0, 0), V(w / 2, 0, 0), r * 0.8, mat, 8)); return g; }
+  const clamp01 = (v) => Math.min(1, Math.max(0, v));
   const rounded = (w, h, d, r, b = 0.02) => { const s = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r; s.absarc(x, y, r, 0, PI / 2); s.absarc(-x, y, r, PI / 2, PI); s.absarc(-x, -y, r, PI, PI * 1.5); s.absarc(x, -y, r, PI * 1.5, TAU); const g = new THREE.ExtrudeGeometry(s, { depth: d - b * 2, bevelEnabled: true, bevelThickness: b, bevelSize: b * 0.8, bevelSegments: 4, curveSegments: 10 }); g.translate(0, 0, -(d - b * 2) / 2); return g; };
   // rounded daypack: flat padded straps on the shirt, zip, front pocket, top handle and a chip charm. It leaves room for the tail below.
   function daypack(hex, wear) {
-    const g = new THREE.Group(), sdf = (x, y, z) => Math.min(torsoSdf(x, y, z), wear(x, y, z)), { around, over, normal, OFF } = surfaceStraps(sdf, 0.006, 0.02), M = clothMat(hex, 'twill'), D = clothMat(mix(hex, '#000000', 0.32), 'twill'), G = silver();
-    [-1, 1].forEach((s) => {
-      const key = [around(PI - s * 0.42, 0.79), over(s * 0.2, -0.12), over(s * 0.21, 0.02), over(s * 0.22, 0.15), around(s * 0.56, 0.74), around(s * 0.6, 0.62), around(s * 0.74, 0.51), around(s * 1.1, 0.44), around(s * 1.6, 0.43), around(s * 2.2, 0.45), around(PI - s * 0.5, 0.46)];
-      const pts = new THREE.CatmullRomCurve3(key, false, 'centripetal').getSpacedPoints(84).map((p) => { for (let k = 0; k < 4; k++) { const d = sdf(p.x, p.y, p.z); if (d >= OFF - 0.002) break; p.addScaledVector(normal(p), OFF - d); } return p; });
-      const cut = 50; g.add(webbing(pts.slice(0, cut), normal, 0.062, 0.02, clothMat(hex, 'twill')), webbing(pts.slice(cut - 2), normal, 0.03, 0.012, clothMat(mix(hex, '#000000', 0.32), 'twill')));
-      const q = pts[cut - 1], n = normal(q), b = mesh(rounded(0.05, 0.034, 0.02, 0.01, 0.005), G); b.position.copy(q).addScaledVector(n, 0.008); b.quaternion.setFromUnitVectors(V(0, 0, 1), n); g.add(b);
+    const g = new THREE.Group(), sdf = (x, y, z) => Math.min(torsoSdf(x, y, z), wear(x, y, z)), M = clothMat(hex, 'twill'), D = clothMat(mix(hex, '#000000', 0.32), 'twill'), G = silver();
+    const ease = (u) => u * u * (3 - 2 * u), ang = (x, y, zc) => Math.atan2(Math.abs(x), (frontZ(sdf, x, y) || 0.3) - zc);
+    [-1, 1].forEach((s) => { // padded straps down to a buckle on the chest, then thin webbing under the arm back to the bag
+      const A = strap(sdf, { at: (u) => s * (0.284 - 0.06 * ease(clamp01(u * 1.7)) - 0.07 * ease(clamp01((u - 0.62) / 0.38))), a0: -0.3, a1: PI - 0.36, w: 0.066, t: 0.02, off: 0.014, mat: clothMat(hex, 'twill'), stitch: mix(hex, '#000000', 0.35) }); g.add(A);
+      A.userData.pin(buckle(0.076, 0.042, G, 0.0058), 0.035, 0.002);
+      g.add(strap(sdf, { way: 'round', side: s, at: (u) => 0.492 - 0.05 * ease(clamp01(u * 2.2)), a0: ang(0.284, 0.49, 0.02) - 0.02, a1: PI - 0.42, w: 0.03, t: 0.011, off: 0.009, mat: clothMat(mix(hex, '#000000', 0.32), 'twill') }));
     });
     let face = 0; for (let x = -0.18; x <= 0.181; x += 0.06) for (let y = 0.42; y <= 0.741; y += 0.06) { let lo = -1, hi = 0.02; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (sdf(x, y, m) < 0.004) hi = m; else lo = m; } face = Math.min(face, hi); }
     const z = face - 0.075; g.add(mesh(rounded(0.4, 0.4, 0.17, 0.12, 0.045), M, [0, 0.585, z]), mesh(rounded(0.29, 0.17, 0.07, 0.06, 0.025), M, [0, 0.505, z - 0.088]));
@@ -418,5 +437,5 @@ const WARDROBE = (() => {
     [-1, 1].forEach((s) => { g.add(mesh(new THREE.SphereGeometry(0.0125, 12, 10), accMat('#15161a', 0.1), [s * 0.036, 0.1, 0.136]), mesh(new THREE.SphereGeometry(0.004, 8, 6), accMat('#ffffff', 0.1), [s * 0.034, 0.105, 0.147]), accRod(V(s * 0.03, -0.06, 0.02), V(s * 0.032, -0.095, 0.025), 0.007, y)); }); g.userData.wings = wings; return g;
   }
 
-  return { shield, daypack, webbing, rounded, on, place, cord, patch, button, buttons, sleeves, full, band, soft, petalFlower, peony, leaf, cloud, allOver, dragonBadge, goldBand, shoes, trousers, pleated, jeogori, goreum, norigae, sway, royalCap, gat, hairpin, mic, songpyeon, pouch, foldFan, tourMap, icedCoffee, seabream, pail, trunk, football, gull, clothMat, gold, silver, mesh, group, mix, GOLD, IVORY, INK, JADE };
+  return { shield, daypack, strap, buckle, rounded, on, place, cord, patch, button, buttons, sleeves, full, band, soft, petalFlower, peony, leaf, cloud, allOver, dragonBadge, goldBand, shoes, trousers, pleated, jeogori, goreum, norigae, sway, royalCap, gat, hairpin, mic, songpyeon, pouch, foldFan, tourMap, icedCoffee, seabream, pail, trunk, football, gull, clothMat, gold, silver, mesh, group, mix, GOLD, IVORY, INK, JADE };
 })();
