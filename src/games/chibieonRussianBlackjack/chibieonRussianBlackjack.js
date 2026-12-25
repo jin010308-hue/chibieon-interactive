@@ -274,6 +274,7 @@
       alpha: true,
       powerPreference: 'low-power'
     });
+    if (root.ChibiDevice) root.ChibiDevice.guardCanvas(dealerRenderer.domElement, function () {}); // the reload saves by itself
     dealerRenderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 1.5));
     dealerRenderer.setSize(width, height, false);
     dealerRenderer.outputEncoding = THREE.sRGBEncoding;

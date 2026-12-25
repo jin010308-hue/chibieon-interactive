@@ -2547,7 +2547,7 @@ function serve() {
       await c.close();
     }
 
-    console.log('\n[실행 가드] 테스트 모드(?test=1): 항상 Lv.40, 진행 저장은 읽지도 쓰지도 않음');
+    console.log('\n[실행 가드] 테스트 모드(?test=1): 항상 Lv.99, 진행 저장은 읽지도 쓰지도 않음');
     {
       const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } });
       const pg = await c.newPage();
@@ -2570,11 +2570,11 @@ function serve() {
         o.raw = localStorage.getItem(k);
         return o;
       }, KEY);
-      check('?test=1 → 친밀도 Lv.40 표시', t.level === 40 && t.label === 'Lv. 40', `${t.level} '${t.label}'`);
+      check('?test=1 → 친밀도 Lv.99 표시', t.level === 99 && t.label === 'Lv. 99', `${t.level} '${t.label}'`);
       check('?test=1 → 감정·소품·질감·컬러·코스튬 전부 해금', t.unlocks && t.costumesOpen && !t.lockTags, String(t.lockTags));
       check("?test=1 → '테스트' 표시", t.tag);
       check('?test=1 → 저장된 진행을 읽지 않음 (저장 컬러 snow 안 씀)', t.theme === 'original', t.theme);
-      check('?test=1 → 친밀도를 아무리 올려도 Lv.40 그대로', t.afterGain === 40 && t.afterLabel === 'Lv. 40', `${t.afterGain}`);
+      check('?test=1 → 친밀도를 아무리 올려도 Lv.99 그대로', t.afterGain === 99 && t.afterLabel === 'Lv. 99', `${t.afterGain}`);
       check('?test=1 → 진행 저장(chibion-progress-v1) 한 글자도 안 바뀜', t.raw === SAVED);
       // 나가기: 일반 주소 → 원래 레벨·설정
       await pg.goto(url); await ready();
@@ -2585,7 +2585,15 @@ function serve() {
       await pg.goto(url + '?test=1'); await ready(); await pg.reload(); await ready();
       const r2 = await pg.evaluate((k) => ({ level: state.level, raw: localStorage.getItem(k) }), KEY);
       const savedNow = await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).level, KEY);
-      check('?test=1 새로고침해도 Lv.40, 저장 레벨은 7 그대로', r2.level === 40 && savedNow === 7, `${r2.level} / 저장 ${savedNow}`);
+      check('?test=1 새로고침해도 Lv.99, 저장 레벨은 7 그대로', r2.level === 99 && savedNow === 7, `${r2.level} / 저장 ${savedNow}`);
+      // the test address itself: test mode without ?test=1 too; ?test=0 opens it as a player
+      const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+      await pg.route('https://chibion-test.vercel.app/**', (r) => { const f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname).replace(/\/$/, '/index.html'));
+        return fs.existsSync(f) ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' }); });
+      const host = async (q) => { await pg.goto('https://chibion-test.vercel.app/' + q); await ready(); return pg.evaluate(() => [state.level, TEST_MODE, location.search].join()); };
+      const h1 = await host(''), h2 = await host('?test=0');
+      await pg.goto('https://chibion-test.vercel.app/pang.html', { waitUntil: 'domcontentloaded' }); const h3 = await pg.evaluate(() => location.pathname + location.search);
+      check('테스트 주소는 ?test=1 없이 열어도 항상 Lv.99 (?test=0만 손님 화면)', h1 === '99,true,?test=1' && h2 === '1,false,?test=0' && h3 === '/pang.html?test=1', JSON.stringify([h1, h2, h3]));
       await c.close();
     }
 
@@ -3657,24 +3665,27 @@ function serve() {
         const locked = (lv) => { state.level = lv; openGamePicker(); return [...document.querySelectorAll('#game-picker .gp-locked')].map((b) => b.dataset.game).sort().join(); };
         const out = { l1: locked(1), l6: locked(6), l9: locked(9), l12: locked(12) };
         locked(5); document.querySelector('#game-picker [data-game="duel"]').click();
-        out.blocked = !BC.on && document.getElementById('game-picker').classList.contains('open') && toastTextEl.textContent.includes('Lv.9');
+        out.blocked = !BC.on && document.getElementById('game-picker').classList.contains('open') && toastTextEl.textContent.includes('Lv.10');
+        // the tiles follow one rule: they stand in unlock order, two games to start and then one at every even level
+        out.order = [...document.querySelectorAll('#game-picker .gp-item')].map((b) => lockLevel('game', b.dataset.game)).join();
         closeGamePicker(); state.level = 1; state.affection = 0;
         out.text = payGameReward(gameReward('card', 650, 25)); out.gauge = Math.round(state.affection * 100) / 100;
         out.cap = gameReward('pop', 1e6, 25); out.zero = [gameReward('cup', 0), payGameReward(0)];
         state.affection = 80; out.up = payGameReward(46); out.after = [state.level, Math.round(state.affection)];
         state.level = 6; state.affection = 0; saveProgress(); return out;
       });
-      check('게임은 하나씩: 카드 2 · 링크 4 · 농구 6 · 팡 7 · 배틀 9 · 블랙잭 12', r.l1 === 'card,duel,hoop,link,pang,russian-blackjack' && r.l6 === 'duel,pang,russian-blackjack' && r.l9 === 'russian-blackjack' && r.l12 === '', JSON.stringify(r));
+      check('게임은 하나씩: 카드 2 · 링크 4 · 농구 6 · 팡 8 · 배틀 10 · 블랙잭 12', r.l1 === 'card,duel,hoop,link,pang,russian-blackjack' && r.l6 === 'duel,pang,russian-blackjack' && r.l9 === 'duel,russian-blackjack' && r.l12 === '', JSON.stringify(r));
+      check('게임 버튼은 열리는 레벨 순서로 놓임 (1·1·2·4·6·8·10·12)', r.order === '1,1,2,4,6,8,10,12', r.order);
       check('잠긴 게임을 누르면 시작되지 않고 필요한 레벨 안내', r.blocked, JSON.stringify(r));
       check('결과 화면 숫자 = 오른 친밀도, 최대 250, 0점은 0 · 넘친 점수는 다음 레벨 기준으로 이어짐', r.text === '+90' && r.gauge === 90 && r.cap === 250 && r.zero[0] === 0 && r.zero[1] === '+0' && r.up === '+46 · Lv.2!' && r.after[0] === 2 && r.after[1] === 20, JSON.stringify(r));
       await gp.goto(url + 'pang.html'); await gp.waitForURL(url, { timeout: 60000 }); await up();
-      check('Lv.6에서 pang.html 직접 접속 → 치비언으로 돌아와 안내', await gp.evaluate(() => toastTextEl.textContent.includes('Lv.7')));
-      await gp.evaluate(() => { state.level = 7; state.affection = 0; saveProgress(); localStorage.setItem('chibion-pang-reward', '97'); });
+      check('Lv.6에서 pang.html 직접 접속 → 치비언으로 돌아와 안내', await gp.evaluate(() => toastTextEl.textContent.includes('Lv.8')));
+      await gp.evaluate(() => { state.level = 8; state.affection = 0; saveProgress(); localStorage.setItem('chibion-pang-reward', '97'); });
       await gp.reload(); await up();
       const c = await gp.evaluate(() => [state.level, Math.round(state.affection), localStorage.getItem('chibion-pang-reward')]);
-      check('치비언 팡! 보상은 돌아왔을 때 한 번만 정산', c[0] === 7 && c[1] === Math.round(97 / 390 * 100) && c[2] === null, JSON.stringify(c));
+      check('치비언 팡! 보상은 돌아왔을 때 한 번만 정산', c[0] === 8 && c[1] === Math.round(97 / 460 * 100) && c[2] === null, JSON.stringify(c));
       await gp.goto(url + 'pang.html'); await gp.waitForTimeout(500);
-      check('Lv.7이면 pang.html이 열림', gp.url().endsWith('/pang.html') && await gp.locator('#startBtn').count() === 1);
+      check('Lv.8이면 pang.html이 열림', gp.url().endsWith('/pang.html') && await gp.locator('#startBtn').count() === 1);
       await gctx.close();
     }
 

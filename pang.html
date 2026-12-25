@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>치비언 팡! - Chibion Pang</title>
-  <script src="backup.js"></script><script src="move-address.js"></script>
+  <script src="device-fit.js"></script>
+  <script src="test-server.js"></script><script src="backup.js"></script><script src="move-address.js"></script>
   <script src="chibi-settings.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -76,13 +77,34 @@
       #startBtn{order:2} #startBtn,#readyModal a{margin:0;padding:10px 0}
     }
     #readyModal>div{max-height:100%;overflow-y:auto}
+    /* Short screens: the whole board stays in view. Swipes on it do not scroll the page, so a cut board could hardly be played
+       (iPhone SE upright lost two rows, every phone held sideways lost five). Rules follow below the board, as before. */
+    @media (max-width:639px) and (max-height:700px){
+      body.pang{padding-top:8px;padding-bottom:8px}
+      body.pang>div:first-of-type>header{margin-bottom:8px}
+      body.pang>div:first-of-type>section{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:8px}
+      body.pang>div:first-of-type>section>div{padding:5px 3px 6px}
+      #bestScoreDisplay+span{display:none}
+    }
+    @media (max-height:500px) and (orientation:landscape){
+      body.pang{padding-top:8px;padding-bottom:8px}
+      body.pang>div:first-of-type{display:grid;grid-template-columns:calc(100dvh - 18px) minmax(0,1fr);gap:8px 16px;align-items:start;align-content:start}
+      body.pang>div:first-of-type>main{display:contents}
+      body.pang>div:first-of-type>main>div:first-child{grid-column:1;grid-row:1/span 9;width:auto;max-width:none;position:sticky;top:8px}
+      body.pang>div:first-of-type>main>div:first-child>p{display:none}
+      body.pang>div:first-of-type>header,body.pang>div:first-of-type>section{margin:0;min-width:0}
+      body.pang>div:first-of-type>section{grid-template-columns:1fr 1fr;gap:8px}
+      body.pang>div:first-of-type>:not(main),body.pang>div:first-of-type>main>aside{grid-column:2;width:auto;max-width:none}
+      body.pang>div:first-of-type>header h1{white-space:nowrap;font-size:20px} body.pang>div:first-of-type>header>div:first-child>div:first-of-type{display:none}
+      body.pang>div:first-of-type>header p,body.pang>div:first-of-type>header button span:not(:first-child){display:none}
+    }
     .blast-ring{position:absolute;border-radius:9999px;pointer-events:none;z-index:30;border:3px solid rgba(251,146,60,.9);animation:ringExpand .42s ease-out forwards}
     @keyframes ringExpand{0%{transform:translate(-50%,-50%) scale(.2);opacity:1}100%{transform:translate(-50%,-50%) scale(1.9);opacity:0}}
     .line-beam{position:absolute;pointer-events:none;z-index:28;background:linear-gradient(90deg,rgba(239,68,68,0),rgba(251,113,133,.95),rgba(254,240,138,1),rgba(251,113,133,.95),rgba(239,68,68,0));border-radius:9999px;animation:beamFade .35s ease-out forwards}
     .line-beam-col{background:linear-gradient(180deg,rgba(239,68,68,0),rgba(251,113,133,.95),rgba(254,240,138,1),rgba(251,113,133,.95),rgba(239,68,68,0))}
     @keyframes beamFade{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.25)}}
       /* Phone header: these two buttons keep only their icon (with the Korean label the text broke into a vertical column at 390px) */
-    @media (max-width: 639px) {
+    @media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
       html :is(#hintBtn, #restartBtn) { font-size: 0; }
       html #hintBtn::before { content: '💡'; font-size: 14px; }
       html #restartBtn::before { content: '↻'; font-size: 16px; }
@@ -90,6 +112,7 @@
 </style>
   <link rel="stylesheet" href="candy-ui.css">
 <style>/* test servers: no Vercel preview toolbar over the game (user 12-26) */ vercel-live-feedback{display:none!important}</style>
+  <link rel="stylesheet" href="device-fit.css">
 </head>
 <body class="look pang py-3 px-2 sm:py-5 sm:px-4 flex flex-col items-center">
   <div class="w-full max-w-4xl mx-auto">
@@ -204,7 +227,7 @@
       const TILE_IMG_DIR='./assets/pang/';
       CHIP_TYPES.forEach(t=>{const im=new Image();im.src=TILE_IMG_DIR+t.img}); // preload so the first board has no blank tiles
       let audioCtx=null, soundEnabled=true, hapticEnabled=true, gameStarted=false;
-      const triggerHaptic=(pattern)=>{if(hapticEnabled&&typeof navigator!=='undefined'&&typeof navigator.vibrate==='function'){try{navigator.vibrate(pattern)}catch(_){}}};
+      const triggerHaptic=(pattern)=>{if(!hapticEnabled)return;if(typeof navigator.vibrate==='function'){try{navigator.vibrate(pattern)}catch(_){}}else if(ChibiDevice.ios)ChibiDevice.iosTick()};
       function ensureAudio(){if(!soundEnabled)return null;if(!audioCtx){const Ctx=window.AudioContext||window.webkitAudioContext;if(Ctx)audioCtx=new Ctx()}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});return audioCtx}
       function playTone(freq,duration=.08,type='sine',gainVal=.07,slideTo=null){try{const ctx=ensureAudio();if(!ctx)return;const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=type;osc.frequency.setValueAtTime(freq,ctx.currentTime);if(slideTo)osc.frequency.exponentialRampToValueAtTime(slideTo,ctx.currentTime+duration);gain.gain.setValueAtTime(gainVal,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+duration);osc.connect(gain);gain.connect(ChibiSettings.output(ctx));osc.start();osc.stop(ctx.currentTime+duration)}catch(_){}}
       const sfx={
