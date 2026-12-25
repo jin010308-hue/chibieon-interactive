@@ -96,6 +96,5 @@
 .pang .float-popup { font-size: 1.300em; -webkit-text-stroke: 0; } .pang :is(#readyModal, #gameOverModal) > div { border: 4px solid #fff; border-radius: 30px; box-shadow: 0 9px 0 #e8b730, 0 30px 60px rgba(0, 0, 0, .35); animation: lk-card .5s cubic-bezier(.2, 1.4, .4, 1); }
 .pang #scoreDisplay.gfx-pop { animation: gfx-pop .38s cubic-bezier(.2, 1.6, .4, 1); }
 
-/* ---------- 6. Golden Ball Hoop: framed court (hoop-court.js draws inside) ---------- */
-.look #hp-court-wrap { border: 5px solid #fff6e4; border-radius: 26px; box-shadow: 0 8px 0 #c9812a, 0 20px 40px rgba(20, 4, 24, .5), inset 0 0 0 2px #d9b15c; overflow: hidden; }
+/* ---------- 6. Golden Ball Hoop (hoop-court.js draws the full-screen court) ---------- */
 .look #hp-say { border: 2px solid #fff; border-radius: 14px; box-shadow: 0 4px 0 #ecd6b6; } .look #hp-zone { box-shadow: 0 4px 0 rgba(20, 6, 30, .55); }
