@@ -1274,5 +1274,19 @@ ChibiSettings.addLanguage('vi', {
 "버저가 울렸어! 이 공이 들어가면 버저비터!": "Còi vang rồi! Bóng này vào là buzzer beater!",
 "버저비터라니! 오늘의 주인공은 너야!": "Buzzer beater! Hôm nay bạn là nhân vật chính!",
 "곧 버저! 지금 마지막 슛을 던져!": "Sắp hết giờ! Ném cú cuối ngay!",
-"버저비터 보너스": "Thưởng buzzer beater"
+"버저비터 보너스": "Thưởng buzzer beater",
+"배경을 불러오지 못했어요. 연결을 확인하고 다시 골라 주세요.": "Không tải được phông nền. Hãy kiểm tra kết nối rồi chọn lại.",
+"EMERALD CITY로 이동했어요": "Đã chuyển đến EMERALD CITY",
+"JEWEL CAVE로 이동했어요": "Đã chuyển đến JEWEL CAVE",
+"SEA PALACE로 이동했어요": "Đã chuyển đến SEA PALACE",
+"노란 벽돌길 끝에 에메랄드 성이 보여요! 💚": "Cuối con đường gạch vàng là thành phố ngọc lục bảo! 💚",
+"와, 보석이 열리는 나무예요! 💎": "Oa, cái cây này ra quả bằng đá quý! 💎",
+"바닷속 황금 궁전에 오신 걸 환영해요! 🐬": "Chào mừng đến cung điện vàng dưới đáy biển! 🐬",
+"시크릿 배경": "Phông nền bí mật",
+"시크릿 코스튬": "Trang phục bí mật",
+"시크릿 배경을 여는 중…": "Đang mở phông nền bí mật…",
+"입고 배경으로 떠나기": "Mặc và đến đó ngay",
+"코스튬만 입어보기": "Chỉ mặc thử trang phục",
+"코스튬과 배경을 함께 드려요!": "Tặng bạn cả trang phục và phông nền!",
+"모아 둔 스탬프로 시크릿 배경이 열렸어요! 배경 메뉴에서 골라 보세요": "Các con dấu đã mở phông nền bí mật!\nHãy chọn trong menu phông nền"
 });
