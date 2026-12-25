@@ -14366,6 +14366,24 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       }
     }
 
+    // The walk and Pang are pages of their own, so coming back loads this page again. Test mode saves no progress, so the outfit and
+    // background were lost on every trip (user 12-24). It now hands its look over in this tab only, for one return: a plain reload
+    // still starts clean, and the real progress is never read or written.
+    const TRIP_KEY = 'chibion-test-trip';
+    function leaveForPage(href) {
+      if (TEST_MODE) { try { sessionStorage.setItem(TRIP_KEY, JSON.stringify(progressSnapshot())); } catch (error) { /* no storage: starts clean */ } }
+      location.href = href;
+    }
+    function takeTrip() {
+      if (!TEST_MODE) return null;
+      try {
+        const data = JSON.parse(sessionStorage.getItem(TRIP_KEY) || 'null'); sessionStorage.removeItem(TRIP_KEY);
+        return data && data.format === 'chibion-progress' && data.version === 1 ? data : null;
+      } catch (error) { return null; }
+    }
+    // Browser back can bring this page back alive: its look is still there, so drop the copy before a later reload uses it.
+    window.addEventListener('pageshow', (e) => { if (e.persisted) takeTrip(); });
+
     // Lucky Pop owns a pristine base-avatar snapshot. Capture it before restoreProgress()
     // applies a returning player's theme, texture, accessories, costume or badge.
     // Geometry/material/texture resources are cloned so later customization and sculpting
@@ -14464,8 +14482,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function restoreProgress() {
       try { progressSeen = localStorage.getItem(PROGRESS_STORAGE_KEY); } catch (error) { /* storage blocked */ }
       const saved = TEST_MODE ? {
-        format: 'chibion-progress', version: 1, level: TEST_LEVEL, affection: 20,
-        unlockedStudio: true, unlockedEmotes: true, unlockedAccessories: true, unlockedFur: true, activeThemeId: 'original'
+        activeThemeId: 'original', affection: 20, ...takeTrip(),
+        format: 'chibion-progress', version: 1, level: TEST_LEVEL,
+        unlockedStudio: true, unlockedEmotes: true, unlockedAccessories: true, unlockedFur: true
       } : readProgress();
       const sections = saved ? [
         ['level', () => {
@@ -14610,13 +14629,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // TEST_MODE bypasses readProgress/saveProgress, so this cannot overwrite real or test-user progress.
     if (TEST_MODE) {
       state.level = TEST_LEVEL;
-      state.affection = 20;
       state.unlockedStudio = true;
       state.unlockedEmotes = true;
       state.unlockedAccessories = true;
       state.unlockedFur = true;
       levelLabelEl.textContent = `Lv. ${TEST_LEVEL}`;
-      affectionBarEl.style.width = '20%';
+      affectionBarEl.style.width = `${Math.min(100, state.affection).toFixed(1)}%`;
       studioProgressPillEl.textContent = `✨ Lv.${TEST_LEVEL} 해금 완료`;
     }
     // 브라우저가 저장 공간을 정리할 때(사파리 7일 규칙 등) 진행 저장이 지워지지 않도록 영구 저장을 요청한다.
@@ -18855,9 +18873,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // 일반 주소에도 공개 (사용자 결정 2026-12-16)
     csEl('btn-games').addEventListener('click', () => { if (menuPanelOpen('games')) closeGamePicker(); else openGamePicker(); });
     // 🗺️ 3D walk through the venue: a page of its own (walk.html), like Pang. `from` makes it show the way back here.
-    // Own button in the top tools, not a mini-game tile (user 12-22). walk.html is a built file: never edit it by hand.
+    // Own button in the top tools, not a mini-game tile (user 12-22). walk.html is a built file whose source is not in this repo:
+    // the resume code (slwAt, "test:" keys) was patched into the build, so a rebuild must carry it over (tests/seven-luck-walk-smoke.js checks).
     csEl('btn-walk').addEventListener('click', () => {
-      location.href = './walk.html?from=chibion' + (new URLSearchParams(location.search).get('test') === '1' ? '&test=1' : '');
+      leaveForPage('./walk.html?from=chibion' + (TEST_MODE ? '&test=1' : ''));
     });
     // Pang runs on its own page, so it leaves its reward (gauge percent) in this key and we collect it on return
     // (pageshow also covers the browser's back button, where this page is still alive).
@@ -18879,8 +18898,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (gameLocked(item.dataset.game)) { showToast('🔒', `친밀도 Lv.${GAME_LEVELS[item.dataset.game]}이 되면 '${gameName(item.dataset.game)}'을(를) 할 수 있어요!`); return; }
         closeGamePicker();
         if (item.dataset.game === 'pang') {
-          const testQuery = new URLSearchParams(location.search).get('test') === '1' ? '?test=1' : '';
-          location.href = './pang.html' + testQuery;
+          leaveForPage('./pang.html' + (TEST_MODE ? '?test=1' : ''));
           return;
         }
         if (item.dataset.game === 'russian-blackjack') { rbjPrepare(); return; }
