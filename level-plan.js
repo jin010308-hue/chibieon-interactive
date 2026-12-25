@@ -6,6 +6,7 @@ window.LevelPlan = (() => {
   'use strict';
   // One line per level; a new item must be added to a line (guard "해금표"), or it is simply open from the start.
   // Kinds: game · cos (costume) · acc (prop, pet) · mask (family of 8) · emote · tex (texture) · color · snack · frame (four-cut) · place (a whole mode)
+  // Games: two to start, then one at every even level (user 12-26: button order and levels must follow one rule). Same order as the picker tiles.
   const LEVELS = {
     1: { game: 'pop cup', emote: 'hello bow cheer love excited curious', acc: 'glasses clover', color: 'original clover', tex: 'clay', snack: 'bungeo samgak melon cookie' },
     2: { game: 'card', acc: 'hat scarf' },
@@ -13,10 +14,10 @@ window.LevelPlan = (() => {
     4: { game: 'link', color: 'sky', snack: 'cone daifuku', acc: 'gift kf94Mask' },
     5: { acc: 'duckling bubbles sunglasses', tex: 'fur' },
     6: { game: 'hoop', cos: 't_runner', emote: 'cry angry sleep', snack: 'lemon', acc: 'camera tumbler2_3' },
-    7: { game: 'pang', tex: 'brick', color: 'snow', acc: 'fan' },
-    8: { acc: 'kitten', cos: 'hanbok_boy hanbok_girl', snack: 'goguma' },
-    9: { game: 'duel', cos: 'f_chef', emote: 'sneeze party peek', frame: 'berry', acc: 'hammer balloons' },
-    10: { acc: 'zh_rat zh_ox zh_tiger zh_rabbit zh_dragon zh_snake zh_horse zh_sheep zh_monkey zh_rooster zh_dog zh_pig net', cos: 't_seoul', snack: 'chili' },
+    7: { tex: 'brick', color: 'snow', acc: 'fan' },
+    8: { game: 'pang', acc: 'kitten', cos: 'hanbok_boy hanbok_girl', snack: 'goguma' },
+    9: { cos: 'f_chef', emote: 'sneeze party peek', frame: 'berry', acc: 'hammer balloons' },
+    10: { game: 'duel', acc: 'zh_rat zh_ox zh_tiger zh_rabbit zh_dragon zh_snake zh_horse zh_sheep zh_monkey zh_rooster zh_dog zh_pig net', cos: 't_seoul', snack: 'chili' },
     11: { acc: 'puppy bike', tex: 'crochet' },
     12: { game: 'russian-blackjack', cos: 't_vlog t_soccer', color: 'cobalt' },
     13: { mask: 'bongsan', cos: 'f_bee', emote: 'dizzy gum hurry' },
