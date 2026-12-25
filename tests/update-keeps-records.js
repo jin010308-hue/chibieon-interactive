@@ -46,7 +46,9 @@ const IGNORE = new Set(['savedAt', 'unlockPlan', 'accessoryTimes', 'costumeTime'
       const a = await visit();
       await gate(); const b = await visit();
       const was = JSON.parse(a['chibion-progress-v1']), now = JSON.parse(b['chibion-progress-v1']);
-      const lost = Object.keys(was).filter((k) => !IGNORE.has(k) && JSON.stringify(was[k]) !== JSON.stringify(now[k])).map((k) => [k, was[k], now[k]]);
+      // keptOpen may gain items when an update raises more levels (level-plan.js MOVED): every answer already there must stay
+      const same = (k) => (k === 'keptOpen' ? !!now[k] && Object.keys(was[k]).every((i) => was[k][i] === now[k][i]) : JSON.stringify(was[k]) === JSON.stringify(now[k]));
+      const lost = Object.keys(was).filter((k) => !IGNORE.has(k) && !same(k)).map((k) => [k, was[k], now[k]]);
       const ignored = Object.keys(save).filter((k) => JSON.stringify(was[k]) !== JSON.stringify(save[k]) && k !== 'snacks');
       check(`${who}: 시험용 기록이 이전 버전에서 제대로 읽힘`, !ignored.length, ignored.map((k) => [k, save[k], was[k]]));
       check(`${who}: 레벨·이름표·꾸미기·스탬프 등 ${Object.keys(was).filter((k) => !IGNORE.has(k)).length}개 항목 그대로`, !lost.length, lost);
