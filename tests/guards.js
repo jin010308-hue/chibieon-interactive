@@ -2547,7 +2547,7 @@ function serve() {
       await c.close();
     }
 
-    console.log('\n[실행 가드] 테스트 모드(?test=1): 항상 Lv.40, 진행 저장은 읽지도 쓰지도 않음');
+    console.log('\n[실행 가드] 테스트 모드(?test=1): 항상 Lv.99, 진행 저장은 읽지도 쓰지도 않음');
     {
       const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } });
       const pg = await c.newPage();
@@ -2570,11 +2570,11 @@ function serve() {
         o.raw = localStorage.getItem(k);
         return o;
       }, KEY);
-      check('?test=1 → 친밀도 Lv.40 표시', t.level === 40 && t.label === 'Lv. 40', `${t.level} '${t.label}'`);
+      check('?test=1 → 친밀도 Lv.99 표시', t.level === 99 && t.label === 'Lv. 99', `${t.level} '${t.label}'`);
       check('?test=1 → 감정·소품·질감·컬러·코스튬 전부 해금', t.unlocks && t.costumesOpen && !t.lockTags, String(t.lockTags));
       check("?test=1 → '테스트' 표시", t.tag);
       check('?test=1 → 저장된 진행을 읽지 않음 (저장 컬러 snow 안 씀)', t.theme === 'original', t.theme);
-      check('?test=1 → 친밀도를 아무리 올려도 Lv.40 그대로', t.afterGain === 40 && t.afterLabel === 'Lv. 40', `${t.afterGain}`);
+      check('?test=1 → 친밀도를 아무리 올려도 Lv.99 그대로', t.afterGain === 99 && t.afterLabel === 'Lv. 99', `${t.afterGain}`);
       check('?test=1 → 진행 저장(chibion-progress-v1) 한 글자도 안 바뀜', t.raw === SAVED);
       // 나가기: 일반 주소 → 원래 레벨·설정
       await pg.goto(url); await ready();
@@ -2585,7 +2585,15 @@ function serve() {
       await pg.goto(url + '?test=1'); await ready(); await pg.reload(); await ready();
       const r2 = await pg.evaluate((k) => ({ level: state.level, raw: localStorage.getItem(k) }), KEY);
       const savedNow = await pg.evaluate((k) => JSON.parse(localStorage.getItem(k)).level, KEY);
-      check('?test=1 새로고침해도 Lv.40, 저장 레벨은 7 그대로', r2.level === 40 && savedNow === 7, `${r2.level} / 저장 ${savedNow}`);
+      check('?test=1 새로고침해도 Lv.99, 저장 레벨은 7 그대로', r2.level === 99 && savedNow === 7, `${r2.level} / 저장 ${savedNow}`);
+      // the test address itself: test mode without ?test=1 too; ?test=0 opens it as a player
+      const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+      await pg.route('https://chibion-test.vercel.app/**', (r) => { const f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname).replace(/\/$/, '/index.html'));
+        return fs.existsSync(f) ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' }); });
+      const host = async (q) => { await pg.goto('https://chibion-test.vercel.app/' + q); await ready(); return pg.evaluate(() => [state.level, TEST_MODE, location.search].join()); };
+      const h1 = await host(''), h2 = await host('?test=0');
+      await pg.goto('https://chibion-test.vercel.app/pang.html', { waitUntil: 'domcontentloaded' }); const h3 = await pg.evaluate(() => location.pathname + location.search);
+      check('테스트 주소는 ?test=1 없이 열어도 항상 Lv.99 (?test=0만 손님 화면)', h1 === '99,true,?test=1' && h2 === '1,false,?test=0' && h3 === '/pang.html?test=1', JSON.stringify([h1, h2, h3]));
       await c.close();
     }
 
