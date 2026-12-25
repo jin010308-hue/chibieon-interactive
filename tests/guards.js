@@ -3828,6 +3828,22 @@ function serve() {
       check('코스튬 28벌·소품 38개(가면·KF-94 제외) 모두 색 3가지 이상과 상호작용', x.counts.join() === '28,38' && !x.noColor.length && !x.noMove.length, JSON.stringify([x.counts, x.noColor, x.noMove]));
       check('저장된 색 복원 · 잘못된 값은 무시', x.restored === '{"hat":2}', x.restored);
       check('색을 바꿔도 같은 자리에 하나만 남음', !x.colour.length, x.colour.join());
+      // backpack harness (user 12-25: "배낭의 끈이 다 연결이 안 되어 있는 거 같은데"): no strap end hangs in the air
+      const packs = await w.evaluate(async () => {
+        const out = [];
+        for (const id of ['t_seoul', 't_vlog']) {
+          setCostume(id); await new Promise((r) => setTimeout(r, 60)); characterRoot.updateMatrixWorld(true);
+          let bag = null; COS.active.parts.body.traverse((o) => { if (o.name === 'daypack-bag') bag = o; });
+          const pack = bag.parent, pts = (o) => { const m = o.isMesh ? o : o.children[0], p = m.geometry.attributes.position, v = []; for (let i = 0; i < p.count; i++) v.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld)); return v; };
+          const parts = pack.children.filter((o) => o.name === 'strap' || o.name === 'strap-link').map(pts), box = new THREE.Box3().setFromObject(bag);
+          // grow from whatever is inside the bag to whatever touches it
+          const joined = parts.map((v) => v.some((p) => box.containsPoint(p)));
+          for (let k = 0; k < parts.length; k++) parts.forEach((v, i) => { if (!joined[i]) joined[i] = parts.some((u, j) => joined[j] && v.some((p) => u.some((q) => p.distanceTo(q) < 0.018))); });
+          out.push({ id, n: parts.length, loose: joined.filter((q) => !q).length });
+        }
+        setCostume('dealer'); return out; // the reload check below expects the dealer outfit
+      });
+      check('배낭끈 4줄과 이음 4개가 모두 배낭까지 이어짐 (뜬 끝 없음)', packs.every((q) => q.n === 8 && q.loose === 0), JSON.stringify(packs));
       check('상호작용이 끝나면 몸·소품이 제자리, 동작용 소품은 숨음', !x.move.length, x.move.join());
       check('동작 중에 벗었다 입어도 소품이 제자리', !x.cut.length, x.cut.join());
       check('다른 소품을 든 손은 목도리 동작에 끌려가지 않음', x.hand[0] === 'move_scarf' && Math.abs(x.hand[1]) < 0.05, JSON.stringify(x.hand));
