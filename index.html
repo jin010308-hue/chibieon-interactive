@@ -419,6 +419,16 @@
     html.bubble-mode #bubble-toolbar { display: flex; }
     html.bubble-mode #action-dock { display: none; }
     html.bubble-mode #btn-clay { background: #38bdf8; color: #fff; }
+    /* Bubble wrap finale (bubble-party.js) */
+    #bubble-party { position: fixed; left: 50%; z-index: 63; pointer-events: none; opacity: 0; width: max-content; max-width: 94vw; transform: translateX(-50%); text-align: center; font-weight: 900; line-height: 1.1; }
+    #bubble-party b { display: block; padding: 0 .1em; font-size: clamp(34px, 11vw, 60px); letter-spacing: -.02em; color: #ffd23e; -webkit-text-stroke: 7px #0c4a80; paint-order: stroke fill; filter: drop-shadow(0 5px 0 #08345c); }
+    #bubble-party span { display: inline-block; margin-top: 8px; padding: 6px 14px; border-radius: 99px; background: #fff; color: #0c4a80; font-size: 14px; box-shadow: 0 4px 0 #a9d6f2, 0 8px 20px rgba(8, 52, 92, .28); }
+    #bubble-party.go { animation: bp-in 5.4s cubic-bezier(.2, 1, .3, 1) both; }
+    @keyframes bp-in { 0% { opacity: 0; transform: translateX(-50%) scale(.2) rotate(-8deg); } 6% { opacity: 1; transform: translateX(-50%) scale(1.18) rotate(3deg); } 11%, 90% { opacity: 1; transform: translateX(-50%) scale(1); } 100% { opacity: 0; transform: translateX(-50%) translateY(-14px); } }
+    html.bubble-all #btn-bubble-reset { animation: bp-call 1.1s infinite alternate; }
+    @keyframes bp-call { from { box-shadow: 0 0 0 0 rgba(56, 189, 248, .9); } to { box-shadow: 0 0 0 5px rgba(56, 189, 248, .35); } }
+    @media (max-height: 500px) { #bubble-party b { font-size: 34px; } }
+    @media (prefers-reduced-motion: reduce) { #bubble-party.go { animation: bp-fade 5.4s both; } html.bubble-all #btn-bubble-reset { animation: none; outline: 3px solid #38bdf8; } @keyframes bp-fade { 0%, 100% { opacity: 0; } 8%, 90% { opacity: 1; } } }
     #btn-fur.fur-on { background: #f59e0b; color: #fff; }
     #texture-panel { transition: opacity 0.2s ease, transform 0.25s ease; }
     .tex-opt { transition: transform 0.15s ease, background 0.15s ease; }
@@ -2553,6 +2563,13 @@
         osc.connect(og); og.connect(out); osc.start(now); osc.stop(now + 0.08);
         const n = 2 + (Math.random() < 0.5 ? 1 : 0);                 // ④ 바스락
         for (let i = 0; i < n; i++) burst(now + 0.025 + Math.random() * 0.07, 0.012, 0.05 + Math.random() * 0.05, 'highpass', 3500, 0.7);
+      },
+      // The whole wrap bursts (bubble-party.js): a thump, a shower of pops running out, a bright chord on top
+      bubbleBurst() {
+        if (!this.ensure()) return;
+        this.playTone(150, 45, 0.45, 'sine', 0.3);
+        for (let i = 0; i < 16; i++) setTimeout(() => this.bubblePop(), Math.pow(i / 16, 1.7) * 900);
+        [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => this.playTone(f, f, 0.7, 'triangle', 0.08, 0.05 + i * 0.03));
       },
       // Mask families have their own hit (mask-sounds.js); false = no sound for this family
       mask(family) {
@@ -15559,6 +15576,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           } else {
             col = mix(vec3(0.9, 0.96, 1.0), vec3(1.0), spec);
             a = 0.07 + rim * 0.6 + spec * 0.95 + spec2 * 0.18;
+            col *= vC; a += (1.0 - vC.b) * (0.3 + 0.5 * rim); // gold while the finale's wave passes (bubble-party.js); white = no change
           }
           gl_FragColor = vec4(col, clamp(a, 0.0, 0.95));
         }`
@@ -15868,11 +15886,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       document.documentElement.classList.add('bubble-mode');
       updateBubbleCount();
       SoundFX.pop();
-      showSpeech('뽁뽁이 모드! 하나씩 눌러서 톡톡 터뜨려 봐요 🫧', 3000);
+      showSpeech(BUBBLE.popped === BUBBLE.total ? "'원래대로'를 누르면 새 뽁뽁이로 다시 포장해 줘요! 🫧" : '뽁뽁이 모드! 하나씩 눌러서 톡톡 터뜨려 봐요 🫧', 3000);
     }
     function exitBubbleMode() {
       if (!BUBBLE.on) return;
       BUBBLE.on = false; BUBBLE.drag = null; state.pointerDown = false;
+      if (window.BubbleParty) BubbleParty.stop();
       setBubblesVisible(false);
       document.documentElement.classList.remove('bubble-mode');
       container.style.cursor = 'grab';
@@ -15943,9 +15962,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       set.inst.setMatrixAt(i, bubbleMatrix(set, i, true)); set.inst.setColorAt(i, BUBBLE_FLAT);
       set.inst.instanceMatrix.needsUpdate = true; set.inst.instanceColor.needsUpdate = true;
       updateBubbleCount();
+      if (BUBBLE.popped === BUBBLE.total && window.BubbleParty) BubbleParty.start();
     }
     function resetBubbles() {
       if (!BUBBLE.sets) return;
+      if (window.BubbleParty) BubbleParty.renew();
       BUBBLE.sets.forEach((set) => {
         for (let i = 0; i < set.count; i++) { set.popped[i] = 0; set.inst.setMatrixAt(i, bubbleMatrix(set, i, false)); set.inst.setColorAt(i, BUBBLE_FULL); }
         set.inst.instanceMatrix.needsUpdate = true; set.inst.instanceColor.needsUpdate = true;
@@ -15984,6 +16005,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function bubblePointerStart(x, y) {
       state.pointerDown = true; state.lastX = x; state.lastY = y;
+      if (window.BubbleParty && BubbleParty.tap(x, y)) { BUBBLE.drag = null; return; } // a soap bubble of the finale
       BUBBLE.drag = bubblePopAt(x, y) ? 'pop' : 'orbit';
     }
     function bubblePointerMove(x, y) {
@@ -18413,6 +18435,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         window.ChibieonRussianBlackjack.update(gameDt, t);
       }
 
+      if (window.BubbleParty) BubbleParty.frame(rawDt);
+
       // 2. 360° Turntable Auto-Rotation
       if (state.turntableActive) {
         turntableGroup.rotation.y += dt * 0.85;
@@ -18712,5 +18736,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
   <script src="level-journey.js"></script>
   <script src="effects-core.js"></script>
   <script src="game-effects.js"></script>
+  <script src="bubble-party.js"></script>
 </body>
 </html>

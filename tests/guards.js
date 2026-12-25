@@ -3684,6 +3684,21 @@ function serve() {
       });
       check('뽁뽁이 개수 = 실제로 눌러 터뜨린 개수 (몸속에 파묻힌 방울 없음, 예전 1937개 중 588개)', r.total > 1150 && r.popped === r.total, JSON.stringify(r));
       check('동작 중에 들어가도 방울 배치가 자세에 휘둘리지 않고 자세는 그대로 돌아옴', Math.abs(r.head - 0.4) < 1e-6 && Math.abs(r.arm + 1.6) < 1e-6, JSON.stringify(r));
+      const f = await bp.evaluate(() => {
+        const o = { started: BubbleParty.on, called: document.documentElement.classList.contains('bubble-all') };
+        const run = (sec) => { for (let i = 0; i < sec / 0.1; i++) BubbleParty.frame(0.1); }, shown = () => { let n = 0; const m = new THREE.Matrix4(); BUBBLE.sets.forEach((s) => { for (let i = 0; i < s.count; i++) { s.inst.getMatrixAt(i, m); if (m.getMaxScaleOnAxis() > 1e-6) n++; } }); return n; };
+        const inScene = () => scene.children.filter((c) => c.isInstancedMesh && c.userData.isBubble).length;
+        run(BubbleParty.BURST + 0.3); o.flying = BubbleParty.flying; o.bare = shown(); o.banner = document.getElementById('bubble-party').textContent;
+        run(BubbleParty.END); o.ended = !BubbleParty.on && inScene() === 0 && shown() === 0 && BUBBLE.popped === BUBBLE.total;
+        resetBubbles(); o.fresh = BUBBLE.popped === 0 && shown() === BUBBLE.total && !document.documentElement.classList.contains('bubble-all');
+        const last = () => BUBBLE.sets.forEach((s) => { for (let i = 0; i < s.count; i++) if (!s.popped[i]) popBubble(s, i); });
+        last(); run(BubbleParty.BURST + 0.3); o.again = BubbleParty.flying > 0; exitBubbleMode(); o.left = !BubbleParty.on && inScene() === 0;
+        enterBubbleMode(); last(); resetBubbles(); o.cut = !BubbleParty.on && shown() === BUBBLE.total; exitBubbleMode();
+        return o;
+      });
+      check('마지막 방울 → 축하 연출 시작, 비눗방울이 날고 포장이 벗겨짐, 개수 안내', f.started && f.called && f.flying > 150 && f.bare === 0 && f.banner.includes(`${r.total}개`), JSON.stringify(f));
+      check('축하 연출은 스스로 끝나고, 원래대로·나가기로 중간에 끊어도 남는 것이 없음', f.ended && f.fresh && f.again && f.left && f.cut, JSON.stringify(f));
+      check('본 서버에는 시험용 \'5개만 남기기\' 버튼이 없음', await bp.evaluate(() => !document.getElementById('btn-bubble-few')));
       await bctx.close();
     }
 
