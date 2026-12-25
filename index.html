@@ -17250,9 +17250,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     // Points on the felt: what the open cards add up to so far.
     function bcPoints() {
-      [['p', 'bc-ppt', '플레이어'], ['b', 'bc-bpt', '뱅커']].forEach(([k, id, name]) => {
-        const up = BC.up && BC.cur && BC.cur[k] ? BC.cur[k].filter((c, i) => BC.up[k][i]) : [], el = bcEl(id);
-        el.classList.toggle('on', up.length > 0); if (up.length) el.textContent = `${name} ${up.reduce((s, c) => s + bcValue(c.label), 0) % 10}점`;
+      [['p', 'bc-ppt'], ['b', 'bc-bpt']].forEach(([k, id]) => {
+        const up = BC.up && BC.cur && BC.cur[k] ? BC.cur[k].filter((c, i) => BC.up[k][i]) : [], el = bcEl(id), n = up.reduce((s, c) => s + bcValue(c.label), 0) % 10;
+        el.classList.toggle('on', up.length > 0); if (up.length) el.textContent = k === 'p' ? `플레이어 ${n}점` : `뱅커 ${n}점`;
       });
     }
     function bcFlip(k, i) { if (BC.table) BC.table.flip(k, i); BC.up[k][i] = true; bcPoints(); }
