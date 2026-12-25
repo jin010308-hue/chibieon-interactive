@@ -31,7 +31,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
 
     const before = await page.evaluate(() => ({ btn: getComputedStyle(document.getElementById('btn-games')).display !== 'none',
       turntable: state.turntableActive, bg: BG.mode, level: state.level }));
-    check('테스트 페이지에 🎮 게임 버튼 표시 + 기본 레벨 40', before.btn && before.level === 40, before);
+    check('테스트 페이지에 🎮 게임 버튼 표시 + 기본 레벨 99', before.btn && before.level === 99, before);
     const equippedLook = await page.evaluate(() => {
       const alternateTheme = COLOR_THEMES.find((t) => t.id !== 'original');
       if (alternateTheme) applyColorTheme(alternateTheme.id, true);
