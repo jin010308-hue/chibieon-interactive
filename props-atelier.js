@@ -197,7 +197,7 @@ const PROP_KIT = (() => {
     if (tint) WARDROBE_KIT.each(root, (m) => WARDROBE_KIT.tint(m, tint));
     else if (wash && !root.userData.flap) { const c = srgbColor(wash); WARDROBE_KIT.each(root, (m) => { const l = m.color.r + m.color.g + m.color.b; if (l > 0.5) { m.color.multiply(c); if (lift !== 1 && m.map) m.color.multiplyScalar(lift); } }); }
   }
-  // animal hats: soft light around the face, and gold piping with two guardian bells along the edge
+  // animal hats: soft light around the face, and two guardian bells at the lower corners
   function hoodShade(ctx, side, spec) {
     if (spec.polar || spec.name === '양' /* plain by user decision */ || (side !== 'front' && side !== 'back')) return;
     const q = ctx.createRadialGradient(0, 0, 0.44, 0, 0, 0.86); q.addColorStop(0, 'rgba(255,255,255,.26)'); q.addColorStop(0.55, 'rgba(255,255,255,.06)'); q.addColorStop(1, 'rgba(255,255,255,0)');
@@ -205,12 +205,7 @@ const PROP_KIT = (() => {
   }
   function hoodTrim(g) {
     WARDROBE_KIT.weave(g.children[0].material, 'plush');
-    const G = gold(0.3), pts = [], z = 0.247, a0 = Math.asin(-0.02 / 0.474), b0 = Math.asin(-0.02 / 0.886);
-    for (let i = 0; i <= 30; i++) { const a = a0 + (PI - 2 * a0) * i / 30; pts.push([Math.cos(a) * 0.474, Math.sin(a) * 0.474, z]); }
-    pts.push([-0.6, -0.03, z + 0.006], [-0.76, -0.03, z + 0.006]);
-    for (let i = 0; i <= 44; i++) { const a = PI - b0 - (PI - 2 * b0) * i / 44; pts.push([Math.cos(a) * 0.886, Math.sin(a) * 0.886, z]); }
-    pts.push([0.76, -0.03, z + 0.006], [0.6, -0.03, z + 0.006]);
-    const line = tube(pts, 0.0105, G, 260, true); line.userData.keepHue = true; g.add(line);
+    const G = gold(0.3), z = 0.247; // bells only: gold piping along the front edge was removed on the user's word (12-25, "거슬리는데")
     [-1, 1].forEach((s) => { const b = new THREE.Group(); b.position.set(s * 0.68, -0.035, z + 0.02); add(b, mesh(new THREE.SphereGeometry(0.046, 22, 16), G, [0, -0.045, 0]), mesh(new THREE.TorusGeometry(0.047, 0.006, 8, 28), G, [0, -0.045, 0], [PI / 2, 0, 0]), mesh(new THREE.BoxGeometry(0.05, 0.008, 0.012), accMat('#3a2412', 0.6), [0, -0.068, 0.036]), mesh(new THREE.SphereGeometry(0.0095, 10, 8), accMat('#3a2412', 0.6), [0, -0.062, 0.04])); b.traverse((o) => { o.userData.keepHue = true; }); g.add(b); });
   }
   return { recolor, hoodShade, hoodTrim, hat, glasses, sunglasses, scarf, camera, magnifier, clover, gift, finish, bow, daisy, tube, mesh, mix, gold, silver };
