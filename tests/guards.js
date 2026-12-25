@@ -3657,24 +3657,27 @@ function serve() {
         const locked = (lv) => { state.level = lv; openGamePicker(); return [...document.querySelectorAll('#game-picker .gp-locked')].map((b) => b.dataset.game).sort().join(); };
         const out = { l1: locked(1), l6: locked(6), l9: locked(9), l12: locked(12) };
         locked(5); document.querySelector('#game-picker [data-game="duel"]').click();
-        out.blocked = !BC.on && document.getElementById('game-picker').classList.contains('open') && toastTextEl.textContent.includes('Lv.9');
+        out.blocked = !BC.on && document.getElementById('game-picker').classList.contains('open') && toastTextEl.textContent.includes('Lv.10');
+        // the tiles follow one rule: they stand in unlock order, two games to start and then one at every even level
+        out.order = [...document.querySelectorAll('#game-picker .gp-item')].map((b) => lockLevel('game', b.dataset.game)).join();
         closeGamePicker(); state.level = 1; state.affection = 0;
         out.text = payGameReward(gameReward('card', 650, 25)); out.gauge = Math.round(state.affection * 100) / 100;
         out.cap = gameReward('pop', 1e6, 25); out.zero = [gameReward('cup', 0), payGameReward(0)];
         state.affection = 80; out.up = payGameReward(46); out.after = [state.level, Math.round(state.affection)];
         state.level = 6; state.affection = 0; saveProgress(); return out;
       });
-      check('게임은 하나씩: 카드 2 · 링크 4 · 농구 6 · 팡 7 · 배틀 9 · 블랙잭 12', r.l1 === 'card,duel,hoop,link,pang,russian-blackjack' && r.l6 === 'duel,pang,russian-blackjack' && r.l9 === 'russian-blackjack' && r.l12 === '', JSON.stringify(r));
+      check('게임은 하나씩: 카드 2 · 링크 4 · 농구 6 · 팡 8 · 배틀 10 · 블랙잭 12', r.l1 === 'card,duel,hoop,link,pang,russian-blackjack' && r.l6 === 'duel,pang,russian-blackjack' && r.l9 === 'duel,russian-blackjack' && r.l12 === '', JSON.stringify(r));
+      check('게임 버튼은 열리는 레벨 순서로 놓임 (1·1·2·4·6·8·10·12)', r.order === '1,1,2,4,6,8,10,12', r.order);
       check('잠긴 게임을 누르면 시작되지 않고 필요한 레벨 안내', r.blocked, JSON.stringify(r));
       check('결과 화면 숫자 = 오른 친밀도, 최대 250, 0점은 0 · 넘친 점수는 다음 레벨 기준으로 이어짐', r.text === '+90' && r.gauge === 90 && r.cap === 250 && r.zero[0] === 0 && r.zero[1] === '+0' && r.up === '+46 · Lv.2!' && r.after[0] === 2 && r.after[1] === 20, JSON.stringify(r));
       await gp.goto(url + 'pang.html'); await gp.waitForURL(url, { timeout: 60000 }); await up();
-      check('Lv.6에서 pang.html 직접 접속 → 치비언으로 돌아와 안내', await gp.evaluate(() => toastTextEl.textContent.includes('Lv.7')));
-      await gp.evaluate(() => { state.level = 7; state.affection = 0; saveProgress(); localStorage.setItem('chibion-pang-reward', '97'); });
+      check('Lv.6에서 pang.html 직접 접속 → 치비언으로 돌아와 안내', await gp.evaluate(() => toastTextEl.textContent.includes('Lv.8')));
+      await gp.evaluate(() => { state.level = 8; state.affection = 0; saveProgress(); localStorage.setItem('chibion-pang-reward', '97'); });
       await gp.reload(); await up();
       const c = await gp.evaluate(() => [state.level, Math.round(state.affection), localStorage.getItem('chibion-pang-reward')]);
-      check('치비언 팡! 보상은 돌아왔을 때 한 번만 정산', c[0] === 7 && c[1] === Math.round(97 / 390 * 100) && c[2] === null, JSON.stringify(c));
+      check('치비언 팡! 보상은 돌아왔을 때 한 번만 정산', c[0] === 8 && c[1] === Math.round(97 / 460 * 100) && c[2] === null, JSON.stringify(c));
       await gp.goto(url + 'pang.html'); await gp.waitForTimeout(500);
-      check('Lv.7이면 pang.html이 열림', gp.url().endsWith('/pang.html') && await gp.locator('#startBtn').count() === 1);
+      check('Lv.8이면 pang.html이 열림', gp.url().endsWith('/pang.html') && await gp.locator('#startBtn').count() === 1);
       await gctx.close();
     }
 
