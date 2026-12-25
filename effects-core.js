@@ -1,7 +1,9 @@
 /* Sparks, confetti, flying coins, combo slam and screen shake: one canvas, awake only while something flies.
-   Shared by the main page (game-effects.js, Russian Blackjack) and Chibion Pang (pang.html). shakeTarget() = the element that trembles. */
-window.GfxCore = (shakeTarget) => {
+   Shared by the main page (game-effects.js, Russian Blackjack) and Chibion Pang (pang.html). shakeTarget() = the element that trembles,
+   strength = how far (1 = up to 15 px). */
+window.GfxCore = (shakeTarget, strength) => {
   'use strict';
+  const reach = 15 * (strength || 1);
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cv = document.createElement('canvas'); cv.id = 'gfx'; cv.setAttribute('aria-hidden', 'true');
   const edge = document.createElement('div'); edge.id = 'gfx-edge';
@@ -40,7 +42,7 @@ window.GfxCore = (shakeTarget) => {
       cx.restore();
     });
     trauma = Math.max(0, trauma - dt * 2.2);                                    // shake grows with the square, so small hits barely move
-    const s = calm ? 0 : trauma * trauma * 15, t = performance.now() / 1000;
+    const s = calm ? 0 : trauma * trauma * reach, t = performance.now() / 1000;
     const tf = s > 0.05 ? `translate(${(Math.sin(t * 71) * s).toFixed(1)}px, ${(Math.sin(t * 97 + 2) * s).toFixed(1)}px)` : '';
     const target = shakeTarget(); if (target) target.style.transform = tf;
   }
@@ -54,7 +56,7 @@ window.GfxCore = (shakeTarget) => {
     wake();
   }
   function rain() { if (calm) return; for (let i = 0; i < 90; i++) parts.push({ kind: 'paper', t: -rnd(0, 0.9), life: rnd(1.8, 3), x: rnd(0, innerWidth), y: -14, vx: rnd(-40, 40), vy: rnd(120, 260), g: 90, drag: 0.4, spin: rnd(4, 10), size: rnd(3.5, 6.5), color: COLORS[i % 6] }); wake(); }
-  function shake(v) { trauma = Math.min(1, trauma + v); wake(); }
+  function shake(v, top = 1) { trauma = Math.max(trauma, Math.min(top, trauma + v)); wake(); } // quick hits add up, never past top
   function bad() { edge.classList.add('bad'); requestAnimationFrame(() => requestAnimationFrame(() => edge.classList.remove('bad'))); shake(0.6); }
   function combo(v) { slam.innerHTML = `<i>${v}</i>COMBO`; slam.classList.remove('go'); void slam.offsetWidth; slam.classList.add('go'); shake(Math.min(0.75, 0.3 + v * 0.05)); }
   return { calm, edge, slam, burst, rain, shake, bad, combo, step: advance, get flying() { return parts.length; } };
