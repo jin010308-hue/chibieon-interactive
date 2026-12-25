@@ -57,7 +57,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     });
     // User 12-21: tiles show icon + name only (no short description line).
     check('🎮 → 3×3 정사각형 모바일 타일(8개 게임 + 1개 준비 중, 설명 없음)', picker.open &&
-      picker.items === 'pop,cup,card,duel,hoop,link,pang,russian-blackjack' &&
+      picker.items === 'pop,cup,card,link,hoop,pang,duel,russian-blackjack' &&
       picker.columns === 3 && picker.tiles === 9 && picker.square && picker.blurbs === 0, picker);
     await page.click('#game-picker .gp-item[data-game="pop"]');
     const beforeStart = await page.evaluate(() => ({ phase: LP.phase, time: LP.time, gate: document.getElementById('mini-start-gate').classList.contains('open'), targets: LP.targets.length }));
