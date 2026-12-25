@@ -2045,7 +2045,7 @@ function serve() {
       const r = await page.evaluate(async () => {
         stopEmote(); if (COS.active) setCostume(null); state.level = 40;
         const want = {
-          ref_qipao: [], ref_hanfu: [], ref_lion: ['lion_suit', 'lion_medal'], ref_pan: ['pan_fairy'], ref_panda: [],
+          ref_qipao: [], ref_hanfu: [], ref_lion: ['lion_suit', 'lion_potion'], ref_pan: ['pan_fairy'], ref_panda: [],
           ref_pinocchio: ['pino_nose', 'pino_hat', 'pino_bow', 'pino_collar', 'pino_legs', 'pino_arm_L', 'pino_arm_R'],
           ref_mummy: ['mummy_body', 'mummy_scarab', 'mummy_wraps', 'mummy_hood', 'mummy_tail', 'mummy_hang'],
           ref_nutcracker: ['nut_shako', 'nut_moustache', 'nut_hair', 'nut_coat', 'nut_sabre', 'nut_walnuts', 'nut_legs']

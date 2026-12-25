@@ -966,11 +966,13 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     const on = (r, a, y) => [Math.sin(a) * r, y, Math.cos(a) * r];
     g.add(limb([[...on(158, 0.36, 380), 3], [...on(157, 0.36, 606), 3]], dark, { seg: 2, rad: 6 }));
     [400, 450, 500, 550, 596].forEach((y) => g.add(rivet(on(159, 0.50, y), 10)));
-    // --- heart clock on a small chain ring ---
+    // --- silk heart stitched on a soldered square: the gift of the 1900 book (user 12-25; the 1939 film's heart clock is not used) ---
     const heart = (k) => { const h = new THREE.Shape(); h.moveTo(0, -48 * k); h.bezierCurveTo(-14 * k, -34 * k, -40 * k, -12 * k, -40 * k, 14 * k); h.bezierCurveTo(-40 * k, 42 * k, -10 * k, 46 * k, 0, 24 * k); h.bezierCurveTo(10 * k, 46 * k, 40 * k, 42 * k, 40 * k, 14 * k); h.bezierCurveTo(40 * k, -12 * k, 14 * k, -34 * k, 0, -48 * k); return h; };
-    const H = new THREE.Group(), ex = (k, d, b, m, z) => { const q = mesh(new THREE.ExtrudeGeometry(heart(k), { depth: d, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 12 }), m); q.position.z = z; return q; };
-    H.add(ex(0.98, 10, 6, red, 0), ex(0.62, 4, 2, cream, 13)); H.add(limb([[-10, 14, 21, 2.4], [0, 0, 21, 2.4]], black, { seg: 2, rad: 6 }), limb([[0, 0, 21, 2.4], [16, 20, 21, 2.4]], black, { seg: 2, rad: 6 }), sphere(4, black, [0, 0, 21]));
-    { const t = mesh(new THREE.TorusGeometry(9, 3.4, 8, 18), metal('#a98a55')); t.position.set(0, 50, 8); H.add(t); }
+    const H = new THREE.Group(), silk = new THREE.MeshPhysicalMaterial({ color: srgbColor('#cf1f3c'), roughness: 0.34, clearcoat: 0.35, clearcoatRoughness: 0.4, envMapIntensity: 0.8 });
+    H.add(mesh(new THREE.ExtrudeGeometry(heart(0.9), { depth: 6, bevelEnabled: true, bevelThickness: 15, bevelSize: 9, bevelSegments: 8, curveSegments: 18 }), silk));
+    heart(0.64).getSpacedPoints(52).forEach((p, i, all) => { const q = all[i + 1]; if (q && i % 2 === 0) H.add(limb([[p.x, p.y, 23, 1.8], [q.x, q.y, 23, 1.8]], cream, { seg: 2, rad: 5 })); });
+    [[[-52, -54], [52, -54]], [[52, -54], [52, 52]], [[52, 52], [-52, 52]], [[-52, 52], [-52, -54]]].forEach(([p, q]) => H.add(limb([[p[0], p[1], -1, 3.5], [q[0], q[1], -1, 3.5]], steel, { seg: 2, rad: 6 })));
+    [[-52, -54], [52, -54], [52, 52], [-52, 52]].forEach(([x, y]) => H.add(sphere(7, steel, [x, y, 0], [1, 1, 0.7], 10, 8)));
     H.position.set(...on(160, 0.94, 548)); H.rotation.y = 0.94; g.add(H);
     // --- arms: viewer's left hangs, viewer's right bends and holds the axe ---
     const finger = (h, pts, r) => h.add(limb(pts.map((p) => [...p, r]), M, { seg: 8, rad: 10 }));
@@ -1068,12 +1070,13 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
     const mit = (rz, k = 1) => { const m = new THREE.Group(); m.add(blob((x, y, z) => smin(Math.hypot(x / 52, y / 66, z / 40) * 48 - 48, Math.hypot((x + 44 * k) / 20, (y - 26) / 34, z / 22) * 22 - 22, 10), [0, 0, 0], mitten, { max: 140, nu: 36, nv: 26 })); m.rotation.z = rz; return m; };
     { const m = mit(0.35); m.position.set(290, 336, 44); g.add(m); }
     g.add(limb([[-330, 716, 150, 34], [-356, 742, 160, 40], [-392, 760, 172, 40]], mitten, { seg: 12, rad: 18 }), limb([[-420, 700, 214, 28], [-428, 750, 216, 34], [-414, 792, 212, 28]], mitten, { seg: 12, rad: 18 }), limb([[-322, 742, 196, 24], [-336, 780, 214, 26], [-352, 792, 222, 22]], mitten, { seg: 10, rad: 16 }));
-    // diploma: rolled parchment with a magenta band
-    { const d = new THREE.Group(), pm = clothMat(wafukuTexture(256, 256, (c) => { const r2 = seeded(3); c.fillStyle = '#ded0b4'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 160; i++) { c.fillStyle = `rgba(150,120,80,${r2() * 0.13})`; c.beginPath(); c.arc(r2() * 256, r2() * 256, 2 + r2() * 22, 0, 7); c.fill(); } }), 0.8);
-      d.add(mesh(gridGeo(90, 10, (u, v) => { const a = u * PI * 6.6, r = 48 - 5.4 * u * 3.3 * 1.6, y = mix(-226, 226, v), pinch = 1 - 0.13 * Math.exp(-Math.pow(y / 34, 2)); return V3(Math.sin(a) * r * pinch, y, Math.cos(a) * r * pinch); }), pm));
-      d.add(mesh(gridGeo(4, 6, (u, v) => V3(-44 - u * 34, mix(-226, 206, v), 14 - u * 6)), pm));
-      [-9, 3, 14].forEach((y, i) => { const t = mesh(new THREE.TorusGeometry(44, 7, 8, 36), accMat('#8d2347', 0.6)); at(t, 0, y, 0, PI / 2 + (i - 1) * 0.08); d.add(t); });
-      at(d, -372, 736, 196, 0.12, 0, 0.13); g.add(d); }
+    // pouch of bran, pins and needles: the "brains" of the 1900 book (the film's diploma is not used)
+    { const d = new THREE.Group(), sack = burlap('#cbb27c', '#8c7046', '#e3cf9d', 40), ground = accMat('#d9b56a', 0.95), pin = accMat('#d5d8da', 0.25, 0.8);
+      const body = lathe([[0.1, -232], [66, -228], [104, -196], [118, -150], [104, -100], [62, -56], [40, -30], [38, 14], [48, 40], [76, 84], [70, 86], [44, 52], [30, 40]], sack, 36); d.add(body);
+      d.add(twist(Array.from({ length: 17 }, (_, i) => { const a = i / 16 * PI * 2; return [Math.sin(a) * 45, -34 + Math.sin(a) * 3, Math.cos(a) * 45]; }), 9, 70), twist([[30, -34, 34], [58, -62, 66], [64, -112, 78], [72, -150, 86]], 7, 30), twist([[14, -34, 44], [22, -74, 80], [14, -124, 104], [20, -158, 108]], 7, 30));
+      for (let i = 0; i < 70; i++) { const a = i * 2.4, r = 52 * Math.sqrt((i + 0.5) / 70); d.add(sphere(9 + (i % 3) * 2, ground, [Math.sin(a) * r, 56 + (i % 5) * 3 + (52 - r) * 0.35, Math.cos(a) * r], [1.3, 0.55, 1], 7, 5)); }
+      [[-30, 8, -0.5, '#e8344a'], [-8, -26, -0.15, '#ffffff'], [18, 20, 0.2, '#4a90e2'], [36, -10, 0.55, '#ffd23f'], [2, 34, 0.05, '#e8344a']].forEach(([x, z, k, c]) => { const top = [x + k * 70, 150 - Math.abs(k) * 24, z * 1.5]; d.add(limb([[x, 60, z, 3], [...top, 3]], pin, { seg: 2, rad: 6 }), sphere(11, accMat(c, 0.3), top, [1, 1, 1], 12, 10)); });
+      at(d, -372, 740, 196, 0.1, 0, 0.13); g.add(d); }
     // head
     const hd = new THREE.Group(); at(hd, 14, 920, 6, 0, 0.05, -0.03); g.add(hd);
     const HR = (a, y) => { const k = clamp01(1 - Math.pow(Math.abs(y / 186), 2.3)), low = sm01((-y - 90) / 90); return 214 * Math.pow(k, 1 / 2.3) * (1 + 0.022 * low * Math.cos(a * 14)); };
@@ -1192,14 +1195,20 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       const satin = new THREE.MeshPhysicalMaterial({ color: srgbColor('#b3111f'), roughness: 0.34, clearcoat: 0.25, clearcoatRoughness: 0.5, envMapIntensity: 0.55, side: THREE.DoubleSide });
       const bow = fuse(satinBow(satin, { reach: 0.31, tail: 0.375, loopH: 0.092, knot: 0.066, drop: 0.20, depth: 0.115, open: 0.72 })); bow.name = 'lion_bow'; at(bow, 0, 126 / U, 0.42, 0.02); c.head(bow, 'head');
       // ---- badge of courage ----
-      const med = new THREE.Group(), gold = metal('#c79a3e', 0.36), chest = (x, y) => { let z = 0.5; while (z > 0 && suit(x, y, z) > 0.045) z -= 0.004; return z; }; med.name = 'lion_medal';
-      const star = new THREE.Shape(); for (let i = 0; i <= 16; i++) { const a = i / 16 * PI * 2, r = i % 2 ? 0.098 : 0.126; if (i) star.lineTo(Math.sin(a) * r, Math.cos(a) * r); else star.moveTo(0, r); }
-      const st = mesh(new THREE.ExtrudeGeometry(star, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.008, bevelSegments: 4 }), gold);
-      const face = mesh(new THREE.CircleGeometry(0.082, 48), clothMat(wafukuTexture(512, 512, (ctx) => { const q = ctx.createRadialGradient(200, 180, 20, 256, 256, 290); q.addColorStop(0, '#dfbb68'); q.addColorStop(1, '#b98d38'); ctx.fillStyle = q; ctx.fillRect(0, 0, 512, 512); ctx.fillStyle = '#4a2f12'; ctx.font = '600 92px "Inter", "Helvetica Neue", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Badge', 256, 158); ctx.fillText('of', 256, 250); ctx.fillText('Courage', 256, 344); }), 0.4, { metalness: 0.35, envMapIntensity: 0.6 })); face.position.z = 0.0255;
-      const rim = mesh(new THREE.TorusGeometry(0.085, 0.0062, 10, 56), gold); rim.position.z = 0.025; const loop = mesh(new THREE.TorusGeometry(0.024, 0.006, 8, 24), gold); at(loop, 0, 0.134, 0.008); loop.scale.x = 1.35;
+      const med = new THREE.Group(), gold = metal('#c79a3e', 0.36), chest = (x, y) => { let z = 0.5; while (z > 0 && suit(x, y, z) > 0.045) z -= 0.004; return z; }; med.name = 'lion_potion';
+      // square green bottle of "courage", as the book pours it; on the same ribbon (the film's medal is not used)
+      const squircle = (w, h, r) => { const q = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r; q.absarc(x, y, r, 0, PI / 2, false); q.absarc(-x, y, r, PI / 2, PI, false); q.absarc(-x, -y, r, PI, PI * 1.5, false); q.absarc(x, -y, r, PI * 1.5, PI * 2, false); return q; };
+      const slab = (w, h, d, r, b, mat, y) => { const m = mesh(new THREE.ExtrudeGeometry(squircle(w, h, r), { depth: d, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 4, curveSegments: 10 }), mat); m.position.set(0, y, -d / 2); return m; };
+      const glass = new THREE.MeshPhysicalMaterial({ color: srgbColor('#57c58a'), roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.55, envMapIntensity: 1.2, depthWrite: false });
+      const juice = accMat('#17804a', 0.3, 0.05, { emissive: srgbColor('#0e5a32'), emissiveIntensity: 0.35 });
+      const shell = slab(0.15, 0.17, 0.035, 0.03, 0.014, glass, -0.028), liquid = slab(0.13, 0.11, 0.028, 0.022, 0.008, juice, -0.053);
+      const neck = mesh(new THREE.CylinderGeometry(0.027, 0.033, 0.045, 24), glass); neck.position.y = 0.089;
+      const lip = mesh(new THREE.TorusGeometry(0.029, 0.007, 8, 24), gold); at(lip, 0, 0.112, 0, PI / 2);
+      const cork = mesh(new THREE.CylinderGeometry(0.024, 0.02, 0.036, 20), accMat('#a9713f', 0.9)); cork.position.y = 0.128;
+      const label = mesh(new THREE.PlaneGeometry(0.128, 0.064), clothMat(wafukuTexture(512, 256, (ctx) => { ctx.fillStyle = '#f3e6c6'; ctx.fillRect(0, 0, 512, 256); ctx.strokeStyle = '#8a6a32'; ctx.lineWidth = 12; ctx.strokeRect(16, 16, 480, 224); ctx.fillStyle = '#4a2f12'; ctx.font = '700 104px "Inter", "Helvetica Neue", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Courage', 256, 134); }), 0.6)); label.position.set(0, -0.03, 0.0345);
       const ribT = clothMat(wafukuTexture(128, 128, (ctx) => { ctx.fillStyle = '#c01f30'; ctx.fillRect(0, 0, 128, 128); ctx.fillStyle = '#ecebe8'; ctx.fillRect(42, 0, 44, 128); ctx.fillStyle = 'rgba(0,0,0,0.07)'; for (let y = 0; y < 128; y += 4) ctx.fillRect(0, y, 128, 1.6); }), 0.6);
-      const ribbonM = mesh(gridGeo(12, 10, (u, v) => { const w = mix(0.036, 0.080, sm01(v * 2.2)); return V3((u - 0.5) * 2 * w, 0.140 + v * 0.17, 0.010 + 0.004 * Math.sin(u * PI)); }), ribT);
-      add(med, st, face, rim, loop, ribbonM); const mx = 43 / U, my = K.y(543); at(med, mx, my, chest(mx, my - 0.05) + 0.030, 0.0, 0.42, 0.02); c.body(med);
+      const ribbonM = mesh(gridGeo(12, 10, (u, v) => { const w = mix(0.022, 0.080, sm01(v * 2.2)); return V3((u - 0.5) * 2 * w, 0.140 + v * 0.17, 0.010 + 0.004 * Math.sin(u * PI)); }), ribT);
+      add(med, liquid, shell, neck, lip, cork, label, ribbonM); const mx = 43 / U, my = K.y(543); at(med, mx, my, chest(mx, my - 0.05) + 0.045, 0.0, 0.42, 0.02); c.body(med);
       // ---- tail: skin-coloured stem sweeping to the viewer's left, flame of hair ----
       const tail = new THREE.Group(); tail.name = 'lion_tail';
       const stem = [[0, 0, 0], [-0.08, -0.05, -0.16], [-0.32, -0.10, -0.25], [-0.54, 0.00, -0.25], [-0.68, 0.18, -0.21]];
