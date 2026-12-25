@@ -1238,5 +1238,9 @@ ChibiSettings.addLanguage('vi', {
 "우끼끼! 바나나 최고~ 🍌": "Khẹc khẹc! Chuối là nhất~ 🍌",
 "꼬끼오~! 아침이에요! 🐓": "Ò ó o~! Sáng rồi! 🐓",
 "멍멍! 산책 가요, 산책! 🦴": "Gâu gâu! Đi dạo, đi dạo! 🦴",
-"꿀꿀~ 복 들어와요! 💰": "Ụt ịt~ phúc lộc tới rồi! 💰"
+"꿀꿀~ 복 들어와요! 💰": "Ụt ịt~ phúc lộc tới rồi! 💰",
+"이 앱 안에서는 카메라를 열 수 없어요. 크롬이나 사파리에서 열어 주세요.": "Không mở được máy ảnh trong ứng dụng này. Hãy mở trang bằng Chrome hoặc Safari.",
+"카메라를 허용해야 AR을 쓸 수 있어요. 새로고침한 뒤 다시 눌러 주세요.": "AR cần quyền dùng máy ảnh. Hãy tải lại trang rồi nhấn lại.",
+"소리가 안 나면 아이폰의 무음 모드를 꺼 주세요": "Không có tiếng? Hãy tắt chế độ im lặng của iPhone",
+"화면이 멈췄어요. 다른 앱을 닫고 새로고침해 주세요.": "Hình ảnh bị đứng. Hãy đóng ứng dụng khác rồi tải lại trang."
 });
