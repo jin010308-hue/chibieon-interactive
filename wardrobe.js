@@ -268,6 +268,7 @@ const WARDROBE = (() => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); mat.side = THREE.DoubleSide;
     const o = new THREE.Group(); o.name = 'strap'; o.add(new THREE.Mesh(g, mat)); if (stitch) [1, 5].forEach((j) => { const c = []; for (let i = 0; i <= n; i += 2) { const p = top(i, j); c.push(p.lerp(top(i, 3), 0.12)); } o.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(c), n, 0.0026, 5), accMat(stitch, 0.8))); });
     // pin(thing, u, up): put a buckle on the strap at u, facing out, its y along the strap
+    o.userData.point = (u, j = 3) => top(Math.round(clamp01(u) * n), j);
     o.userData.pin = (thing, u, up = 0) => { const i = Math.min(n - 1, Math.max(1, Math.round(u * n))), p = top(i, 3), d = top(i + 1, 3).sub(top(i - 1, 3)).normalize(), x = top(i, 5).sub(top(i, 1)).normalize(), z = new THREE.Vector3().crossVectors(x, d).normalize(), c = pt(0, 0, at(u)); if (z.dot(p.clone().sub(c)) < 0) { z.negate(); x.negate(); } thing.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, new THREE.Vector3().crossVectors(z, x), z)); thing.position.copy(p).addScaledVector(z, up); o.add(thing); return thing; };
     return o;
   }
@@ -275,17 +276,31 @@ const WARDROBE = (() => {
   function buckle(w, h, mat, r = 0.005) { const g = new THREE.Group(), s = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => V(x * w / 2, y * h / 2, 0)); s.forEach((p, i) => { g.add(accRod(p, s[(i + 1) % 4], r, mat, 8), mesh(new THREE.SphereGeometry(r, 10, 8), mat, p.toArray())); }); g.add(accRod(V(-w / 2, 0, 0), V(w / 2, 0, 0), r * 0.8, mat, 8)); return g; }
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
   const rounded = (w, h, d, r, b = 0.02) => { const s = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r; s.absarc(x, y, r, 0, PI / 2); s.absarc(-x, y, r, PI / 2, PI); s.absarc(-x, -y, r, PI, PI * 1.5); s.absarc(x, -y, r, PI * 1.5, TAU); const g = new THREE.ExtrudeGeometry(s, { depth: d - b * 2, bevelEnabled: true, bevelThickness: b, bevelSize: b * 0.8, bevelSegments: 4, curveSegments: 10 }); g.translate(0, 0, -(d - b * 2) / 2); return g; };
+  // short flat band from a to b, width across the body: joins two parts of a harness that would otherwise end in the air
+  function link(a, b, w, t, mat) {
+    const d = b.clone().sub(a), len = d.length(), z = d.normalize(), x = V(1, 0, 0).addScaledVector(z, -z.x).normalize(), y = new THREE.Vector3().crossVectors(z, x);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, len, 6, 1, 16), mat); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); m.position.copy(a).add(b).multiplyScalar(0.5); m.name = 'strap-link'; return m;
+  }
   // rounded daypack: flat padded straps on the shirt, zip, front pocket, top handle and a chip charm. It leaves room for the tail below.
   function daypack(hex, wear) {
     const g = new THREE.Group(), sdf = (x, y, z) => Math.min(torsoSdf(x, y, z), wear(x, y, z)), M = clothMat(hex, 'twill'), D = clothMat(mix(hex, '#000000', 0.32), 'twill'), G = silver();
     const ease = (u) => u * u * (3 - 2 * u), ang = (x, y, zc) => Math.atan2(Math.abs(x), (frontZ(sdf, x, y) || 0.3) - zc);
-    [-1, 1].forEach((s) => { // padded straps down to a buckle on the chest, then thin webbing under the arm back to the bag
+    const straps = [-1, 1].map((s) => { // padded straps down to a buckle on the chest, then thin webbing under the arm back to the bag
       const A = strap(sdf, { at: (u) => s * (0.284 - 0.06 * ease(clamp01(u * 1.7)) - 0.07 * ease(clamp01((u - 0.62) / 0.38))), a0: -0.3, a1: PI - 0.36, w: 0.066, t: 0.02, off: 0.014, mat: clothMat(hex, 'twill'), stitch: mix(hex, '#000000', 0.35) }); g.add(A);
       A.userData.pin(buckle(0.076, 0.042, G, 0.0058), 0.035, 0.002);
-      g.add(strap(sdf, { way: 'round', side: s, at: (u) => 0.492 - 0.05 * ease(clamp01(u * 2.2)), a0: ang(0.284, 0.49, 0.02) - 0.02, a1: PI - 0.42, w: 0.03, t: 0.011, off: 0.009, mat: clothMat(mix(hex, '#000000', 0.32), 'twill') }));
+      // the webbing starts under the buckle end (old: 3 cm lower, so both ended in the air)
+      const B = strap(sdf, { way: 'round', side: s, at: (u) => 0.524 - 0.082 * ease(clamp01(u * 2.2)), a0: ang(0.3, 0.524, 0.02), a1: PI - 0.42, w: 0.03, t: 0.011, off: 0.009, mat: clothMat(mix(hex, '#000000', 0.32), 'twill') }); g.add(B);
+      g.add(link(A.userData.point(0.02), B.userData.point(0.01), 0.04, 0.012, clothMat(mix(hex, '#000000', 0.32), 'twill')));
+      return A;
     });
     let face = 0; for (let x = -0.18; x <= 0.181; x += 0.06) for (let y = 0.42; y <= 0.741; y += 0.06) { let lo = -1, hi = 0.02; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (sdf(x, y, m) < 0.004) hi = m; else lo = m; } face = Math.min(face, hi); }
-    const z = face - 0.075; g.add(mesh(rounded(0.4, 0.4, 0.17, 0.12, 0.045), M, [0, 0.585, z]), mesh(rounded(0.29, 0.17, 0.07, 0.06, 0.025), M, [0, 0.505, z - 0.088]));
+    const z = face - 0.075;
+    // the padded straps run into the top of the bag (old: they stopped on the back, 3 cm short of it)
+    straps.forEach((A) => { // carried on in the strap's own direction until it is inside the bag
+      const p = A.userData.point(1), d = p.clone().sub(A.userData.point(0.9)), k = Math.max(0, (z + 0.035 - p.z) / Math.min(d.z, -0.01)), sink = V(0, 0, 0.006);
+      g.add(link(A.userData.point(0.97).add(sink), p.clone().addScaledVector(d, k).setY(Math.max(0.5, p.y + d.y * k)).add(sink), 0.065, 0.019, clothMat(hex, 'twill')));
+    });
+    const body = mesh(rounded(0.4, 0.4, 0.17, 0.12, 0.045), M, [0, 0.585, z]); body.name = 'daypack-bag'; g.add(body, mesh(rounded(0.29, 0.17, 0.07, 0.06, 0.025), M, [0, 0.505, z - 0.088]));
     const zip = new THREE.CatmullRomCurve3([[-0.165, 0.6], [-0.155, 0.69], [-0.08, 0.745], [0.08, 0.745], [0.155, 0.69], [0.165, 0.6]].map(([x, y]) => V(x, y, z - 0.083))); g.add(mesh(new THREE.TubeGeometry(zip, 50, 0.0065, 7), D), mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.115, 0.553], [0, 0.558], [0.115, 0.553]].map(([x, y]) => V(x, y, z - 0.123))), 20, 0.0055, 7), D), mesh(new THREE.TorusGeometry(0.045, 0.011, 8, 24, PI), D, [0, 0.79, z + 0.02]));
     const chip = group(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.013, 28), accMat('#f7f3e8', 0.4), null, [PI / 2, 0, 0]), mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.016, 24), gold(), null, [PI / 2, 0, 0])); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; chip.add(mesh(new THREE.BoxGeometry(0.011, 0.012, 0.0145), accMat('#c9343a', 0.4), [Math.cos(a) * 0.0245, Math.sin(a) * 0.0245, 0], [0, 0, a])); } chip.position.set(0.12, 0.66, z - 0.105); g.add(chip, accRod(V(0.12, 0.735, z - 0.085), V(0.12, 0.688, z - 0.103), 0.003, G, 6));
     return g;
