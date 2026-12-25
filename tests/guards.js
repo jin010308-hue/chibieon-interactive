@@ -3933,6 +3933,9 @@ function serve() {
         o.unlisted = all.filter((k) => !plan.includes(k)); o.unknown = plan.filter((k) => !all.includes(k)); o.twice = plan.length - new Set(plan).size;
         o.empty = []; for (let lv = 1; lv <= LevelPlan.TOP; lv++) if (!LevelPlan.items.some((x) => x.level === lv)) o.empty.push(lv);
         o.fresh = [state.legacyLevel, LevelPlan.items.filter((x) => isOpen(x.kind, x.id)).every((x) => x.level === 1), COSTUMES.some(costumeUnlocked)];
+        // Blossom Pink opens at 20 (user 12-26; it was 2): shut at 19 in the colour menu, and listed under Lv.20 on the journey page only
+        const lv0 = state.level, rose = (lv) => { state.level = lv; renderColorStudioGrid(); return isOpen('color', 'blossom') && !studioGridEl.children[COLOR_THEMES.findIndex((t) => t.id === 'blossom')].querySelector('.lock-tag'); }; o.rose = [rose(2), rose(19), rose(20)]; rose(lv0); LevelJourney.show();
+        o.rose.push([...document.querySelectorAll('#journey [data-item="color:blossom"]')].map((b) => b.closest('li').dataset.level).join('/')); LevelJourney.close();
         o.goal = document.getElementById('btn-journey').textContent; o.points = document.getElementById('affection-points').textContent;
         document.getElementById('btn-journey').click(); const page = document.getElementById('journey'); o.page = [page.classList.contains('open'), page.querySelectorAll('li').length, page.querySelector('.next').dataset.level];
         page.querySelector('[data-item="acc:dragon"]').click(); o.shut = [page.classList.contains('open'), !accEquipped.pal]; page.querySelector('.jn-close').click();
@@ -3945,11 +3948,18 @@ function serve() {
       const kept = await p.evaluate(async (k) => { setCostume('dealer'); saveProgress(); return JSON.parse(localStorage.getItem(k)); }, KEY);
       check('모든 게임·코스튬·소품·펫·가면·감정·질감·컬러·간식·프레임이 해금표에 한 번씩 있고, Lv.1~30 빈 레벨 없음', !a.unlisted.length && !a.unknown.length && !a.twice && !a.empty.length, JSON.stringify(a));
       check('첫 방문: Lv.1 항목만 열림 · 상태창에 다음 목표와 점수', a.fresh.join() === '0,true,false' && a.goal.includes('다음 Lv.2') && a.points === '20/100', JSON.stringify([a.fresh, a.goal, a.points]));
+      check('블라썸 핑크: Lv.19까지 잠김, Lv.20에 열림, 레벨 여정도 Lv.20 칸', a.rose.join() === 'false,false,true,20', JSON.stringify(a.rose));
       check('레벨 여정: 30레벨 + 승진 2단계, 다음 목표 표시, 잠긴 칸은 눌러도 입지 않음', a.page.join() === 'true,32,2' && a.shut.join() === 'true,true', JSON.stringify([a.page, a.shut]));
       check('큰 보상은 레벨마다 필요한 점수를 빼며 여러 단계 오름, 카드 한 장, 창은 안 열림', a.up.join() === '4,120,true,false', JSON.stringify(a.up)); // 520 - 100 - 130 - 170
       check('레벨업 카드의 칸을 누르면 바로 그 기능으로, 게임 중에는 끝날 때까지 기다림', a.jump.join() === 'true,false' && a.wait === false && a.level === 5, JSON.stringify([a.jump, a.wait, a.level]));
       check('저장: unlockPlan · legacyLevel 필드 추가, 형식과 버전은 그대로', kept.unlockPlan === 2 && kept.legacyLevel === 0 && kept.version === 1 && kept.format === 'chibion-progress' && kept.level === 5, JSON.stringify([kept.unlockPlan, kept.legacyLevel, kept.level]));
       check('해금표 오류 없음', !p.errs.length, p.errs.slice(0, 3).join(' | ')); await p.context().close();
+
+      // Blossom Pink moved from 2 to 20 after the plan was live: a save from between keeps it (also after a reload), a newer one does not have it
+      const moved = async (save) => { const q = await visit({ unlockPlan: 2, legacyLevel: 0, ...save }), at = () => q.evaluate((k) => { saveProgress(); return [isOpen('color', 'blossom'), state.activeThemeId, state.level, JSON.parse(localStorage.getItem(k)).keptOpen['color:blossom']].join(); }, KEY);
+        const one = await at(); await q.reload(); await q.up(); const two = await at(); await q.context().close(); return [one, two]; };
+      const m1 = await moved({ level: 5, activeThemeId: 'blossom' }), m2 = await moved({ level: 5, keptOpen: { 'color:blossom': false } }), m3 = await moved({ level: 1 }), m4 = await moved({ level: 5, unlockPlan: undefined });
+      check('이미 연 블라썸 핑크는 다시 안 잠김 (레벨·색 그대로, 새로고침 뒤에도), 새 기록은 잠김', m1.every((x) => x === 'true,blossom,5,true') && m2.every((x) => x === 'false,original,5,false') && m3.every((x) => x === 'false,original,1,false') && m4.every((x) => x === 'false,original,5,false'), JSON.stringify([m1, m2, m3, m4]));
 
       // a save from before the plan: everything its level had opened stays open, worn things stay on, and only the rest waits
       const v = await visit({ level: 10, costumeId: 'royal_red', texture: 'glass', activeThemeId: 'vip', accessories: { pal: 'dragon' }, storeStamps: { coex: '2026-12-24' } });
