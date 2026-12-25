@@ -8,7 +8,7 @@ window.LevelPlan = (() => {
   // Kinds: game · cos (costume) · acc (prop, pet) · mask (family of 8) · emote · tex (texture) · color · snack · frame (four-cut) · place (a whole mode)
   const LEVELS = {
     1: { game: 'pop cup', emote: 'hello bow cheer love excited curious', acc: 'glasses clover', color: 'original clover', tex: 'clay', snack: 'bungeo samgak melon cookie' },
-    2: { game: 'card', color: 'blossom', acc: 'hat scarf' },
+    2: { game: 'card', acc: 'hat scarf' },
     3: { cos: 'dealer', place: 'fourcut', frame: 'cream chip sky', emote: 'flower kiss shock', acc: 'magnifier' },
     4: { game: 'link', color: 'sky', snack: 'cone daifuku', acc: 'gift kf94Mask' },
     5: { acc: 'duckling bubbles sunglasses', tex: 'fur' },
@@ -26,7 +26,7 @@ window.LevelPlan = (() => {
     17: { cos: 'liberation t_busan t_fisher', color: 'lavender', emote: 'roll melt' },
     18: { mask: 'peking', acc: 'hedgehog' },
     19: { tex: 'jelly', cos: 'ref_qipao ref_hanfu', frame: 'night' },
-    20: { cos: 'jackolantern dracula frankenstein witch zombie ref_mummy', acc: 'wings' },
+    20: { color: 'blossom', cos: 'jackolantern dracula frankenstein witch zombie ref_mummy', acc: 'wings' },
     21: { tex: 'holo', cos: 't_suit', emote: 'surprisebox raincloud' },
     22: { acc: 'penguin', cos: 'ref_pinocchio' },
     23: { mask: 'kabuki', cos: 't_kpop' },
@@ -74,6 +74,15 @@ window.LevelPlan = (() => {
     const n = Math.floor(Number(save.unlockPlan === VERSION ? save.legacyLevel : save.level));
     return Number.isFinite(n) ? Math.max(0, Math.min(9999, n)) : 0;
   }
-  const isOpen = (kind, id, level, legacy) => level >= levelOf(kind, id) || (legacy > 0 && legacy >= oldLevel(kind, id));
-  return { VERSION, LEVELS, TOP, TITLES, items, need, title, levelOf, oldLevel, legacyOf, isOpen };
+  // Items raised to a higher level after this plan went live, with the level they had: whoever had reached that keeps them. To raise
+  // another one, change LEVELS and add a line here. Not a new VERSION: older pages would read such a save as a pre-plan one and open too much.
+  const MOVED = { 'color:blossom': 2 }; // 2 -> 20 (user 12-26)
+  // Progress field `keptOpen`, { item: true | false }: decided once per item, by the level of the last save before the move.
+  function keptOf(save) {
+    const plan = !!save && save.unlockPlan === VERSION, was = (plan && save.keptOpen) || {}, kept = {};
+    Object.keys(MOVED).forEach((k) => { kept[k] = typeof was[k] === 'boolean' ? was[k] : plan && Number(save.level) >= MOVED[k]; });
+    return kept;
+  }
+  const isOpen = (kind, id, level, legacy, kept = {}) => level >= levelOf(kind, id) || (legacy > 0 && legacy >= oldLevel(kind, id)) || kept[kind + ':' + id] === true;
+  return { VERSION, LEVELS, TOP, TITLES, items, need, title, levelOf, oldLevel, legacyOf, keptOf, isOpen };
 })();
