@@ -1259,5 +1259,8 @@ ChibiSettings.addLanguage('vi', {
 "버저가 울렸어! 이 공이 들어가면 버저비터!": "Còi vang rồi! Bóng này vào là buzzer beater!",
 "버저비터라니! 오늘의 주인공은 너야!": "Buzzer beater! Hôm nay bạn là nhân vật chính!",
 "곧 버저! 지금 마지막 슛을 던져!": "Sắp hết giờ! Ném cú cuối ngay!",
-"버저비터 보너스": "Thưởng buzzer beater"
+"버저비터 보너스": "Thưởng buzzer beater",
+"전부 터뜨렸다!": "Nổ hết rồi!",
+"뽁뽁이 {0}개 완벽 클리어 🏆": "{0} bong bóng, hoàn hảo tuyệt đối 🏆",
+"'원래대로'를 누르면 새 뽁뽁이로 다시 포장해 줘요! 🫧": "Nhấn \"Đặt lại\" để bọc lại bằng bong bóng mới! 🫧"
 });
