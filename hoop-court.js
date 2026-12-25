@@ -174,9 +174,9 @@ window.HoopCourt = (() => {
       c.fillStyle = `rgba(255, 255, 255, ${0.95 - s * 0.05})`; c.beginPath(); c.arc(x, y, Math.max(1.8, 5.6 - s * 0.3), 0, TAU); c.fill(); c.strokeStyle = `rgba(214, 60, 40, ${0.8 - s * 0.045})`; c.lineWidth = 1.4; c.stroke();
     }
     if (!d) return;
-    const dx = d.cx - d.sx, dy = d.cy - d.sy, pull = Math.hypot(dx, dy), k = Math.min(1, pull / 175), hue = 130 - 130 * k, col = `hsl(${hue}, 95%, 58%)`;
+    const dx = d.cx - d.sx, dy = d.cy - d.sy, pull = Math.hypot(dx, dy), k = Math.min(1, pull / HP_PULL_MAX), hue = 130 - 130 * k, col = `hsl(${hue}, 95%, 58%)`;
     if (pull > 4) {
-      const ux = dx / pull, uy = dy / pull, m = Math.min(pull, 175), hx = d.sx + ux * m, hy = d.sy + uy * m;
+      const ux = dx / pull, uy = dy / pull, m = Math.min(pull, HP_PULL_MAX), hx = d.sx + ux * m, hy = d.sy + uy * m;
       const g = c.createLinearGradient(d.sx, d.sy, hx, hy); g.addColorStop(0, `hsla(${hue}, 95%, 60%, .75)`); g.addColorStop(1, `hsla(${hue}, 95%, 60%, .12)`); c.fillStyle = g; c.beginPath(); c.moveTo(d.sx - uy * 17, d.sy + ux * 17); c.lineTo(hx, hy); c.lineTo(d.sx + uy * 17, d.sy - ux * 17); c.fill();
       c.fillStyle = '#fff'; c.beginPath(); c.arc(hx, hy, 7.5, 0, TAU); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(hx, hy, 5, 0, TAU); c.fill();
     }
