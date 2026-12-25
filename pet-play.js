@@ -11,8 +11,8 @@ window.PetPlay = (() => {
   let T = 0;
 
   // ---------- a free place on the pedestal ----------
-  const R = 0.735, NEED = 0.2, HOMES = [[-0.6, 0.43], [0.6, 0.43], [-0.42, 0.62], [0.42, 0.62], [-0.3, 0.72], [0.3, 0.72], [-0.15, 0.76], [0.15, 0.76], [0, 0.78]];
-  const SPOT = { x: -0.6, z: 0.43, a: 0, span: [0, 0], full: true, key: '', wait: 0, clear: 9 };
+  const NEED = 0.2, HOMES = [[-0.82, 0.6], [0.82, 0.6], [-0.58, 0.85], [0.58, 0.85], [-0.4, 0.98], [0.4, 0.98], [-0.2, 1.03], [0.2, 1.03], [0, 1.05]];
+  const SPOT = { x: -0.82, z: 0.6, a: 0, span: [0, 0], full: true, key: '', wait: 0, clear: 9 };
   function solids() { // points of everything low on the pedestal except Chibion's own body and the pets
     const pts = [], roots = [cosFloor, cosBody, cosTail].filter((g) => g.visible); ['ride', 'hand', 'back'].forEach((s) => { const g = accEquipped[s] && worn(accEquipped[s]); if (g) roots.push(g); });
     const inv = new THREE.Matrix4().copy(turntableGroup.matrixWorld).invert(), list = [];
@@ -25,7 +25,7 @@ window.PetPlay = (() => {
   function findSpot() {
     turntableGroup.updateMatrixWorld(true); const pts = solids(), room = (x, z) => { let d = 9; for (let i = 0; i < pts.length; i += 2) d = Math.min(d, Math.hypot(pts[i] - x, pts[i + 1] - z)); return d; };
     // between the lion's friends, where it hides neither of them; elsewhere the first free place counts
-    const homes = COS.active && COS.active.id === 'ref_lion' ? [[-0.06, 0.77], ...HOMES] : HOMES; let best = null; for (const [x, z] of homes) { const c = room(x, z); if (!best || c > best.c) best = { x, z, c }; if (c >= NEED) { best = { x, z, c }; break; } }
+    const homes = COS.active && COS.active.id === 'ref_lion' ? [[-0.08, 1.02], ...HOMES] : HOMES; let best = null; for (const [x, z] of homes) { const c = room(x, z); if (!best || c > best.c) best = { x, z, c }; if (c >= NEED) { best = { x, z, c }; break; } }
     SPOT.x = best.x; SPOT.z = best.z; SPOT.clear = best.c; SPOT.a = Math.atan2(best.x, best.z); SPOT.r = Math.hypot(best.x, best.z);
     const open = (a) => room(Math.sin(a) * SPOT.r, Math.cos(a) * SPOT.r) >= NEED - 0.015;
     SPOT.full = true; for (let i = 0; i < 24 && SPOT.full; i++) SPOT.full = open(i / 24 * TAU);

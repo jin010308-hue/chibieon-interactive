@@ -1218,8 +1218,8 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       const fl = furMesh(H, fur, { nu: 2, nv: 5 }); { const P = fl.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); P.setX(i, P.getX(i) + 0.9 * Math.pow(Math.max(0, y - 0.08), 2) * (1 + P.getX(i) * 2)); } fl.geometry.computeBoundingSphere(); } tip.add(fl); tail.add(tip); c.tail(tail);
       // ---- friends on the stand ----
       const a3 = 1 / 5.405 / U, a4 = 1 / 6.25 / U, tin = tinMan(), scare = scarecrow(); tin.name = 'lion_tinman'; scare.name = 'lion_scarecrow';
-      // the app's stand is narrower than the photo's (0.9 instead of 1.07): friends come closer and are 14 % smaller, feet on the plate
-      tin.scale.setScalar(a3 * 0.86); at(tin, -0.775, 0, 0.16, 0, 0.36); scare.scale.setScalar(a4 * 0.86); at(scare, 0.775, 0, 0.16, 0, -0.35);
+      // the stand is as wide as the photo's again (1.5 times, user 12-25), so the friends keep the photo's size and place
+      tin.scale.setScalar(a3); at(tin, -1.02, 0, 0.18, 0, 0.36); scare.scale.setScalar(a4); at(scare, 1.02, 0, 0.18, 0, -0.35);
       c.floor(tin); c.floor(scare); void down; void D;
     }
   });

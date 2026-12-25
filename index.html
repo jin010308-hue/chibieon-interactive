@@ -3544,27 +3544,30 @@
     const pedestalGroup = new THREE.Group();
     turntableGroup.add(pedestalGroup);
 
-    const topDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.96, 0.08, 64), silverMat);
+    // 1.5 times as wide as before (user 12-25: room for pets and the lion's friends). Heights are unchanged, so feet, floor and
+    // floor props stay where they were. The nameplate keeps its letter size: only its arc gets narrower.
+    const STAGE = 1.5;
+    const topDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.92 * STAGE, 0.96 * STAGE, 0.08, 96), silverMat);
     topDisc.position.y = -0.04;
     topDisc.receiveShadow = true;
     topDisc.castShadow = true;
     pedestalGroup.add(topDisc);
 
-    const midRing = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 1.03, 0.14, 64), silverMat);
+    const midRing = new THREE.Mesh(new THREE.CylinderGeometry(0.98 * STAGE, 1.03 * STAGE, 0.14, 96), silverMat);
     midRing.position.y = -0.15;
     midRing.receiveShadow = true;
     midRing.castShadow = true;
     pedestalGroup.add(midRing);
 
-    const baseFoot = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.08, 0.05, 64), silverDarkMat);
+    const baseFoot = new THREE.Mesh(new THREE.CylinderGeometry(1.06 * STAGE, 1.08 * STAGE, 0.05, 96), silverDarkMat);
     baseFoot.position.y = -0.235;
     baseFoot.receiveShadow = true;
     pedestalGroup.add(baseFoot);
 
     // Curved front nameplate banner wrapping cleanly onto midRing
-    const plateArc = 0.96;
+    const plateArc = 0.96 / STAGE;
     const plateGeo = new THREE.CylinderGeometry(
-      1.015, 1.045, 0.105, 36, 1, true,
+      1.015 * STAGE, 1.045 * STAGE, 0.105, 36, 1, true,
       -plateArc * 0.5, plateArc
     );
     const plateMat = new THREE.MeshStandardMaterial({
@@ -4589,7 +4592,7 @@
       const tanV = Math.tan(vFov / 2);
       const tanH = tanV * (window.innerWidth / window.innerHeight);
       const halfH = 1.55;  // pedestal bottom (-0.26) .. ring top (~2.5) + HUD/dock margin
-      const halfW = 1.25;  // pedestal / chip ring width + side margin
+      const halfW = 1.45;  // the 1.5x pedestal (radius 1.62) with only its foot rim cropped on a narrow phone; 1.68 showed all of it but made Chibion a quarter smaller
       return Math.max(halfH / tanV, halfW / tanH) * 1.06;
     }
     function fitZoomLevel() {
