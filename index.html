@@ -3570,6 +3570,7 @@
     // 1.5 times as wide as before (user 12-25: room for pets and the lion's friends). Heights are unchanged, so feet, floor and
     // floor props stay where they were. The nameplate keeps its letter size: only its arc gets narrower.
     const STAGE = 1.5;
+    let stagePicked = 'classic'; // chosen pedestal design (stages.js), saved as `stage`
     const topDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.92 * STAGE, 0.96 * STAGE, 0.08, 96), silverMat);
     topDisc.position.y = -0.04;
     topDisc.receiveShadow = true;
@@ -13450,6 +13451,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           furOn: state.bubbleOutfit ? state.bubbleOutfit.tex === 'fur' : FUR.on,
           texture: state.bubbleOutfit ? state.bubbleOutfit.tex : TEXTURE.mode,
           background: BG.mode,
+          stage: stagePicked,                      // chosen pedestal design (added field)
           backgroundPicked: BG.picked,             // (added field) false = only the default, so a later default may replace it
           luckyPopBest: state.luckyPopBest || 0,   // mini-game best score (added field)
           snacks: { tasted: { ...SNACK_LOG.tasted }, fortune: SNACK_LOG.fortune }, // snack collection (added field)
@@ -13720,6 +13722,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           setTexture(restoredTextureMode(saved), { silent: true });
           renderTextureGrid();
         }],
+        ['stage', () => { if (typeof saved.stage === 'string') stagePicked = saved.stage; }], // stages.js loads later and builds it
         ['background', () => {
           if (saved.backgroundPicked === false) return; // never picked one: use the current default
           // Saves from before the field: anything but the old default (casino) must have been picked.
