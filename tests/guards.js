@@ -2223,6 +2223,49 @@ function serve() {
       await c2.close();
     }
 
+    console.log('\n[실행 가드] 시크릿 배경 — 숨김 · 스탬프로 열림(옛 스탬프 포함) · 팝업 · 저장 · 한 개만 메모리에 · AR · 실패 처리');
+    {
+      const boot = async (c, q = '') => { const pg = await c.newPage(); pg.on('pageerror', (e) => errors.push(e.message)); pg.on('console', (m) => { if (/shader error|not compiled/.test(m.text())) errors.push(m.text().slice(0, 300)); });
+        await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+        await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+        await pg.goto(url + q); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 30000 }); return pg; };
+      const tiles = (pg) => pg.evaluate(() => { toggleBgPanel(true); const box = document.getElementById('bg-secret'), o = { shown: !box.hidden, ids: [...box.querySelectorAll('.bg-opt')].map((b) => b.dataset.bg).join() }; toggleBgPanel(false); return o; });
+      const save = (extra) => ({ format: 'chibion-progress', version: 1, level: 20, affection: 5, activeThemeId: 'vip', background: 'studio', backgroundPicked: true, ...extra });
+      const ctx = async (data) => { const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }); await c.addInitScript((d) => { if (!localStorage.getItem('chibion-progress-v1')) localStorage.setItem('chibion-progress-v1', JSON.stringify(d)); }, data); return c; };
+      const shown = (pg, id) => pg.waitForFunction((i) => BG.shown === i && BG.halls[i] && BG.halls[i].visible, id, { timeout: 90000 }).then(() => true, () => false);
+      // nothing before the first stamp, and a save that asks for one without the stamp opens in the studio
+      let c = await ctx(save({ background: 'palace' })), pg = await boot(c); const none = await tiles(pg), mode = await pg.evaluate(() => { setBackground('emerald', { silent: true }); return BG.mode; });
+      check('본 서버: 스탬프 전엔 시크릿 배경 칸이 없고 골라지지도 않음', !none.shown && !none.ids && mode === 'studio', JSON.stringify([none, mode])); await c.close();
+      // a stamp from before the backgrounds existed opens its background without a new visit
+      c = await ctx(save({ storeStamps: { coex: '2026-12-23' } })); pg = await boot(c); const old = await tiles(pg);
+      check('예전에 받은 스탬프도 새로 방문하지 않고 그 배경만 열림', old.shown && old.ids === 'emerald', JSON.stringify(old));
+      const loaded = await pg.evaluate(() => performance.getEntriesByType('resource').filter((e) => /assets\/worlds\/.*\.(webp|bin)/.test(e.name)).length);
+      check('고르기 전엔 배경 파일을 받지 않음', loaded === 0, String(loaded));
+      await pg.evaluate(() => document.querySelector('#bg-secret [data-bg="emerald"]').click());
+      const wait = await pg.evaluate(() => { updateBackground(); return [!document.getElementById('bg-loading').hidden, Object.values(BG.halls).some((h) => h.visible)]; }), up = await shown(pg, 'emerald');
+      const on = await pg.evaluate(() => { saveProgress(); const d = JSON.parse(localStorage.getItem('chibion-progress-v1')); return { bg: d.background, seen: d.worldsSeen, stamps: Object.keys(d.storeStamps).join(), loading: document.getElementById('bg-loading').hidden, tint: BG.tint }; });
+      check('불러오는 동안 안내, 준비되면 표시하고 저장', wait[0] && !wait[1] && up && on.bg === 'emerald' && on.stamps === 'coex' && on.loading && on.tint === 'emerald', JSON.stringify([wait, up, on]));
+      const lit = await pg.evaluate(async () => { const u = BG.halls.emerald.userData.state.uniforms.uDim; for (let i = 0; i < 5; i++) { await new Promise((r) => setTimeout(r, 500)); BG.halls.emerald.userData.update(camera, { footing: true }); } return u.value; });
+      check('프레임이 0.5초씩 걸리는 느린 기기에서도 배경이 어둡게 멈추지 않음', lit > 0.95, String(lit));
+      const ar = await pg.evaluate(() => { const m = AR.mode; AR.mode = 'camera'; updateBackground(); const o = [Object.values(BG.halls).some((h) => h.visible), BG.tint]; AR.mode = m; updateBackground(); return o; });
+      check('AR에서는 배경과 조명 색이 빠짐', !ar[0] && ar[1] === null, JSON.stringify(ar));
+      await pg.close(); pg = await boot(c); check('새로고침 뒤에도 고른 시크릿 배경으로 열림', await shown(pg, 'emerald'), ''); await c.close();
+      // test server: every world, one at a time in memory, camera inside, the popup with both gifts, a failed download
+      c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }); pg = await boot(c, '?test=1'); const all = await tiles(pg);
+      check('테스트 서버: 세 배경이 모두 열림', all.ids === 'emerald,jewel,palace', all.ids);
+      const mem = []; for (const id of ['jewel', 'palace', 'emerald', 'jewel']) { await pg.evaluate((i) => setBackground(i, { silent: true }), id); const ok = await shown(pg, id); mem.push(await pg.evaluate(([i, k]) => { updateBackground(); return [k, Object.keys(BG.halls).join(), renderer.info.memory.textures]; }, [id, ok])); }
+      check('배경을 바꾸면 앞의 것은 메모리에서 비움', mem.every((m) => m[0] && !m[1].includes(',')) && mem[3][2] <= mem[0][2] + 2, JSON.stringify(mem));
+      const cam = await pg.evaluate(() => { const o = []; for (const z of [1, 20, 60, 100]) for (const phi of [0.55, 1.4, 2.1]) { setZoomLevel(z, false); state.targetPhi = clampPhi(phi); state.camPhi = state.targetPhi; state.camRadius = state.targetRadius; state.camTargetY = state.targetCamY; animate(); const L = cameraBounds(); o.push([camera.position.y >= L.y0 - 0.02, Math.hypot(camera.position.x, camera.position.z) <= L.r + 0.02]); } return o.flat().every(Boolean); });
+      check('확대 1~100, 위아래 시점에서 카메라가 배경 안에 있음', cam, String(cam));
+      await pg.evaluate(() => { document.getElementById('btn-stamp').click(); document.querySelector('[data-sim-store="lotte"]').click(); });
+      await pg.waitForFunction(() => rewardModalEl.classList.contains('open'), null, { timeout: 60000 });
+      const pop = await pg.evaluate(async () => { const i = document.querySelector('#reward-world img'); await i.decode().catch(() => {}); const o = [document.querySelector('#reward-world b').textContent, document.querySelector('#reward-costume b').textContent, i.naturalWidth > 200]; document.getElementById('btn-reward-both').click(); return [...o, BG.mode, COS.active && COS.active.id]; });
+      check('보상 팝업: 배경 그림과 코스튬을 함께 보여 주고, 한 번에 입고 떠남', pop[0] === 'SEA PALACE' && !!pop[1] && pop[2] && pop[3] === 'palace' && pop[4] === 'secret_poseidon', JSON.stringify(pop));
+      await shown(pg, 'palace'); await pg.route('**/assets/worlds/emerald/floor.webp', (r) => r.abort()); await pg.evaluate(() => setBackground('emerald', { silent: true })); const back = await pg.waitForFunction(() => BG.mode === 'palace', null, { timeout: 60000 }).then(() => true, () => false);
+      check('내려받기에 실패하면 알리고 앞의 배경으로 돌아감', back && await pg.evaluate(() => { updateBackground(); return BG.halls.palace.visible && !BG.halls.emerald && document.getElementById('bg-loading').hidden; }), String(back));
+      await c.close();
+    }
+
     console.log('\n[실행 가드] 할로윈 코스튬 — Lv.20 해금 · 몸 색/얼굴 원상 복구 · 가면과 교대 · 칩 링 안 가림 · 옛 마녀 저장값');
     {
       const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), pg = await c.newPage(), boot = async () => { await pg.goto(url); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 }); };

@@ -1289,5 +1289,19 @@ ChibiSettings.addLanguage('en', {
 "양반": "Yangban",
 "샌님": "noble",
 "{0} ({1}) · {2} — {3} · {4} 벗음": "{0} ({1}) · {2} — {3} · {4} off",
-"{0} · {1} — {2} · {3} 벗음": "{0} · {1} — {2} · {3} off"
+"{0} · {1} — {2} · {3} 벗음": "{0} · {1} — {2} · {3} off",
+"배경을 불러오지 못했어요. 연결을 확인하고 다시 골라 주세요.": "The background could not be loaded. Check your connection and choose it again.",
+"EMERALD CITY로 이동했어요": "Moved to EMERALD CITY",
+"JEWEL CAVE로 이동했어요": "Moved to JEWEL CAVE",
+"SEA PALACE로 이동했어요": "Moved to SEA PALACE",
+"노란 벽돌길 끝에 에메랄드 성이 보여요! 💚": "I can see an emerald city at the end of the yellow brick road! 💚",
+"와, 보석이 열리는 나무예요! 💎": "Wow, a tree that grows jewels! 💎",
+"바닷속 황금 궁전에 오신 걸 환영해요! 🐬": "Welcome to the golden palace under the sea! 🐬",
+"시크릿 배경": "Secret background",
+"시크릿 코스튬": "Secret costume",
+"시크릿 배경을 여는 중…": "Opening the secret background…",
+"입고 배경으로 떠나기": "Wear it and go there",
+"코스튬만 입어보기": "Just wear the costume",
+"코스튬과 배경을 함께 드려요!": "You get a costume and a background!",
+"모아 둔 스탬프로 시크릿 배경이 열렸어요! 배경 메뉴에서 골라 보세요": "Your stamps opened secret backgrounds!\nPick one in the background menu"
 });
