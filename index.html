@@ -1389,8 +1389,9 @@
       #rbj-dealer-cards { margin-bottom:6px; }
     }
 </style>
+  <link rel="stylesheet" href="candy-ui.css" />
 </head>
-<body>
+<body class="look">
   <!-- AR fallback (B): live rear-camera feed behind the transparent 3D canvas -->
   <video id="ar-video" playsinline muted autoplay></video>
 
@@ -2276,6 +2277,7 @@
     </div>
   </footer>
 
+  <script src="candy-ui.js"></script>
   <script src="crochet-material.js"></script>
   <script src="terrazzo-material.js"></script>
   <script src="galaxy-material.js"></script>
@@ -16336,8 +16338,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     if (LAB) {
       const b = document.getElementById('btn-clay');
       b.title = '촉감: 찰흙 모드 · 뽁뽁이 모드';
-      b.children[0].textContent = '✋';
-      b.children[1].textContent = '촉감';
+      b.querySelector('span').textContent = '✋';
+      b.lastElementChild.textContent = '촉감'; // by position it hit the drawn icon that candy-ui.js puts first
     }
     document.querySelectorAll('#touch-panel .touch-opt').forEach((b) => b.addEventListener('click', () => {
       toggleTouchPanel(false);
@@ -19482,15 +19484,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       }, 450);
     };
   </script>
-  <!-- UI styles on trial (user 12-25): ?ui=lounge, ?ui=candy, ?ui=off. Kept for the tab, so coming back from Pang or the walk keeps it. -->
-  <script>
-    (() => {
-      let look = new URLSearchParams(location.search).get('ui');
-      try { if (look) sessionStorage.setItem('chibion-ui-look', look); else look = sessionStorage.getItem('chibion-ui-look'); } catch (e) { /* private mode: only the address counts */ }
-      if (look !== 'lounge' && look !== 'candy') return;
-      window.CHIBI_UI_LOOK = look;
-      document.body.appendChild(Object.assign(document.createElement('script'), { src: 'look-lab.js' }));
-    })();
-  </script>
+  <script src="game-effects.js"></script>
 </body>
 </html>

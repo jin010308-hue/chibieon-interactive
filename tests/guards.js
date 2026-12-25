@@ -3492,19 +3492,19 @@ function serve() {
         row: document.getElementById('startBtn').offsetTop - document.querySelector('#readyModal a').offsetTop }));
       check('치비언 팡 시작 카드: 규칙 네 개, 가로 화면에서도 두 버튼이 한 줄로 화면 안', pr.rules === 4 && pr.h <= 344 && Math.abs(pr.row) < 6, JSON.stringify(pr));
       await pp.close();
-      // UI styles on trial: only with ?ui=, and the effects layer never touches a score.
+      // The candy look (user 12-25) and the game effects, which never touch a score.
       const lp = await mctx.newPage(), lerr = []; lp.on('pageerror', (e) => lerr.push(e.message));
       await lp.route('**/three.min.js', (q) => q.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
-      await lp.goto(url + '?test=1&ui=lounge'); await lp.waitForFunction(() => window.ChibiLook && renderer.info.render.frame > 2, null, { timeout: 30000 });
+      await lp.goto(url + '?test=1'); await lp.waitForFunction(() => window.GameEffects && renderer.info.render.frame > 2, null, { timeout: 30000 });
       const lk = await lp.evaluate(async () => {
         cfStart(); document.getElementById('mini-start-begin').click(); await Promise.resolve();
-        const stage = ChibiLook.stage.visible, i = 0, j = CF.deck.findIndex((c, x) => x && c.rank === CF.deck[0].rank); cfFlip(i); cfFlip(j);
-        const out = { stage, score: CF.score, flying: ChibiLook.flying > 0, icons: document.querySelectorAll('.lk-icon').length };
+        const stage = GameEffects.stage.visible, i = 0, j = CF.deck.findIndex((c, x) => x && c.rank === CF.deck[0].rank); cfFlip(i); cfFlip(j);
+        const out = { stage, score: CF.score, flying: GameEffects.flying > 0, icons: [...document.querySelectorAll('.lk-btn')].filter((b) => b.querySelector('.lk-icon path, .lk-icon circle')).length, touch: document.getElementById('btn-clay').innerText.trim() };
         cfExit(); return out;
       });
       await lp.waitForTimeout(100);
-      check('시안(?ui=lounge): 아이콘 21개, 게임 무대와 효과가 켜지고 점수는 그대로, 오류 없음 / 기본 주소에는 없음',
-        lk.stage && lk.score === 120 && lk.flying && lk.icons === 21 && !lerr.length && !(await lp.evaluate(() => ChibiLook.stage.visible)) && !(await mp.evaluate(() => !!window.ChibiLook)), JSON.stringify([lk, lerr]));
+      check('캔디 화면: 아이콘 21개, 게임 무대와 효과가 켜지고 점수는 그대로, 나가면 무대가 꺼짐, 오류 없음',
+        lk.stage && lk.score === 120 && lk.flying && lk.icons === 21 && /촉감$/.test(lk.touch) && !lerr.length && !(await lp.evaluate(() => GameEffects.stage.visible)), JSON.stringify([lk, lerr]));
       await lp.close();
       // Sideways phones: the prop and costume lists were 0 px high (found 2026-12-25). This page has no Tailwind (CDN blocked),
       // so the utility classes that matter for the panel height are given here.
