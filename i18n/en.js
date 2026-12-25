@@ -1,5 +1,15 @@
 // UI text: Korean source -> en. Used by chibi-settings.js; {0} is a value, {0!} a value that is never translated.
 ChibiSettings.addLanguage('en', {
+"단상": "Pedestal",
+"기본 은색": "Classic silver",
+"캔디 버튼": "Candy button",
+"카지노 칩": "Casino chip",
+"룰렛": "Roulette",
+"무대 전구": "Stage lights",
+"딸기 케이크": "Strawberry cake",
+"뭉게구름": "Fluffy cloud",
+"꽃동산": "Flower garden",
+"자개 소반": "Pearl lacquer",
 "치비언 (Chibion) - GKL 마스코트 3D 인터랙티브": "Chibion - GKL Mascot 3D Interactive",
 "파티시에": "Pastry chef",
 "갓 구운 행복 나왔습니다~ 🧁": "Freshly baked happiness, coming up~ 🧁",
