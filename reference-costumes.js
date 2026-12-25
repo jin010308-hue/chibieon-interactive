@@ -494,7 +494,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       q = c.createRadialGradient(192, 64, 0, 192, 64, 40); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.2, 'rgba(255,250,225,0.8)'); q.addColorStop(1, 'rgba(255,236,170,0)'); c.fillStyle = q; c.fillRect(128, 0, 128, 128);
       c.fillStyle = 'rgba(255,252,236,0.95)'; [0, 1].forEach((k) => { c.beginPath(); const L = 62, w = 3.2; if (k) { c.moveTo(192 - L, 64); c.quadraticCurveTo(192, 64 - w, 192 + L, 64); c.quadraticCurveTo(192, 64 + w, 192 - L, 64); } else { c.moveTo(192, 64 - L); c.quadraticCurveTo(192 + w, 64, 192, 64 + L); c.quadraticCurveTo(192 - w, 64, 192, 64 - L); } c.fill(); });
     });
-    const time = { value: 0 }, m = new THREE.MeshBasicMaterial({ map, color: srgbColor(hex), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const time = { value: 0 }, m = new THREE.MeshBasicMaterial({ map, color: srgbColor(hex), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }); // both sides: in a mirrored group (the fairy on the left) the dots were culled
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uGlit = time;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aCorner;\nuniform float uGlit;').replace('#include <project_vertex>', `vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
@@ -1228,55 +1228,72 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   });
 
   // ==================== 4. Peter Pan with the fairy ====================
-  // small fairy: numbers are close-up pixels around her chip-ring centre, y up
-  function fairy(stem) {
-    const g = new THREE.Group(), leaf = leather('#6f9c3c', { dark: '#3f6a22', light: '#a5cc62', k: 0.2, rough: 0.5, bump: 0.010, seed: 8 }), leafD = leather('#4e8436', { dark: '#2c5a20', light: '#7fb04c', k: 0.16, rough: 0.55, bump: 0.010, seed: 9 }), black = new THREE.MeshPhysicalMaterial({ color: srgbColor('#17110d'), roughness: 0.25, clearcoat: 0.8 }), ink = accMat('#33211a', 0.6), pom = accMat('#e9e4dc', 0.95), P = (x, y, z = 0) => [x - 445, 580 - y, z];
-    // head: chip ring, face, ears, forelock (the character's own colours, light geometry)
-    const hd = new THREE.Group(); hd.scale.setScalar(382); hd.rotation.set(0.02, -0.50, 0.03); g.add(hd);
-    { const r = mesh(maneRing.geometry.clone(), matManeRing); r.position.z = -0.02; hd.add(r); }
-    hd.add(skinOf(sphere(0.55, matFace, [0, 0, 0.10], [1, 1, 0.66], 40, 26), '#efd37c'));
-    { const inner = accMat('#dba273', 0.8); [-1, 1].forEach((s) => { const e = new THREE.Group(); at(e, s * 0.43, 0.36, 0.27, 0, s * 0.12, 0); e.add(skinOf(sphere(0.195, matEarOuter, [0, 0, 0], [1, 1, 0.55], 28, 20), '#efd37c'), sphere(0.10, inner, [-s * 0.02, -0.035, 0.066], [1.05, 0.95, 0.42], 22, 14)); hd.add(e); }); }
-    hd.add(blob((x, y, z) => smin(sdEllipsoid(x, y, z, 0, 0, 0, 0.27, 0.19, 0.13), sdRoundCone(x, y, z, 0.12, -0.05, 0.04, 0.32, -0.15, 0.05, 0.09, 0.010), 0.05), [0.02, 0, 0], matTailTip, { nu: 48, nv: 30, max: 0.5 })); hd.children[hd.children.length - 1].position.set(-0.05, 0.39, 0.40);
-    { const on = (x, y, o = 0) => { const k = Math.sqrt(Math.max(0, 1 - (x * x + y * y) / 0.3025)); return [x, y, 0.10 + 0.363 * k + o]; };
-      const blush = accMat('#efb397', 0.9, 0, { side: THREE.DoubleSide }); [-0.185, 0.185].forEach((x) => { hd.add(sphere(0.040, black, on(x, -0.03, 0.002), [0.9, 1.12, 0.5], 16, 12), limb([[...on(x - 0.045, 0.145), 0.010], [...on(x, 0.160, 0.004), 0.013], [...on(x + 0.045, 0.148), 0.010]], ink, { seg: 8, rad: 8 })); const cx = x * 1.80; hd.add(mesh(gridGeo(24, 6, (u, v) => { const t = u * PI * 2, r = 0.118 * v; return V3(...on(cx + Math.cos(t) * r, -0.17 + Math.sin(t) * r, 0.005)); }), blush)); });
-      hd.add(sphere(0.034, ink, on(0, -0.085, 0.012), [1.15, 0.8, 0.8], 16, 10), limb([[-0.13, -0.135], [-0.10, -0.165], [-0.045, -0.165], [0, -0.125], [0.045, -0.165], [0.10, -0.165], [0.13, -0.135]].map(([x, y]) => [...on(x, y, 0.004), 0.011]), ink, { seg: 40, rad: 8 }));
-      const mouth = (k, m, o, y0 = -0.150) => hd.add(mesh(gridGeo(26, 8, (u, v) => { const x = (u * 2 - 1) * 0.078 * k, top = -0.160 + 0.030 * (1 - Math.abs(u * 2 - 1)) - (1 - k) * 0.02, bot = -0.160 - 0.112 * k * Math.sqrt(Math.max(0, 1 - Math.pow(u * 2 - 1, 2))); return V3(...on(x, mix(bot, top, v), o)); }), m)); void 0;
-      mouth(1.10, accMat('#33211a', 0.6, 0, { side: THREE.DoubleSide }), 0.006); mouth(0.84, accMat('#b3403c', 0.5, 0, { side: THREE.DoubleSide }), 0.010); }
-    // body leaning to the viewer's right
-    g.add(limb([[...P(505, 905), 70], [...P(515, 960), 118], [...P(530, 1090), 104], [...P(560, 1190), 118]], stem, { seg: 20, rad: 24 }));
-    const ax = (t) => [mix(512, 540, t), mix(935, 1108, t)], bod = (t) => mix(136, 118, sm01(t));
-    g.add(mesh(gridGeo(60, 14, (u, v) => { const a = u * PI * 2, heart = 34 * Math.pow(Math.abs(Math.sin(a * 1.0 + 0.0)), 0.8) * (Math.cos(a) > 0 ? 1 : 0.4) - 24 * Math.exp(-Math.pow(Math.sin(a) / 0.16, 2)) * (Math.cos(a) > 0 ? 1 : 0), t = 1 - v, [x, y] = ax(t), r = bod(t) + 4; return V3(x - 445 + Math.sin(a) * r, 580 - y + v * v * heart, Math.cos(a) * r * 0.86); }, (u, v) => [u * 2, v * 0.6]), leaf));
-    g.add(tube(Array.from({ length: 25 }, (_, i) => { const a = i / 24 * PI * 2; return [540 - 445 + Math.sin(a) * 124, 580 - 1108 + Math.sin(a) * 10, Math.cos(a) * 107]; }), 5, leafD, 50, 6));
-    const petal = (a, len, w, flare, mat, lean = 0) => { const m = mesh(gridGeo(12, 16, (u, v) => {
-      const k = (u * 2 - 1), W = w * Math.pow(Math.sin(clamp01(0.20 + v * 0.80) * PI), 0.62) * (v > 0.98 ? 0 : 1), out = 116 + len * v * flare + 10 * (1 - k * k) - 12 * v * v, b = a + k * W / (118 + v * 40);
-      return V3(95 + Math.sin(b) * out + lean * v * v, -526 - len * v * (1 - flare * 0.22) - 4 * Math.pow(Math.abs(k), 0.5) + 6 * (Math.abs(k) < 0.1 ? -1 : 0), Math.cos(b) * out * 0.9); }, (u, v) => [u * 0.8, v]), mat); return m; };
-    [[0.0, 215, 100, 0.36], [0.90, 185, 104, 0.58], [-0.95, 195, 92, 0.42], [1.75, 170, 80, 0.72], [-1.85, 165, 80, 0.45], [2.65, 180, 86, 0.6], [-2.7, 180, 86, 0.5]].forEach(([a, l, w, f]) => g.add(petal(a, l, w, f, leaf, a > 0 ? 62 : 10)));
-    [[0.45, 170, 60, 0.34], [-0.48, 188, 60, 0.32], [1.35, 160, 70, 0.62], [-1.4, 160, 70, 0.4], [2.2, 150, 80, 0.55], [-2.3, 150, 80, 0.45]].forEach(([a, l, w, f]) => g.add(petal(a, l, w, f - 0.05, leafD, a > 0 ? 40 : 8)));
-    // limbs
-    const L = (...k) => g.add(limb(k.map(([x, y, z, r]) => [...P(x, y, z), r]), stem, { seg: 20, rad: 18 }));
-    L([420, 950, 0, 52], [330, 990, 30, 52], [240, 960, 60, 46], [160, 905, 80, 44]); L([215, 925, 70, 22], [203, 880, 72, 19]);
-    L([620, 910, 0, 54], [710, 955, 26, 52], [800, 1000, 40, 42], [875, 988, 46, 27]); L([815, 1005, 60, 24], [826, 1036, 70, 15]);
-    L([560, 1210, 10, 72], [605, 1320, 0, 60], [668, 1388, -20, 46]); L([640, 1215, -30, 72], [725, 1265, -50, 58], [820, 1272, -70, 46]);
-    const shoe = (x, y, z, rz) => { const s = new THREE.Group(); at(s, ...P(x, y, z), 0, -0.2, rz); s.add(blob((X, Y, Z) => smin(Math.hypot(X / 34, Y / 76, Z / 46) * 34 - 34, Math.hypot((X + 6) / 30, (Y + 44) / 40, Z / 44) * 30 - 30, 10), [0, 0, 0], leaf, { nu: 30, nv: 22, max: 140 })); g.add(s); };
-    shoe(694, 1398, -20, -0.12); shoe(842, 1284, -70, 0.18); g.add(sphere(32, pom, P(650, 1428, 14), [1, 1, 1], 18, 14), sphere(33, pom, P(818, 1328, -36), [1, 1, 1], 18, 14));
-    fuse(g);
-    // wings: painted once, two mirrored pairs (the far one turned away)
-    const up = [[700, 790], [752, 640], [780, 520], [850, 410], [960, 262], [1075, 150], [1170, 102], [1202, 118], [1185, 240], [1140, 400], [1075, 545], [975, 675], [850, 770], [740, 806]], lo = [[640, 850], [730, 800], [850, 782], [945, 802], [1003, 852], [1012, 920], [965, 975], [890, 996], [780, 960], [690, 900]];
-    const wmap = wafukuTexture(700, 1024, (c) => {
-      c.setTransform(700 / 640, 0, 0, 1024 / 940, -600 * 700 / 640, -80 * 1024 / 940); const spline = (p) => { c.beginPath(); p.forEach((q, i) => { const n = p[(i + 1) % p.length], m = [(q[0] + n[0]) / 2, (q[1] + n[1]) / 2]; if (!i) { const l = p[p.length - 1]; c.moveTo((l[0] + q[0]) / 2, (l[1] + q[1]) / 2); } c.quadraticCurveTo(q[0], q[1], m[0], m[1]); }); c.closePath(); };
-      const rnd = seeded(5);
-      [[up, [700, 790, 1190, 110]], [lo, [650, 850, 1010, 900]]].forEach(([p, g4]) => {
-        c.save(); spline(p); c.clip(); const q = c.createLinearGradient(...g4); [[0, 'rgba(252,176,232,0.80)'], [0.22, 'rgba(140,200,255,0.72)'], [0.42, 'rgba(140,240,196,0.70)'], [0.60, 'rgba(255,238,130,0.72)'], [0.80, 'rgba(255,160,214,0.74)'], [1, 'rgba(255,236,190,0.85)']].forEach((s) => q.addColorStop(...s)); c.fillStyle = q; c.fillRect(600, 80, 640, 940);
-        c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 3.4; c.lineCap = 'round'; const V = (...b) => { c.beginPath(); c.moveTo(b[0], b[1]); for (let i = 2; i < b.length; i += 6) c.bezierCurveTo(...b.slice(i, i + 6)); c.stroke(); };
-        const spiral = (x, y, r, t, a0, d) => { c.beginPath(); for (let i = 0; i <= 80; i++) { const k = i / 80, a = a0 + d * k * t * PI * 2, R = r * (1 - k * 0.88); const X = x + Math.cos(a) * R, Y = y + Math.sin(a) * R; if (i) c.lineTo(X, Y); else c.moveTo(X, Y); } c.stroke(); };
-        if (p === up) { V(705, 790, 800, 640, 870, 420, 1170, 120); V(790, 520, 860, 470, 900, 500, 885, 560); V(735, 740, 830, 650, 890, 560, 885, 555); spiral(962, 460, 78, 1.9, 2.4, -1); V(885, 545, 905, 580, 1000, 570, 1030, 480); V(1030, 480, 1050, 400, 1000, 350, 940, 356); V(930, 380, 1010, 290, 1080, 250, 1160, 225); V(1010, 300, 1040, 250, 1060, 210, 1062, 172); V(720, 780, 840, 660, 920, 620, 995, 630); V(730, 795, 850, 710, 930, 690, 980, 690); V(880, 430, 940, 330, 930, 300, 938, 290); V(1035, 380, 1080, 372, 1110, 345, 1140, 330); }
-        else { V(650, 852, 780, 820, 900, 830, 975, 852); spiral(852, 893, 36, 1.7, -2.6, 1); V(816, 876, 780, 850, 720, 850, 660, 853); V(662, 856, 740, 880, 800, 930, 800, 965); V(850, 840, 900, 860, 900, 900, 880, 925); V(890, 925, 930, 920, 960, 905, 990, 905); }
-        for (let i = 0; i < 700; i++) { const x = 600 + rnd() * 640, y = 80 + rnd() * 940, e = rnd(); c.fillStyle = `rgba(255,255,255,${0.25 + e * 0.6})`; c.beginPath(); c.arc(x, y, 0.8 + e * 1.4, 0, 7); c.fill(); }
-        c.restore(); spline(p); c.strokeStyle = 'rgba(255,236,250,0.95)'; c.lineWidth = 6; c.stroke(); });
+  // The fairy: our own design (user 12-26: a general fairy with no copyright problem, and smaller). From J. M. Barrie's 1911 text she
+  // keeps only "a girl", hand-sized, a ball of light and a voice like bells: hence a bluebell flower for a dress, and a soft glow.
+  // Do not bring back the old one: green leaf mini dress, shoes with white pompoms and swirl wings are the 1953 film's design.
+  // Units: 1 = her height, y 0 = toes; she faces +z.
+  function fairy() {
+    const g = new THREE.Group(), skin = accMat('#f6cda9', 0.62), hair = accMat('#5f3b27', 0.52), ink = accMat('#2c1a18', 0.35), white = accMat('#fffaf0', 0.7), pink = accMat('#f19a8e', 0.9);
+    const bell = clothMat(wafukuTexture(768, 256, (x) => {
+      const q = x.createLinearGradient(0, 0, 0, 256); [[0, '#5a5fc4'], [0.45, '#7f86e4'], [0.8, '#a9adf6'], [1, '#d5d3ff']].forEach((s) => q.addColorStop(...s)); x.fillStyle = q; x.fillRect(0, 0, 768, 256); x.lineCap = 'round';
+      for (let p = 0; p < 6; p++) for (let k = -3; k <= 3; k++) { x.strokeStyle = k ? 'rgba(70,66,170,0.20)' : 'rgba(62,58,165,0.42)'; x.lineWidth = k ? 2 : 4; x.beginPath(); x.moveTo((p + 0.5) * 128 + k * 9, 60); x.quadraticCurveTo((p + 0.5) * 128 + k * 17, 160, (p + 0.5) * 128 + k * 13, 246 - Math.abs(k) * 10); x.stroke(); }
+    }), 0.6);
+    // ---- dress: an upside-down bluebell with six petals curling out at the hem ----
+    const DR = profile([[0, 0.080], [0.10, 0.086], [0.26, 0.066], [0.45, 0.112], [0.70, 0.158], [0.90, 0.182], [1, 0.200]]);
+    g.add(weldSeam(mesh(gridGeo(96, 26, (u, v) => {
+      const p = 1 - v, a = u * PI * 2, q = ((u * 6) % 1) * 2 - 1, tip = 1 - Math.pow(Math.abs(q), 1.7), low = sm01((p - 0.62) / 0.38);
+      const r = DR(p) + 0.042 * tip * low * low - 0.016 * Math.exp(-Math.pow((1 - Math.abs(q)) / 0.16, 2)) * sm01((p - 0.25) / 0.3);
+      return V3(Math.sin(a) * r, 0.625 - 0.315 * p - 0.075 * tip * low + 0.022 * tip * Math.pow(low, 6), Math.cos(a) * r * 0.94);
+    }), bell), 96));
+    // small petals round the shoulders
+    for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * PI * 2; g.add(mesh(gridGeo(8, 8, (u, v) => { const k = u * 2 - 1, w = 0.040 * Math.sin((0.18 + 0.82 * (1 - v)) * PI * 0.98), r = 0.070 + 0.062 * Math.sin((1 - v) * 1.7), b = a + k * w / r; return V3(Math.sin(b) * r, 0.638 - 0.050 * Math.pow(1 - v, 1.5), Math.cos(b) * r * 0.94); }, (u, v) => [i / 8 + u * 0.1, v * 0.35]), bell)); }
+    // ---- neck, arms, legs (bare feet) ----
+    const L = (k, m = skin) => g.add(limb(k, m, { seg: 14, rad: 12 }));
+    L([[0, 0.58, 0, 0.040], [0, 0.70, 0, 0.032]]);
+    L([[-0.070, 0.592, 0.004, 0.027], [-0.135, 0.590, 0.040, 0.024], [-0.195, 0.650, 0.070, 0.020], [-0.222, 0.705, 0.078, 0.019]]); g.add(sphere(0.029, skin, [-0.229, 0.728, 0.080], [0.9, 1.1, 0.8], 14, 10));
+    L([[0.070, 0.592, 0.004, 0.027], [0.135, 0.545, 0.020, 0.024], [0.205, 0.530, 0.050, 0.019]]); g.add(sphere(0.028, skin, [0.230, 0.533, 0.058], [1.1, 0.8, 0.9], 14, 10));
+    L([[-0.040, 0.38, 0.000, 0.040], [-0.044, 0.22, 0.020, 0.032], [-0.046, 0.09, -0.012, 0.022], [-0.046, 0.055, -0.004, 0.024], [-0.046, 0.010, 0.026, 0.014]]);
+    L([[0.040, 0.38, 0.000, 0.040], [0.046, 0.24, 0.045, 0.032], [0.050, 0.16, -0.050, 0.022], [0.050, 0.140, -0.085, 0.024], [0.050, 0.090, -0.108, 0.014]]);
+    // ---- head ----
+    const hd = new THREE.Group(), R = 0.185, on = (x, y, o = 0) => [x, y, Math.sqrt(Math.max(0, R * R - x * x - y * y)) + o]; at(hd, 0, 0.822, 0.012, 0, 0, 0.06); g.add(hd);
+    hd.add(sphere(R, skin, [0, 0, 0], [1, 1, 1], 36, 26));
+    [-1, 1].forEach((s) => {
+      hd.add(sphere(0.029, ink, on(s * 0.070, -0.030, -0.004), [0.86, 1.2, 0.5], 18, 14), sphere(0.0095, white, on(s * 0.070 - 0.008, -0.016, 0.009), [1, 1, 0.5], 10, 8));
+      hd.add(limb([[...on(s * 0.045, 0.030, 0.001), 0.0045], [...on(s * 0.070, 0.038, 0.001), 0.0055], [...on(s * 0.096, 0.030, 0.001), 0.0040]], hair, { seg: 8, rad: 6 }));
+      hd.add(mesh(gridGeo(18, 3, (u, v) => { const t = u * PI * 2; return V3(...on(s * 0.112 + Math.cos(t) * 0.027 * v, -0.078 + Math.sin(t) * 0.021 * v, 0.0025)); }), pink));
     });
-    const wm = new THREE.MeshPhysicalMaterial({ map: wmap, transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 0.25, metalness: 0, emissive: srgbColor('#ffffff'), emissiveMap: wmap, emissiveIntensity: 0.18, envMapIntensity: 0.5 });
-    const wing = (s) => { const w = new THREE.Group(), m = mesh(gridGeo(14, 14, (u, v) => { const x = u * 640 - 100, y = v * 940 - 240 + 20; return V3(s * x, y, -40 * Math.pow(u, 2) - 0.00006 * y * y); }), wm); m.castShadow = false; w.add(m); w.position.set(...P(690, 800, -110)); g.add(w); return w; };
-    const R = wing(1), Lw = wing(-1); Lw.position.x -= 60; g.userData.wings = [R, Lw]; return g;
+    hd.children.forEach((o) => { if (o.material === pink) o.material.side = THREE.DoubleSide; });
+    hd.add(sphere(0.010, skin, on(0, -0.052, 0.002), [1, 0.9, 1], 10, 8), limb([[-0.034, -0.084], [-0.018, -0.098], [0, -0.103], [0.018, -0.098], [0.034, -0.084]].map(([x, y]) => [...on(x, y, 0.001), 0.0052]), ink, { seg: 14, rad: 6 }));
+    // hair: a shell with an open face and a side parting, loose locks blown back
+    hd.add(weldSeam(mesh(gridGeo(84, 60, (u, v) => {
+      const a = u * PI * 2 + PI, b = v * PI, x = Math.sin(b) * Math.sin(a), y = -Math.cos(b), z = Math.sin(b) * Math.cos(a);
+      const line = 0.50 - 0.62 * Math.pow(Math.abs(x - 0.22), 1.25) - (x > 0.22 ? 0.25 * (x - 0.22) : 0), face = z > 0 ? sm01((line - y) / 0.10) * sm01((0.80 - Math.abs(x)) / 0.10) : 0, under = sm01((-0.62 - y) / 0.2);
+      const wave = 0.0035 * Math.sin(Math.atan2(x - 0.22, z + 0.15) * 16) * (1 - y * y * 0.6), r = mix(0.211 + 0.010 * y + wave, 0.165, Math.max(face, under)); return V3(x * r, y * r, z * r - 0.004);
+    }), hair), 84));
+    [[-0.150, -0.02, -0.06, -0.235, -0.20, -0.10, -0.215, -0.36, -0.12, 0.052], [-0.10, -0.04, -0.13, -0.165, -0.24, -0.19, -0.120, -0.42, -0.23, 0.060], [0, -0.04, -0.15, 0.00, -0.26, -0.22, 0.045, -0.46, -0.26, 0.066], [0.10, -0.04, -0.13, 0.175, -0.24, -0.19, 0.215, -0.41, -0.22, 0.060], [0.150, -0.02, -0.06, 0.240, -0.19, -0.10, 0.285, -0.33, -0.12, 0.052], [-0.165, 0.0, 0.02, -0.205, -0.12, 0.03, -0.175, -0.225, 0.045, 0.034], [0.165, 0.0, 0.02, 0.205, -0.12, 0.03, 0.225, -0.215, 0.040, 0.034]]
+      .forEach(([a, b, c, d, e, f, x, y, z, r]) => hd.add(limb([[a, b, c, r], [d, e, f, r * 0.92], [x, y, z, r * 0.42], [x + Math.sign(x || 1) * 0.035, y - 0.012, z, r * 0.12]], hair, { seg: 18, rad: 12 })));
+    // rolled edge along the parting (it also hides the shell's coarse edge) and one broad mass behind, so the locks read as hair
+    { const edge = (xs) => limb(xs.map(([x, y], i) => { const z = Math.sqrt(Math.max(0, 1 - x * x - y * y)), k = 0.199; return [x * k, y * k, z * k - 0.002, [0.012, 0.021, 0.024, 0.023, 0.022, 0.018][i]]; }), hair, { seg: 26, rad: 10 }), ln = (x) => 0.50 - 0.62 * Math.pow(Math.abs(x - 0.22), 1.25) - (x > 0.22 ? 0.25 * (x - 0.22) : 0);
+      hd.add(edge([[0.24, 0.62], [0.05, ln(0.05) + 0.03], [-0.28, ln(-0.28)], [-0.58, ln(-0.58)], [-0.80, -0.14], [-0.86, -0.42]]), edge([[0.20, 0.62], [0.32, ln(0.32) + 0.04], [0.52, ln(0.52)], [0.70, ln(0.70)], [0.82, -0.10], [0.86, -0.42]])); }
+    hd.add(blob((x, y, z) => sdEllipsoid(x, y, z, 0, -0.17, -0.135, 0.185, 0.25, 0.075), [0, -0.17, -0.135], hair, { nu: 30, nv: 20, max: 0.4 }));
+    // one white blossom in the hair
+    { const f = new THREE.Group(); at(f, 0.165, 0.105, 0.085, -0.45, 1.0, 0); for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; f.add(sphere(0.026, white, [Math.cos(a) * 0.027, Math.sin(a) * 0.027, 0.004], [1, 1, 0.42], 12, 8)); } f.add(sphere(0.016, accMat('#f2b04e', 0.8), [0, 0, 0.012], [1, 1, 0.7], 10, 8)); hd.add(f); }
+    fuse(g);
+    // ---- butterfly wings: one picture, mirrored ----
+    const wmap = wafukuTexture(512, 1024, (c) => {
+      c.setTransform(1000, 0, 0, -1000, 0, 1010); // x 0…0.512 outwards, y −0.014…1.01 up, wing root at (0.03, 0.50)
+      const up = [[0.03, 0.50], [0.10, 0.70], [0.21, 0.88], [0.34, 0.975], [0.45, 0.975], [0.485, 0.90], [0.455, 0.82], [0.465, 0.74], [0.41, 0.67], [0.395, 0.59], [0.31, 0.535], [0.18, 0.49]], lo = [[0.03, 0.51], [0.17, 0.50], [0.30, 0.475], [0.375, 0.41], [0.365, 0.33], [0.315, 0.29], [0.29, 0.21], [0.225, 0.175], [0.16, 0.23], [0.10, 0.34]];
+      const shape = (p) => { c.beginPath(); p.forEach((q, i) => { const n = p[(i + 1) % p.length], l = p[(i + p.length - 1) % p.length]; if (!i) c.moveTo((l[0] + q[0]) / 2, (l[1] + q[1]) / 2); c.quadraticCurveTo(q[0], q[1], (q[0] + n[0]) / 2, (q[1] + n[1]) / 2); }); c.closePath(); };
+      [lo, up].forEach((p) => {
+        c.save(); shape(p); c.clip(); const q = c.createRadialGradient(0.03, 0.50, 0.02, 0.03, 0.50, p === up ? 0.62 : 0.42); [[0, 'rgba(255,248,226,0.95)'], [0.45, 'rgba(255,214,178,0.86)'], [0.78, 'rgba(250,164,160,0.86)'], [1, 'rgba(206,130,190,0.92)']].forEach((s) => q.addColorStop(...s)); c.fillStyle = q; c.fillRect(0, 0, 0.52, 1.02);
+        c.lineCap = 'round'; c.strokeStyle = 'rgba(150,78,130,0.55)'; c.lineWidth = 0.006; p.slice(1).forEach(([x, y], i) => { if (i % 2 === 0) { c.beginPath(); c.moveTo(0.03, 0.50); c.quadraticCurveTo(x * 0.5 + 0.02, y * 0.5 + 0.25 + (y - 0.5) * 0.10, x, y); c.stroke(); } });
+        p.slice(2, -1).forEach(([x, y]) => { c.fillStyle = 'rgba(255,250,236,0.92)'; c.beginPath(); c.arc(mix(0.03, x, 0.86), mix(0.50, y, 0.86), 0.011, 0, 7); c.fill(); });
+        c.restore(); shape(p); c.strokeStyle = 'rgba(142,70,128,0.95)'; c.lineWidth = 0.014; c.stroke();
+      });
+    });
+    const wm = new THREE.MeshPhysicalMaterial({ map: wmap, transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 0.4, metalness: 0, emissive: srgbColor('#ffffff'), emissiveMap: wmap, emissiveIntensity: 0.22, envMapIntensity: 0.4 });
+    g.userData.wings = [-1, 1].map((s) => { const w = new THREE.Group(), m = mesh(gridGeo(10, 10, (u, v) => V3(s * u * 0.512, v * 1.024 - 0.014 - 0.50, 0.05 * Math.sin(u * 2.4))), wm); m.castShadow = false; w.add(m); w.position.set(0, 0.56, -0.075); g.add(w); return w; });
+    return g;
   }
   LIST.push({
     id: 'ref_pan', armMax: 1.55, name: '피터팬', icon: '🧚', group: 'special', speech: '네버랜드로 떠나 볼까요? 별빛 가루 솔솔~ ✨',
@@ -1360,17 +1377,16 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       const tail = new THREE.Group(); tail.name = 'pan_tail'; const T = (X, Y, z) => V3((X - 730) * q2 * 1.04, Y2(Y), z).sub(tailPivot.position);
       tail.add(limb([[0, 0, 0.02, 0.040], ...[[560, 640, -0.36], [450, 632, -0.42], [345, 612, -0.42], [275, 545, -0.40]].map(([X, Y, z]) => [...T(X, Y, z).toArray(), 0.040])], matYellow, { seg: 44, rad: 16 }));
       { const b = lathe([[0.001, -0.075], [0.055, -0.060], [0.088, -0.018], [0.094, 0.030], [0.074, 0.095], [0.040, 0.155], [0.014, 0.198], [0.001, 0.215]], matTailTip, 28); b.position.copy(T(236, 495, -0.39)); b.rotation.set(0, 0, 0.36); tail.add(b); } c.tail(tail);
-      // ---- fairy and her trail of stardust: placed on the photo's view plane (camera 19° to the viewer's left) ----
-      const sky = new THREE.Group(), W = (px, py, z = 0) => [(px - 730) / U, K.y(py), z], fy = fairy(matYellow); fy.userData.notBody = true; sky.name = 'pan_fairy'; sky.rotation.y = -0.33;
-      fy.scale.setScalar(1 / 5.4545 / U); const home = W(930 + 445 / 5.4545, 130 + 580 / 5.4545, 0.0); fy.position.set(...home); sky.add(fy);
-      { const rnd = seeded(77), key = [[1106, 330], [1122, 352], [1127, 385], [1118, 402], [1103, 428], [1071, 450], [1033, 467], [1004, 477], [972, 491], [949, 514], [936, 538], [939, 562], [951, 586], [983, 604]], cv = new THREE.CatmullRomCurve3(key.map(([x, y], i) => V3(...W(x, y, -0.10 + 0.22 * Math.sin(i / 13 * PI))))), it = [];
-        for (let i = 0; i < 900; i++) { const t = Math.pow(rnd(), 1.15), p = cv.getPoint(Math.min(0.999, t)), s = mix(0.052, 0.014, t) * Math.pow(rnd(), 1.3), a = rnd() * PI * 2; it.push([p.x + Math.cos(a) * s * 1.2, p.y + Math.sin(a) * s * 1.2, p.z + (rnd() - 0.5) * 0.08, 0.0032 + 0.010 * Math.pow(rnd(), 4), 0, rnd() * 6]); }
-        [[1097, 335, 0.020], [1128, 376, 0.022], [1118, 410, 0.022], [1071, 452, 0.020], [972, 491, 0.040], [988, 503, 0.024], [940, 530, 0.018], [939, 551, 0.018], [1055, 441, 0.014], [954, 549, 0.014], [1132, 318, 0.016], [1090, 256, 0.014], [1080, 178, 0.014], [1093, 150, 0.016], [1128, 285, 0.016]].forEach(([x, y, s]) => it.push([...W(x, y, 0.05), s * 1.1, 0, rnd() * 6]));
-        [[977, 350, 0.050], [992, 461, 0.052], [1045, 492, 0.046], [1100, 467, 0.044], [1126, 437, 0.038], [938, 267, 0.044], [1148, 261, 0.052], [1147, 378, 0.040]].forEach(([x, y, s]) => it.push([...W(x, y, 0.02), s, 1, rnd() * 6]));
-        const gl = glitter(it, '#e3bb62'); sky.add(gl);
-        // a phone held upright cuts the fairy off at the photo's distance: bring her closer there
-        c.onUpdate((t) => { gl.userData.time.value = t; const near = camera.aspect < 0.7 ? 1 : 0, side = accEquipped.hand === 'net' && accessoryWins('hand') ? -1 : 1; // the insect net stands where she flies: she changes sides
-          sky.scale.x = side; sky.rotation.y = -0.33 * side; sky.position.set(-0.13 * near * side, 0, 0.16 * near); fy.position.y = home[1] + Math.sin(t * 1.7) * 0.022; fy.rotation.z = Math.sin(t * 1.3) * 0.03; const f = Math.sin(t * 9) * 0.10; fy.userData.wings[0].rotation.set(0, 0.10 + f, 0); fy.userData.wings[1].rotation.set(0, -1.05 + f, -0.55); });
+      // ---- fairy and her trail of stardust: right of the ring, inside the picture of an upright phone (the old one was cut off there) ----
+      const sky = new THREE.Group(), fy = fairy(), FS = 0.54, home = [1.17, 1.46, 0.34]; fy.userData.notBody = true; sky.name = 'pan_fairy';
+      fy.scale.setScalar(FS); sky.add(fy);
+      { const rnd = seeded(77), cv = new THREE.CatmullRomCurve3([[1.18, 1.46, 0.30], [1.24, 1.32, 0.28], [1.22, 1.16, 0.26], [1.06, 1.02, 0.28], [0.90, 0.88, 0.32], [0.84, 0.70, 0.36], [0.92, 0.54, 0.38], [1.06, 0.44, 0.36]].map((p) => V3(...p))), it = [];
+        for (let i = 0; i < 420; i++) { const t = Math.pow(rnd(), 1.15), p = cv.getPoint(Math.min(0.999, t)), s = mix(0.036, 0.012, t) * Math.pow(rnd(), 1.3), a = rnd() * PI * 2; it.push([p.x + Math.cos(a) * s, p.y + Math.sin(a) * s, p.z + (rnd() - 0.5) * 0.06, 0.0030 + 0.009 * Math.pow(rnd(), 4), 0, rnd() * 6]); }
+        [[1.23, 1.30, 0.30, 0.030], [1.10, 1.06, 0.30, 0.034], [0.86, 0.80, 0.36, 0.030], [0.98, 0.49, 0.38, 0.026], [0.93, 1.72, 0.34, 0.030], [1.42, 1.50, 0.30, 0.028]].forEach(([x, y, z, s]) => it.push([x, y, z, s, 1, rnd() * 6]));
+        const gl = glitter(it, '#e3bb62'), halo = glitter([[0, 0.55, -0.16, 0.62, 0, 0]], '#6b5230'); sky.add(gl); fy.add(halo); // she is "a light" in the book
+        c.onUpdate((t) => { gl.userData.time.value = t; halo.userData.time.value = t * 0.5; const side = (accEquipped.hand === 'net' || accEquipped.hand === 'balloons') && accessoryWins('hand') ? -1 : 1; // the insect net and the balloons are where she flies: she changes sides
+          sky.scale.x = side; fy.position.set(home[0], home[1] + Math.sin(t * 1.7) * 0.022, home[2]); fy.rotation.set(0.10, -0.42, -0.10 + Math.sin(t * 1.3) * 0.04);
+          const f = 0.42 + Math.sin(t * 13) * 0.26; fy.userData.wings.forEach((w, i) => { w.rotation.y = i ? f : -f; }); });
       }
       c.floor(sky);
     }

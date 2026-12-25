@@ -3893,14 +3893,17 @@ function serve() {
         setCostume('jackolantern'); step(2); o.jack = Object.keys(TEX_MODES).map((t) => { setTexture(t, { silent: true }); step(2); const worn = faceMesh.geometry !== faceGeo0 && faceMesh.visible; return t === 'clay' ? !worn : worn && !find('jack_head').children[0].visible && bangsMesh.geometry !== bangsGeo; });
         setTexture('chrome', { silent: true }); step(2); setCostume(null); step(2); o.jackBack = faceMesh.geometry === faceGeo0 && faceMesh.visible && !COS_FACE.mat && bangsMesh.geometry === bangsGeo; setTexture('clay', { silent: true });
         setCostume('zombie'); step(2); const st = find('zombie_ear_stitch'); o.stitch = [st.visible]; equipAccessory('zh_tiger'); step(2); o.stitch.push(st.visible); clearAccessories(); step(2); o.stitch.push(st.visible);
-        setCostume('ref_pan'); step(2); const sky = find('pan_fairy'); o.fairy = [sky.scale.x]; equipAccessory('net'); step(2); o.fairy.push(sky.scale.x); equipAccessory('sword'); step(2); o.fairy.push(sky.scale.x);
+        setCostume('ref_pan'); step(2); const sky = find('pan_fairy'); o.fairy = [sky.scale.x]; equipAccessory('net'); step(2); o.fairy.push(sky.scale.x); equipAccessory('sword'); step(2); o.fairy.push(sky.scale.x); equipAccessory('balloons'); step(2); o.fairy.push(sky.scale.x);
+        { clearAccessories(); step(2); scene.updateMatrixWorld(true); const fy = sky.children[0], box = new THREE.Box3(), own = new Set([...FUR_SKIN, matManeRing, matTailTip, matFace, matYellow]), sc = turntableGroup.getWorldScale(new THREE.Vector3()).x; o.fairyOwn = true;
+          fy.traverse((q) => { if (!q.isMesh || q.userData.time) return; box.expandByObject(q); if (own.has(q.material)) o.fairyOwn = false; }); const z = box.getSize(new THREE.Vector3()); o.fairyBox = [z.x / sc, z.y / sc, box.max.x / sc, box.min.x / sc].map((v) => +v.toFixed(2)); }
         setCostume(null); clearAccessories(); renderer.render = draw; return o; });
       check('털 껍질: 한 겹 6만 삼각형 이하(예전 20만) · 몸과 같은 정점을 씀', x.furTri < 60000 && x.furShared, JSON.stringify(x));
       check('예전 코스튬은 최근 것만 메모리에 남고(3벌 이하) 다시 입으면 그대로 만들어짐', x.kept <= 3 && x.again, JSON.stringify(x));
       check('느린 기기: 한 프레임 0.2초면 게임 시간도 0.2초 흐름', Math.abs(x.cf - 1) < 0.02 && Math.abs(x.lp - 1) < 0.02, JSON.stringify(x));
       check('지니: 털·레고·코바늘에서도 팔을 굽힘 · 벗으면 원래 팔', x.genie.every(Boolean) && x.genieBack, JSON.stringify(x));
       check('잭오랜턴: 호박 머리와 앞머리가 모든 질감을 따름 · 벗으면 원래 얼굴', x.jack.every(Boolean) && x.jackBack, JSON.stringify(x));
-      check('좀비 귀 꿰맨 자국은 귀와 함께 숨음 · 피터팬 요정은 잠자리채 반대편', x.stitch.join() === 'true,false,true' && x.fairy.join() === '1,-1,1', JSON.stringify(x));
+      check('좀비 귀 꿰맨 자국은 귀와 함께 숨음 · 피터팬 요정은 잠자리채·풍선 반대편', x.stitch.join() === 'true,false,true' && x.fairy.join() === '1,-1,1,-1', JSON.stringify(x));
+      check('피터팬 요정: 치비언의 재질을 쓰지 않는 자체 디자인 · 예전(폭 0.97, 높이 1.32)의 약 절반 · 칩 링과 화면 끝(1.55) 사이', x.fairyOwn && x.fairyBox[0] < 0.62 && x.fairyBox[1] < 0.72 && x.fairyBox[2] < 1.55 && x.fairyBox[3] > 0.9, JSON.stringify(x.fairyBox));
       await actx.close();
     }
 
