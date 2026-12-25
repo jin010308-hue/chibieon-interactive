@@ -29,7 +29,8 @@
     }
     return cache[id];
   }
-  const loadTexture = (url) => new Promise((resolve, reject) => new THREE.TextureLoader().load(url, resolve, undefined, () => reject(new Error(url))));
+  const loadTexture = (url) => window.MaskKit.loadTexture(url); // peking-masks.js: keeps the files in memory
+  window.preloadBongsanMasks = (ids, still) => window.MaskKit.preload(ASSET, ids, fetchMask, still);
   const P3 = (x, y, z) => new THREE.Vector3(x, y, z);
   const clamp01 = (x) => Math.min(1, Math.max(0, x));
   const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };

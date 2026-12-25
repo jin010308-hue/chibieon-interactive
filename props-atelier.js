@@ -195,7 +195,7 @@ const PROP_KIT = (() => {
   // a colour choice on a finished model: tint shifts one hue, wash multiplies the light cloth (eyes and other dark parts stay)
   function recolor(root, { tint, wash, lift = 1 }) {
     if (tint) WARDROBE_KIT.each(root, (m) => WARDROBE_KIT.tint(m, tint));
-    else if (wash && !root.userData.flap) { const c = srgbColor(wash); WARDROBE_KIT.each(root, (m) => { const l = m.color.r + m.color.g + m.color.b; if (l > 0.5) { m.color.multiply(c); if (lift !== 1 && m.map) m.color.multiplyScalar(lift); } }); }
+    else if (wash && !root.userData.flap) { const c = srgbColor(wash); WARDROBE_KIT.each(root, (m) => { const l = m.color.r + m.color.g + m.color.b; if (l > 0.5) { m.color.multiply(c); if (lift !== 1 && (m.map || m.userData.coat)) m.color.multiplyScalar(lift); } }); }
   }
   // animal hats: soft light around the face, and two guardian bells at the lower corners
   function hoodShade(ctx, side, spec) {

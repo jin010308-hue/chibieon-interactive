@@ -167,7 +167,7 @@ const WARDROBE_LOOKS = (() => {
       }) }));
       const S = c.lastSdf();
       c.body(buttons(S, [[0, 0.76], [0, 0.42]], '#ffffff', 0.016, 0.1));
-      c.body(patch(S, 0.1, 0.29, 0.58, 0.77, (g) => { g.save(); g.scale(1, -1); g.font = '900 0.17px "Inter", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 0.034; g.strokeStyle = p.sl; g.strokeText('S', 0.195, -0.675); g.fillStyle = p.bag; g.fillText('S', 0.195, -0.675); g.restore(); }, { px: 256, bump: 0.012, rough: 0.95 }));
+      c.body(patch(S, 0.045, 0.215, 0.6, 0.77, (g) => { g.save(); g.scale(1, -1); g.font = '900 0.128px "Inter", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 0.026; g.strokeStyle = p.sl; g.strokeText('S', 0.129, -0.69); g.fillStyle = p.bag; g.fillText('S', 0.129, -0.69); g.restore(); }, { px: 256, bump: 0.012, rough: 0.95 }));
       c.sleeves(sleeves((g) => { full(g, p.sl); ribs(g, -0.31, 0.06, p.body, dk, 0.03); band(g, -0.295, 0.012, p.sl); [-0.1, -0.13].forEach((y) => band(g, y, 0.014, p.body)); }, { flare: 0.06, kind: 'cotton', rim: p.body }));
       c.head(headCap(p.cap, 'SEOUL'), 'head');
       c.cloth(null); c.body(W.daypack(p.bag, S));
@@ -357,7 +357,8 @@ const WARDROBE_LOOKS = (() => {
       c.body(cord(S, [[-0.2, 0.86], [-0.17, 0.77], [-0.09, 0.71], [0, 0.69], [0.09, 0.71], [0.17, 0.77], [0.2, 0.86]], 0.034, clothMat(p.a, 'knit'), -1, 0.2)); c.body(cord(S, [[-0.17, 0.84], [-0.08, 0.785], [0, 0.77], [0.08, 0.785], [0.17, 0.84]], 0.024, clothMat(dk, 'knit'), 1, 0.2));
       [-1, 1].forEach((s) => { c.body(cord(S, [[s * 0.05, 0.775], [s * 0.056, 0.735], [s * 0.05, 0.7]], 0.0075, accMat('#ffffff', 0.7), 1, 1.6)); });
       c.sleeves(sleeves((g) => { full(g, p.a); ribs(g, -0.31, 0.055, dk, mix(dk, '#000000', 0.1), 0.03); band(g, -0.1, 0.02, p.b); band(g, -0.14, 0.02, p.b); }, { flare: 0.1, kind: 'knit', rim: dk }));
-      c.cloth(null); c.body(W.daypack(p.bag, S));
+      const up = (a, b, v) => { const q = Math.min(1, Math.max(0, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
+      c.cloth(null); c.body(W.daypack(p.bag, (x, y, z) => S(x, y, z) - 0.036 * up(0.64, 0.74, y) * up(0, 0.1, -z))); // the straps run over the hood that lies on the back
       const g = buildGlasses(true); g.position.set(0, 0.60, 0.24); g.rotation.x = -0.85; c.head(g, 'eyes');
       c.onUpdate(() => { const h = accEquipped.head && accessoryWins('head') && ACC_BY_ID[accEquipped.head]; g.visible = !(h && h.hideEars); });
       c.hand('L', { z: -1.7, x: -0.35 }, propGimbal(), GIMBAL_UP, V(0, 0, 1)); c.hand('R', { z: 0.6, x: -1.1 }, W.icedCoffee(p.b), V(0, 1, 0), V(0, 0, 1));
@@ -389,15 +390,16 @@ const WARDROBE_LOOKS = (() => {
       c.body(partTop('#ffffff', { yb: 0.5, paint: art('#fdfcf7', (g) => { for (let y = 0.49; y < 0.96; y += 0.055) PT.hem(g, y, 0.022, p.st); }) }));
       c.sleeves(sleeves((g) => { full(g, '#fdfcf7'); for (let y = -0.27; y < 0.1; y += 0.055) band(g, y, 0.022, p.st); band(g, -0.31, 0.035, p.st); }, { flare: 0.04, kind: 'knit', rim: p.st }));
       const shirt = c.lastSdf(); c.cloth('satin');
-      const ov = (x, y, z) => { let d = torsoSdf(x, y, z) - 0.052; const bib = Math.abs(x) < 0.2 || y < 0.5; d = Math.max(d, y - (bib ? 0.7 : 0.5)); return Math.max(d, 0.03 - y); };
-      c.body(paintedSDF(ov, { min: [-0.56, 0.0, -0.45], max: [0.56, 0.76, 0.5] }, [70, 64, 60], art(p.bib, (g, side) => { if (side === 'front') PT.line(g, [[0, 0.44], [0, 0.04]], 0.006, p.dk, 'butt'); if (side === 'side') seam(g, [[0.04, 0], [0.04, 0.5]], p.dk, 0.005); PT.hem(g, 0.47, 0.012, p.dk); }), { zc: 0.04 }));
+      // dungarees: the sides sweep in a curve from the waistband up to the bib (they were cut square, with jagged corners)
+      const edge = (x, y) => { const v = Math.min(1, Math.max(0, (y - 0.5) / 0.2)), half = 0.178 + 0.34 * Math.pow(1 - v, 3.2); return y < 0.5 ? y - 0.7 : Math.max(y - 0.7, (Math.abs(x) - half) * 0.62, y > 0.64 ? Math.hypot(Math.max(0, Math.abs(x) - 0.143), Math.max(0, y - 0.665)) - 0.035 : -1); };
+      const ov = (x, y, z) => Math.max(torsoSdf(x, y, z) - 0.052, edge(x, y), 0.03 - y);
+      c.body(paintedSDF(ov, { min: [-0.56, 0.0, -0.45], max: [0.56, 0.76, 0.5] }, [108, 92, 76], art(p.bib, (g, side) => { if (side === 'front') PT.line(g, [[0, 0.44], [0, 0.04]], 0.006, p.dk, 'butt'); if (side === 'side') seam(g, [[0.04, 0], [0.04, 0.5]], p.dk, 0.005); PT.hem(g, 0.47, 0.012, p.dk); }), { zc: 0.04 }));
       const S = c.lastSdf();
       c.body(patch(S, -0.13, 0.13, 0.475, 0.665, (g) => { const w = '#ffffff'; g.fillStyle = p.dk; g.beginPath(); g.moveTo(-0.115, 0.655); g.lineTo(0.115, 0.655); g.lineTo(0.115, 0.52); g.quadraticCurveTo(0.115, 0.485, 0.08, 0.485); g.lineTo(-0.08, 0.485); g.quadraticCurveTo(-0.115, 0.485, -0.115, 0.52); g.fill(); seam(g, [[-0.103, 0.64], [-0.103, 0.5], [0.103, 0.5], [0.103, 0.64]], w); PT.line(g, [[-0.115, 0.65], [0.115, 0.65]], 0.012, mix(p.dk, '#000000', 0.2), 'butt'); PT.line(g, [[0, 0.615], [0, 0.52]], 0.009, w); g.strokeStyle = w; g.lineWidth = 0.009; g.beginPath(); g.arc(0, 0.558, 0.044, PI * 1.05, PI * 1.95); g.stroke(); PT.line(g, [[-0.026, 0.6], [0.026, 0.6]], 0.009, w); PT.ring(g, 0, 0.624, 0.0095, 0.006, w); }, { px: 384, bump: 0.008 }));
-      const wear = (x, y, z) => Math.min(torsoSdf(x, y, z), shirt(x, y, z), ov(x, y, z)), Q = surfaceStraps(wear, 0.022, 0.03), sm = clothMat(p.dk, 'twill');
-      [-1, 1].forEach((s) => {
-        const fz = frontZ(wear, s * 0.15, 0.665) || 0.33;
-        c.body(Q.tube([V(s * 0.15, 0.655, fz + Q.OFF - 0.012), V(s * 0.155, 0.7, fz + Q.OFF), Q.around(s * 0.5, 0.76), Q.over(s * 0.26, 0.13), Q.over(s * 0.27, 0.0), Q.over(s * 0.26, -0.13), Q.around(PI - s * 0.52, 0.76), Q.around(PI - s * 0.42, 0.7), Q.around(PI - s * 0.38, 0.655, Q.OFF - 0.012)], sm));
-        c.body(ball(0.026, '#d9dde2', [s * 0.15, 0.665, fz + 0.03], [1, 1, 0.55], 0.25, 0.85)); const bk = Q.around(PI - s * 0.38, 0.662, 0.0); c.body(ball(0.022, '#d9dde2', [bk.x, bk.y, bk.z - 0.028], [1, 1, 0.55], 0.25, 0.85));
+      const wear = (x, y, z) => Math.min(torsoSdf(x, y, z), shirt(x, y, z), ov(x, y, z)), chrome = accMat('#dfe3e8', 0.22, 0.85);
+      [-1, 1].forEach((s) => { // flat braces: buttoned on the bib, a slide buckle above it, over the shoulders to the back of the bib
+        const b = W.strap(wear, { at: (u) => s * (0.132 + 0.062 * Math.sin(Math.min(1, u / 0.45) * PI / 2) - (u > 0.45 ? 0.092 * Math.pow((u - 0.45) / 0.55, 1.5) : 0)), a0: 0.1, a1: PI - 0.12, w: 0.062, t: 0.014, zc: 0.03, mat: clothMat(mix(p.bib, p.dk, 0.35), 'twill'), stitch: p.dk }); c.body(b);
+        b.userData.pin(W.buckle(0.074, 0.044, chrome, 0.0055), 0.13, 0.003); [0.035, 0.965].forEach((u) => { const k = mesh(new THREE.CylinderGeometry(0.0185, 0.0205, 0.011, 24), chrome), h = new THREE.Group(), d = mesh(new THREE.TorusGeometry(0.012, 0.002, 6, 20), accMat('#9aa1aa', 0.35, 0.8), [0, 0, 0.0065]); k.rotation.x = PI / 2; h.add(k, d); b.userData.pin(h, u, 0.004); });
       });
       const boots = shoes({ main: p.boots, sole: '#f3f3ef', toe: mix(p.boots, '#ffffff', 0.2), kind: 'satin', h: 0.115 }); c.body(boots); c.cloth(null);
       [-1, 1].forEach((s) => { c.body(mesh(new THREE.CylinderGeometry(0.168, 0.16, 0.13, 32, 1, true), clothMat(p.boots, 'satin', { side: THREE.DoubleSide }), [s * 0.185, 0.115, 0.03], null, [1, 1, 1.02])); c.body(mesh(new THREE.TorusGeometry(0.169, 0.0115, 8, 36), accMat('#f3f3ef', 0.4), [s * 0.185, 0.18, 0.03], [PI / 2, 0, 0], [1, 1.02, 1])); });

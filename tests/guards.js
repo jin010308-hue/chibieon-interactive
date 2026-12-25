@@ -1069,6 +1069,34 @@ function serve() {
         ACC_UI.maskMenu = null; renderAccessoryGrid();
         return out;
       });
+      // 변검 (사용자 요청 2026-12-25): 같은 종류끼리 바꾸면 천이 얼굴을 쓸고 지나가는 동안 바뀌고, 새 모델이 올 때까지 앞 가면이 남는다
+      const bl = await page.evaluate(async () => {
+        const wait = (ms) => new Promise((res) => setTimeout(res, ms)), out = {};
+        const model = (id) => ACC_BY_ID[id].group.children[0], on = async (id) => { equipAccessory(id); await model(id).userData.ready; };
+        const settle = async () => { for (let i = 0; i < 100 && (MASK_POP.def || MASK_STEP.def); i++) await wait(80); };
+        const rest = () => !MASK_POP.def && !MASK_POP.old && !MaskVeil.visible && MASK_POP.turn === 0;
+        await on('kb_kitsune'); out.first = !MaskVeil.visible; await settle();
+        const worn = model('kb_kitsune');
+        equipAccessory('kb_nohgaku');
+        out.kept = !!MASK_POP.old && MASK_POP.old.children[0] === worn && worn.visible && MASK_POP.old.parent === accFaceGroup && !model('kb_nohgaku').visible && MaskVeil.visible;
+        equipAccessory('kb_hannya'); // second tap before the first change is over
+        out.fast = MASK_POP.old.children[0] === worn && MASK_POP.def.id === 'kb_hannya' && ACC_BY_ID.kb_nohgaku.group.children.length === 0;
+        await model('kb_hannya').userData.ready; await settle();
+        out.done = rest() && model('kb_hannya').visible && ACC_BY_ID.kb_hannya.group.scale.x === 1 && !worn.parent;
+        equipAccessory('kb_tengu'); equipAccessory('kb_tengu'); // taken off half way
+        for (let i = 0; i < 50 && !rest(); i++) await wait(80);
+        out.off = rest() && !accEquipped.mask;
+        await on('pk_caocao'); await settle(); equipAccessory('bs_somu'); out.other = !MaskVeil.visible && !!MASK_POP.old; await model('bs_somu').userData.ready; await settle(); out.otherDone = rest() && model('bs_somu').visible;
+        equipAccessory('bs_somu');
+        // files are fetched once: a preloaded mask goes on without a request
+        await preloadKabukiMasks(['renjishi'], () => true);
+        const real = window.fetch; let asked = 0; window.fetch = (...a) => { asked++; return real(...a); };
+        await on('kb_renjishi'); window.fetch = real; out.asked = asked; await settle(); equipAccessory('kb_renjishi');
+        return out;
+      });
+      check('변검: 새 가면이 올 때까지 앞 가면이 남고 천이 가림 · 끝나면 정면·배율 1·찌꺼기 없음', bl.first && bl.kept && bl.done === true, JSON.stringify(bl));
+      check('변검: 빨리 두 번 눌러도, 도중에 벗어도 깨끗이 끝남 · 다른 종류로 바꿀 땐 천 없이', bl.fast && bl.off && bl.other && bl.otherDone, JSON.stringify(bl));
+      check('미리 받은 가면은 다시 내려받지 않음', bl.asked === 0, JSON.stringify(bl));
       check('경극 ↔ 가부키는 한 자리: 바꿔 쓰면 앞 가면 모델이 해제됨 · 모자 차단', r.swap && r.blocked && r.leftover === 0, JSON.stringify(r));
       check('가부키 8종 모두 입체 모델(면 2만 개 이상 · 색/요철 지도 · 깨진 좌표 없음)', r.built.length === 8 && r.built.every(Boolean), JSON.stringify(r.built));
       check('가면을 반복해서 바꿔도 GPU 도형·텍스처 수가 늘지 않음', r.mem[1][0] <= r.mem[0][0] && r.mem[1][1] <= r.mem[0][1], JSON.stringify(r.mem));
@@ -2365,8 +2393,24 @@ function serve() {
         out.monkey = { lip, lipFace, faceAbove };
         // 용·뱀: 둘레 polar 비늘 (예전 옆 투영 + 정수리 투영의 이음매 없음)
         out.scales = ['dragon', 'snake'].map((id) => { const m = hood(id); return !!m.geometry.attributes.aSideV && !m.geometry.attributes.aTop; });
+        // 실감나는 모자 (사용자 요청 2026-12-25): 12종 모두 털·비늘·깃털이 표면에 붙어 있고, 탭 판정과 그림자에서는 빠진다
+        out.coat = Object.keys(ZODIAC_DEFS).map((id) => {
+          const d = ACC_BY_ID['zh_' + id]; ensureAccessoryBuilt(d); let n = 0, ok = true, tris = 0, far = 0; const m = new THREE.Matrix4(), v = new THREE.Vector3(), kinds = [];
+          d.group.updateMatrixWorld(true);
+          d.group.traverse((o) => {
+            if (!o.isMesh) return;
+            tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1);
+            if (!o.isInstancedMesh) return;
+            kinds.push(o.name); n += o.count; const hits = []; o.raycast(new THREE.Raycaster(new THREE.Vector3(0, 0.8, 3), new THREE.Vector3(0, 0, -1)), hits); if (o.castShadow || hits.length || !o.instanceColor) ok = false;
+            if (o.name !== 'zodiac-fur') for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); v.setFromMatrixPosition(m); if (Math.abs(hoodSdf(v.x, v.y, v.z)) > 0.012) far++; }
+          });
+          return { id, n, ok, tris, far, kinds: kinds.join() };
+        });
+        ['rat'].forEach((id) => { const d = ACC_BY_ID['zh_' + id]; disposeAccessoryModel(d); out.freed = d.group.children.length === 0; });
         return out;
       });
+      check('십이지 12종: 털·비늘·깃털이 있고 그림자·탭 판정에서 빠짐 · 면 20만 개 이하', z.coat.length === 12 && z.coat.every((c) => c.ok && c.n > 300 && c.tris < 200000) && z.freed, JSON.stringify(z.coat));
+      check('용·뱀은 겹비늘, 닭은 깃털이 모자 표면에 붙어 있음 (뜬 조각 0)', ['dragon', 'snake', 'rooster'].every((id) => /zodiac-(scale|feather)/.test(z.coat.find((c) => c.id === id).kinds)) && z.coat.every((c) => c.far === 0), JSON.stringify(z.coat.map((c) => [c.id, c.far])));
       check('호랑이 모자: 둘레는 각도(polar) 투영', z.tigerPolar);
       check('호랑이 줄무늬 11개 고른 간격·좌우 대칭', z.tigerEven);
       check('호랑이: 옆·뒤 둘레 줄무늬 자리는 검정 95% 이상, 줄 사이는 주황 95% 이상 (앞→둘레→뒤 같은 각도)',
