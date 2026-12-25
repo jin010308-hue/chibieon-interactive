@@ -3506,7 +3506,7 @@ function serve() {
       });
       await lp.waitForTimeout(100);
       check('캔디 화면: 아이콘 21개, 게임 무대와 효과가 켜지고 점수는 그대로, 나가면 무대가 꺼짐, 오류 없음',
-        lk.stage && lk.score === 120 && lk.flying && lk.icons === 21 && /촉감$/.test(lk.touch) && !lerr.length && !(await lp.evaluate(() => GameEffects.stage.visible)), JSON.stringify([lk, lerr]));
+        lk.stage && lk.score === 120 && lk.flying && lk.icons === 23 && /촉감$/.test(lk.touch) && !lerr.length && !(await lp.evaluate(() => GameEffects.stage.visible)), JSON.stringify([lk, lerr]));
       await lp.close();
       // Sideways phones: the prop and costume lists were 0 px high (found 2026-12-25). This page has no Tailwind (CDN blocked),
       // so the utility classes that matter for the panel height are given here.
@@ -3737,7 +3737,7 @@ function serve() {
         renderer.setAnimationLoop(null); const real = renderer.render; renderer.render = () => {};
         const d0 = clock.getDelta; clock.getDelta = () => { clock.elapsedTime += 1 / 30; return 1 / 30; }; const step = (n) => { for (let i = 0; i < n; i++) animate(performance.now()); };
         const o = { restored: JSON.stringify(ITEM_COLORS) }, bare = () => { setCostume(null); Object.values(accEquipped).filter(Boolean).forEach((id) => equipAccessory(id)); step(1); };
-        const cos = COSTUMES.filter((d) => ['crew', 'season', 'travel'].includes(d.group)), props = ACCESSORIES.filter((d) => !d.mask && d.id !== 'kf94Mask');
+        const cos = COSTUMES.filter((d) => ['crew', 'season', 'travel', 'dream'].includes(d.group)), props = ACCESSORIES.filter((d) => !d.mask && d.id !== 'kf94Mask');
         o.counts = [cos.length, props.length]; o.noColor = [...cos, ...props].filter((d) => !d.colors || d.colors.length < 3).map((d) => d.id);
         o.noMove = [...cos, ...props].filter((d) => !PLAY_MOVES[d.id] && !ITEM_ACTIONS[d.id]).map((d) => d.id);
         // colours: one model in the same place each time, nothing left behind
@@ -3747,7 +3747,7 @@ function serve() {
         o.move = []; o.cut = [];
         const pose = (d) => { const g = d.slot ? d.group : d.parts.body, all = []; [g, ...(d.parts ? [d.parts.armL, d.parts.armR, d.parts.floor] : [])].forEach((q) => q.children.forEach((c) => { all.push(...c.position.toArray()); (c.children[0] ? [c, c.children[0]] : [c]).forEach((k) => { if (d.parts && k.isGroup) all.push(...k.quaternion.toArray()); }); })); if (d.slot) all.push(...(d.slot === 'ride' ? [] : g.position.toArray()), ...(['fan', 'hat', 'tumbler2_3'].includes(d.id) ? g.quaternion.toArray() : [])); return all.map((v) => Math.round(v * 100)).join(); };
         for (const d of [...cos, ...props].filter((q) => PLAY_MOVES[q.id] && !['t_seonbi', 't_busan', 't_fisher', 't_runner', 't_blossom'].includes(q.id))) {
-          bare(); if (d.group && d.slot) equipAccessory(d.id); else setCostume(d.id); step(40); const p0 = pose(d); step(9); const idle = pose(d) !== p0; /* parts that sway by themselves cannot be compared */ pressItemAction(); const mv = state.emote && state.emote.def; if (!mv || !mv.keep) { o.move.push(d.id + ':no start'); continue; }
+          bare(); if (d.group && d.slot) equipAccessory(d.id); else setCostume(d.id); step(40); const p0 = pose(d); step(9); const idle = pose(d) !== p0 || (step(14), pose(d) !== p0); /* parts that sway by themselves cannot be compared; two looks, or a sway at its turning point seems still */ pressItemAction(); const mv = state.emote && state.emote.def; if (!mv || !mv.keep) { o.move.push(d.id + ':no start'); continue; }
           step(Math.ceil(mv.duration * 30) + 70); if (state.emote || ALL_PROPS.some((m) => m.visible) || Math.abs(characterRoot.rotation.y) > 0.02 || Math.abs(characterRoot.position.x) > 0.02 || (!idle && pose(d) !== p0)) o.move.push(d.id);
         }
         for (const id of ['hat', 'fan', 'sunglasses', 'scarf', 'clover']) { const d = ACC_BY_ID[id]; bare(); equipAccessory(id); step(30); const p0 = pose(d); pressItemAction(); step(35); equipAccessory(id); equipAccessory(id); step(40); if (state.emote || pose(d) !== p0) o.cut.push(id); }
@@ -3756,7 +3756,7 @@ function serve() {
         // emote props parked on the head must not blow up the fisher's headband
         bare(); startEmote('flower'); step(20); setCostume('t_fisher'); step(2); const box = new THREE.Box3().setFromObject(COS.active.parts.head), sz = box.getSize(new THREE.Vector3()); o.band = [+sz.x.toFixed(2), +sz.z.toFixed(2)]; stopEmote();
         bare(); setCostume('dealer'); pickItemColor(COS_BY_ID.dealer, 2); equipAccessory('wings'); pickItemColor(ACC_BY_ID.wings, 3); saveProgress(); clock.getDelta = d0; renderer.render = real; return o; });
-      check('코스튬 24벌·소품 28개(가면·KF-94 제외) 모두 색 3가지 이상과 상호작용', x.counts.join() === '24,28' && !x.noColor.length && !x.noMove.length, JSON.stringify([x.counts, x.noColor, x.noMove]));
+      check('코스튬 28벌·소품 32개(가면·KF-94 제외) 모두 색 3가지 이상과 상호작용', x.counts.join() === '28,32' && !x.noColor.length && !x.noMove.length, JSON.stringify([x.counts, x.noColor, x.noMove]));
       check('저장된 색 복원 · 잘못된 값은 무시', x.restored === '{"hat":2}', x.restored);
       check('색을 바꿔도 같은 자리에 하나만 남음', !x.colour.length, x.colour.join());
       check('상호작용이 끝나면 몸·소품이 제자리, 동작용 소품은 숨음', !x.move.length, x.move.join());
@@ -3768,6 +3768,51 @@ function serve() {
       check('고른 색이 새로고침 뒤에도 유지', again[0] === 'dealer' && /"dealer":2/.test(again[1]) && /"wings":3/.test(again[1]), JSON.stringify(again));
       check('색·동작 전체에서 오류 없음', !errs.length, errs.slice(0, 3).join(' | '));
       await wctx.close();
+    }
+
+    console.log('\n[실행 가드] 간식 시간 · 네 컷 사진관 · 비눗방울·실로폰·아기 오리 터치 (사용자 요청 2026-12-25)');
+    {
+      const fctx = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), f = await fctx.newPage(), errs = [];
+      f.on('pageerror', (e) => errs.push(e.message)); f.on('console', (m) => { if (m.type() === 'error' && /shader|WebGLProgram/i.test(m.text())) errs.push(m.text().slice(0, 200)); });
+      const up = () => f.waitForFunction(() => typeof FourCut !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 60000 });
+      await f.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await f.addInitScript(() => { if (!localStorage.getItem('chibion-progress-v1')) localStorage.setItem('chibion-progress-v1', JSON.stringify({ format: 'chibion-progress', version: 1, level: 2, snacks: { tasted: { lemon: 2, 'x<y': 4, melon: -1 }, fortune: { day: '2020-01-01', line: 99 } } })); });
+      await f.goto(url); await up();
+      const x = await f.evaluate(async () => {
+        renderer.setAnimationLoop(null); const real = renderer.render; renderer.render = () => {}; const d0 = clock.getDelta; clock.getDelta = () => { clock.elapsedTime += 1 / 30; return 1 / 30; }; const step = (n) => { for (let i = 0; i < n; i++) animate(performance.now()); };
+        const o = { log: JSON.stringify(SNACK_LOG) }, tap = (id) => { const b = document.querySelector(`[data-snack="${id}"]`), r = b.getBoundingClientRect(), e = { pointerId: 7, clientX: r.left + 20, clientY: r.top + 20, pointerType: 'touch', bubbles: true }; b.dispatchEvent(new PointerEvent('pointerdown', e)); b.dispatchEvent(new PointerEvent('pointerup', e)); };
+        const press = (x, y) => { onPointerStart(x, y); const m = state.pointerMode; onPointerEnd(x, y); return m; }, screen = (v) => { v.project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
+        step(3); document.getElementById('btn-fourcut').click(); o.locked = !FourCut.C.on; state.level = 40; syncMenuLocks(); o.open = !document.getElementById('btn-fourcut').dataset.lock;
+        // snacks: each one is eaten, pays once and leaves nothing behind; a mask is lifted only meanwhile
+        state.unlockedAccessories = true; equipAccessory('kf94Mask'); document.getElementById('btn-snack').click(); step(2); o.mask = [accFaceGroup.visible]; tap('gold'); o.gold = SnackTime.busy; SnackTime.S.craving = 'gold'; o.gain = [];
+        for (const s of SnackTime.SNACKS) { SnackTime.S.craving = s.id === 'melon' ? 'melon' : 'none'; if (s.id === 'gold') { SnackTime.S.craving = 'none'; } const a0 = state.level * 100 + state.affection; tap(s.id); step(150); const mid = SnackTime.busy; step(150); o.gain.push(+(state.level * 100 + state.affection - a0).toFixed(2)); if (!mid || SnackTime.busy || state.emote || Math.abs(characterRoot.position.y) > 0.03) o.bad = (o.bad || '') + s.id; await new Promise((r) => setTimeout(r)); }
+        o.fortune = [document.getElementById('snack-time').classList.contains('card'), SNACK_LOG.fortune && SNACK_LOG.fortune.line]; SNACK_LOG.fortune && (document.querySelector('.f-ok').click(), tap('cookie'), step(300)); o.same = SNACK_LOG.fortune.line === o.fortune[1]; document.querySelector('.f-ok').click();
+        // dropped away from the mouth: not eaten
+        { const b = document.querySelector('[data-snack="lemon"]'), r = b.getBoundingClientRect(), e = (x, y) => ({ pointerId: 8, clientX: x, clientY: y, pointerType: 'mouse', bubbles: true }), n = SNACK_LOG.tasted.lemon; b.dispatchEvent(new PointerEvent('pointerdown', e(r.left + 9, r.top + 9))); step(3); window.dispatchEvent(new PointerEvent('pointermove', e(20, r.top - 20))); step(6); window.dispatchEvent(new PointerEvent('pointerup', e(20, r.top - 20))); step(40); o.away = !SnackTime.busy && SNACK_LOG.tasted.lemon === n; }
+        SnackTime.close(); step(2); o.mask.push(accFaceGroup.visible, document.body.classList.contains('play-on')); equipAccessory('kf94Mask');
+        // touch play: a xylophone bar sounds, the duckling hops, a bubble pops; elsewhere Chibion is petted as before
+        resetViewFull(); equipAccessory('xylophone'); equipAccessory('duckling'); step(60); scene.updateMatrixWorld(true); const g = ACC_BY_ID.xylophone.group.userData, notes = [], play = SoundFX.playTone; SoundFX.playTone = (a) => notes.push(Math.round(a)); const p = screen(g.bars[6].getWorldPosition(new THREE.Vector3())); o.touch = [press(...p), notes.includes(988)]; SoundFX.playTone = play;
+        o.touch.push(press(...screen(ACC_BY_ID.duckling.group.localToWorld(new THREE.Vector3(0, 0.15, 0)))), FunPlay.PAL.hop > 0); equipAccessory('bubbles'); step(120); const b = FunPlay.pool.find((q) => q.visible && q.userData.pop < 0); b.position.set(0.95, 1.2, 0.9); turntableGroup.updateMatrixWorld(true); o.touch.push(press(...screen(b.getWorldPosition(new THREE.Vector3()))), b.userData.pop >= 0); o.touch.push(press(...screen(new THREE.Vector3(0, 1.9, 0.5))));
+        setAccessoriesHidden(true); o.pal = [accPalGroup.visible]; setAccessoriesHidden(false); o.pal.push(accPalGroup.visible); clearAccessories();
+        // four cuts: four different pictures, the hall is hidden only meanwhile, JPEG through the photo window
+        setCostume('f_berry'); renderer.render = real; const wasBg = BG.mode; document.getElementById('btn-fourcut').click(); FourCut.start(); renderer.render = () => {}; const C = FourCut.C; let n = 0; const off = BG.off; while (C.step === 'shoot' && n++ < 900) { if (C.t < 0.04) renderer.render = real; step(1); renderer.render = () => {}; }
+        await new Promise((r) => setTimeout(r, 900)); const sig = C.shots.map((c) => { const q = document.createElement('canvas'); q.width = q.height = 16; const k = q.getContext('2d'); k.drawImage(c, 0, 0, 16, 16); return [...k.getImageData(0, 0, 16, 16).data].join(); }); o.cuts = [C.step, new Set(sig).size, C.plan.some((q) => q.id === 'move_f_berry'), off];
+        document.querySelector('.fc-save').click(); o.photo = [document.getElementById('photo-modal').classList.contains('open'), photoSaveEl.download.replace(/\d+-\d+/, ''), photoPreviewEl.src.slice(0, 15)]; photoModalEl.classList.remove('open'); const sheet = FourCut.compose(C.frame, C.shots); o.size = [sheet.width, sheet.height];
+        FourCut.close(); step(2); o.after = [BG.off, BG.mode === wasBg, container.style.background, !!state.emote]; saveProgress(); clock.getDelta = d0; renderer.render = real; return o; });
+      check('저장된 간식 기록 복원 · 잘못된 값은 무시', x.log === '{"tasted":{"lemon":2},"fortune":null}', x.log);
+      check('네 컷 사진관은 Lv.3부터', x.locked && x.open, JSON.stringify([x.locked, x.open]));
+      check('간식 10가지: 먹고 나면 제자리 · 친밀도 +2%(먹고 싶던 것 +5%) · 황금은 9가지를 다 먹은 뒤', !x.bad && !x.gold && x.gain.every((g, i) => Math.abs(g - (i === 3 ? 5 : 2)) < 0.02), JSON.stringify([x.bad, x.gold, x.gain]));
+      check('포춘쿠키 쪽지는 하루에 하나(다시 먹어도 같은 쪽지)', x.fortune[0] && x.fortune[1] >= 0 && x.same, JSON.stringify([x.fortune, x.same]));
+      check('입에서 먼 곳에 놓으면 먹지 않음 · 마스크는 먹는 동안만 벗음', x.away && x.mask.join() === 'false,true,false', JSON.stringify([x.away, x.mask]));
+      check('실로폰 건반·아기 오리·비눗방울 터치, 머리는 그대로 쓰다듬기', x.touch.join() === 'fun,true,fun,true,fun,true,pet', x.touch.join());
+      check('찰흙 모드처럼 소품을 숨기면 아기 오리도 숨음', x.pal.join() === 'false,true', x.pal.join());
+      check('네 컷: 서로 다른 사진 4장, 입은 코스튬 포즈 포함', x.cuts.join() === 'result,4,true,true', x.cuts.join());
+      check('네 컷 저장: 사진 창 · JPEG · 1200×1600', x.photo[0] && x.photo[1] === 'chibion-4cut-.jpg' && x.photo[2] === 'data:image/jpeg' && x.size.join() === '1200,1600', JSON.stringify([x.photo, x.size]));
+      check('사진관을 나가면 배경·표정이 원래대로', x.after.join() === 'false,true,,false', x.after.join());
+      await f.reload(); await up(); const kept = await f.evaluate(() => [Object.keys(SNACK_LOG.tasted).length, !!SNACK_LOG.fortune]);
+      check('맛본 간식과 오늘의 쪽지가 새로고침 뒤에도 유지', kept.join() === '10,true', kept.join());
+      check('간식·네 컷에서 오류 없음', !errs.length, errs.slice(0, 3).join(' | '));
+      await fctx.close();
     }
   } finally { await browser.close(); srv.close(); }
   console.log(failures.length ? `\n❌ 회귀 가드 실패 ${failures.length}건 — 배포 금지` : '\n✅ 회귀 가드 통과');

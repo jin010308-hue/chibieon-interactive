@@ -596,7 +596,7 @@
     @media (min-width: 640px) and (min-height: 501px), (min-width: 640px) and (orientation: portrait) {
       #btn-toggle-modes { order: -9; } #btn-ar { order: -8; } #btn-clay { order: -7; } #btn-emote { order: -6; } #btn-accessory { order: -5; }
       #btn-costume { order: -4; } #btn-fur { order: -3; } #btn-bg { order: -2; } #btn-color-studio, #btn-badge { order: -1; }
-      #btn-sound { order: 1; } #btn-games { order: 2; } #btn-stamp { order: 3; } #btn-walk { order: 4; }
+      #btn-sound { order: 1; } #btn-games { order: 2; } #btn-snack, #btn-fourcut { order: 3; } #btn-stamp { order: 4; } #btn-walk { order: 5; }
     }
     /* Phones, upright or sideways: four labelled buttons (user 12-25, "B안"). A group opens as a tray above the bottom bar.
        Old: a 2-column grid of 14 buttons, 12 of them an emoji without a word, over the right side of the chip ring; the same five
@@ -613,6 +613,7 @@
       .menu-group.open { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; position: fixed; left: 12px; right: 12px;
         bottom: calc(88px + env(safe-area-inset-bottom, 0px)); padding: 12px; border-radius: 24px; background: rgba(255, 253, 247, 0.97);
         box-shadow: 0 10px 34px rgba(58, 38, 24, 0.22); }
+      #menu-group-play.open { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* six tools: two even rows */
       .menu-group .mg-title { display: block; grid-column: 1 / -1; margin: 0 4px; color: #451a03; font-size: 17px; line-height: 1.2; }
       #top-controls .menu-group button { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 1px; order: 0;
         min-width: 0; height: 66px; padding: 0 2px; font-size: 12.5px; line-height: 1.25; text-align: center; background: #fff; box-shadow: none; }
@@ -1399,6 +1400,7 @@
     }
 </style>
   <link rel="stylesheet" href="candy-ui.css" />
+  <link rel="stylesheet" href="play-time.css" />
 </head>
 <body class="look">
   <!-- AR fallback (B): live rear-camera feed behind the transparent 3D canvas -->
@@ -1828,7 +1830,7 @@
     <button id="btn-accessory"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="소품 29종 착용하기">
+            title="소품 33종 착용하기">
       <span>🎒</span>
       <span class="hidden sm:inline">소품</span>
     </button>
@@ -1884,6 +1886,20 @@
             title="찰흙 모드: 눌러서 모양 바꾸기">
       <span>🪨</span>
       <span class="hidden sm:inline">찰흙</span>
+    </button>
+    <button id="btn-snack"
+            type="button"
+            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
+            title="간식 시간" aria-label="간식 시간: 치비언에게 간식 주기">
+      <span>🍓</span>
+      <span class="hidden sm:inline">간식</span>
+    </button>
+    <button id="btn-fourcut"
+            type="button"
+            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
+            title="네 컷 사진관" aria-label="네 컷 사진관: 포즈 네 장 찍기">
+      <span>🎞️</span>
+      <span class="hidden sm:inline">네 컷</span>
     </button>
     <button id="btn-stamp"
             type="button"
@@ -2293,6 +2309,7 @@
   <script src="wardrobe.js"></script>
   <script src="wardrobe-looks.js"></script>
   <script src="props-atelier.js"></script>
+  <script src="fun-wardrobe.js"></script>
   <script src="reference-costumes.js"></script>
   <script src="halloween-costumes.js"></script>
   <script src="secret-costumes.js"></script>
@@ -2700,9 +2717,10 @@
     const HALL_BUILDERS = { casino: venueHall('casino'), lotte: venueHall('lotte'), coex: venueHall('coex') };
     // Default = STUDIO (user decision 12-23; was casino). Someone who picked a background keeps the last pick.
     // picked: true = tapped a tile, false = never did, undefined = old save holding casino, where the old default and a pick look the same.
-    const BG = { mode: 'studio', picked: false, hall: null, halls: {} };
+    const BG = { mode: 'studio', picked: false, off: false, // off: the photo booth's own backdrop
+      hall: null, halls: {} };
     function updateBackground() {
-      const want = AR.mode ? null : (HALL_BUILDERS[BG.mode] ? BG.mode : null);
+      const want = AR.mode || BG.off ? null : (HALL_BUILDERS[BG.mode] ? BG.mode : null);
       if (want && !BG.halls[want]) { BG.halls[want] = HALL_BUILDERS[want](); scene.add(BG.halls[want]); }
       for (const k in BG.halls) BG.halls[k].visible = k === want;
       if (want && BG.halls[want].userData.update) BG.halls[want].userData.update(camera); // canopies, the ring lamp and furniture step aside for the camera
@@ -4819,7 +4837,7 @@
       const prevLevel = state.level;
       let leveledUp = false;
       // Opening a menu leaves clay / bubble-wrap mode and throws the sculpture away, so a level-up there only shows its toast.
-      const openPanel = (toggle) => { if (!touchPlaying()) toggle(true); };
+      const openPanel = (toggle) => { if (!touchPlaying() && !document.body.classList.contains('play-on')) toggle(true); }; // nor over snack time / the photo booth
       while (state.affection >= 100) {
         state.affection -= 100;
         state.level += 1;
@@ -5611,7 +5629,7 @@
     const ACCESSORY_UNLOCK_LEVEL = 5;
     const ZODIAC_HAT_LEVEL = 9; // 십이지 수호단 모자 (accessory head slot)
     const ACC_SLOTS = {
-      head: '머리', eyes: '눈', face: '얼굴', mask: '가면', neck: '목', back: '등', hand: '손', ride: '탈것'
+      head: '머리', eyes: '눈', face: '얼굴', mask: '가면', neck: '목', back: '등', hand: '손', ride: '탈것', pal: '친구'
     };
 
     function accMat(hex, rough = 0.6, metal = 0.04, extra = {}) {
@@ -5635,6 +5653,8 @@
     headModelGroup.add(accHeadGroup);
     const accBodyGroup = new THREE.Group();
     characterRoot.add(accBodyGroup);
+    const accPalGroup = new THREE.Group(); // a friend stands on the pedestal, so it does not jump and lean with the body
+    turntableGroup.add(accPalGroup);
     // Back props follow the torso/root so wings stay on the back when the head nods or turns.
     const accBackGroup = new THREE.Group();
     characterRoot.add(accBackGroup);
@@ -6836,6 +6856,7 @@
     // per-frame touches for the new props: blade spin, sword glow pulse, idling engine
     const PROP_FX = { t: 0 };
     function updatePropFx(dt) {
+      if (window.FunPlay) FunPlay.frame(dt);
       PROP_FX.t += dt;
       const t = PROP_FX.t;
       const fan = ACC_BY_ID.fan;
@@ -6890,6 +6911,7 @@
       { id: 'moto', name: '오토바이', icon: '🏍️', slot: 'ride', build: buildMotorcycle, rideLift: BIKE_LIFT, speech: '부릉부릉~ 출발합니다! 🏍️',
         arms: { l: { z: -0.08, x: -0.68 }, r: { z: 0.08, x: -0.68 } } }
     ];
+    ACCESSORIES.push(...FUN_PROPS.list); // fun-wardrobe.js
     const ACC_BY_ID = {};
     // Independent prop toggles saved in addition to the legacy slot map for robust v1 save migration.
     const CHIBION_PROP_IDS = ['wings', 'kf94Mask', 'tumbler2_3'];
@@ -6908,7 +6930,7 @@
       if (PROP_COLORS[def.id]) def.colors = PROP_COLORS[def.id];
       def.group = def.lazy ? new THREE.Group() : buildAccessoryModel(def);
       def.group.visible = false;
-      (def.mount === 'arm' ? accArmGroup : (def.slot === 'head' || def.slot === 'eyes') ? accHeadGroup : (def.slot === 'face' || def.slot === 'mask') ? accFaceGroup : def.slot === 'back' ? accBackGroup : accBodyGroup).add(def.group);
+      (def.mount === 'arm' ? accArmGroup : (def.slot === 'head' || def.slot === 'eyes') ? accHeadGroup : (def.slot === 'face' || def.slot === 'mask') ? accFaceGroup : def.slot === 'back' ? accBackGroup : def.slot === 'pal' ? accPalGroup : accBodyGroup).add(def.group);
       def.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
       if (def.slot === 'hand' || def.slot === 'ride') def.group.userData.noBadgeLift = true;
       ACC_BY_ID[def.id] = def;
@@ -7034,6 +7056,9 @@
         showToast('🎭', `가면을 쓰고 있어서 ${ACC_SLOTS[def.slot]} 소품은 착용할 수 없어요. 가면을 먼저 벗어 주세요!`);
         return;
       }
+      // the xylophone stands where a handlebar is: only one of the two
+      const clash = id === 'xylophone' ? accEquipped.ride : def.slot === 'ride' && accEquipped.hand === 'xylophone' ? 'xylophone' : null;
+      if (clash && accEquipped[def.slot] !== id) { const off = ACC_BY_ID[clash]; off.group.visible = false; disposeAccessoryModel(off); accEquipped[off.slot] = null; showToast(off.icon, `${off.name}을(를) 벗었어요`); }
       ensureAccessoryBuilt(def);
       if (def.slot === 'hand') resetItemAction();
       let maskRemoved = [];
@@ -7203,6 +7228,7 @@
       accFaceGroup.visible = !hidden;
       accBackGroup.visible = !hidden;
       accBodyGroup.visible = !hidden;
+      accPalGroup.visible = !hidden;
       accArmGroup.visible = !hidden;
       COS_CONTAINERS.forEach((g) => { g.visible = !hidden; });
       applyTailVisibility();
@@ -7498,7 +7524,7 @@
       const hand = accEquipped.hand && accessoryWins('hand') && accEquipped.hand;
       if (hand && ITEM_ACTIONS[hand]) list.push({ key: hand, icon: ITEM_ACTIONS[hand].icon, act: true }); else if (hand) add(hand);
       if (COS.active && cosBody.visible) add(COS.active.id);
-      ['ride', 'back', 'head', 'eyes', 'neck'].forEach((slot) => { if (accEquipped[slot] && accessoryWins(slot)) add(accEquipped[slot]); });
+      ['ride', 'back', 'head', 'eyes', 'neck', 'pal'].forEach((slot) => { if (accEquipped[slot] && accessoryWins(slot)) add(accEquipped[slot]); });
       const key = list.map((m) => m.key).join();
       if (key !== PLAY_TURN.key) { PLAY_TURN.key = key; PLAY_TURN.n = 0; }
       return list;
@@ -10083,6 +10109,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // ==========================================================================
     const COS_GROUPS = [
       { level: 4, key: 'crew', title: '세븐럭 크루', icon: '🎰' },
+      { level: 8, key: 'dream', title: '꿈꾸는 하루', icon: '🌈' }, // baker, bee, astronaut, strawberry: fun-wardrobe.js
       { level: 10, key: 'season', title: '전통·시즌', icon: '🎎' },
       { level: 12, key: 'travel', title: '한국여행', icon: '🧳' },
       { level: 14, key: 'halloween', title: '할로윈', icon: '🎃' }, // Dracula, Frankenstein's monster, jack-o'-lantern, zombie, witch, mummy (user decision)
@@ -10097,6 +10124,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       { id: 'dragon', name: '용산 드래곤시티점', costume: 'secret_genie', lat: 37.532063, lng: 126.962391 },
       { id: 'lotte', name: '부산 롯데점', costume: 'secret_poseidon', lat: 35.156763, lng: 129.055672 }
     ];
+    const SNACK_LOG = { tasted: {}, fortune: null }; // 간식 시간 (snack-time.js): times each snack was eaten, today's fortune slip { day, line, item }
     const STORE_STAMPS = {}; // store id → 'YYYY-MM-DD' of the first arrival
     const cosHead = new THREE.Group(); headModelGroup.add(cosHead);
     const cosBody = new THREE.Group(); characterRoot.add(cosBody);
@@ -11859,6 +11887,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const BLOSSOM_ARMS = { l: null, r: { z: 1.6, x: -0.3 } };
     // The crew, season and travel costumes themselves live in wardrobe-looks.js (redesigned 12-25), their tools in wardrobe.js
     COSTUMES.push(...WARDROBE_LOOKS);
+    COSTUMES.push(...FUN_COSTUMES);
 
     // ---------- Wafuku kit: shared by the men's yukata and the furisode kimono ----------
     // Everything is measured from the user's 3-view reference sheets (ring radius 0.85 = 237 px there), so
@@ -13132,6 +13161,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       state.startX = x;
       state.startY = y;
       state.dragDist = 0;
+      const fun = window.FunPlay && FunPlay.press(x, y); // bubbles, xylophone, duckling; 'orbit': only turning is allowed (photo booth)
+      if (fun) { state.pointerMode = fun === 'orbit' ? 'orbit' : 'fun'; state.downPart = 'fun'; return; }
 
       const part = pickPart(x, y);
       state.downPart = part;
@@ -13207,6 +13238,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const stepDist = Math.hypot(dx, dy);
       state.dragDist += stepDist;
 
+      if (state.pointerMode === 'fun') { FunPlay.slide(x, y); return; }
       if (state.pointerMode === 'belly' && state.dragDist > DRAG_TO_ORBIT) switchToOrbit();
       else if (state.pointerMode === 'pet') {
         const net = Math.hypot(x - state.startX, y - state.startY);
@@ -13562,7 +13594,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     let progressStorageReady = false;
     // Two tabs share one save. progressSeen = the stored text this tab last read or wrote, progressLook = its own look at that time.
     let progressSeen = null, progressLook = '';
-    const PROGRESS_EARNED = ['savedAt', 'level', 'affection', 'unlockedStudio', 'unlockedEmotes', 'unlockedAccessories', 'unlockedFur', 'luckyPopBest', 'storeStamps'];
+    const PROGRESS_EARNED = ['savedAt', 'level', 'affection', 'unlockedStudio', 'unlockedEmotes', 'unlockedAccessories', 'unlockedFur', 'luckyPopBest', 'storeStamps', 'snacks'];
     const lookOf = (data) => { const look = { ...data }; PROGRESS_EARNED.forEach((key) => delete look[key]); return look; };
 
     function progressSnapshot() {
@@ -13592,6 +13624,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           background: BG.mode,
           backgroundPicked: BG.picked,             // (added field) false = only the default, so a later default may replace it
           luckyPopBest: state.luckyPopBest || 0,   // mini-game best score (added field)
+          snacks: { tasted: { ...SNACK_LOG.tasted }, fortune: SNACK_LOG.fortune }, // snack collection (added field)
           storeStamps: { ...STORE_STAMPS },        // store visits (added field): dates only, never a position
           itemColors: { ...ITEM_COLORS },          // chosen colour of props and costumes (added field), only the ones changed
           badgeVisible: badgeGroup.visible,
@@ -13622,6 +13655,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const level = Math.floor(Number(other.level)) || 1, affection = Math.max(0, Math.min(99.999, Number(other.affection) || 0));
       const ahead = level * 100 + affection > state.level * 100 + state.affection;
       state.luckyPopBest = Math.max(state.luckyPopBest || 0, Math.floor(Number(other.luckyPopBest) || 0));
+      readSnacks(other);
       const stamps = readStamps(other), fresh = Object.keys(stamps).filter((id) => !STORE_STAMPS[id]);
       fresh.forEach((id) => { STORE_STAMPS[id] = stamps[id]; });
       if (ahead) {
@@ -13734,6 +13768,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // 저장 복원은 항목별로 나눠 실행한다. 한 항목(예: 코스튬)이 오류를 내도 나머지(소품·컬러·질감…)는 복원되고,
     // 오류 난 항목은 스크립트가 끝난 뒤(모든 선언이 끝난 시점) 한 번 더 시도한다.
     // 예전에는 복원 중 오류 하나로 저장이 세션 내내 꺼져, 그 뒤에 바꾼 소품·컬러가 새로고침하면 사라졌다.
+    // Merges a save's snack collection into this page's (the higher count, the later fortune).
+    function readSnacks(saved) {
+      const from = saved.snacks && typeof saved.snacks === 'object' ? saved.snacks : {}, eaten = from.tasted && typeof from.tasted === 'object' ? from.tasted : {}, f = from.fortune;
+      Object.keys(eaten).forEach((id) => { const n = Math.floor(Number(eaten[id])); if (/^[a-z]{1,12}$/.test(id) && n > 0) SNACK_LOG.tasted[id] = Math.max(SNACK_LOG.tasted[id] || 0, Math.min(n, 1e6)); });
+      if (f && typeof f.day === 'string' && Number.isInteger(f.line) && f.line >= 0 && f.line < 14 && (!SNACK_LOG.fortune || f.day > SNACK_LOG.fortune.day)) SNACK_LOG.fortune = { day: f.day.slice(0, 10), line: f.line, item: typeof f.item === 'string' ? f.item : null };
+    }
     function readStamps(saved) {
       const from = saved.storeStamps && typeof saved.storeStamps === 'object' ? saved.storeStamps : {}, stamps = {};
       SECRET_STORES.forEach((s) => { if (typeof from[s.id] === 'string' && from[s.id]) stamps[s.id] = from[s.id].slice(0, 10); });
@@ -13780,6 +13820,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           state.luckyPopBest = Math.max(0, Math.floor(Number(saved.luckyPopBest) || 0));
           // before the 'costume' section: a saved secret outfit is only worn again when its stamp is there
           Object.assign(STORE_STAMPS, readStamps(saved));
+          readSnacks(saved);
           reconcileUnlocks(saved);
           showLevel();
         }],
@@ -14921,7 +14962,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       document.body.classList.toggle('tray-open', !!id);
     }
     function syncMenuLocks() {
-      const need = { 'btn-emote': EMOTE_UNLOCK_LEVEL, 'btn-costume': COS_GROUPS[0].level, 'btn-accessory': ACCESSORY_UNLOCK_LEVEL, 'btn-fur': FUR_UNLOCK_LEVEL, 'btn-color-studio': UNLOCK_LEVEL };
+      const need = { 'btn-emote': EMOTE_UNLOCK_LEVEL, 'btn-costume': COS_GROUPS[0].level, 'btn-accessory': ACCESSORY_UNLOCK_LEVEL, 'btn-fur': FUR_UNLOCK_LEVEL, 'btn-color-studio': UNLOCK_LEVEL, 'btn-fourcut': EMOTE_UNLOCK_LEVEL };
       Object.keys(need).forEach((id) => {
         const b = document.getElementById(id);
         if (state.level < need[id]) b.dataset.lock = `Lv.${need[id]}`; else delete b.dataset.lock;
@@ -14929,7 +14970,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     document.getElementById('top-controls').addEventListener('click', (e) => {
       const button = e.target.closest('button');
-      if (button && ['btn-ar', 'btn-sound', 'btn-clay', 'btn-stamp', 'btn-walk'].includes(button.id)) setMenuTray(null);
+      if (button && ['btn-ar', 'btn-sound', 'btn-clay', 'btn-snack', 'btn-fourcut', 'btn-stamp', 'btn-walk'].includes(button.id) && !button.dataset.lock) setMenuTray(null);
     });
     document.addEventListener('pointerdown', (e) => {
       if (document.body.classList.contains('tray-open') && !e.target.closest('#top-controls')) setMenuTray(null);
@@ -14970,18 +15011,19 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       grid.addEventListener('scroll', mark, { passive: true });
     });
     // The picture is moved and scaled as a whole (camera view offset), so the zoom level, the walls and the user's own angle stay as they are.
-    const DRESS = { on: false, k: 0, s: 1, x: 0, y: 0 };
+    // host: another screen's tray to keep clear of (snack time) instead of a dressing panel
+    const DRESS = { host: null, top: 74, on: false, k: 0, s: 1, x: 0, y: 0 };
     const DRESS_FIGURE = { top: 3.0, bottom: -0.2, half: 1.12 }; // world units: tall hats down to the feet on the pedestal
     function dressSync(on) {
       if (on === DRESS.on) return;
       DRESS.on = on;
-      document.body.classList.toggle('dress-open', on);
+      document.body.classList.toggle('dress-open', on && !DRESS.host);
       if (on) dressFrame();
     }
     function dressFrame() {
       if (!DRESS.on) return;
-      const w = window.innerWidth, h = window.innerHeight, sheet = MENU_PANELS[DRESS_PANELS.find(menuPanelOpen)], r = document.getElementById(sheet.el);
-      const side = r.offsetLeft > 0, right = side ? r.offsetLeft - 8 : w, bottom = side ? h - 8 : h - r.offsetHeight - 6, top = 12;
+      const w = window.innerWidth, h = window.innerHeight, r = DRESS.host || document.getElementById(MENU_PANELS[DRESS_PANELS.find(menuPanelOpen)].el);
+      const side = r.offsetLeft > 0, right = side ? r.offsetLeft - 8 : w, bottom = side ? h - 8 : h - r.offsetHeight - 6, top = DRESS.host ? DRESS.top : 12;
       const px = h * camera.zoom / (2 * Math.min(zoomLevelToRadius(state.zoomLevel), wallRadius()) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
       DRESS.s = Math.min(1, (bottom - top) / ((DRESS_FIGURE.top - DRESS_FIGURE.bottom) * px), (right - 16) / (2 * DRESS_FIGURE.half * px));
       const mid = h / 2 - ((DRESS_FIGURE.top + DRESS_FIGURE.bottom) / 2 - state.targetCamY) * px;
@@ -15006,7 +15048,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         g.tray.classList.toggle('current', current);
         if (current) g.button.classList.add('menu-current');
       });
-      dressSync(phoneLayout.matches && open.some((id) => DRESS_PANELS.includes(id)) && !accPanelEl.classList.contains('mask-mini')); // the mask pickers have their own small popup
+      dressSync(!!DRESS.host || phoneLayout.matches && open.some((id) => DRESS_PANELS.includes(id)) && !accPanelEl.classList.contains('mask-mini')); // the mask pickers have their own small popup
       if (open.length) setMenuTray(null); // a panel opened from the tray, a status shortcut or a level-up
       const bottom = document.getElementById('top-controls').getBoundingClientRect().bottom;
       document.body.style.setProperty('--menu-bottom', `${Math.round(bottom + 8)}px`);
@@ -18606,6 +18648,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
   <script src="hoop-court.js"></script>
   <script src="new-emotes.js"></script>
   <script src="play-moves.js"></script>
+  <script src="fun-play.js"></script>
+  <script src="snack-time.js"></script>
+  <script src="four-cut.js"></script>
   <script src="effects-core.js"></script>
   <script src="game-effects.js"></script>
 </body>
