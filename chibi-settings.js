@@ -120,7 +120,7 @@
       if (m) return p.to.replace(/\{(\d)(!?)\}/g, (_, i, raw) => (raw ? m[+i + 1] : inner(tb, m[+i + 1] || '')));
     }
     if (s.startsWith('· ')) { const rest = lookup(tb, s.slice(2)); return rest === null ? null : '· ' + rest; }
-    if (s.includes(' · ')) { // joined messages: "치비언 팀 승리! (+100점) · 베팅 적중 +95"
+    if (s.includes(' · ')) { // joined messages: "플레이어 승리! (+145점) · 베팅 적중 +100"
       const bits = s.split(' · ').map((b) => (HANGUL.test(b) ? lookup(tb, b) : b));
       if (!bits.includes(null)) return bits.join(' · ');
     }

@@ -8,7 +8,7 @@
     "test:guards": "node tests/guards.js",
     "test:crochet": "node --check crochet-material.js && node tests/run-block.js \"코바늘 니트 질감\"",
     "test:galaxy": "node --check galaxy-material.js && node tests/run-block.js \"은하수 레진\"",
-    "test:russian-blackjack": "node --check src/games/chibieonRussianBlackjack/russianBlackjackEngine.js && node --check src/games/chibieonRussianBlackjack/heartbeatAudio.js && node --check src/games/chibieonRussianBlackjack/casinoTable.js && node --check src/games/chibieonRussianBlackjack/chibieonRussianBlackjack.js && node tests/russian-blackjack-engine.test.js && node tests/russian-blackjack-smoke.js",
+    "test:russian-blackjack": "node --check src/games/chibieonRussianBlackjack/russianBlackjackEngine.js && node --check src/games/chibieonRussianBlackjack/heartbeatAudio.js && node --check src/games/chibieonRussianBlackjack/casinoTable.js && node --check src/games/chibieonRussianBlackjack/casinoStage.js && node --check src/games/pointBattle/pointBattleTable.js && node --check src/games/chibieonRussianBlackjack/chibieonRussianBlackjack.js && node tests/russian-blackjack-engine.test.js && node tests/russian-blackjack-smoke.js",
     "test:translations": "node tests/translation-check.js"
   },
   "devDependencies": {

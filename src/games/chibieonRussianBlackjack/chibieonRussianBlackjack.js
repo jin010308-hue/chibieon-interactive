@@ -3,6 +3,7 @@
 
   const Engine = root.ChibieonRussianBlackjackEngine;
   const Heartbeat = root.ChibieonHeartbeatAudio;
+  const Stage = root.ChibieonCasinoStage;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const $ = (id) => document.getElementById(id);
 
@@ -25,8 +26,7 @@
   let shadowTick = 0;
   let dealerMotion = { mood: 'idle', moodTime: 0, focus: 'player', focusTime: 0, dealPulse: 0 };
   let tableWorld = null;
-  let sweatDrop = null;
-  let dealerArmBase = null;
+  let actor = null;
   let tableSceneReport = null;
   let match = null;
   const MATCH_START_STACK = 1000;
@@ -122,21 +122,7 @@
   function mood(name, duration) {
     dealerMotion.mood = name || 'idle';
     dealerMotion.moodTime = duration || 1.4;
-    if (dealer && dealer.setFace) {
-      const faces = {
-        idle: ['normal', 'w', 'normal'],
-        peek: ['normal', 'w', 'sad'],
-        deal: ['normal', 'w', 'normal'],
-        watch: ['normal', 'w', 'normal'],
-        tease: ['happy', 'smile', 'angry'],
-        fluster: ['surprised', 'open', 'sad'],
-        cheer: ['happy', 'smile', 'normal'],
-        disappointed: ['closed', 'frown', 'sad'],
-        thinking: ['normal', 'w', 'sad']
-      };
-      const f = faces[dealerMotion.mood] || faces.idle;
-      dealer.setFace(f[0], f[1], f[2]);
-    }
+    Stage.face(dealer, dealerMotion.mood);
     const reaction = $('rbj-dealer-reaction');
     const texts = {
       idle: '당신의 눈빛을 읽고 있어요.',
@@ -262,74 +248,19 @@
     if (!host) return;
     const width = Math.max(1, host.clientWidth || host.parentElement.clientWidth);
     const height = Math.max(1, host.clientHeight || host.parentElement.clientHeight);
-    dealerScene = new THREE.Scene();
-    dealerScene.environment = bridge.environment || null;
-    dealerCamera = new THREE.PerspectiveCamera(36, width / height, 0.1, 45);
     // Seated player POV: dealer occupies the upper third, the felt table fills the foreground.
     // Looking down at about 35 degrees; at the old 16 degrees the felt was a thin strip and the cards seemed to stand on it.
-    dealerCamera.position.set(0, 6.7, 7.3);
-    dealerCamera.lookAt(0, 1.1, -0.35);
-    dealerRenderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true,
-      powerPreference: 'low-power'
-    });
-    dealerRenderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 1.5));
-    dealerRenderer.setSize(width, height, false);
-    dealerRenderer.outputEncoding = THREE.sRGBEncoding;
-    dealerRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-    dealerRenderer.toneMappingExposure = 0.98;
-    dealerRenderer.setClearColor(0x000000, 0);
-    dealerRenderer.shadowMap.enabled = true;
-    dealerRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    dealerRenderer.shadowMap.autoUpdate = false; // the dealer only sways: a new shadow every 6th frame looks the same
-    host.replaceChildren(dealerRenderer.domElement);
-
-    dealerScene.add(new THREE.HemisphereLight(0xfff1d2, 0x10261e, 1.35));
-    const key = new THREE.DirectionalLight(0xffedc3, 2.25);
-    key.position.set(-2.2, 7.2, 2.6);
-    key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
-    Object.assign(key.shadow.camera, { left: -4.6, right: 4.6, top: 4.6, bottom: -4.6, near: 1, far: 16 });
-    key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02; key.shadow.radius = 5;
-    dealerScene.add(key);
-    const fill = new THREE.DirectionalLight(0x9fcaff, 0.72);
-    fill.position.set(3.4, 2.8, 0.2);
-    dealerScene.add(fill);
-    const rim = new THREE.PointLight(0xffc85a, 1.05, 10);
-    rim.position.set(0, 3.2, -3.4);
-    dealerScene.add(rim);
-    const warm = new THREE.PointLight(0x42d7a1, 0.55, 9);
-    warm.position.set(-3.8, 2.8, 2.4);
-    dealerScene.add(warm);
+    const stage = Stage.open(THREE, host, { environment: bridge.environment, eye: [0, 6.7, 7.3], look: [0, 1.1, -0.35] });
+    dealerScene = stage.scene; dealerCamera = stage.camera; dealerRenderer = stage.renderer;
 
     buildTable(THREE, tableWidth(width / height));
 
     dealer = bridge.cloneDealer ? bridge.cloneDealer() : null;
     if (dealer && dealer.root) {
+      actor = Stage.dealer(THREE, dealer, dealerMotion, DEALER_Y);
       dealer.root.name = 'rbj-dealer-chibion';
-      dealer.root.position.set(0, DEALER_Y, -2.2);
-      dealer.root.scale.setScalar(0.94);
-      dealer.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       dealerScene.add(dealer.root);
-      if (dealer.head) {
-        dealer.root.updateMatrixWorld(true);
-        const headBox = new THREE.Box3().setFromObject(dealer.head), z = (headBox.min.z + headBox.max.z) / 2;
-        dealerHead = { top: new THREE.Vector3(0, headBox.max.y, z), bottom: new THREE.Vector3(0, headBox.min.y, z) };
-      }
-      const sweatMaterial = new THREE.MeshStandardMaterial({
-        color: '#83dcff', emissive: '#2b89c4', emissiveIntensity: 0.32, roughness: 0.22
-      });
-      sweatDrop = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 10), sweatMaterial);
-      sweatDrop.name = 'rbj-dealer-sweat';
-      sweatDrop.scale.set(0.68, 1.35, 0.42);
-      sweatDrop.position.set(0.48, 0.34, 0.17);
-      sweatDrop.visible = false;
-      if (dealer.head) dealer.head.add(sweatDrop);
-      dealerArmBase = {
-        left: dealer.leftArm ? dealer.leftArm.rotation.clone() : null,
-        right: dealer.rightArm ? dealer.rightArm.rotation.clone() : null
-      };
+      dealerHead = actor.headSpan;
     }
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -887,41 +818,7 @@
 
   function updateDealer(dt) {
     if (!dealer || !dealer.root) return;
-    const rootGroup = dealer.root;
-    const t = elapsed;
-    const breath = Math.sin(t * 2.0) * 0.018;
-    rootGroup.position.y = DEALER_Y + breath;
-    rootGroup.rotation.y = Math.sin(t * 0.64) * 0.035;
-    rootGroup.rotation.z = Math.sin(t * 1.3) * 0.012;
-    if (dealer.head) {
-      const peekPulse = dealerMotion.mood === 'peek' && dealerMotion.moodTime > 0
-        ? Math.sin((1 - dealerMotion.moodTime / 1.05) * Math.PI) : 0;
-      dealer.head.rotation.x = Math.sin(t * 1.8) * 0.022 + (dealerMotion.focus === 'chips' ? 0.035 : -0.008) + peekPulse * 0.085;
-      dealer.head.rotation.y = Math.sin(t * 0.75) * 0.045 + (dealerMotion.focus === 'player' ? -0.02 : 0.025) + peekPulse * 0.035;
-    }
-    if (dealerMotion.moodTime > 0) dealerMotion.moodTime = Math.max(0, dealerMotion.moodTime - dt);
-    if (dealerMotion.focusTime > 0) dealerMotion.focusTime = Math.max(0, dealerMotion.focusTime - dt);
-    if (dealerMotion.dealPulse > 0) {
-      dealerMotion.dealPulse = Math.max(0, dealerMotion.dealPulse - dt);
-      rootGroup.rotation.x = Math.sin(dealerMotion.dealPulse * 18) * 0.045;
-    } else rootGroup.rotation.x = 0;
-
-    // A small forward reach on each deal, then relaxed hands resting behind the rail.
-    const deal = dealerMotion.dealPulse > 0 ? Math.sin(Math.min(1, dealerMotion.dealPulse / 0.7) * Math.PI) : 0;
-    if (dealer.leftArm && dealerArmBase && dealerArmBase.left) {
-      dealer.leftArm.rotation.x = dealerArmBase.left.x - deal * 0.42;
-      dealer.leftArm.rotation.z = dealerArmBase.left.z + deal * 0.08;
-    }
-    if (dealer.rightArm && dealerArmBase && dealerArmBase.right) {
-      dealer.rightArm.rotation.x = dealerArmBase.right.x - deal * 0.42;
-      dealer.rightArm.rotation.z = dealerArmBase.right.z - deal * 0.08;
-    }
-    if (sweatDrop) {
-      const tense = dealerMotion.mood === 'fluster' || dealerMotion.mood === 'tease' || dealerMotion.mood === 'thinking';
-      sweatDrop.visible = tense && dealerMotion.moodTime > 0;
-      sweatDrop.position.y = 0.34 + Math.sin(t * 5.4) * 0.035;
-      sweatDrop.position.x = 0.48 + Math.sin(t * 3.1) * 0.025;
-    }
+    actor.update(dt, elapsed);
     if (dealerView && dealerTarget) {
       const k = 1 - Math.exp(-9 * dt);
       ['zoom', 'x', 'y'].forEach((key) => { dealerView[key] += (dealerTarget[key] - dealerView[key]) * k; });
@@ -991,25 +888,7 @@
 
   function disposeTable() {
     if (!tableWorld) return;
-    const disposedGeometries = new Set();
-    const disposedMaterials = new Set();
-    const disposedTextures = new Set();
-    tableWorld.traverse((object) => {
-      if (object.geometry && !disposedGeometries.has(object.geometry)) {
-        disposedGeometries.add(object.geometry);
-        object.geometry.dispose();
-      }
-      const materials = Array.isArray(object.material) ? object.material : (object.material ? [object.material] : []);
-      materials.forEach((material) => {
-        if (disposedMaterials.has(material)) return;
-        disposedMaterials.add(material);
-        ['map','bumpMap','alphaMap','roughnessMap','normalMap','metalnessMap','emissiveMap'].forEach((key) => {
-          const texture = material[key];
-          if (texture && !disposedTextures.has(texture)) { disposedTextures.add(texture); texture.dispose(); }
-        });
-        material.dispose();
-      });
-    });
+    Stage.dispose(tableWorld);
     if (tableWorld.parent) tableWorld.parent.remove(tableWorld);
     tableWorld = null;
   }
@@ -1031,11 +910,7 @@
       if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
     }
     disposeTable();
-    if (sweatDrop) {
-      if (sweatDrop.geometry) sweatDrop.geometry.dispose();
-      const materials = Array.isArray(sweatDrop.material) ? sweatDrop.material : [sweatDrop.material];
-      materials.forEach((material) => material && material.dispose());
-    }
+    if (actor) actor.dispose();
     if (dealerScene) dealerScene.clear();
     dealerRenderer = null;
     dealerScene = null;
@@ -1045,8 +920,7 @@
     dealerTarget = null;
     dealer = null;
     tableWorld = null;
-    sweatDrop = null;
-    dealerArmBase = null;
+    actor = null;
     tableSceneReport = null;
     game = null;
     bridge = null;
