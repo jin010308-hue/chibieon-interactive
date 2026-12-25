@@ -1201,10 +1201,12 @@ function serve() {
         bcStart(); out.duel = look(); bcStart(); out.duelReplay = look(); bcExit(); out.afterDuel = now();
         // 사용자 요청 2026-12-21 (확대): 다른 미니게임도 모두 딜러 유니폼
         out.others = {};
-        for (const [name, start, exit] of [['pop', lpStart, lpExit], ['cup', csStart, csExit], ['card', () => cfStart(12), cfExit], ['hoop', hpStart, hpExit], ['link', llStart, llExit]]) {
+        for (const [name, start, exit] of [['pop', lpStart, lpExit], ['cup', csStart, csExit], ['card', () => cfStart(12), cfExit], ['link', llStart, llExit]]) {
           start(); const during = look(); exit();
           out.others[name] = { during, restored: now() === before };
         }
+        // Basketball has no dealer (user 12-26): it covers the screen and leaves the outfit alone
+        hpStart(); out.hoop = { dealer: MINI_DEALER.on, same: now() === before }; hpExit(); out.hoop.after = now() === before;
         rbjStart(); out.rbj = look();
         // the 3D dealer is a clone of characterRoot taken at mount: it must wear the dealer costume
         out.rbjActive = window.ChibieonRussianBlackjack.isActive();
@@ -1218,6 +1220,7 @@ function serve() {
       for (const [k, v] of Object.entries(r.others)) {
         check(`${k}: 기본 질감 + 딜러 · 소품 0개 · 저장값 원래대로 · 나가면 복원`, v.during.tex === 'clay' && v.during.cos === 'dealer' && v.during.vest && v.during.props === 0 && v.during.saved === r.before && v.restored, JSON.stringify(v));
       }
+      check('농구: 딜러로 갈아입지 않고 옷차림 그대로', !r.hoop.dealer && r.hoop.same && r.hoop.after, JSON.stringify(r.hoop));
       check('러시안 블랙잭이 실행됨', r.rbjActive);
       check('포인트 배틀을 나가면 질감·코스튬·소품·우선순위 시간 복원', r.afterDuel === r.before, r.afterDuel);
       check('러시안 블랙잭을 나가면 질감·코스튬·소품·우선순위 시간 복원', r.afterRbj === r.before, r.afterRbj);
