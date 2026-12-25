@@ -77,7 +77,7 @@ window.LevelPlan = (() => {
   }
   // Items raised to a higher level after this plan went live, with the level they had: whoever had reached that keeps them. To raise
   // another one, change LEVELS and add a line here. Not a new VERSION: older pages would read such a save as a pre-plan one and open too much.
-  const MOVED = { 'color:blossom': 2 }; // 2 -> 20 (user 12-26)
+  const MOVED = { 'color:blossom': 2, 'game:pang': 7, 'game:duel': 9 }; // 2 -> 20, 7 -> 8, 9 -> 10 (user 12-26)
   // Progress field `keptOpen`, { item: true | false }: decided once per item, by the level of the last save before the move.
   function keptOf(save) {
     const plan = !!save && save.unlockPlan === VERSION, was = (plan && save.keptOpen) || {}, kept = {};
