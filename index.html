@@ -159,7 +159,8 @@
     .color-dot[aria-pressed="true"]::before { transform: scale(1.12); box-shadow: inset 0 -3px 5px rgba(0,0,0,.18), 0 0 0 2px #fff, 0 0 0 4.5px #ff7a1a; }
     .color-dot:active::before { transform: scale(.86); }
     .color-dot:focus-visible { outline: 3px solid #1d4ed8; outline-offset: -1px; border-radius: 50%; }
-    #item-action-label .ia-line { display: block; font-size: 9.5px; line-height: 1.05; letter-spacing: -0.03em; }
+    #item-action-label .ia-line { display: block; font-size: 9.5px; line-height: 1.05; letter-spacing: -0.03em; white-space: normal; }
+    html:lang(ko) #item-action-label .ia-line { width: 2em; margin: 0 auto; word-break: break-all; }
     @media (min-width: 640px) {
       #action-dock .action-btn { height: 46px; padding: 0 12px; gap: 6px; flex-direction: row; font-size: 14px; letter-spacing: 0; }
       #action-dock .action-btn > span:first-child { font-size: 16px; }
@@ -664,7 +665,13 @@
       /* longer words in the other languages */
       html:not([lang="ko"]) #top-controls > button { font-size: 11px; letter-spacing: -0.02em; }
       html:not([lang="ko"]) #top-controls .menu-group button { font-size: 11.5px; letter-spacing: -0.02em; }
-      html:not([lang="ko"]) body.menu-open #top-controls .menu-group.current button { font-size: 9.5px; letter-spacing: -0.03em; }
+      /* The strip over an open panel: 44px wide tabs. Two short lines instead of "Phông ..." (user 12-26: check every translation) */
+      html:not([lang="ko"]) body.menu-open #top-controls .menu-group.current button { font-size: 8.5px; letter-spacing: -0.04em; line-height: 1.05; }
+      html[lang="en"] body.menu-open #top-controls .menu-group.current button { font-size: 8px; }
+      html:not([lang="ko"]) body.menu-open .menu-group.current button > span + span { white-space: normal; text-overflow: clip; text-align: center; }
+      html:not([lang="ko"]) #item-action-label .ia-line { font-size: 8.8px; letter-spacing: -0.05em; }
+      html[lang="ja"] #action-dock .action-btn { font-size: 9.5px; letter-spacing: -0.05em; }
+      html[lang="ja"] #item-action-label .ia-line { font-size: 7.8px; white-space: nowrap; }
     }
     @media (max-height: 500px) and (min-width: 700px) and (orientation: landscape) {
       body.menu-open #top-controls { display: flex !important; flex-flow: row nowrap !important; }
@@ -2927,7 +2934,8 @@
       };
     }
 
-    // Pedestal Nameplate Texture ("GKL 마스코트 치비언")
+    // Pedestal nameplate: English in every language, Korean included (user 12-26). stages.js draws the same words.
+    const PEDESTAL_NAME = 'GKL Mascot Chibion';
     function createPedestalPlateTexture() {
       const canvas = document.createElement('canvas');
       canvas.width = 1024;
@@ -2950,7 +2958,7 @@
       ctx.font = 'bold 74px "Jua", "Inter", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('GKL 마스코트 치비언', 512, 100);
+      ctx.fillText(PEDESTAL_NAME, 512, 100);
 
       const tex = new THREE.CanvasTexture(canvas);
       tex.encoding = THREE.sRGBEncoding;
@@ -3567,7 +3575,7 @@
     const turntableGroup = new THREE.Group();
     scene.add(turntableGroup);
 
-    // Metallic Pedestal Stand with "GKL 마스코트 치비언" Nameplate
+    // Metallic pedestal stand with the PEDESTAL_NAME plate
     const pedestalGroup = new THREE.Group();
     turntableGroup.add(pedestalGroup);
 
@@ -7481,15 +7489,13 @@
     // ---------- Item actions (button label is always '상호작용') ----------
     // 📸 찰칵 · 🎁 펑! · 🦋 휘두르기 · 🔍 한쪽 눈으로 들여다보기 · 🔨 앞으로 뿅! · ⚔️ X자 베기
     const ITEM_ACTION_LABEL = '상호작용';
-    // 좁은 하단 바에서 글씨가 잘리지 않도록 '상호 / 작용' 두 줄 작은 글씨로 쓴다(넓은 화면에서는 한 줄).
+    // 좁은 하단 바에서 글씨가 잘리지 않도록 '상호 / 작용' 두 줄 작은 글씨로 쓴다: the word stays whole and .ia-line breaks it.
+    // Old: cut into '상호' and '작용' here, which no translation matched, so the button stayed Korean in every language (user 12-26).
     function setItemActionLabel(text) {
-      const half = Math.ceil(text.length / 2);
-      itemActionLabelEl.replaceChildren(...[text.slice(0, half), text.slice(half)].map((part) => {
-        const line = document.createElement('span');
-        line.className = 'ia-line';
-        line.textContent = part;
-        return line;
-      }));
+      const line = document.createElement('span');
+      line.className = 'ia-line';
+      line.textContent = text;
+      itemActionLabelEl.replaceChildren(line);
     }
     const ITEM_ACTIONS = {
       camera: { icon: '📸', dur: 1.15 },
