@@ -1201,10 +1201,12 @@ function serve() {
         bcStart(); out.duel = look(); bcStart(); out.duelReplay = look(); bcExit(); out.afterDuel = now();
         // 사용자 요청 2026-12-21 (확대): 다른 미니게임도 모두 딜러 유니폼
         out.others = {};
-        for (const [name, start, exit] of [['pop', lpStart, lpExit], ['cup', csStart, csExit], ['card', () => cfStart(12), cfExit], ['hoop', hpStart, hpExit], ['link', llStart, llExit]]) {
+        for (const [name, start, exit] of [['pop', lpStart, lpExit], ['cup', csStart, csExit], ['card', () => cfStart(12), cfExit], ['link', llStart, llExit]]) {
           start(); const during = look(); exit();
           out.others[name] = { during, restored: now() === before };
         }
+        // Basketball has no dealer (user 12-26): it covers the screen and leaves the outfit alone
+        hpStart(); out.hoop = { dealer: MINI_DEALER.on, same: now() === before }; hpExit(); out.hoop.after = now() === before;
         rbjStart(); out.rbj = look();
         // the 3D dealer is a clone of characterRoot taken at mount: it must wear the dealer costume
         out.rbjActive = window.ChibieonRussianBlackjack.isActive();
@@ -1218,6 +1220,7 @@ function serve() {
       for (const [k, v] of Object.entries(r.others)) {
         check(`${k}: 기본 질감 + 딜러 · 소품 0개 · 저장값 원래대로 · 나가면 복원`, v.during.tex === 'clay' && v.during.cos === 'dealer' && v.during.vest && v.during.props === 0 && v.during.saved === r.before && v.restored, JSON.stringify(v));
       }
+      check('농구: 딜러로 갈아입지 않고 옷차림 그대로', !r.hoop.dealer && r.hoop.same && r.hoop.after, JSON.stringify(r.hoop));
       check('러시안 블랙잭이 실행됨', r.rbjActive);
       check('포인트 배틀을 나가면 질감·코스튬·소품·우선순위 시간 복원', r.afterDuel === r.before, r.afterDuel);
       check('러시안 블랙잭을 나가면 질감·코스튬·소품·우선순위 시간 복원', r.afterRbj === r.before, r.afterRbj);
@@ -2952,8 +2955,9 @@ function serve() {
           const C = [], v = new THREE.Vector3(), h = 0.1, grid = new Map(), key = (x, y, z) => Math.floor(x / h) + ',' + Math.floor(y / h) + ',' + Math.floor(z / h);
           BUBBLE.sets.forEach((s) => { for (let i = 0; i < s.count; i++) { v.set(s.p[i * 3], s.p[i * 3 + 1], s.p[i * 3 + 2]).applyMatrix4(s.mesh.matrixWorld); const k = key(v.x, v.y, v.z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(C.length / 3); C.push(v.x, v.y, v.z); } });
           let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-          const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(); let n = 0, far = 0, max = 0;
-          textureTargets().filter((m) => shownInChain(m) && m.geometry.attributes.position).forEach((mesh) => {
+          const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), E = new THREE.Vector3(), pts = [], nrm = [], gaps = [];
+          const skins = textureTargets().filter((m) => shownInChain(m) && m.geometry.attributes.position);
+          skins.forEach((mesh) => {
             const g = mesh.geometry, pos = g.attributes.position, idx = g.index ? g.index.array : null, tn = idx ? idx.length / 3 : pos.count / 3, vi = (t, j) => (idx ? idx[t * 3 + j] : t * 3 + j);
             const cum = []; let area = 0;
             for (let t = 0; t < tn; t++) { A.fromBufferAttribute(pos, vi(t, 0)).applyMatrix4(mesh.matrixWorld); B.fromBufferAttribute(pos, vi(t, 1)).applyMatrix4(mesh.matrixWorld); D.fromBufferAttribute(pos, vi(t, 2)).applyMatrix4(mesh.matrixWorld); area += B.sub(A).cross(D.sub(A)).length() / 2; cum.push(area); }
@@ -2961,12 +2965,16 @@ function serve() {
               const rr = rnd() * area; let lo = 0, hi = tn - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < rr) lo = mid + 1; else hi = mid; }
               let a = rnd(), b = rnd(); if (a + b > 1) { a = 1 - a; b = 1 - b; }
               A.fromBufferAttribute(pos, vi(lo, 0)); B.fromBufferAttribute(pos, vi(lo, 1)); D.fromBufferAttribute(pos, vi(lo, 2));
+              E.copy(B).sub(A).cross(D.clone().sub(A)).transformDirection(mesh.matrixWorld); nrm.push(E.x, E.y, E.z);
               A.multiplyScalar(1 - a - b).addScaledVector(B, a).addScaledVector(D, b).applyMatrix4(mesh.matrixWorld);
               const bx = Math.floor(A.x / h), by = Math.floor(A.y / h), bz = Math.floor(A.z / h); let bd = 1;
               for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) { const l = grid.get((bx + x) + ',' + (by + y) + ',' + (bz + z)); if (l) for (const j of l) bd = Math.min(bd, Math.hypot(C[j * 3] - A.x, C[j * 3 + 1] - A.y, C[j * 3 + 2] - A.z)); }
-              n++; if (bd > BUBBLE_R * 1.4) far++; max = Math.max(max, bd);
+              pts.push(A.x, A.y, A.z); gaps.push(bd);
             }
           });
+          // skin buried inside another part has no bubbles since 12-26 (nobody could press them)
+          const seen = skinViews(skins)(pts, nrm); let n = 0, far = 0, max = 0;
+          gaps.forEach((bd, i) => { if (!seen[i]) return; n++; if (bd > BUBBLE_R * 1.4) far++; max = Math.max(max, bd); });
           return { farPct: +(far / n * 100).toFixed(2), max: +max.toFixed(4), n };
         })();
         o.toolbar = getComputedStyle(document.getElementById('bubble-toolbar')).display !== 'none' && getComputedStyle(document.getElementById('action-dock')).display === 'none';
@@ -3601,6 +3609,49 @@ function serve() {
       await mctx.close();
     }
 
+    console.log('\n[실행 가드] 뽁뽁이는 전부 터뜨릴 수 있음 — 회전하며 하나씩 눌러 개수를 끝까지 채움');
+    {
+      const bctx = await browser.newContext({ locale: 'ko-KR', viewport: { width: 412, height: 780 } }), bp = await bctx.newPage();
+      await bp.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await bp.goto(url);
+      await bp.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && camera.position.length() > 1 && progressStorageReady, null, { timeout: 60000 });
+      const r = await bp.evaluate(() => {
+        renderer.setAnimationLoop(null); // the camera is set by hand, inside the limits a finger has
+        stopEmote(); headPivot.rotation.x = 0.4; leftArmPivot.rotation.z = -1.6; // entry in the middle of a move must not change the wrap
+        enterBubbleMode();
+        const o = { total: BUBBLE.total, head: headPivot.rotation.x, arm: leftArmPivot.rotation.z };
+        headPivot.rotation.set(0, 0, 0); leftArmPivot.rotation.z = -ARM_BASE_ANGLE; // the pose the figure returns to
+        scene.updateMatrixWorld(true);
+        // presses go through the app's own touch code; only what the presses do besides popping is silenced
+        SoundFX.bubblePop = () => {}; spawnParticles = () => {}; addTouchAffection = () => {}; updateBubbleCount = () => {};
+        const w = new THREE.Vector3(), nm = new THREE.Vector3(), v = new THREE.Vector3(), rect = renderer.domElement.getBoundingClientRect();
+        const radius = zoomLevelToRadius(50), lookY = 1.18, [lo, hi] = phiRange(radius, lookY); o.presses = 0;
+        // second round for the few whose middle lies in a crease: press their open edge, as a finger rubbing over them does
+        const spots = [[0, 0]].concat([0, 1, 2, 3, 4, 5, 6, 7].map((q) => [Math.cos(q * Math.PI / 4) * 0.6, Math.sin(q * Math.PI / 4) * 0.6])), side = new THREE.Vector3(), up = new THREE.Vector3();
+        for (const round of [0, 1]) for (const f of [0.55, 0.3, 0.8, 0.05, 0.97]) for (let i = 0; i < 12 && BUBBLE.popped < BUBBLE.total; i++) {
+          const th = i / 12 * Math.PI * 2, ph = lo + (hi - lo) * f;
+          camera.position.set(radius * Math.sin(ph) * Math.sin(th), lookY + radius * Math.cos(ph), radius * Math.sin(ph) * Math.cos(th));
+          camera.lookAt(0, lookY, 0); camera.updateMatrixWorld(true);
+          BUBBLE.sets.forEach((s) => { for (let k = 0; k < s.count; k++) {
+            if (s.popped[k]) continue;
+            w.set(s.p[k * 3], s.p[k * 3 + 1], s.p[k * 3 + 2]).applyMatrix4(s.mesh.matrixWorld);
+            nm.set(s.n[k * 3], s.n[k * 3 + 1], s.n[k * 3 + 2]).transformDirection(s.mesh.matrixWorld);
+            if (nm.dot(v.copy(camera.position).sub(w).normalize()) < 0.35) continue;
+            side.set(nm.z, 0, -nm.x).normalize(); up.crossVectors(nm, side);
+            for (const [a, b] of round ? spots : spots.slice(0, 1)) {
+              v.copy(w).addScaledVector(side, a * BUBBLE_R).addScaledVector(up, b * BUBBLE_R).project(camera); if (Math.abs(v.x) > 1 || Math.abs(v.y) > 1) continue;
+              o.presses++; bubblePointerStart(rect.left + (v.x + 1) / 2 * rect.width, rect.top + (1 - v.y) / 2 * rect.height); bubblePointerEnd();
+              if (s.popped[k]) break;
+            }
+          } });
+        }
+        o.popped = BUBBLE.popped; o.left = []; BUBBLE.sets.forEach((s, j) => { for (let k = 0; k < s.count; k++) if (!s.popped[k]) o.left.push([j, ...w.set(s.p[k * 3], s.p[k * 3 + 1], s.p[k * 3 + 2]).applyMatrix4(s.mesh.matrixWorld).toArray().map((q) => +q.toFixed(2))]); }); return o;
+      });
+      check('뽁뽁이 개수 = 실제로 눌러 터뜨린 개수 (몸속에 파묻힌 방울 없음, 예전 1937개 중 588개)', r.total > 1150 && r.popped === r.total, JSON.stringify(r));
+      check('동작 중에 들어가도 방울 배치가 자세에 휘둘리지 않고 자세는 그대로 돌아옴', Math.abs(r.head - 0.4) < 1e-6 && Math.abs(r.arm + 1.6) < 1e-6, JSON.stringify(r));
+      await bctx.close();
+    }
+
     console.log('\n[실행 가드] 촉감 모드 친밀도 — 찰흙(누르기·꾹)·뽁뽁이 적립, 쓰다듬기보다 빠르지 않음');
     {
       const tctx = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), tp = await tctx.newPage();
@@ -3950,6 +4001,10 @@ function serve() {
         o.goal = document.getElementById('btn-journey').textContent; o.points = document.getElementById('affection-points').textContent;
         document.getElementById('btn-journey').click(); const page = document.getElementById('journey'); o.page = [page.classList.contains('open'), page.querySelectorAll('li').length, page.querySelector('.next').dataset.level];
         page.querySelector('[data-item="acc:dragon"]').click(); o.shut = [page.classList.contains('open'), !accEquipped.pal]; page.querySelector('.jn-close').click();
+        // emotes and snacks stand in the order they unlock, at any level (old: declaration order as soon as they were open)
+        const lvNow = state.level, order = (lv) => { state.level = lv; toggleEmotePanel(true); const names = [...document.querySelectorAll('#emote-grid button')].map((b) => EMOTES.find((d) => !d.hidden && b.textContent.includes(d.name)).id); toggleEmotePanel(false);
+          document.getElementById('btn-snack').click(); const snacks = [...document.querySelectorAll('button[data-snack]')].map((b) => b.dataset.snack); SnackTime.close(); return [names.map((id) => LevelPlan.levelOf('emote', id)), snacks.slice(0, 9).map((id) => LevelPlan.levelOf('snack', id)), snacks[9]]; };
+        o.sorted = [1, 10, 40].map(order).map(([e, s, last]) => [e.length, s.length, last, ...[e, s].map((l) => l.every((v, i) => !i || v >= l[i - 1]))].join()); state.level = lvNow;
         // a big reward crosses several levels: one card, points carried over exactly, no menu opened
         addAffection(500 / AFFECTION_RATE, 9, 9); const card = document.getElementById('level-card'); o.up = [state.level, Math.round(state.affection / 100 * LevelPlan.need(state.level)), card.classList.contains('open'), Object.keys(MENU_PANELS).some(menuPanelOpen)];
         card.querySelector('.jn-item').click(); o.jump = [document.getElementById('game-picker').classList.contains('open'), card.classList.contains('open')]; closeGamePicker();
@@ -3960,6 +4015,7 @@ function serve() {
       check('모든 게임·코스튬·소품·펫·가면·감정·질감·컬러·간식·프레임이 해금표에 한 번씩 있고, Lv.1~30 빈 레벨 없음', !a.unlisted.length && !a.unknown.length && !a.twice && !a.empty.length, JSON.stringify(a));
       check('첫 방문: Lv.1 항목만 열림 · 상태창에 다음 목표와 점수', a.fresh.join() === '0,true,false' && a.goal.includes('다음 Lv.2') && a.points === '20/100', JSON.stringify([a.fresh, a.goal, a.points]));
       check('블라썸 핑크: Lv.19까지 잠김, Lv.20에 열림, 레벨 여정도 Lv.20 칸', a.rose.join() === 'false,false,true,20', JSON.stringify(a.rose));
+      check('감정표현·간식 버튼은 어느 레벨에서나 해금 순서대로, 황금 간식은 맨 뒤', a.sorted.every((x) => x === '23,9,gold,true,true'), JSON.stringify(a.sorted));
       check('레벨 여정: 30레벨 + 승진 2단계, 다음 목표 표시, 잠긴 칸은 눌러도 입지 않음', a.page.join() === 'true,32,2' && a.shut.join() === 'true,true', JSON.stringify([a.page, a.shut]));
       check('큰 보상은 레벨마다 필요한 점수를 빼며 여러 단계 오름, 카드 한 장, 창은 안 열림', a.up.join() === '4,120,true,false', JSON.stringify(a.up)); // 520 - 100 - 130 - 170
       check('레벨업 카드의 칸을 누르면 바로 그 기능으로, 게임 중에는 끝날 때까지 기다림', a.jump.join() === 'true,false' && a.wait === false && a.level === 5, JSON.stringify([a.jump, a.wait, a.level]));

@@ -229,7 +229,7 @@ window.SnackTime = (() => {
   function nextCraving() { const list = BASIC.filter((s) => isOpen('snack', s.id) && s.id !== S.craving && s.id !== S.id), fresh = list.filter((s) => !SNACK_LOG.tasted[s.id]); S.craving = pickRandom(fresh.length && Math.random() < 0.6 ? fresh : list).id; $('.ps-hint b').textContent = BY_ID[S.craving].hint; $('.ps-hint').classList.remove('new'); void root.offsetWidth; $('.ps-hint').classList.add('new'); }
   function renderTray() {
     const n = BASIC.filter((s) => SNACK_LOG.tasted[s.id]).length; $('.ps-count').textContent = `맛본 간식 ${n}/9`;
-    grid.replaceChildren(...SNACKS.map((s) => { const b = document.createElement('button'), shut = !isOpen('snack', s.id), locked = shut || (s.id === 'gold' && !goldOpen()); b.type = 'button'; b.dataset.snack = s.id; b.className = `snack${SNACK_LOG.tasted[s.id] ? ' done' : ''}${locked ? ' locked' : ''}`; b.innerHTML = `<img alt="" draggable="false" src="${icons[s.id]}"><span></span>`; b.lastElementChild.textContent = shut ? `🔒 Lv.${lockLevel('snack', s.id)}` : locked ? '???' : s.name; return b; }));
+    grid.replaceChildren(...LevelPlan.inOrder('snack', SNACKS).map((s) => { const b = document.createElement('button'), shut = !isOpen('snack', s.id), locked = shut || (s.id === 'gold' && !goldOpen()); b.type = 'button'; b.dataset.snack = s.id; b.className = `snack${SNACK_LOG.tasted[s.id] ? ' done' : ''}${locked ? ' locked' : ''}`; b.innerHTML = `<img alt="" draggable="false" src="${icons[s.id]}"><span></span>`; b.lastElementChild.textContent = shut ? `🔒 Lv.${lockLevel('snack', s.id)}` : locked ? '???' : s.name; return b; }));
   }
   // drag from the tray, or a plain tap: the snack flies over by itself
   let press = null;

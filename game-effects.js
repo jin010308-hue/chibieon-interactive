@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- 1. Particles, shake, combo slam: effects-core.js ----------
-  const CORE = window.GfxCore(() => $($('rbj-game').classList.contains('open') ? 'rbj-dealer-view' : $('baccarat').classList.contains('open') ? 'bc-view' : 'canvas-container'));
+  const CORE = window.GfxCore(() => $($('rbj-game').classList.contains('open') ? 'rbj-dealer-view' : $('baccarat').classList.contains('open') ? 'bc-view' : HP.on ? 'hp-court-wrap' : 'canvas-container'));
   const { calm, burst, rain, shake, bad, edge } = CORE;
 
   // ---------- 2. Watch the games: score, combo, time and the floating "+100" ----------
@@ -33,7 +33,7 @@
   const float = window.lpFloat;
   window.lpFloat = function (text, x, y, cls) { float(text, x, y, cls); if (cls === 'lp-bad') bad(); else { burst(x, y + 14, cls === 'lp-gold' ? 2 + Math.min(2, combo * 0.2) : 1, scoreBox()); shake(cls === 'lp-gold' ? 0.42 : 0.28, LP.fever ? 0.5 : 0.8); /* fever hits come so fast that they added up to the full 15 px */ } };
   const goal = window.hpGoal;
-  window.hpGoal = function () { const was = HP.score; goal(); if (HP.score > was) { const r = $('hp-court').getBoundingClientRect(); burst(r.left + HP.hoopX / HP_W * r.width, r.top + (HP_HOOP_Y + 14) / HP_H * r.height, HP.ball.rim ? 2 : 3, scoreBox()); shake(HP.ball.rim ? 0.4 : 0.55); } };
+  window.hpGoal = function () { const was = HP.score; goal(); if (HP.score > was) { const at = hpToScreen(HP.hoopX, HP_HOOP_Y + 14); burst(at.x, at.y, HP.ball.rim ? 2 : 3, scoreBox()); shake(HP.ball.rim ? 0.4 : 0.55); } };
   const deal = window.cfRender;
   window.cfRender = function () { deal(); [...$('cf-grid').children].forEach((c, i) => { c.style.setProperty('--i', i); c.style.setProperty('--c', i % 4); }); };
   const tiles = window.llBuildTiles;
@@ -44,8 +44,8 @@
     const v = new THREE.Vector3(0, id === 'accessory-grid' ? 1.9 : 0.75, 0.6).project(camera); burst((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, 1.4);
   }));
 
-  // ---------- 3. Stage behind Chibion in the games that stood in the empty studio ----------
-  const STAGE_GAMES = ['card-flip', 'hoop', 'lucky-link']; // Point Battle has its own table (pointBattleTable.js)
+  // ---------- 3. Stage behind Chibion in the two games that stood in the empty studio ----------
+  const STAGE_GAMES = ['card-flip', 'lucky-link']; // Point Battle has its own table (pointBattleTable.js)
   const uni = { t: { value: 0 }, heat: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, c: { value: new THREE.Vector2(0.5, 0.7) } };
   const stage = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: uni, depthTest: false, depthWrite: false,

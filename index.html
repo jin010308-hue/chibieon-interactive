@@ -159,7 +159,8 @@
     .color-dot[aria-pressed="true"]::before { transform: scale(1.12); box-shadow: inset 0 -3px 5px rgba(0,0,0,.18), 0 0 0 2px #fff, 0 0 0 4.5px #ff7a1a; }
     .color-dot:active::before { transform: scale(.86); }
     .color-dot:focus-visible { outline: 3px solid #1d4ed8; outline-offset: -1px; border-radius: 50%; }
-    #item-action-label .ia-line { display: block; font-size: 9.5px; line-height: 1.05; letter-spacing: -0.03em; }
+    #item-action-label .ia-line { display: block; font-size: 9.5px; line-height: 1.05; letter-spacing: -0.03em; white-space: normal; }
+    html:lang(ko) #item-action-label .ia-line { width: 2em; margin: 0 auto; word-break: break-all; }
     @media (min-width: 640px) {
       #action-dock .action-btn { height: 46px; padding: 0 12px; gap: 6px; flex-direction: row; font-size: 14px; letter-spacing: 0; }
       #action-dock .action-btn > span:first-child { font-size: 16px; }
@@ -664,7 +665,13 @@
       /* longer words in the other languages */
       html:not([lang="ko"]) #top-controls > button { font-size: 11px; letter-spacing: -0.02em; }
       html:not([lang="ko"]) #top-controls .menu-group button { font-size: 11.5px; letter-spacing: -0.02em; }
-      html:not([lang="ko"]) body.menu-open #top-controls .menu-group.current button { font-size: 9.5px; letter-spacing: -0.03em; }
+      /* The strip over an open panel: 44px wide tabs. Two short lines instead of "Phông ..." (user 12-26: check every translation) */
+      html:not([lang="ko"]) body.menu-open #top-controls .menu-group.current button { font-size: 8.5px; letter-spacing: -0.04em; line-height: 1.05; }
+      html[lang="en"] body.menu-open #top-controls .menu-group.current button { font-size: 8px; }
+      html:not([lang="ko"]) body.menu-open .menu-group.current button > span + span { white-space: normal; text-overflow: clip; text-align: center; }
+      html:not([lang="ko"]) #item-action-label .ia-line { font-size: 8.8px; letter-spacing: -0.05em; }
+      html[lang="ja"] #action-dock .action-btn { font-size: 9.5px; letter-spacing: -0.05em; }
+      html[lang="ja"] #item-action-label .ia-line { font-size: 7.8px; white-space: nowrap; }
     }
     @media (max-height: 500px) and (min-width: 700px) and (orientation: landscape) {
       body.menu-open #top-controls { display: flex !important; flex-flow: row nowrap !important; }
@@ -998,9 +1005,13 @@
     @keyframes hp-hurry { from { transform: scale(1); box-shadow: 0 0 0 rgba(255, 77, 126, 0); } to { transform: scale(1.08); box-shadow: 0 0 14px rgba(255, 209, 102, 0.85); } }
     #hp-exit { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; width: 38px; height: 38px; border-radius: 50%;
       border: 2px solid #e8b730; background: rgba(24, 8, 36, 0.78); color: #fff; font-size: 18px; font-weight: 900; }
-    #hp-court-wrap { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(88vw, 380px, 40vh);   /* court 4:5; leave room for Chibion's body above it */
-      border-radius: 18px; border: 2px solid rgba(232, 183, 48, 0.7); overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
-    #hp-court { display: block; width: 100%; aspect-ratio: 4 / 5; touch-action: none; }
+    #hoop { background: linear-gradient(#160a26 50%, #9a5a2c 70%); /* seen for a moment at the edge when the court shakes */ } #hp-top, #hp-exit, #hp-banner, #hp-result { z-index: 1; } #hp-top { pointer-events: none; }
+    #hp-court-wrap { position: absolute; inset: 0; }   /* the court fills the screen (hpFit) */
+    #hp-court { display: block; width: 100%; height: 100%; touch-action: none; }
+    @media (orientation: landscape) and (max-height: 519px) {   /* phone held sideways: HUD to the left of the court */
+      #hp-top { left: max(10px, env(safe-area-inset-left)); right: auto; margin: 0; width: calc(50vw - 36vh - max(10px, env(safe-area-inset-left))); }
+      #hp-hud, #hp-line { flex-wrap: wrap; } #hp-hud .lp-box { flex: 1 1 40% !important; } #hp-say { flex-basis: 100%; }
+    }
     #hp-banner { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; pointer-events: none; white-space: nowrap;
       font-size: 32px; font-weight: 900; color: #ffd34d; text-shadow: 0 3px 0 #7a1a10, 0 0 20px rgba(255,180,60,0.8); }
     #hp-banner.show { animation: cf-hand 1.1s ease-out forwards; }
@@ -2975,7 +2986,8 @@
       };
     }
 
-    // Pedestal Nameplate Texture ("GKL 마스코트 치비언")
+    // Pedestal nameplate: English in every language, Korean included (user 12-26). stages.js draws the same words.
+    const PEDESTAL_NAME = 'GKL Mascot Chibion';
     function createPedestalPlateTexture() {
       const canvas = document.createElement('canvas');
       canvas.width = 1024;
@@ -2998,7 +3010,7 @@
       ctx.font = 'bold 74px "Jua", "Inter", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('GKL 마스코트 치비언', 512, 100);
+      ctx.fillText(PEDESTAL_NAME, 512, 100);
 
       const tex = new THREE.CanvasTexture(canvas);
       tex.encoding = THREE.sRGBEncoding;
@@ -3615,7 +3627,7 @@
     const turntableGroup = new THREE.Group();
     scene.add(turntableGroup);
 
-    // Metallic Pedestal Stand with "GKL 마스코트 치비언" Nameplate
+    // Metallic pedestal stand with the PEDESTAL_NAME plate
     const pedestalGroup = new THREE.Group();
     turntableGroup.add(pedestalGroup);
 
@@ -5610,7 +5622,7 @@
       emoteStatusDescEl.textContent = '감정을 눌러 치비언의 다양한 표정과 몸짓을 구경하세요!';
       document.getElementById('emote-panel-title').textContent = `치비언 감정표현 ${open.length}/${defs.length}`;
       emoteGridEl.innerHTML = '';
-      byLevel(defs, 'emote').forEach((def) => {
+      LevelPlan.inOrder('emote', defs).forEach((def) => {
         const unlocked = isOpen('emote', def.id), level = lockLevel('emote', def.id);
         const isActive = state.emote && state.emote.def.id === def.id;
         const btn = document.createElement('button');
@@ -7529,15 +7541,13 @@
     // ---------- Item actions (button label is always '상호작용') ----------
     // 📸 찰칵 · 🎁 펑! · 🦋 휘두르기 · 🔍 한쪽 눈으로 들여다보기 · 🔨 앞으로 뿅! · ⚔️ X자 베기
     const ITEM_ACTION_LABEL = '상호작용';
-    // 좁은 하단 바에서 글씨가 잘리지 않도록 '상호 / 작용' 두 줄 작은 글씨로 쓴다(넓은 화면에서는 한 줄).
+    // 좁은 하단 바에서 글씨가 잘리지 않도록 '상호 / 작용' 두 줄 작은 글씨로 쓴다: the word stays whole and .ia-line breaks it.
+    // Old: cut into '상호' and '작용' here, which no translation matched, so the button stayed Korean in every language (user 12-26).
     function setItemActionLabel(text) {
-      const half = Math.ceil(text.length / 2);
-      itemActionLabelEl.replaceChildren(...[text.slice(0, half), text.slice(half)].map((part) => {
-        const line = document.createElement('span');
-        line.className = 'ia-line';
-        line.textContent = part;
-        return line;
-      }));
+      const line = document.createElement('span');
+      line.className = 'ia-line';
+      line.textContent = text;
+      itemActionLabelEl.replaceChildren(line);
     }
     const ITEM_ACTIONS = {
       camera: { icon: '📸', dur: 1.15 },
@@ -13933,7 +13943,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function showSecretReward() {
       if (!GEO.queue.length || GEO.stamping || rewardModalEl.classList.contains('open')) return;
-      if (MINI_DEALER.on) return; // undressMiniDealer() calls this again when the game ends
+      if (MINI_DEALER.on || HP.on) return; // hpExit() and undressMiniDealer() calls this again when the game ends
       const store = GEO.queue[0], def = COS_BY_ID[store.costume];
       if (!store.inked) { playStamp(store); return; }
       document.getElementById('reward-icon').textContent = def ? def.icon : '🎁';
@@ -15549,8 +15559,78 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // 1) 피부 표면을 촘촘한 점 구름으로 샘플 → 2) 간격보다 약간 좁게 방울 씨앗을 뿌림 →
     // 3) 방울끼리 서로 밀어내며(표면 접평면 위로 되돌림) 고르게 펴서 육각 배열에 가깝게 맞춘다.
     // 부위(칩 링·얼굴·몸·팔다리·귀·꼬리) 경계도 한 판으로 같이 펴서 이음매에 틈·겹침이 없다.
+    // Only skin a finger can reach gets bubbles (user 12-26: "there seem to be some I can't touch"). The body parts are closed shapes
+    // pushed into each other, and the old wrap covered the buried halves too: 588 of 1937 bubbles sat inside the figure (neck, back of
+    // the face, ear roots, shoulders), so the counter could never be filled. The skin is drawn from all around, within the tilt every
+    // background allows once zoomed in a little, and a sample point counts as reachable when three views see it uncovered (one view was not enough: a sliver between
+    // body and arm, open at a single angle).
+    const BUBBLE_VIEW = { size: 256, cols: 8, turns: 12, tilts: [0.8, 1.05, 1.3, 1.55, 1.8], dist: 5, lookY: 1.18, far: 16 };
+    function skinViews(meshes) {
+      const V = BUBBLE_VIEW, W = V.size * V.cols, views = V.turns * V.tilts.length;
+      const H = V.size * Math.ceil(views / V.cols);
+      const rt = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
+      // distance to the eye in three 8-bit channels: float targets cannot be read back on every phone
+      const mats = [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide].map((side) => new THREE.ShaderMaterial({
+        side,
+        vertexShader: 'varying vec3 vP; void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }',
+        fragmentShader: `varying vec3 vP; void main() { float d = min(length(vP) / ${V.far.toFixed(1)}, 0.9999) * 255.0;
+          float a = floor(d), e = (d - a) * 255.0, b = floor(e), c = floor((e - b) * 255.0); gl_FragColor = vec4(a / 255.0, b / 255.0, c / 255.0, 1.0); }`
+      }));
+      const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 1, 0.1, V.far), eyes = [];
+      meshes.forEach((m) => {
+        const q = new THREE.Mesh(m.geometry, mats[(Array.isArray(m.material) ? m.material[0] : m.material).side]); // same sides as the touch ray
+        q.matrixAutoUpdate = false; q.matrix.copy(m.matrixWorld); q.frustumCulled = false; sc.add(q);
+      });
+      const clear = renderer.getClearColor(new THREE.Color()).clone(), alpha = renderer.getClearAlpha(), target = renderer.getRenderTarget(), auto = renderer.autoClear;
+      const px = new Uint8Array(W * H * 4);
+      renderer.setClearColor(0x000000, 0); renderer.autoClear = false;
+      renderer.setRenderTarget(rt); renderer.clear();
+      for (let v = 0; v < views; v++) {
+        const th = (v % V.turns) / V.turns * Math.PI * 2, ph = V.tilts[Math.floor(v / V.turns)], x = (v % V.cols) * V.size, y = Math.floor(v / V.cols) * V.size;
+        cam.position.set(V.dist * Math.sin(ph) * Math.sin(th), V.lookY + V.dist * Math.cos(ph), V.dist * Math.sin(ph) * Math.cos(th));
+        cam.lookAt(0, V.lookY, 0); cam.updateMatrixWorld(true);
+        eyes.push({ x, y, pos: cam.position.clone(), m: new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse) });
+        rt.viewport.set(x, y, V.size, V.size); renderer.setRenderTarget(rt); renderer.render(sc, cam);
+      }
+      renderer.readRenderTargetPixels(rt, 0, 0, W, H, px);
+      renderer.setRenderTarget(target); renderer.setClearColor(clear, alpha); renderer.autoClear = auto;
+      rt.dispose(); mats.forEach((m) => m.dispose());
+      const q = new THREE.Vector3(), pix = 2 * V.dist * Math.tan(cam.fov * Math.PI / 360) / V.size;
+      return (pts, nrm, need = 3) => { // need = how many views must see the point
+        const n = pts.length / 3, seen = new Uint8Array(n);
+        let hit = 0;
+        for (let i = 0; i < n; i++) {
+          const X = pts[i * 3], Y = pts[i * 3 + 1], Z = pts[i * 3 + 2]; let clear = 0;
+          for (const e of eyes) {
+            const dx = e.pos.x - X, dy = e.pos.y - Y, dz = e.pos.z - Z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            const face = (nrm[i * 3] * dx + nrm[i * 3 + 1] * dy + nrm[i * 3 + 2] * dz) / d;
+            if (face < 0.45) continue; // seen edge-on only: too thin to press
+            q.set(X, Y, Z).applyMatrix4(e.m);
+            if (Math.abs(q.x) >= 1 || Math.abs(q.y) >= 1) continue;
+            const k = ((e.y + Math.floor((q.y + 1) / 2 * V.size)) * W + e.x + Math.floor((q.x + 1) / 2 * V.size)) * 4;
+            if (!px[k + 3]) continue;
+            const depth = (px[k] + px[k + 1] / 255 + px[k + 2] / 65025) / 255 * V.far;
+            if (d < depth + 0.003 + 0.71 * pix * Math.sqrt(1 - face * face) / face) { if (++clear < need) continue; seen[i] = 1; hit++; break; }
+          }
+        }
+        return hit > n * 0.3 ? seen : seen.fill(1); // a phone that cannot draw this keeps the full wrap instead of an empty one
+      };
+    }
+    // The wrap is laid out on the standing pose, whatever the figure is doing on entry: an arm still up from a move or a costume
+    // would open an armpit that is closed a moment later.
     function buildBubbles() {
-      characterRoot.updateMatrixWorld(true);
+      const joints = [characterRoot, headPivot, leftArmPivot, rightArmPivot, tailPivot].map((o) => [o, o.position.clone(), o.rotation.clone(), o.scale.clone()]);
+      characterRoot.position.set(0, 0, 0); headPivot.position.y = HEAD_PIVOT_Y;
+      [characterRoot, headPivot, tailPivot].forEach((o) => { o.rotation.set(0, 0, 0); });
+      [characterRoot, headPivot].forEach((o) => { o.scale.set(1, 1, 1); });
+      leftArmPivot.rotation.set(0.06, leftArmPivot.rotation.y, -ARM_BASE_ANGLE); rightArmPivot.rotation.set(0.06, rightArmPivot.rotation.y, ARM_BASE_ANGLE);
+      turntableGroup.updateMatrixWorld(true);
+      try { layBubbles(); } finally {
+        joints.forEach(([o, p, r, s]) => { o.position.copy(p); o.rotation.copy(r); o.scale.copy(s); });
+        turntableGroup.updateMatrixWorld(true);
+      }
+    }
+    function layBubbles() {
       const D = BUBBLE_GAP;
       let seed = 12345; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
       const meshes = textureTargets().filter((m) => shownInChain(m) && m.geometry.attributes.position && m.geometry.attributes.normal);
@@ -15580,7 +15660,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           cw.push(p.x, p.y, p.z); cn.push(n.x, n.y, n.z);
         }
       });
-      const S = cm.length;
+      const reachable = skinViews(meshes), seen = reachable(cw, cn);
+      let S = 0;
+      for (let i = 0; i < seen.length; i++) {
+        if (!seen[i]) continue;
+        for (let k = 0; k < 3; k++) { cw[S * 3 + k] = cw[i * 3 + k]; cn[S * 3 + k] = cn[i * 3 + k]; cl[S * 3 + k] = cl[i * 3 + k]; cln[S * 3 + k] = cln[i * 3 + k]; }
+        cm[S++] = cm[i];
+      }
+      [cw, cn, cl, cln].forEach((a) => { a.length = S * 3; }); cm.length = S;
       const hkey = (x, y, z, h) => (Math.floor(x / h) + 512) + (Math.floor(y / h) + 512) * 1024 + (Math.floor(z / h) + 512) * 1048576;
       const cloudH = D * 0.5, cloud = new Map();
       for (let i = 0; i < S; i++) { const k = hkey(cw[i * 3], cw[i * 3 + 1], cw[i * 3 + 2], cloudH); let a = cloud.get(k); if (!a) cloud.set(k, (a = [])); a.push(i); }
@@ -15679,6 +15766,35 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         add.forEach((i, k) => { P.push(cw[i * 3], cw[i * 3 + 1], cw[i * 3 + 2]); own2[N + k] = i; });
         own = own2; N += add.length; F = new Float32Array(N * 3);
         relax(4, 0.12, 0.08);
+      }
+      // 3-2) A press pops the bubble nearest to the touched skin. In the creases between two parts a bubble could end up with no reachable
+      // skin nearest to it: drop those that own less than about a third of a full patch, and move one whose middle is covered onto its open part.
+      {
+        const g = new Map(), patch = new Uint16Array(N), home = new Int32Array(S).fill(-1), mid = new Float32Array(N * 3), lift = BUBBLE_R * 0.12, Q = new Float32Array(N * 3), QN = new Float32Array(N * 3);
+        for (let i = 0; i < N; i++) {
+          for (let k = 0; k < 3; k++) QN[i * 3 + k] = cn[own[i] * 3 + k];
+          for (let k = 0; k < 3; k++) Q[i * 3 + k] = P[i * 3 + k] + cn[own[i] * 3 + k] * lift;
+          const k = hkey(Q[i * 3], Q[i * 3 + 1], Q[i * 3 + 2], D); let a = g.get(k); if (!a) g.set(k, (a = [])); a.push(i);
+        }
+        for (let i = 0; i < S; i++) {
+          const x = cw[i * 3], y = cw[i * 3 + 1], z = cw[i * 3 + 2], bx = Math.floor(x / D), by = Math.floor(y / D), bz = Math.floor(z / D);
+          let best = -1, bd = D * D;
+          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+            const list = g.get((bx + a + 512) + (by + b + 512) * 1024 + (bz + c + 512) * 1048576);
+            if (list) for (const j of list) { const dx = Q[j * 3] - x, dy = Q[j * 3 + 1] - y, dz = Q[j * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; best = j; } }
+          }
+          if (best >= 0) { patch[best]++; home[i] = best; mid[best * 3] += x; mid[best * 3 + 1] += y; mid[best * 3 + 2] += z; }
+        }
+        const open = reachable(Q, QN, 1);
+        const near = new Float32Array(N).fill(Infinity);
+        for (let i = 0; i < S; i++) {
+          const b = home[i]; if (b < 0 || open[b]) continue;
+          const dx = cw[i * 3] - mid[b * 3] / patch[b], dy = cw[i * 3 + 1] - mid[b * 3 + 1] / patch[b], dz = cw[i * 3 + 2] - mid[b * 3 + 2] / patch[b], d = dx * dx + dy * dy + dz * dz;
+          if (d < near[b]) { near[b] = d; own[b] = i; P[b * 3] = cw[i * 3]; P[b * 3 + 1] = cw[i * 3 + 1]; P[b * 3 + 2] = cw[i * 3 + 2]; }
+        }
+        let kept = 0;
+        for (let i = 0; i < N; i++) { if (patch[i] < 8) continue; P[kept * 3] = P[i * 3]; P[kept * 3 + 1] = P[i * 3 + 1]; P[kept * 3 + 2] = P[i * 3 + 2]; own[kept++] = own[i]; }
+        N = kept;
       }
       // 4) 부위별 InstancedMesh(그 부위의 자식이라 같이 움직임)
       const per = meshes.map(() => ({ P: [], N: [] }));
@@ -17116,10 +17232,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const d = cfShuffle(deck);
       return { p: [d.pop(), d.pop()], b: [d.pop(), d.pop()] };
     }
-    const BC_EMOTES = {   // the hoop's "never mind" pose
-      comfort: { id: 'bc-comfort', duration: 1.4, face: { eyes: 'normal', mouth: 'w', brows: 'sad' }, symbols: { emojis: ['💧'], every: 0.7, count: 1 },
-        pose(p, t) { p.headX = 0.1; p.arms = { lz: 0.3, rz: -0.3, lx: -0.9, rx: -0.9 }; } }
-    };
     function bcSay(t) { bcEl('bc-say').textContent = t; }
     function bcPhase(phase) {
       BC.phase = phase; bcEl('baccarat').dataset.phase = phase;
@@ -17331,22 +17443,33 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // Buzzer beater (user 12-26): a ball still in the air at 0 s stays live. If it drops in, the goal counts as usual (combo, x1.5)
     // plus a flat HP_BUZZER, so the last second is worth playing without deciding the whole game (a good run is about 3,000).
     // The result screen waits for that ball. Old: the game ended at 0 s, so a ball in the air was lost.
+    // Full screen (user 12-26: "like Pang", no dealer Chibion). The ball starts 460 units under the rim (was 340, in a 380 px card) with more
+    // gravity, so a throw takes as long as before (1.4 s) and scores still compare. The world is the same on every phone; hpFit() only
+    // decides how much arena is seen around it. A pull is stronger too: in the card the thumb hit the screen edge before the ball could reach the rim.
     // End: gameReward('hoop') + 25 when the best combo reached 3, coins = floor(score/25) (callback only).
-    const HP_W = 480, HP_H = 600, HP_G = 980, HP_BALL_R = 18, HP_RIM_HALF = 42, HP_RIM_R = 5, HP_HOOP_Y = 175;
+    const HP_W = 480, HP_H = 720, HP_G = 1236, HP_BALL_R = 18, HP_RIM_HALF = 42, HP_RIM_R = 5, HP_HOOP_Y = 175;
     const HP_SEC = 60, HP_MOVE_AFTER = 15, HP_MOVE_SCORE = 800, HP_HOOP_SPEED = 70;
     const HP_BUZZER = 300, HP_LAST_CALL = 2, HP_BUZZER_SHOW = 1.3, HP_BUZZER_MAX = 6;   // points · s before the end · s of cheering before the result · safety limit
     const HP_START = { x: HP_W / 2, y: HP_H - 85 };
     const HP = { on: false, phase: 'off', time: 0, score: 0, combo: 0, bestCombo: 0, misses: 0, hoopX: HP_W / 2, hoopV: 0,
-      ball: null, drag: null, parts: [], texts: [], saved: null, ctx: null, dpr: 1, affection: 0, fever: false,
-      rimY: 0, rimV: 0, net: 0, trail: [], clock: 0, buzzer: 0, buzzT: 0, goalT: 0, lastCall: false };   // motion extras (user 12-16): rim spring, net wave, gold trail
+      ball: null, drag: null, parts: [], texts: [], ctx: null, dpr: 1, affection: 0, fever: false,
+      view: null, rimY: 0, rimV: 0, net: 0, trail: [], clock: 0, buzzer: 0, buzzT: 0, goalT: 0, lastCall: false };   // motion extras (user 12-16): rim spring, net wave, gold trail
     const hpEl = (id) => document.getElementById(id);
 
-    // The live 3D Chibion above the court is the sidekick (no second 2D Chibion inside the court: the user's draft drew one,
-    // which would put two Chibions on screen). Idle = its normal idle, aim = this, goal = cheer, miss = fluster, 2 misses = comfort.
-    const HP_EMOTES = {
-      aim: { id: 'hp-aim', duration: 1.2, face: { eyes: 'normal', mouth: 'w', brows: 'angry' }, symbols: { emojis: ['✨'], every: 0.6, count: 1 },
-        pose(p, t) { const k = Math.sin(Math.min(1, t / 0.25) * Math.PI / 2); p.headX = 0.12 * k; p.arms = { lz: 0.35, rz: -0.35, lx: -1.25 * k, rx: -1.25 * k }; } }
-    };
+    // px per unit and where the world sits on this screen: the rim, its board and the thumb's room under the ball always fit below the HUD.
+    // Extra height goes to the arena above (70 %) and the floor below; extra width to the stands left and right.
+    const HP_TOP = 57, HP_BOTTOM = 785;   // units that must stay visible: top of the shot clock .. thumb room
+    function hpFit() {
+      const cv = hpEl('hp-court'), w = hpEl('hoop').clientWidth, h = hpEl('hoop').clientHeight;
+      if (!w || !h) return;
+      const side = w > h && h < 520, hud = side ? 0 : hpEl('hp-hud').getBoundingClientRect().bottom + 38;   // phone held sideways: the HUD stands beside the court
+      const v = HP.view, dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3.4e6 / (w * h)));
+      if (v && v.w === w && v.h === h && Math.abs(v.hud - hud) < 1 && HP.dpr === dpr) return;
+      const s = Math.min(w / HP_W, (h - hud) / (HP_BOTTOM - HP_TOP)), spare = Math.max(0, h - hud - (HP_BOTTOM - HP_TOP) * s), below = Math.min(70 * s, spare * 0.3);
+      HP.view = { w, h, hud, s, ox: (w / s - HP_W) / 2, oy: (h - below) / s - HP_BOTTOM };
+      HP.dpr = dpr; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); HP.ctx = cv.getContext('2d');
+    }
+    function hpToScreen(x, y) { const r = hpEl('hp-court').getBoundingClientRect(), v = HP.view; return { x: r.left + (x + v.ox) * v.s, y: r.top + (y + v.oy) * v.s }; }
     function hpResetBall() { HP.ball = { x: HP_START.x, y: HP_START.y, vx: 0, vy: 0, fly: false, rim: false, scored: false, prevY: HP_START.y, rot: 0, spin: 0 }; }
     function hpSay(t) { hpEl('hp-say').textContent = t; }
     function hpHud() {
@@ -17374,7 +17497,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const d = HP.drag; if (!d) return null;
       const dx = d.sx - d.cx, dy = d.sy - d.cy, pull = Math.hypot(dx, dy);
       if (pull < 12) return null;
-      const k = Math.min(pull, 175) / pull * 6.35;
+      const k = Math.min(pull, 150) / pull * 10;
       return { vx: dx * k, vy: dy * k };
     }
     function hpShoot(v) {
@@ -17419,15 +17542,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const bn = hpEl('hp-banner'); bn.textContent = late ? 'BUZZER BEATER!' : 'HOT GOLDEN ZONE'; bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
       }
       hpSay(late ? `버저비터!! 마지막 슛 성공! (+${gain})` : swish ? `노터치 스위시!! ${HP.combo}연속 골! (+${gain})` : `골인! 황금 슛 대박! (+${gain})`);
-      csEmote(late || swish || HP.combo >= 2 ? CF_EMOTES.cheer : CF_EMOTES.wave);
       lpChime(); if (late) SoundFX.fanfare(); else if (swish) SoundFX.chipSpin();
       hpHud();
     }
     function hpMiss() {
       HP.misses++;
       const broke = HP.combo > 0; HP.combo = 0;
-      if (HP.misses >= 2) { hpSay('살짝 높았어! 각도만 살짝 조절해 보자!'); csEmote(BC_EMOTES.comfort); }
-      else { hpSay(broke ? '아깝다! 콤보가 끊겼지만 다시 가자!' : '조금만 더 힘 조절해서 골대 안으로!'); csEmote(CF_EMOTES.fluster); }
+      if (HP.misses >= 2) { hpSay('살짝 높았어! 각도만 살짝 조절해 보자!'); }
+      else { hpSay(broke ? '아깝다! 콤보가 끊겼지만 다시 가자!' : '조금만 더 힘 조절해서 골대 안으로!'); }
       hpHud();
     }
     function hpStep(dt) {                                       // physics in small steps so the rim never gets skipped
@@ -17456,8 +17578,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
     function hpDraw() { HoopCourt.draw(); }   // hoop-court.js
     function hpPointer(e) {
-      const r = hpEl('hp-court').getBoundingClientRect();
-      return { x: (e.clientX - r.left) * HP_W / r.width, y: (e.clientY - r.top) * HP_H / r.height };
+      const r = hpEl('hp-court').getBoundingClientRect(), v = HP.view;
+      return { x: (e.clientX - r.left) / v.s - v.ox, y: (e.clientY - r.top) / v.s - v.oy };
     }
 
     function hpStart() {
@@ -17468,19 +17590,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (CF.on) cfExit();
       if (BC.on) bcExit();
       if (LL.on) llExit();
-      if (!HP.on) HP.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
-      dressMiniDealer();
-      state.turntableActive = false; turntableGroup.rotation.y = 0;
-      try { stopEmote(); } catch (e) { /* none */ }
-      const cv = hpEl('hp-court');
-      HP.dpr = Math.min(window.devicePixelRatio || 1, 2); cv.width = HP_W * HP.dpr; cv.height = HP_H * HP.dpr; HP.ctx = cv.getContext('2d');
+      HoopCourt.load(); HoopCourt.reset();   // no dealer here (user 12-26): the 3D Chibion is not drawn while the court covers the screen
       Object.assign(HP, { on: true, phase: 'wait', time: HP_SEC, score: 0, combo: 0, bestCombo: 0, misses: 0, hoopX: HP_W / 2, hoopV: 0,
         drag: null, parts: [], texts: [], affection: 0, rimY: 0, rimV: 0, net: 0, trail: [],
         buzzer: 0, buzzT: 0, goalT: 0, lastCall: false });
-      hpResetBall();
+      hpResetBall(); HP.clock = 0; syncGameBack();
       document.body.classList.add('lp-on');
       hpEl('hp-banner').classList.remove('show');
-      hpEl('hoop').classList.add('open'); hpEl('hp-result').classList.remove('open');
+      hpEl('hoop').classList.add('open'); hpEl('hp-result').classList.remove('open'); hpFit();
       hpSay('시작 버튼을 누르면 60초가 시작돼요.'); hpHud(); SoundFX.boing();
       miniStartShow('골든 볼 농구', [
         ['👆', '공을 뒤로 당겼다 놓거나,\n던질 곳을 톡 누르세요.'],
@@ -17496,10 +17613,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (!HP.on) return;
       miniStartHide();
       Object.assign(HP, { on: false, phase: 'off', drag: null });
-      try { stopEmote(); } catch (e) { /* none */ }
-      if (HP.saved) { state.turntableActive = HP.saved.turntable; turntableGroup.rotation.y = HP.saved.rotY; }
-      undressMiniDealer();
+      HoopCourt.free(); syncGameBack(); saveProgress();
       document.body.classList.remove('lp-on');
+      showSecretReward();   // a store reached during the game is announced after it
       hpEl('hoop').classList.remove('open'); hpEl('hp-result').classList.remove('open');
     }
     // 0 s: a ball in the air (not one that already scored) stays live, anything else ends the game. A ball still being pulled is not a shot.
@@ -17524,12 +17640,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       hpSay(HP.buzzer ? '버저비터라니! 오늘의 주인공은 너야!' : HP.score > 0 ? '오늘 골든 볼 슛 정말 멋졌어!' : '괜찮아, 다음엔 꼭 들어갈 거야!');
       if (HP.bestCombo >= 3 || HP.buzzer) {
         if (!HP.buzzer) setTimeout(() => { if (HP.phase === 'end') SoundFX.fanfare(); }, live ? 0 : 600);   // after the buzzer sound; a buzzer beater already had its fanfare
-        csEmote(CF_EMOTES.cheer);
-      } else csEmote(CF_EMOTES.wave);
+      }
       if (typeof window.onHoopComplete === 'function') window.onHoopComplete({ score: HP.score, bestCombo: HP.bestCombo, buzzerBonus: HP.buzzer, affectionGain: HP.affection, coinGain: coins });
     }
     function hoopFrame(dt) {
-      lpFitBand(hpEl('hp-top'), hpEl('hp-court-wrap'), 10);
+      hpFit();
       HP.clock += dt;
       for (let i = HP.trail.length - 1; i >= 0; i--) { const t = HP.trail[i]; t.a -= dt * 1.4; t.r *= 0.96; if (t.a <= 0) HP.trail.splice(i, 1); }
       if (HP.ball && HP.ball.fly) { HP.trail.push({ x: HP.ball.x, y: HP.ball.y, a: 0.55, r: HP_BALL_R * 0.85 }); if (HP.trail.length > 14) HP.trail.shift(); }
@@ -17556,7 +17671,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const p = hpPointer(e), b = HP.ball;
       if (Math.hypot(p.x - b.x, p.y - b.y) <= 56) {
         HP.drag = { sx: b.x, sy: b.y, cx: p.x, cy: p.y }; hpEl('hp-court').setPointerCapture(e.pointerId);
-        csEmote(HP_EMOTES.aim);                                                     // 3D Chibion leans in and focuses while you aim
       }
       else hpShoot(hpAimFor(p.x, p.y));                                            // tap shot: arc tops out at the tap
     });
@@ -18027,7 +18141,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     // The phone's back button closes the open game (it used to leave the site). A game holds one extra history entry.
     // Checked after the current tap is done, so replaying or switching games (exit, then start) keeps the same entry.
-    function gameOpen() { return MINI_DEALER.on || document.getElementById('mini-start-gate').classList.contains('open'); }
+    function gameOpen() { return MINI_DEALER.on || HP.on || document.getElementById('mini-start-gate').classList.contains('open'); }
     const GAME_BACK = { held: false, dropping: false, timer: 0 };
     function syncGameBack() {
       clearTimeout(GAME_BACK.timer);
@@ -18266,6 +18380,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         keepARCanvasVisible();
         if (!turntableGroup.visible) turntableGroup.visible = true;
       }
+      // The basketball court covers the whole screen: step and draw only the court, not the 3D scene behind it.
+      if (HP.on) { hoopFrame(gameDt); return; }
       // 배경(카지노 홀)은 일반 화면 전용. AR 모드에서는 첫 프레임부터 숨긴다.
       updateBackground();
 
@@ -18315,7 +18431,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       for (let i = 0; i < gameSteps && CS.on; i++) cupShuffleFrame(gameDt / gameSteps);
       if (CF.on) cardFlipFrame(gameDt);
       if (BC.on) bcFrame(gameDt);
-      if (HP.on) hoopFrame(gameDt);   // steps its own ball at 120 Hz
       if (LL.on) luckyLinkFrame(gameDt);
       if (window.ChibieonRussianBlackjack && window.ChibieonRussianBlackjack.isActive()) {
         window.ChibieonRussianBlackjack.update(gameDt, t);

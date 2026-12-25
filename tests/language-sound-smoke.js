@@ -94,6 +94,9 @@ const LANGS = ['en', 'zh', 'ja', 'ru', 'vi'];
         ['친밀도 Lv.9이 되면 \'포인트 배틀\'을(를) 할 수 있어요!', '친밀도 Lv.19이 되면 \'별밤\' 프레임을 쓸 수 있어요!', '친밀도 Lv.10이 되면 \'고추\'을(를) 먹을 수 있어요!', '친밀도 Lv.30에 열려요!', '다음 Lv.2', '다음 승진 Lv.40', '모두 열었어요!', '승진했어요! 이제 대리예요', '외 3개 더 · 레벨 여정 보기', '✓ 이미 열림', '다음 목표', '강남 코엑스점 도착! 도장을 찍는 중…', '안경 대신 선글라스(으)로 바꿨어요 (얼굴는 하나만!)', '관우(적색) 가면! 충의와 용맹 🎭',
           '플레이어 승리! (+145점) · 베팅 적중 +100', '뱅커 승리 (+20점) · 베팅 빗나감', '타이(TIE) 보너스! (+180점 · 연승 유지) · 타이라 베팅은 무승부', '플레이어에 베팅 · 카드 받기', '타이에 베팅했어요.', '플레이어에 걸었구나! 좋은 카드 줄게~',
           '뱅커에 걸었구나! 어떤 카드가 나올까?', '⚡ 바로 열기', '마지막 한 장은 직접 열어 보세요!', '두근두근… 어떤 카드일까?', '플레이어 3연승! 이 기세 그대로 가자!', '7점 대 4점, 플레이어 승리!', '2점 대 6점, 뱅커 승리!', '플레이어 7점', '뱅커 4점', '게임을 시작하지 못했어요. 화면을 새로고침해 주세요.', '내 최고 기록 1,250점 · 12위', '나 18점 · 딜러 22점 · 딜러 버스트 · 더블 업 적용 · 판돈 200칩', '5판 완료 · 3승 1무 1패 · 총 베팅 900칩 · 순손익 +350칩'].forEach((s) => { const o = ChibiSettings.t(s); if (/[가-힣]/.test(o)) seen.add(o); });
+        // The words on the action button were once cut in two, which no translation matched (user 12-26)
+        setCostume('dealer'); equipAccessory('camera'); updateItemActionButton(); await wait(); scan(document.getElementById('action-dock')); clearAccessories(); setCostume(null);
+        Object.values(ACC_BY_ID).filter((d) => d.mask).forEach((d) => { const m = d.mask, name = MASK_FAMILIES[d.section].title(m); [`${name} · ${m.colorLabel} — ${m.meaning} · 안경·목도리 벗음`, `${name} · ${m.meaning} · 미착용, 누르면 착용`].forEach((x) => { const o = ChibiSettings.t(x); if (/[가-힣]/.test(o)) seen.add(o); }); });
         state.level = lv;
         const name = ChibiSettings.t('오늘부터 제 이름은 사자예요!'); // a typed name is never translated
         return { left: [...seen], missing: [...ChibiSettings.missing], name: name.includes('사자') && !/오늘부터/.test(name), html: document.documentElement.lang };
@@ -105,7 +108,7 @@ const LANGS = ['en', 'zh', 'ja', 'ru', 'vi'];
     await page.evaluate(() => { ChibiSettings.setVolume(33); });
     await page.reload(); await ready();
     const kept = await page.evaluate(() => ({ lang: ChibiSettings.lang, v: ChibiSettings.volume, title: document.title, walk: localStorage.getItem('test:slw.lang'), real: localStorage.getItem('chibion-settings-v1') }));
-    check('새로고침 뒤에도 언어·음량 유지, 테스트 모드는 실제 설정과 분리', kept.lang === 'vi' && kept.v === 33 && !/[가-힣]/.test(kept.title) && kept.walk === 'en' && kept.real === null, kept);
+    check('새로고침 뒤에도 언어·음량 유지, 테스트 모드는 실제 설정과 분리', kept.lang === 'vi' && kept.v === 33 && !/[가-힣]/.test(kept.title) && kept.walk === 'vi' && kept.real === null, kept);
     await page.goto(`${base}/pang.html?test=1`); if (css) await page.addStyleTag({ content: css }); await page.waitForTimeout(400); await snap('pang');
     const pang = await page.evaluate(() => { const text = document.body.innerText; document.getElementById('soundToggleBtn').click(); const off = ChibiSettings.volume; document.getElementById('soundToggleBtn').click(); return { korean: (text.match(/[^\n]*[가-힣][^\n]*/g) || []), off, back: ChibiSettings.volume }; });
     check('팡: 같은 언어, 소리 버튼은 무음 ↔ 33', !pang.korean.length && pang.off === 0 && pang.back === 33, pang);
@@ -135,7 +138,15 @@ const LANGS = ['en', 'zh', 'ja', 'ru', 'vi'];
       const look = () => p.evaluate(() => ({ lang: ChibiSettings.lang, html: document.documentElement.lang, title: document.title, walk: localStorage.getItem('slw.lang') }));
       const a = await look();
       await p.evaluate(() => ChibiSettings.setLanguage('ja')); await p.reload(); const b = await look(); await c.close();
-      first[locale] = a.lang === want && a.html.startsWith(want) && a.walk === (want === 'ru' || want === 'vi' ? 'en' : want) && /[가-힣]/.test(a.title) === (want === 'ko') && b.lang === 'ja' || { a, b };
+      first[locale] = a.lang === want && a.html.startsWith(want) && a.walk === want && /[가-힣]/.test(a.title) === (want === 'ko') && b.lang === 'ja' || { a, b };
+    }
+    { // Russian and Vietnamese visitors from before 12-26 have English noted for the walk; it was handed over, not chosen
+      const c = await browser.newContext({ locale: 'ko-KR' }), p = await c.newPage();
+      await p.route(/three\.min|tailwindcss|fonts\.googleapis/, (r) => r.fulfill({ body: '', contentType: 'text/plain' }));
+      await p.addInitScript(() => { if (!localStorage.length) { localStorage.setItem('chibion-settings-v1', '{"lang":"ru","volume":33}'); localStorage.setItem('slw.lang', 'en'); } });
+      const look = () => p.evaluate(() => [ChibiSettings.lang, ChibiSettings.volume, localStorage.getItem('slw.lang')].join());
+      await p.goto(`${base}/pang.html`); const a = await look(); await p.evaluate(() => localStorage.setItem('slw.lang', 'en')); await p.reload(); const b = await look(); await c.close();
+      check('예전 러시아어 설정은 그대로, 그 뒤 워크에서 고른 영어는 따름', a === 'ru,33,ru' && b === 'en,33,en', { a, b });
     }
     check('첫 방문 = 폰 언어(그 외는 영어), 직접 고른 언어는 유지', Object.values(first).every((v) => v === true), first);
     check('페이지 오류 없음', !errors.length, errors);

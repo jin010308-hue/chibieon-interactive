@@ -372,6 +372,28 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('농구: 끝 → 결과 창, 친밀도 = 100점당 1% + 3연속 +5%, onHoopComplete · 다시 하기 · 나가기',
       hp.phase === 'end' && hp.modal && hp.aff === 62 && hp.payload && hp.payload.score === 755 && hp.payload.bestCombo === 3 && hp.payload.affectionGain === 62 && hp.payload.coinGain === 30 && hp.replay && hp.closed, hp);
 
+    // Full-screen court (user 12-26): on every screen the canvas covers all of it, board and ball are clear of the HUD, a thumb has room to
+    // pull far enough for the rim, a tap lands where the finger is, and the 3D scene behind it rests.
+    const fits = [];
+    await page.evaluate(() => { hpStart(); document.getElementById('mini-start-begin').click(); });
+    for (const [w, h] of [[390, 844], [360, 640], [375, 553], [412, 915], [844, 390], [667, 375], [820, 1180], [1280, 800]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForFunction(([a, b]) => HP.view.w === a && HP.view.h === b && HoopCourt.ready && !/[1-9]/.test(document.getElementById('hp-court-wrap').style.transform.replace(/3d/, '')), [w, h], { timeout: 20000 });
+      fits.push(await page.evaluate(() => {
+        const r = document.getElementById('hp-court').getBoundingClientRect(), hud = document.getElementById('hp-hud').getBoundingClientRect(), v = HP.view;
+        const board = [hpToScreen(95 - 74, HP_HOOP_Y - 88), hpToScreen(HP_W - 95 + 74, HP_HOOP_Y - 88)], ball = hpToScreen(HP.ball.x, HP.ball.y);
+        const need = Math.sqrt(2 * HP_G * (HP_START.y - HP_HOOP_Y + 40)) / 10 * v.s;                 // px of pull that lifts the ball over the rim
+        const p = hpPointer({ clientX: ball.x, clientY: ball.y }), f = renderer.info.render.frame;
+        return { size: [innerWidth, innerHeight], full: r.left === 0 && r.top === 0 && r.width === innerWidth && r.height === innerHeight,
+          board: board.every((q) => q.y > hud.bottom || q.x > hud.right) && board[0].x >= 0 && board[1].x <= innerWidth, pull: innerHeight - ball.y - need, tap: Math.hypot(p.x - HP.ball.x, p.y - HP.ball.y) < 0.01,
+          fans: HoopCourt.fans, frame: f };
+      }));
+    }
+    const rest = await page.evaluate(async () => { const f = renderer.info.render.frame, c = HP.clock; while (HP.clock < c + 0.5) await new Promise(requestAnimationFrame); const o = { still: renderer.info.render.frame === f, dealer: MINI_DEALER.on }; hpExit(); return o; });
+    await page.setViewportSize({ width: 390, height: 844 });
+    check('농구 전체 화면: 8가지 화면 크기에서 꽉 차고, 백보드·공이 보이고, 당길 자리가 충분', fits.every((f) => f.full && f.board && f.pull > 8 && f.tap && f.fans > 60), fits);
+    check('농구: 딜러 없음, 뒤의 3D 화면은 쉼', rest.still && !rest.dealer, rest);
+
     // ?test=1 never writes progress (by design), so check the saved field on the normal URL.
     const base = `http://127.0.0.1:${server.address().port}/`;
     await page.goto(base);
