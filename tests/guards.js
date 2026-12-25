@@ -3998,6 +3998,10 @@ function serve() {
         o.goal = document.getElementById('btn-journey').textContent; o.points = document.getElementById('affection-points').textContent;
         document.getElementById('btn-journey').click(); const page = document.getElementById('journey'); o.page = [page.classList.contains('open'), page.querySelectorAll('li').length, page.querySelector('.next').dataset.level];
         page.querySelector('[data-item="acc:dragon"]').click(); o.shut = [page.classList.contains('open'), !accEquipped.pal]; page.querySelector('.jn-close').click();
+        // emotes and snacks stand in the order they unlock, at any level (old: declaration order as soon as they were open)
+        const lvNow = state.level, order = (lv) => { state.level = lv; toggleEmotePanel(true); const names = [...document.querySelectorAll('#emote-grid button')].map((b) => EMOTES.find((d) => !d.hidden && b.textContent.includes(d.name)).id); toggleEmotePanel(false);
+          document.getElementById('btn-snack').click(); const snacks = [...document.querySelectorAll('button[data-snack]')].map((b) => b.dataset.snack); SnackTime.close(); return [names.map((id) => LevelPlan.levelOf('emote', id)), snacks.slice(0, 9).map((id) => LevelPlan.levelOf('snack', id)), snacks[9]]; };
+        o.sorted = [1, 10, 40].map(order).map(([e, s, last]) => [e.length, s.length, last, ...[e, s].map((l) => l.every((v, i) => !i || v >= l[i - 1]))].join()); state.level = lvNow;
         // a big reward crosses several levels: one card, points carried over exactly, no menu opened
         addAffection(500 / AFFECTION_RATE, 9, 9); const card = document.getElementById('level-card'); o.up = [state.level, Math.round(state.affection / 100 * LevelPlan.need(state.level)), card.classList.contains('open'), Object.keys(MENU_PANELS).some(menuPanelOpen)];
         card.querySelector('.jn-item').click(); o.jump = [document.getElementById('game-picker').classList.contains('open'), card.classList.contains('open')]; closeGamePicker();
@@ -4008,6 +4012,7 @@ function serve() {
       check('모든 게임·코스튬·소품·펫·가면·감정·질감·컬러·간식·프레임이 해금표에 한 번씩 있고, Lv.1~30 빈 레벨 없음', !a.unlisted.length && !a.unknown.length && !a.twice && !a.empty.length, JSON.stringify(a));
       check('첫 방문: Lv.1 항목만 열림 · 상태창에 다음 목표와 점수', a.fresh.join() === '0,true,false' && a.goal.includes('다음 Lv.2') && a.points === '20/100', JSON.stringify([a.fresh, a.goal, a.points]));
       check('블라썸 핑크: Lv.19까지 잠김, Lv.20에 열림, 레벨 여정도 Lv.20 칸', a.rose.join() === 'false,false,true,20', JSON.stringify(a.rose));
+      check('감정표현·간식 버튼은 어느 레벨에서나 해금 순서대로, 황금 간식은 맨 뒤', a.sorted.every((x) => x === '23,9,gold,true,true'), JSON.stringify(a.sorted));
       check('레벨 여정: 30레벨 + 승진 2단계, 다음 목표 표시, 잠긴 칸은 눌러도 입지 않음', a.page.join() === 'true,32,2' && a.shut.join() === 'true,true', JSON.stringify([a.page, a.shut]));
       check('큰 보상은 레벨마다 필요한 점수를 빼며 여러 단계 오름, 카드 한 장, 창은 안 열림', a.up.join() === '4,120,true,false', JSON.stringify(a.up)); // 520 - 100 - 130 - 170
       check('레벨업 카드의 칸을 누르면 바로 그 기능으로, 게임 중에는 끝날 때까지 기다림', a.jump.join() === 'true,false' && a.wait === false && a.level === 5, JSON.stringify([a.jump, a.wait, a.level]));
