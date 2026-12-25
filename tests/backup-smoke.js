@@ -62,7 +62,9 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     await page.route('**/api/backup', (r) => (r.request().method() === 'GET' ? r.abort() : r.fallback()));
     await page.goto(at); await ready();
     check('백업을 못 읽은 채 시작', (await level())[0] === 1, await level());
-    await page.evaluate(() => ChibiBackup.backUp()); await page.evaluate(() => saveProgress());
+    // The page's own backup may already be on its way (then this call returns at once), so wait for the answer to arrive
+    await page.evaluate(() => ChibiBackup.backUp());
+    await page.waitForFunction(() => { saveProgress(); return state.level === 30; }, null, { timeout: 20000, polling: 500 }).catch(() => {});
     check('새 기록이 긴 기록을 덮지 않고, 레벨을 되찾음', (await level())[0] === 30, await level());
     await page.unroute('**/api/backup');
 
