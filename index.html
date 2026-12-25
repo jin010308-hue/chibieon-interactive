@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>치비언 (Chibion) - GKL 마스코트 3D 인터랙티브</title>
 
+  <script src="device-fit.js"></script>
+  <script src="backup.js"></script><script src="move-address.js"></script>
   <!-- Tailwind CSS -->
   <script src="chibi-settings.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -1408,6 +1410,7 @@
   <link rel="stylesheet" href="candy-ui.css" />
   <link rel="stylesheet" href="play-time.css" />
 <style>/* test servers: no Vercel preview toolbar over the game (user 12-26) */ vercel-live-feedback{display:none!important}</style>
+  <link rel="stylesheet" href="device-fit.css" />
 </head>
 <body class="look">
   <!-- AR fallback (B): live rear-camera feed behind the transparent 3D canvas -->
@@ -2073,6 +2076,7 @@
       </div>
       <button id="btn-volume-up" type="button" class="vol-step action-btn" aria-label="음량 키우기">+</button>
     </div>
+    <p class="ios-only text-[11px] font-semibold text-amber-800/80 text-center mt-2">소리가 안 나면 아이폰의 무음 모드를 꺼 주세요</p>
   </aside>
 
   <!-- 배경 선택창: COEX · DRAGON · LOTTE · STUDIO (user-chosen order, 12-23) -->
@@ -2589,6 +2593,9 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
+    // Test mode saves nothing, so it hands its look over for the reload as it does for a trip to the walk
+    ChibiDevice.guardCanvas(renderer.domElement, () => { if (TEST_MODE) stashTrip(); else saveProgress(); },
+      () => showToast('🔄', '화면이 멈췄어요. 다른 앱을 닫고 새로고침해 주세요.', 12000));
 
     // Helper: Convert sRGB hex color to Three.js Linear Color (prevents washed-out pastels in r128)
     function srgbColor(hex) {
@@ -4700,8 +4707,10 @@
       }, duration);
     }
 
+    let speechRoom = null; // phones: the free area for the bubble, measured once per message
     function showSpeech(text, duration = 2600) {
       speechTextEl.textContent = text;
+      speechRoom = null;
       speechBubbleEl.classList.add('visible');
       if (state.speechTimeout) clearTimeout(state.speechTimeout);
       state.speechTimeout = setTimeout(() => {
@@ -9940,6 +9949,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       CROCHET_TEXTURE.backManeMaps = null;
       if (window.ChibionCrochet) window.ChibionCrochet.disposeCrochetTextures();
     });
+    // Browser back can bring this page back alive (Safari nearly always does) with the textures released above: put the chosen one on again.
+    window.addEventListener('pageshow', (e) => {
+      const mode = TEXTURE.mode;
+      if (!e.persisted || !['galaxy', 'terrazzo', 'crochet'].includes(mode)) return;
+      setTexture('clay', { silent: true }); setTexture(mode, { silent: true });
+    });
 
     // '기본' 아이콘 = 사원증 속 치비언 얼굴 (테스트 페이지). 선택창·상단 버튼 썸네일 모두 같은 그림.
     // 이미지 파일(데이터 URL)로 만들지 않고 캔버스에 바로 그린다(사진 저장 규칙의 PNG 금지와 섞이지 않게).
@@ -13486,8 +13501,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // background were lost on every trip (user 12-24). It now hands its look over in this tab only, for one return: a plain reload
     // still starts clean, and the real progress is never read or written.
     const TRIP_KEY = 'chibion-test-trip';
+    function stashTrip() { try { sessionStorage.setItem(TRIP_KEY, JSON.stringify(progressSnapshot())); } catch (error) { /* no storage: starts clean */ } }
     function leaveForPage(href) {
-      if (TEST_MODE) { try { sessionStorage.setItem(TRIP_KEY, JSON.stringify(progressSnapshot())); } catch (error) { /* no storage: starts clean */ } }
+      if (TEST_MODE) stashTrip();
       location.href = href;
     }
     function takeTrip() {
@@ -14415,7 +14431,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       try {
         AR.stream = await openCameraStream(AR.facing, false);
       } catch (err) {
-        showToast('🔒', '카메라 권한이 필요해요. 브라우저 설정에서 카메라를 허용해 주세요.', 3600);
+        // A refusal in Safari holds until the page is loaded again; many in-app browsers never hand the camera over at all
+        showToast('🔒', IN_APP_BROWSER ? '이 앱 안에서는 카메라를 열 수 없어요. 크롬이나 사파리에서 열어 주세요.'
+          : IS_IOS ? '카메라를 허용해야 AR을 쓸 수 있어요. 새로고침한 뒤 다시 눌러 주세요.'
+            : '카메라 권한이 필요해요. 브라우저 설정에서 카메라를 허용해 주세요.', 4200);
         return;
       }
       AR.facing = streamFacing(AR.stream, AR.facing);
@@ -14461,6 +14480,20 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (AR.prevZoom) setZoomLevel(AR.prevZoom, false);
       applyARLayout(false);
     }
+
+    // iPhones stop the camera while another app is in front; the picture stayed black or frozen afterwards
+    document.addEventListener('visibilitychange', async () => {
+      if (document.hidden || AR.mode !== 'camera' || cameraSwitching) return;
+      const track = AR.stream && AR.stream.getVideoTracks()[0];
+      if (track && track.readyState === 'live') { arVideoEl.play().catch(() => {}); return; }
+      cameraSwitching = true;
+      let stream = null;
+      try { stream = await openCameraStream(AR.facing, false); } catch (e) { /* refused meanwhile */ }
+      cameraSwitching = false;
+      if (AR.mode !== 'camera') { if (stream) stream.getTracks().forEach((tr) => tr.stop()); return; }
+      if (!stream) { exitAR(); return; }
+      AR.stream = stream; await attachCameraStream(stream);
+    });
 
     // ---------- Photo capture ----------
     function requestCapture() {
@@ -14654,9 +14687,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       photoModalEl.classList.add('open');
     }
 
-    // iPadOS reports itself as Macintosh; touch points tell it apart from a Mac.
-    const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const IS_IOS = ChibiDevice.ios;
     // In-app browsers (KakaoTalk, Instagram, NAVER, …) block file downloads from the page.
     const IN_APP_UA = navigator.userAgent || '';
     const IS_KAKAOTALK = /KAKAOTALK/i.test(IN_APP_UA);
@@ -15775,6 +15806,16 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const headWorldPos = new THREE.Vector3();
     let lastBellyDirty = false;
 
+    const speechTailEl = speechBubbleEl.querySelector('.speech-tail');
+    function measureSpeechRoom() {
+      const w = window.innerWidth, h = window.innerHeight, on = w < 640 && h > w && !gameOpen() && !document.body.classList.contains('play-on') && !AR.mode;
+      speechBubbleEl.style.width = on ? 'max-content' : ''; speechBubbleEl.style.maxWidth = '';
+      if (!on) return { w, h, on };
+      const buttons = document.getElementById('top-controls').getBoundingClientRect(), card = document.getElementById('hud-profile').getBoundingClientRect();
+      const right = document.body.classList.contains('menu-open') || !buttons.width ? w - 8 : buttons.left - 8;
+      speechBubbleEl.style.maxWidth = `${Math.min(300, right - 8)}px`;
+      return { w, h, on, right, half: speechBubbleEl.offsetWidth / 2, top: (card.height ? card.bottom : 0) + 14 + speechBubbleEl.offsetHeight };
+    }
     function updateSpeechBubblePosition() {
       headWorldPos.set(0, HEAD_BASE_Y + 0.96, 0);
       characterRoot.localToWorld(headWorldPos);
@@ -15786,8 +15827,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       // Clamp cleanly inside safe viewport margins so bubble never clips off-screen
       const safeX = Math.max(135, Math.min(window.innerWidth - 135, x));
       const safeY = Math.max(115, Math.min(window.innerHeight - 150, y));
-      speechBubbleEl.style.left = `${safeX}px`;
-      speechBubbleEl.style.top = `${safeY}px`;
+      // Upright phones: under the status card and left of the four buttons. On a short screen (iPhone Safari shows about 660 of 852 px)
+      // the bubble lay over the card and hid the level. Old: only kept 135 px from the sides and 115 px from the top.
+      if (!speechRoom || speechRoom.w !== window.innerWidth || speechRoom.h !== window.innerHeight) speechRoom = measureSpeechRoom();
+      const room = speechRoom, cx = room.on ? Math.max(8 + room.half, Math.min(room.right - room.half, x)) : safeX;
+      speechBubbleEl.style.left = `${cx}px`;
+      speechBubbleEl.style.top = `${room.on ? Math.max(room.top, safeY) : safeY}px`;
+      speechTailEl.style.left = room.on ? `${Math.max(22, Math.min(room.half * 2 - 22, room.half + x - cx))}px` : '';
     }
 
     // Localized soft-clay belly squish (fades smoothly to 0 well below mane ring & above soles)
@@ -16314,21 +16360,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const Haptic = {
       log: [],
       iosTicks: 0,
-      ios: typeof navigator.vibrate !== 'function' &&
-        (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)),
-      iosLabel: null,
-      iosTick() {
-        try {
-          if (!this.iosLabel) {
-            const label = document.createElement('label'), input = document.createElement('input');
-            label.setAttribute('aria-hidden', 'true'); label.style.display = 'none';
-            input.type = 'checkbox'; input.setAttribute('switch', ''); input.tabIndex = -1;
-            label.addEventListener('click', (e) => e.stopPropagation());   // page-level click handlers never see it
-            label.appendChild(input); document.body.appendChild(label); this.iosLabel = label;
-          }
-          this.iosLabel.click(); this.iosTicks++;
-        } catch (e) { /* no haptic */ }
-      },
+      ios: typeof navigator.vibrate !== 'function' && ChibiDevice.ios,
+      get iosLabel() { return ChibiDevice.iosLabel; },
+      iosTick() { ChibiDevice.iosTick(); this.iosTicks++; },
       play(name) {
         const pattern = HAPTIC[name]; if (!pattern) return false;
         this.log.push(name); if (this.log.length > 40) this.log.shift();
