@@ -998,40 +998,6 @@
     #ll-result.open { display: flex; }
     #ll-bonus { min-height: 16px; font-size: 12px; font-weight: 800; color: #2f9e5b; }
     .lp-card #ll-replay { width: 47%; background: #e8b730; color: #4a2410; } .lp-card #ll-close { width: 47%; background: #4a2a5e; color: #fff; margin-left: 4%; }
-    /* Mini-game: Chibion Point Duel (simplified baccarat). Reuses the card-flip card faces. */
-    #baccarat { position: fixed; inset: 0; z-index: 28; display: none; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-    #baccarat.open { display: block; }
-    #bc-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 56px; margin: 0 auto; max-width: 520px; }
-    #bc-hud { display: flex; gap: 6px; pointer-events: none; }
-    #bc-hud .lp-box { padding: 5px 4px; } #bc-hud .lp-box b { font-size: 19px; }
-    #bc-say { margin-top: 6px; padding: 5px 10px; border-radius: 12px; background: rgba(255, 248, 232, 0.94); color: #4a2410; font-size: 13px; font-weight: 800;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 2px solid #e8b730; }
-    #bc-exit { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; width: 38px; height: 38px; border-radius: 50%;
-      border: 2px solid #e8b730; background: rgba(24, 8, 36, 0.78); color: #fff; font-size: 18px; font-weight: 900; }
-    #bc-table { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(94vw, 400px); padding: 10px; border-radius: 20px;
-      background: radial-gradient(circle at center, #1f5c48, #12382c 85%); border: 2px solid rgba(232, 183, 48, 0.6); box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
-    #bc-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .bc-side { background: rgba(0, 0, 0, 0.24); border-radius: 14px; padding: 8px 6px; text-align: center; color: #fff7dc; }
-    .bc-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 900; margin-bottom: 6px; }
-    .bc-pt { background: #ffd166; color: #191129; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 900; }
-    .bc-cards { display: flex; justify-content: center; gap: 6px; }
-    .bc-card { width: 52px; flex: none; cursor: default; }
-    #bc-outcome { margin: 8px 0 6px; min-height: 20px; text-align: center; font-size: 14px; font-weight: 900; color: #7ff0d8; }
-    #bc-draw { width: 100%; padding: 11px 0; border: 0; border-radius: 14px; background: #e8b730; color: #4a2410; font-size: 16px; font-weight: 900; }
-    #bc-draw:disabled { opacity: 0.45; }
-    #bc-picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
-    #bc-picks button { padding: 6px 0 5px; border-radius: 12px; border: 2px solid rgba(232, 183, 48, 0.7); background: rgba(0, 0, 0, 0.28); color: #fff7dc;
-      font-size: 14px; font-weight: 900; line-height: 1.15; }
-    #bc-picks button small { display: block; font-size: 10px; font-weight: 800; color: #ffd166; }
-    #bc-picks button.on { background: #ffd166; color: #3a1a08; border-color: #fff3c4; box-shadow: 0 0 12px rgba(255, 209, 102, 0.7); }
-    #bc-picks button.on small { color: #7a3a10; }
-    #bc-picks button:disabled:not(.on) { opacity: 0.4; }
-    #bc-banner { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; pointer-events: none; white-space: nowrap;
-      font-size: 34px; font-weight: 900; color: #ffd34d; text-shadow: 0 3px 0 #7a1a10, 0 0 20px rgba(255,180,60,0.8); }
-    #bc-banner.show { animation: cf-hand 1.1s ease-out forwards; }
-    #bc-result { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(10, 4, 18, 0.55); }
-    #bc-result.open { display: flex; }
-    .lp-card #bc-replay { width: 47%; background: #e8b730; color: #4a2410; } .lp-card #bc-close { width: 47%; background: #4a2a5e; color: #fff; margin-left: 4%; }
     /* Mini-game: Chibion Golden Ball Hoop (2D canvas court under the live 3D Chibion). */
     #hoop { position: fixed; inset: 0; z-index: 28; display: none; touch-action: none; user-select: none; -webkit-user-select: none; }
     #hoop.open { display: block; }
@@ -1066,10 +1032,10 @@
     .lp-card #hp-replay { width: 47%; background: #e8b730; color: #4a2410; } .lp-card #hp-close { width: 47%; background: #4a2a5e; color: #fff; margin-left: 4%; }
 
     /* Chibion Russian Blackjack — mobile-first, first-person casino table. */
-    #rbj-game { position:fixed; inset:0; z-index:70; display:none; overflow:hidden; color:#fff8e7;
+    :is(#rbj-game, #baccarat) { position:fixed; inset:0; z-index:70; display:none; overflow:hidden; color:#fff8e7;
       background:radial-gradient(ellipse at 50% 34%,#285c4b 0%,#103d32 44%,#071f1c 100%);
       font-family:Inter,"Noto Sans KR",sans-serif; touch-action:pan-y; }
-    #rbj-game.open { display:block; }
+    :is(#rbj-game, #baccarat).open { display:block; }
     .rbj-shell { width:100%; max-width:900px; height:100%; margin:0 auto; padding: max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom));
       display:flex; flex-direction:column; gap:7px; }
     .rbj-header { min-height:48px; display:grid; grid-template-columns:38px minmax(0,1fr) auto; align-items:center; gap:8px; }
@@ -1151,9 +1117,9 @@
     .rbj-thinking { grid-column:1/-1; display:flex; align-items:center; justify-content:center; gap:8px; color:#f9e9bf; font-size:11px; font-weight:900; }
     .rbj-thinking-dot { width:7px; height:7px; border-radius:50%; background:#f3c663; box-shadow:0 0 12px #f3c663; animation:rbj-dot .7s infinite alternate; }
     @keyframes rbj-dot { to { opacity:.35; transform:scale(.65); } }
-    #rbj-result, #rbj-rules-modal { position:absolute; inset:0; z-index:5; display:none; align-items:center; justify-content:center; padding:18px;
+    #rbj-result, #rbj-rules-modal, #bc-result, #bc-rules { position:absolute; inset:0; z-index:5; display:none; align-items:center; justify-content:center; padding:18px;
       background:rgba(2,12,10,.78); backdrop-filter:blur(7px); }
-    #rbj-result.open, #rbj-rules-modal.open { display:flex; }
+    :is(#rbj-result, #rbj-rules-modal, #bc-result, #bc-rules).open { display:flex; }
     .rbj-dialog { width:min(92vw,390px); max-height:88dvh; overflow:auto; padding:22px 18px; border-radius:24px; border:2px solid #d9b85e;
       background:linear-gradient(145deg,#fff8e9,#eee0bd); color:#332517; text-align:center; box-shadow:0 16px 55px rgba(0,0,0,.48); }
     .rbj-dialog h2 { margin:0 0 7px; color:#7a292b; font-size:22px; font-weight:1000; }
@@ -1429,6 +1395,62 @@
       .rbj-player-zone { align-self:flex-end; margin:0 6px 4px 0; }
       #rbj-dealer-cards { margin-bottom:6px; }
     }
+    /* Point Battle (simplified baccarat): the same casino as Russian Blackjack, told apart by a midnight-blue felt, a score road and
+       betting places on the table. Header, table frame, buttons and dialogs are the .rbj-* rules above; only what differs is here. */
+    #baccarat { background:radial-gradient(ellipse at 50% 24%,#24405f 0%,#132740 48%,#070f1c 100%); user-select:none; -webkit-user-select:none; touch-action:manipulation; }
+    #bc-table { touch-action:none; }
+    #bc-view { position:absolute; inset:0; z-index:0; } #bc-view canvas { display:block; width:100%; height:100%; }
+    #bc-phase { flex:none; color:#a9d2ff; font-size:9px; font-weight:1000; letter-spacing:.1em; }
+    #bc-say { min-width:0; text-align:right; color:#eef4ff; font-size:11px; font-weight:800; line-height:1.25; }
+    #bc-line { position:relative; z-index:2; flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; margin:8px 10px 0; min-height:26px; }
+    #bc-line > span { flex:none; padding:4px 10px; border-radius:99px; background:rgba(6,16,32,.62); color:#dbe8fa; font-size:11px; font-weight:800; white-space:nowrap; }
+    #bc-line > span b { color:#fff; font-size:13px; } #bc-line > span i { opacity:.4; font-style:normal; margin:0 4px; }
+    #bc-road { display:flex; gap:4px; min-width:0; overflow:hidden; justify-content:flex-end; }
+    #bc-road b { flex:none; width:22px; height:22px; display:grid; place-items:center; border-radius:50%; font-size:11px; font-weight:1000; color:#fff; border:2px solid rgba(219,232,250,.34); background:rgba(6,16,32,.5); }
+    #bc-road b[data-r] { border-color:rgba(255,255,255,.85); animation:bc-bead .35s cubic-bezier(.2,1.6,.4,1); }
+    #bc-road b[data-r="win"] { background:#2f7fd6; } #bc-road b[data-r="lose"] { background:#d43d49; } #bc-road b[data-r="tie"] { background:#259a66; }
+    @keyframes bc-bead { from { transform:scale(0); } }
+    #bc-free { position:relative; flex:1 1 0; min-height:0; margin:6px 4px 8px; pointer-events:none; }
+    .bc-pt { position:absolute; z-index:2; left:0; top:0; padding:3px 10px; border-radius:99px; background:#1d64b4; border:1.5px solid rgba(255,255,255,.8); color:#fff; font-size:13px; font-weight:1000; white-space:nowrap; pointer-events:none; opacity:0; transition:opacity .2s; }
+    #bc-bpt { background:#c43440; } .bc-pt.on { opacity:1; }
+    #bc-hint { position:absolute; z-index:3; left:50%; bottom:2px; transform:translateX(-50%); padding:6px 13px; border-radius:99px; background:rgba(6,16,32,.82); color:#fff; font-size:12px; font-weight:800; white-space:nowrap; opacity:0; transition:opacity .2s; }
+    #baccarat[data-phase="squeeze"] #bc-hint { opacity:1; }
+    #baccarat[data-phase="squeeze"] #bc-table { cursor:grab; }
+    #bc-panel { position:relative; z-index:4; flex:none; margin:0 7px 7px; padding:7px 8px 12px; border-radius:20px; background:linear-gradient(rgba(22,48,84,.9),rgba(9,22,44,.95)); border:1px solid rgba(169,205,246,.4); box-shadow:inset 0 1px 0 rgba(214,232,255,.2),0 8px 20px rgba(0,0,0,.35); }
+    #bc-outcome { min-height:36px; display:flex; align-items:center; justify-content:center; text-align:center; font-size:13px; font-weight:900; line-height:1.3; color:#dcebff; word-break:keep-all; }
+    #bc-picks { display:grid; grid-template-columns:1fr .8fr 1fr; gap:8px; margin:3px 0 11px; }
+    #bc-picks button { --face:#2f7fd6; --edge:#123f75; position:relative; padding:8px 0 7px; border:0; border-radius:15px; color:#fff; font-size:15px; font-weight:900; line-height:1.15; background:linear-gradient(180deg,color-mix(in srgb,var(--face) 80%,#fff),var(--face) 48%); box-shadow:0 5px 0 var(--edge),0 9px 13px rgba(0,0,0,.34),inset 0 2px 0 rgba(255,255,255,.45); transition:transform .26s cubic-bezier(.3,1.9,.5,1),box-shadow .14s,opacity .2s; }
+    #bc-picks button[data-pick="banker"] { --face:#d43d49; --edge:#7c1722; } #bc-picks button[data-pick="tie"] { --face:#259a66; --edge:#0f5637; }
+    #bc-picks button small { display:block; margin-top:2px; font-size:11px; font-weight:800; opacity:.95; }
+    #bc-picks button.on { transform:translateY(-3px); box-shadow:0 8px 0 var(--edge),0 13px 14px rgba(0,0,0,.4),0 0 0 3px #fff,0 0 18px rgba(190,220,255,.7); }
+    #bc-picks button:active:not(:disabled) { transform:translateY(4px) scale(1.02,.95); box-shadow:0 0 0 var(--edge); }
+    #bc-picks button:disabled:not(.on) { opacity:.38; }
+    #bc-draw { width:100%; font-size:15px; }
+    @media (min-width:700px) and (min-height:501px) { #bc-panel { width:min(620px,100% - 14px); align-self:center; } }
+    #bc-banner { position:absolute; z-index:6; top:38%; left:50%; transform:translate(-50%,-50%) scale(.6); opacity:0; pointer-events:none; white-space:nowrap;
+      font-size:34px; font-weight:900; color:#fff; text-shadow:0 3px 0 #123f75,0 0 20px rgba(150,200,255,.8); }
+    #bc-banner.show { animation:cf-hand 1.1s ease-out forwards; }
+    #bc-final { font-size:42px; font-weight:1000; line-height:1.1; color:#123f75; }
+    #bc-result .rbj-reward { grid-template-columns:repeat(4,1fr); }
+    #bc-result .rbj-reward div { font-size:10px; } #bc-result .rbj-reward { margin:8px 0 12px; }
+    #bc-result .cf-acts button { flex:1; width:auto; min-height:40px; margin-top:0; padding:6px 2px; background:#e6effb; color:#123f75; border:2px solid #a9c8ec; text-shadow:none; box-shadow:none; }
+    #baccarat #bc-result :is(#bc-replay, #bc-close) { width:calc(50% - 4px); } #bc-result #bc-close { margin-left:8px; } /* exit next to replay on every result card (user 12-16) */
+    #bc-rules .rule-list { margin-bottom:12px; }
+    @media (max-height:700px) {
+      #bc-line { margin-top:5px; } #bc-panel { margin-bottom:4px; padding:4px 7px 9px; } #bc-outcome { min-height:20px; font-size:12px; }
+      #bc-picks { gap:7px; margin-bottom:9px; } #bc-picks button { padding:5px 0; font-size:14px; } #bc-free { margin:4px 4px 6px; }
+      #bc-result .rbj-result-mark { display:none; } #bc-result .rbj-dialog { padding:14px 16px; }
+    }
+    @media (max-height:500px) and (orientation:landscape) {
+      #bc-table { display:grid; grid-template:auto 1fr / 1fr min(40%,290px); }
+      #baccarat .rbj-subbar { display:none; } #baccarat .rbj-header { min-height:36px; } #baccarat .rbj-shell { gap:4px; }
+      #bc-line { grid-area:1 / 1; align-self:start; } #bc-free { grid-area:1 / 1 / 3 / 2; } /* the head stands between the two corners */ #bc-panel { grid-area:1 / 2 / 3 / 3; align-self:end; margin:0 6px 6px 0; }
+      #bc-outcome { min-height:48px; }
+      #bc-result, #bc-rules { padding:8px; } #bc-rules h2 { display:none; } #bc-rules .rbj-dialog { width:min(94vw,560px); padding:12px 18px; }
+      #bc-result .rbj-dialog { width:min(94vw,640px); padding:12px 16px; display:grid; grid-template-columns:repeat(2,minmax(0,1.1fr)) repeat(2,minmax(0,.9fr)); grid-template-rows:auto auto auto 1fr; column-gap:10px; align-items:center; }
+      #bc-result .rbj-dialog > :is(h2, #bc-final, .rbj-reward, .cf-acts) { grid-column:1 / 3; } #bc-result .rk { grid-area:1 / 3 / 4 / 5; margin-top:0; padding-top:0; border-top:0; }
+      #baccarat #bc-result :is(#bc-replay, #bc-close) { width:auto; margin:0; grid-row:4; } #bc-result #bc-replay { grid-column:3; } #bc-result #bc-close { grid-column:4; }
+    }
 </style>
   <link rel="stylesheet" href="candy-ui.css" />
   <link rel="stylesheet" href="play-time.css" />
@@ -1598,39 +1620,46 @@
     </div>
   </div>
   <!-- Mini-game: Chibion Point Duel (simplified baccarat) -->
-  <div id="baccarat" aria-label="치비언 포인트 배틀 미니 게임">
-    <div id="bc-top">
-      <div id="bc-hud">
-        <div class="lp-box"><small>ROUND</small><b id="bc-round">1/5</b></div>
-        <div class="lp-box" style="flex:1.5"><small>SCORE</small><b id="bc-score">0</b></div>
-        <div class="lp-box"><small>연승</small><b id="bc-streak">0</b></div>
-        <div class="lp-box"><small>친밀도</small><b id="bc-aff">+0</b></div>
-      </div>
-      <div id="bc-say">카드를 뽑아 일의 자리 숫자로 승부하자!</div>
+  <div id="baccarat" data-phase="off" aria-label="치비언 포인트 배틀 미니 게임">
+    <div class="rbj-shell">
+      <header class="rbj-header">
+        <button id="bc-exit" type="button" class="rbj-icon-btn" aria-label="게임 나가기">×</button>
+        <div><small>GKL · ROUND <span id="bc-round">1/5</span></small><h1>치비언 포인트 배틀</h1></div>
+        <div class="rbj-head-tools">
+          <div class="rbj-timer"><small>SCORE</small><b id="bc-score">0</b></div>
+          <button id="bc-help" type="button" class="rbj-icon-btn" aria-label="게임 규칙">?</button>
+        </div>
+      </header>
+      <div class="rbj-subbar"><b id="bc-phase">PLACE YOUR BET</b><span id="bc-say"></span></div>
+      <main id="bc-table" class="rbj-table">
+        <div id="bc-view" aria-hidden="true"></div>
+        <div id="bc-line"><span><small>연승</small> <b id="bc-streak">0</b><i>|</i><small>친밀도</small> <b id="bc-aff">+0</b></span><div id="bc-road" aria-hidden="true"></div></div>
+        <div id="bc-free"><span id="bc-hint">👆 카드를 위로 밀어 살짝 들춰 보세요</span></div>
+        <span class="bc-pt" id="bc-ppt"></span><span class="bc-pt" id="bc-bpt"></span>
+        <div id="bc-panel">
+          <div id="bc-outcome" aria-live="polite"></div>
+          <div id="bc-picks" role="group" aria-label="베팅 고르기">
+            <button type="button" data-pick="player">플레이어<small>+100</small></button>
+            <button type="button" data-pick="tie">타이<small>+400</small></button>
+            <button type="button" data-pick="banker">뱅커<small>+95</small></button>
+          </div>
+          <button id="bc-draw" type="button" class="rbj-action rbj-primary" disabled>베팅을 먼저 고르세요</button>
+        </div>
+      </main>
     </div>
-    <button id="bc-exit" type="button" aria-label="미니 게임 나가기">✕</button>
     <div id="bc-banner"></div>
-    <div id="bc-table">
-      <div id="bc-sides">
-        <div class="bc-side"><div class="bc-head"><span>치비언 팀 · P</span><span class="bc-pt" id="bc-ppt">- 점</span></div><div class="bc-cards" id="bc-pcards"></div></div>
-        <div class="bc-side"><div class="bc-head"><span>딜러 팀 · B</span><span class="bc-pt" id="bc-bpt">- 점</span></div><div class="bc-cards" id="bc-bcards"></div></div>
-      </div>
-      <div id="bc-outcome">카드 뽑기 버튼으로 라운드를 시작하세요.</div>
-      <div id="bc-picks" role="group" aria-label="베팅 고르기">
-        <button type="button" data-pick="player">플레이어<small>치비언 · 1:1 +100</small></button>
-        <button type="button" data-pick="banker">뱅커<small>딜러 · 0.95:1 +95</small></button>
-        <button type="button" data-pick="tie">타이<small>4:1 +400</small></button>
-      </div>
-      <button id="bc-draw" type="button" disabled>베팅을 먼저 고르세요</button>
+    <div id="bc-rules" role="dialog" aria-modal="true" aria-label="게임 규칙">
+      <div class="rbj-dialog"><h2>치비언 포인트 배틀</h2><ul id="bc-rule-list" class="rule-list"></ul><button id="bc-rules-close" type="button">확인</button></div>
     </div>
-    <div id="bc-result" role="dialog" aria-label="미니 게임 결과">
-      <div class="lp-card">
-        <h2>🎴 포인트 배틀 완료!</h2>
-        <div class="lp-big" id="bc-final">0</div>
-        <div class="lp-row"><div>승리<b id="bc-wins">0/5</b></div><div>베팅 적중<b id="bc-hits">0/5</b></div><div>최대 연승<b id="bc-maxstreak">0</b></div><div>친밀도<b id="bc-resaff">+0</b></div></div>
+    <div id="bc-result" role="dialog" aria-modal="true" aria-label="미니 게임 결과">
+      <div class="rbj-dialog">
+        <div class="rbj-result-mark">🎴</div>
+        <h2>포인트 배틀 완료!</h2>
+        <div id="bc-final">0</div>
+        <div class="rbj-reward"><div><span>승리</span><b id="bc-wins">0/5</b></div><div><span>베팅 적중</span><b id="bc-hits">0/5</b></div><div><span>최대 연승</span><b id="bc-maxstreak">0</b></div><div><span>친밀도</span><b id="bc-resaff">+0</b></div></div>
         <div class="cf-acts"><button id="bc-aegyo" type="button">💖 애교</button><button id="bc-greet" type="button">👋 인사</button><button id="bc-dress" type="button">👗 꾸미기</button></div>
-        <div class="rk" data-rk="duel"></div>
-        <button id="bc-replay" type="button">다시 하기</button><button id="bc-close" type="button">나가기</button>
+        <div class="rk rbj-series-rank" data-rk="duel"></div>
+        <button id="bc-replay" type="button" class="rbj-dialog-primary">다시 하기</button><button id="bc-close" type="button">나가기</button>
       </div>
     </div>
   </div>
@@ -2361,6 +2390,8 @@
   <script src="src/games/chibieonRussianBlackjack/russianBlackjackEngine.js"></script>
   <script src="src/games/chibieonRussianBlackjack/heartbeatAudio.js"></script>
   <script src="src/games/chibieonRussianBlackjack/casinoTable.js"></script>
+  <script src="src/games/chibieonRussianBlackjack/casinoStage.js"></script>
+  <script src="src/games/pointBattle/pointBattleTable.js"></script>
   <script src="src/games/chibieonRussianBlackjack/chibieonRussianBlackjack.js"></script>
   <script>
     // ==========================================================================
@@ -2503,6 +2534,27 @@
         gain.connect(ChibiSettings.output(ctx));
         osc.start(now);
         osc.stop(now + duration + 0.02);
+      },
+      // Card table sounds from filtered noise (Point Battle): 'slide' over felt, 'snap' of a turned card, 'slap' on the table, 'chips'.
+      table(kind) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        if (!this.feltBuf) {
+          const len = Math.floor(ctx.sampleRate * 0.5), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+          this.feltBuf = buf;
+        }
+        const now = ctx.currentTime + 0.005, v = 0.9 + Math.random() * 0.2, out = ChibiSettings.output(ctx);
+        const hit = (t0, rise, dur, peak, type, freq, q) => {
+          const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+          src.buffer = this.feltBuf; f.type = type; f.frequency.value = freq * v; f.Q.value = q;
+          g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(peak, t0 + rise); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          src.connect(f); f.connect(g); g.connect(out); src.start(t0, Math.random() * 0.2, dur + 0.02);
+        };
+        if (kind === 'slide') hit(now, 0.09, 0.27, 0.16, 'bandpass', 2600, 0.8);
+        else if (kind === 'snap') { hit(now, 0.002, 0.05, 0.3, 'highpass', 1900, 0.7); hit(now, 0.002, 0.07, 0.2, 'bandpass', 900, 1.2); }
+        else if (kind === 'slap') { hit(now, 0.002, 0.09, 0.42, 'lowpass', 620, 0.8); hit(now, 0.002, 0.04, 0.22, 'highpass', 2400, 0.7); }
+        else if (kind === 'chips') [0, 0.045, 0.1, 0.13].forEach((d, i) => { hit(now + d, 0.001, 0.05, 0.3 - i * 0.05, 'bandpass', 3600 + i * 420, 9); hit(now + d, 0.001, 0.03, 0.12, 'bandpass', 6400, 6); });
       },
       // 뽁뽁이(에어캡) 터지는 소리 (사용자 요청 2026-12-14 '더 실감나게'): 합성음 대신 잡음으로
       // ① 공기가 터지는 아주 짧은 '탁'(넓은 대역 잡음, 1~2ms 만에 최대 → 30ms 안에 사라짐)
@@ -17171,13 +17223,25 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // The coin has no currency in the app yet, so it only goes into the onBattleComplete payload (parent app hook).
     // Bonus rounds (user 12-16): hitting the bet in all of rounds 1-5 unlocks round 6, and each further hit unlocks the
     // next (no end). "Hit" = the bet won; a tie that pushes a Player/Banker bet is not a hit, so it ends the run.
-    const BC_ROUNDS = 5, BC_WIN = 120, BC_STREAK = 25, BC_TIE = 180, BC_LOSE = 20, BC_STEP = 0.45;
+    const BC_ROUNDS = 5, BC_WIN = 120, BC_STREAK = 25, BC_TIE = 180, BC_LOSE = 20;
     // Bet before every draw, like real baccarat (user 12-16): Player = Chibion team, Banker = dealer team. Bonus on a hit uses
     // the real payout ratios on a 100-point stake: Player 1:1 +100, Banker 0.95:1 +95, Tie 8:1 +800. A tie pushes Player and
     // Banker bets (0). A missed bet costs nothing (the spec keeps the game stress-free).
     const BC_BETS = { player: { name: '플레이어', pay: 100 }, banker: { name: '뱅커', pay: 95 }, tie: { name: '타이', pay: 400 } };
     const BC_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-    const BC = { on: false, phase: 'off', round: 1, score: 0, streak: 0, maxStreak: 0, wins: 0, hits: 0, pick: null, cur: null, shown: 0, t: 0, saved: null, affection: 0 };
+    // How a round plays out (user 12-26: like Russian Blackjack, but told apart). Rules and points did not change with it.
+    // The dealer deals P, B, P, B from the shoe and turns three cards; the last one, on the side you bet on, is yours to squeeze:
+    // push it up to peek, let go and it closes, push it far and it opens. No clock runs, as with the bet. A tie bet squeezes Banker.
+    // Phases: wait (start card) > ready (bet) > reveal (dealing) > squeeze > open > result > ready ... summary.
+    const BC_DEAL = 0.36, BC_TURN = 0.55, BC_OPEN = 0.95, BC_SHOW = 2.7, BC_SWEEP = 1.95;   // seconds
+    const BC = { on: false, phase: 'off', round: 1, score: 0, streak: 0, maxStreak: 0, wins: 0, hits: 0, pick: null, cur: null, steps: [], up: null, road: [], t: 0, saved: null, affection: 0, table: null, drag: null };
+    const BC_RULES = [
+      ['👆', '플레이어, 뱅커, 타이(무승부) 중\n하나에 베팅하세요.'],
+      ['🎴', '두 장을 더한 끝자리가\n9에 가까운 쪽이 이겨요.'],
+      ['🫣', '마지막 카드는 직접 열어요.\n위로 밀어 살짝 들춰 보세요.'],
+      ['🪙', '맞히면 플레이어 100점,\n뱅커 95점, 타이 400점이에요.'],
+      ['🌟', '모두 5판이고, 다 맞히면\n보너스 판이 이어져요.']
+    ];
     const bcEl = (id) => document.getElementById(id);
     const bcValue = (label) => { const i = BC_RANKS.indexOf(label); return i < 0 ? 0 : i < 9 ? i + 1 : 0; };
     function bcPoint(a, b) { return (bcValue(a.label) + bcValue(b.label)) % 10; }
@@ -17191,33 +17255,37 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const d = cfShuffle(deck);
       return { p: [d.pop(), d.pop()], b: [d.pop(), d.pop()] };
     }
-    const BC_EMOTES = {
-      cheerOn: { id: 'bc-cheeron', duration: 1.6, face: { eyes: 'happy', mouth: 'smile' }, symbols: { emojis: ['💖', '✨'], every: 0.5, count: 1 },
-        pose(p, t) { p.headZ = Math.sin(t * 6) * 0.07; p.rootY = Math.abs(Math.sin(t * 6)) * 0.04; p.arms = { lz: -0.9 + Math.sin(t * 8) * 0.25, rz: 0.9 - Math.sin(t * 8) * 0.25, lx: -0.7, rx: -0.7 }; p.tail = 0.8; } },
-      comfort: { id: 'bc-comfort', duration: 1.4, face: { eyes: 'normal', mouth: 'w', brows: 'sad' }, symbols: { emojis: ['💧'], every: 0.7, count: 1 },
-        pose(p, t) { p.headX = 0.1; p.arms = { lz: 0.3, rz: -0.3, lx: -0.9, rx: -0.9 }; } }
-    };
-
-    function bcCardHtml(c) {
-      return `<span class="cf-inner"><span class="cf-face cf-back"><i class="cf-emblem"></i><small>CHIBION</small></span>` +
-        `<span class="cf-face cf-front${c.red ? ' red' : ''}"><i>${c.symbol}</i><b>${c.label}</b><i class="cf-flip">${c.symbol}</i></span></span>`;
-    }
-    function bcRenderCards(hands) {                          // backs (or the dealt faces, still face-down)
-      [['p', 'bc-pcards'], ['b', 'bc-bcards']].forEach(([k, id]) => {
-        const box = bcEl(id); box.innerHTML = '';
-        for (let i = 0; i < 2; i++) {
-          const el = document.createElement('div'); el.className = 'cf-card bc-card';
-          el.innerHTML = bcCardHtml(hands ? hands[k][i] : { label: '?', symbol: '', red: false }); box.appendChild(el);
-        }
-      });
-      bcEl('bc-ppt').textContent = '- 점'; bcEl('bc-bpt').textContent = '- 점';
-    }
     function bcSay(t) { bcEl('bc-say').textContent = t; }
+    function bcPhase(phase) {
+      BC.phase = phase; bcEl('baccarat').dataset.phase = phase;
+      bcEl('bc-phase').textContent = { reveal: 'DEALING', squeeze: 'YOUR CARD · SQUEEZE', open: 'SHOWDOWN', result: 'RESULT', summary: 'GAME OVER' }[phase] || 'PLACE YOUR BET';
+    }
     function bcHud() {
       bcEl('bc-round').textContent = BC.round > BC_ROUNDS ? `${BC.round}★` : `${BC.round}/${BC_ROUNDS}`;
       bcEl('bc-score').textContent = BC.score.toLocaleString();
       bcEl('bc-streak').textContent = BC.streak;
       bcEl('bc-aff').textContent = `+${BC.phase === 'summary' ? BC.affection : gameReward('duel', BC.score)}`;
+      // The road: one bead a round, the way baccarat tables keep score. The last eight fit on a phone.
+      const n = Math.max(BC_ROUNDS, BC.road.length), from = Math.max(0, n - 8), road = bcEl('bc-road');
+      road.replaceChildren(...Array.from({ length: n - from }, (_, i) => {
+        const b = document.createElement('b'), r = BC.road[from + i]; if (r) { b.dataset.r = r; b.textContent = { win: 'P', lose: 'B', tie: 'T' }[r]; if (from + i < BC.road.length - 1) b.style.animation = 'none'; } return b;
+      }));
+    }
+    // Points on the felt: what the open cards add up to so far.
+    function bcPoints() {
+      [['p', 'bc-ppt'], ['b', 'bc-bpt']].forEach(([k, id]) => {
+        const up = BC.up && BC.cur && BC.cur[k] ? BC.cur[k].filter((c, i) => BC.up[k][i]) : [], el = bcEl(id), n = up.reduce((s, c) => s + bcValue(c.label), 0) % 10;
+        el.classList.toggle('on', up.length > 0); if (up.length) el.textContent = k === 'p' ? `플레이어 ${n}점` : `뱅커 ${n}점`;
+      });
+    }
+    function bcFlip(k, i) { if (BC.table) BC.table.flip(k, i); BC.up[k][i] = true; bcPoints(); }
+    function bcMountTable() {
+      if (BC.table) return;
+      BC.table = window.ChibieonPointBattleTable.create(THREE, {
+        host: bcEl('bc-view'), environment: scene.environment, cloneDealer: rbjCloneDealer, watch: [bcEl('bc-free')],
+        free: () => bcEl('bc-free').getBoundingClientRect(), sound: (kind) => SoundFX.table(kind),
+        placed(at) { [['p', 'bc-ppt'], ['b', 'bc-bpt']].forEach(([k, id]) => { bcEl(id).style.transform = `translate(${at[k][0].toFixed(1)}px, ${at[k][1].toFixed(1)}px) translate(-50%, -28%)`; }); }
+      });
     }
     function bcStart() {
       if (AR.mode) { showToast('🎴', 'AR 화면에서는 미니 게임을 할 수 없어요'); return; }
@@ -17229,33 +17297,33 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (LL.on) llExit();
       if (!BC.on) BC.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
       state.turntableActive = false; turntableGroup.rotation.y = 0;
-      dressMiniDealer();
+      dressMiniDealer();   // first: the dealer at the table is a copy of the live Chibion
       try { stopEmote(); } catch (e) { /* none */ }
-      Object.assign(BC, { on: true, phase: 'wait', round: 1, score: 0, streak: 0, maxStreak: 0, wins: 0, hits: 0, cur: null, shown: 0, t: 0, affection: 0 });
+      Object.assign(BC, { on: true, round: 1, score: 0, streak: 0, maxStreak: 0, wins: 0, hits: 0, cur: null, steps: [], up: null, road: [], t: 0, affection: 0, drag: null });
       document.body.classList.add('lp-on');
       bcEl('bc-banner').classList.remove('show');
-      bcEl('baccarat').classList.add('open'); bcEl('bc-result').classList.remove('open');
-      bcRenderCards(null); bcEl('bc-outcome').textContent = '플레이어 · 뱅커 · 타이 중 하나에 베팅하세요.';
-      bcSetPick(null);
+      bcEl('baccarat').classList.add('open'); ['bc-result', 'bc-rules'].forEach((id) => bcEl(id).classList.remove('open'));
+      bcPhase('wait'); bcPoints();
+      bcEl('bc-outcome').textContent = '플레이어 · 뱅커 · 타이 중 하나에 베팅하세요.';
       bcSay('시작 버튼을 누르면 베팅할 수 있어요.'); bcHud(); SoundFX.boing();
-      miniStartShow('포인트 배틀', [
-        ['👆', '플레이어, 뱅커, 타이(무승부) 중\n하나에 베팅하세요.'],
-        ['🎴', '두 장을 더한 끝자리가\n9에 가까운 쪽이 이겨요.'],
-        ['🪙', '맞히면 플레이어 100점,\n뱅커 95점, 타이 400점이에요.'],
-        ['🌟', '모두 5판이고, 다 맞히면\n보너스 판이 이어져요.']
-      ], () => {
-        BC.phase = 'ready'; bcSetPick(null); bcHud(); bcSay('어디에 걸래? 마음 가는 곳을 골라 봐!');
+      try { bcMountTable(); BC.table.clear(); BC.table.mood('idle'); } catch (error) {
+        console.error('Point Battle could not start:', error); bcExit(); showToast('🎴', '게임을 시작하지 못했어요. 화면을 새로고침해 주세요.'); return;
+      }
+      bcSetPick(null);
+      miniStartShow('포인트 배틀', BC_RULES.filter((r, i) => i !== 2), () => {   // four lines like every start card; the hint on the table explains the squeeze
+        bcPhase('ready'); bcSetPick(null); bcHud(); bcSay('어디에 걸래? 마음 가는 곳을 골라 봐!');
       }, bcExit);
     }
     function bcExit() {
       if (!BC.on) return;
       miniStartHide();
-      Object.assign(BC, { on: false, phase: 'off' });
+      if (BC.table) { BC.table.dispose(); BC.table = null; }
+      Object.assign(BC, { on: false, drag: null, steps: [] }); bcPhase('off');
       try { stopEmote(); } catch (e) { /* none */ }
       if (BC.saved) { state.turntableActive = BC.saved.turntable; turntableGroup.rotation.y = BC.saved.rotY; }
       undressMiniDealer();
       document.body.classList.remove('lp-on');
-      bcEl('baccarat').classList.remove('open'); bcEl('bc-result').classList.remove('open');
+      ['baccarat', 'bc-result', 'bc-rules'].forEach((id) => bcEl(id).classList.remove('open'));
     }
     // Choose the bet for this round (only before the draw). null clears it.
     function bcSetPick(pick) {
@@ -17263,8 +17331,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       BC.pick = pick || null;
       document.querySelectorAll('#bc-picks button').forEach((b) => { b.classList.toggle('on', b.dataset.pick === BC.pick); b.disabled = BC.phase !== 'ready'; });
       const d = bcEl('bc-draw'); d.disabled = !BC.pick || BC.phase !== 'ready';
-      d.textContent = BC.pick ? `${BC_BETS[BC.pick].name}에 베팅 · 카드 뽑기` : '베팅을 먼저 고르세요';
-      if (BC.pick) { SoundFX.pop(); bcSay(BC.pick === 'player' ? '치비언 쪽에 걸었구나! 고마워~' : BC.pick === 'tie' ? '타이에 한 방?! 두근두근!' : '딜러 쪽이라니… 그래도 응원할게!'); }
+      d.textContent = BC.pick ? `${BC_BETS[BC.pick].name}에 베팅 · 카드 받기` : '베팅을 먼저 고르세요';
+      if (BC.table) BC.table.setBet(BC.pick);
+      if (BC.pick) { SoundFX.pop(); bcSay(BC.pick === 'player' ? '플레이어에 걸었구나! 좋은 카드 줄게~' : BC.pick === 'tie' ? '타이에 한 방?! 두근두근!' : '뱅커에 걸었구나! 어떤 카드가 나올까?'); }
       return true;
     }
     // Deal a round. `forced` = { p: ['7','8'], b: ['2','3'] } (rank labels) is for tests. Needs a bet (`pick` or the chosen one).
@@ -17275,60 +17344,70 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (!BC.pick) return null;
       const h = forced ? { p: bcMakeHand(forced.p), b: bcMakeHand(forced.b) } : bcDrawHands();
       BC.cur = { p: h.p, b: h.b, pp: bcPoint(h.p[0], h.p[1]), bp: bcPoint(h.b[0], h.b[1]), pick: BC.pick };
-      bcRenderCards(h);
-      BC.phase = 'reveal'; BC.t = 0; BC.shown = 0;
-      bcEl('bc-draw').disabled = true; document.querySelectorAll('#bc-picks button').forEach((x) => { x.disabled = true; });   // lock until the next round
-      bcEl('bc-outcome').textContent = '';
-      csEmote(BC_EMOTES.cheerOn); bcSay('카드를 뒤집는 중… 두근두근…'); SoundFX.purr();
+      BC.up = { p: [false, false], b: [false, false] }; BC.t = 0; bcPhase('reveal'); bcPoints();
+      const last = BC.pick === 'player' ? 'p' : 'b', other = last === 'p' ? 'b' : 'p', turn = 4 * BC_DEAL + 0.35;
+      BC.steps = [['p', 0], ['b', 0], ['p', 1], ['b', 1]].map(([k, i], n) => [n * BC_DEAL, () => BC.table && BC.table.deal(k, i, h[k][i])]).concat([
+        [turn, () => bcFlip('p', 0)], [turn + BC_TURN, () => bcFlip('b', 0)], [turn + 2 * BC_TURN, () => bcFlip(other, 1)], [turn + 3 * BC_TURN, () => bcSqueeze(last)]]);
+      const d = bcEl('bc-draw'); d.disabled = true; d.textContent = '카드를 나눠 드릴게요.';
+      document.querySelectorAll('#bc-picks button').forEach((x) => { x.disabled = true; });   // lock until the next round
+      bcEl('bc-outcome').textContent = `${BC_BETS[BC.pick].name}에 베팅했어요.`;
+      bcSay('카드를 나눠 드릴게요.');
       return BC.cur;
+    }
+    function bcSqueeze(k) {
+      bcPhase('squeeze'); BC.cur.last = k; if (BC.table) BC.table.hold(k, 1);
+      const d = bcEl('bc-draw'); d.disabled = false; d.textContent = '⚡ 바로 열기';
+      bcEl('bc-outcome').textContent = '마지막 한 장은 직접 열어 보세요!'; bcSay('두근두근… 어떤 카드일까?'); Haptic.play('cup');
+    }
+    // Open the squeezed card: by the finger, by the button, or by a test.
+    function bcOpenLast() {
+      if (!BC.on || BC.phase !== 'squeeze') return false;
+      BC.drag = null; BC.t = 0; bcPhase('open'); bcEl('bc-draw').disabled = true;
+      if (BC.table) BC.table.release(); return true;
     }
     function bcResolve() {
       const c = BC.cur, res = bcOutcome(c.pp, c.bp);
-      bcEl('bc-ppt').textContent = `${c.pp} 점`; bcEl('bc-bpt').textContent = `${c.bp} 점`;
+      BC.up = { p: [true, true], b: [true, true] }; bcPoints();
       let gain;
       if (res === 'win') {
         BC.streak++; BC.maxStreak = Math.max(BC.maxStreak, BC.streak); BC.wins++;
         gain = BC_WIN + BC.streak * BC_STREAK;
-        bcEl('bc-outcome').textContent = `치비언 팀 승리! (+${gain}점)`;
-        bcSay(BC.streak >= 2 ? `오예! ${BC.streak}연승 중! 이 기세 그대로 가자!` : `해냈어! ${c.pp}점 대 ${c.bp}점으로 치비언 승리!`);
-        csEmote(CF_EMOTES.cheer); lpChime(); SoundFX.chipSpin();
+        bcEl('bc-outcome').textContent = `플레이어 승리! (+${gain}점)`;
+        bcSay(BC.streak >= 2 ? `플레이어 ${BC.streak}연승! 이 기세 그대로 가자!` : `${c.pp}점 대 ${c.bp}점, 플레이어 승리!`);
       } else if (res === 'tie') {
         gain = BC_TIE;
         bcEl('bc-outcome').textContent = `타이(TIE) 보너스! (+${gain}점 · 연승 유지)`;
         bcSay(`똑같은 ${c.pp}점이네! 타이 보너스 챙겼어!`);
-        csEmote(CF_EMOTES.wave); lpChime();
-        const b = bcEl('bc-banner'); b.textContent = 'TIE BONUS'; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
       } else {
         BC.streak = 0; gain = BC_LOSE;
-        bcEl('bc-outcome').textContent = `${c.bp - c.pp <= 2 ? '딜러 팀 근소 우세' : '딜러 팀 승리'} (+${gain} 위로 포인트)`;
-        bcSay('아쉽지만 괜찮아! 다음 판에 꼭 이기자!');
-        csEmote(BC_EMOTES.comfort); SoundFX.sad();
+        bcEl('bc-outcome').textContent = `뱅커 승리 (+${gain}점)`;
+        bcSay(`${c.pp}점 대 ${c.bp}점, 뱅커 승리!`);
       }
       // Bet: Player = Chibion team wins, Banker = dealer team wins, Tie = equal points; a tie pushes Player/Banker bets.
       const pick = c.pick, hit = (pick === 'player' && res === 'win') || (pick === 'banker' && res === 'lose') || (pick === 'tie' && res === 'tie');
       const bet = hit ? BC_BETS[pick].pay : 0;
       Haptic.play(hit ? 'good' : 'bad');   // judged by the bet (a push is not a hit: it also ends the bonus run)
-      if (hit) {
-        BC.hits++;
-        const b = bcEl('bc-banner'); b.textContent = pick === 'tie' ? 'TIE 4:1 !!' : `${pick === 'player' ? 'PLAYER' : 'BANKER'} WIN`;
-        b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
-      }
+      if (hit) { BC.hits++; lpChime(); } else if (res === 'tie') SoundFX.pop(); else SoundFX.sad();
+      const b = bcEl('bc-banner'); b.textContent = res === 'tie' ? (hit ? 'TIE 4:1 !!' : 'TIE') : `${res === 'win' ? 'PLAYER' : 'BANKER'} WIN`;
+      b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+      if (BC.table) BC.table.settle(res, pick, hit ? 'hit' : res === 'tie' ? 'push' : 'miss');
+      BC.road.push(res);
       bcEl('bc-outcome').textContent += hit ? ` · 베팅 적중 +${bet}` : res === 'tie' && pick !== 'tie' ? ' · 타이라 베팅은 무승부' : ' · 베팅 빗나감';
       gain += bet;
       BC.score += gain; BC.cur.result = res; BC.cur.gain = gain; BC.cur.bet = bet;
-      BC.phase = 'result'; BC.t = 0; bcHud();
-      const r = bcEl('bc-outcome').getBoundingClientRect(); lpFloat(`+${gain}`, r.left + r.width / 2, r.top, res === 'win' ? 'lp-gold' : 'lp-good');
+      bcPhase('result'); BC.t = 0; BC.steps = [[BC_SWEEP, () => { BC.up = null; bcPoints(); if (BC.table) BC.table.clear(true); }]]; bcHud(); bcEl('bc-draw').textContent = '라운드 정산 완료';
+      const r = bcEl('bc-outcome').getBoundingClientRect(); lpFloat(`+${gain}`, r.left + r.width / 2, r.top, hit ? 'lp-gold' : 'lp-good');
     }
     function bcHasNext() { return BC.round < BC_ROUNDS || BC.hits === BC.round; }   // every bet so far hit
     function bcNext() {
       if (!bcHasNext()) { bcEnd(); return; }
-      BC.round++; BC.phase = 'ready'; BC.cur = null;
-      bcRenderCards(null); bcSetPick(null);
+      BC.round++; BC.cur = null; BC.up = null; BC.steps = []; bcPhase('ready'); bcPoints();
+      if (BC.table) BC.table.mood('idle'); bcSetPick(null);
       bcEl('bc-outcome').textContent = BC.round > BC_ROUNDS ? `🌟 보너스 ${BC.round}라운드! 이번에도 맞히면 계속!` : '다음 라운드: 베팅을 고르세요.';
       bcSay('다음 판은 어디에 걸래?'); bcHud();
     }
     function bcEnd() {
-      BC.phase = 'summary';
+      BC.steps = []; bcPhase('summary');
       BC.affection = gameReward('duel', BC.score, (BC.wins >= 3 ? 25 : 0));
       const coins = Math.floor(BC.score / 25);
       const paid = payGameReward(BC.affection);
@@ -17340,23 +17419,37 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       bcEl('bc-resaff').textContent = paid;
       rankShow(document.querySelector('[data-rk="duel"]'), 'duel', BC.score);
       bcEl('bc-result').classList.add('open');
-      if (BC.wins >= 3) { SoundFX.fanfare(); csEmote(CF_EMOTES.cheer); } else csEmote(CF_EMOTES.wave);
+      if (BC.wins >= 3) SoundFX.fanfare(); if (BC.table) BC.table.mood('cheer', 4);
       if (typeof window.onBattleComplete === 'function') window.onBattleComplete({ score: BC.score, maxCombo: BC.maxStreak, affectionGain: BC.affection, coinGain: coins });
     }
     function bcFrame(dt) {
-      lpFitBand(bcEl('bc-top'), bcEl('bc-table'), 10, 2.8);
-      if (BC.phase === 'reveal') {
+      if (BC.phase === 'reveal' || BC.phase === 'open' || BC.phase === 'result') {
         BC.t += dt;
-        const order = [['bc-pcards', 0], ['bc-bcards', 0], ['bc-pcards', 1], ['bc-bcards', 1]];
-        const want = Math.min(4, Math.floor(BC.t / BC_STEP));
-        while (BC.shown < want) { const [id, i] = order[BC.shown++]; bcEl(id).children[i].classList.add('flipped'); SoundFX.pop(); }
-        if (BC.shown >= 4 && BC.t >= 4 * BC_STEP + 0.35) bcResolve();
-      } else if (BC.phase === 'result') {
-        BC.t += dt;
-        if (BC.t >= 1.9) bcNext();
+        while (BC.steps.length && BC.t >= BC.steps[0][0]) BC.steps.shift()[1]();
+        if (BC.phase === 'open' && BC.t >= BC_OPEN) bcResolve();
+        else if (BC.phase === 'result' && BC.t >= BC_SHOW) bcNext();
       }
+      if (BC.table) BC.table.update(dt);
     }
-    bcEl('bc-draw').addEventListener('click', () => bcDraw());
+    // One finger on the table: a tap on a printed place bets there, a push on the last card peeks under it.
+    const bcTable = bcEl('bc-table');
+    bcTable.addEventListener('pointerdown', (e) => {
+      if (!BC.on || !BC.table || e.target.closest('#bc-panel')) return;
+      if (BC.phase === 'ready') { const at = BC.table.pickAt(e.clientX, e.clientY); if (at) bcSetPick(at); return; }
+      if (BC.phase !== 'squeeze') return;
+      BC.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, size: BC.table.cardWidth() }; try { bcTable.setPointerCapture(e.pointerId); } catch (err) { /* optional */ }
+    });
+    bcTable.addEventListener('pointermove', (e) => {
+      const d = BC.drag; if (!d || d.id !== e.pointerId || BC.phase !== 'squeeze') return;
+      const p = Math.max(0, d.y - e.clientY) / (d.size * 1.15); BC.table.peel(p, (e.clientX - d.x) / d.size);
+      if (p >= 0.92) bcOpenLast();
+    });
+    ['pointerup', 'pointercancel'].forEach((type) => bcTable.addEventListener(type, (e) => { if (BC.drag && BC.drag.id === e.pointerId) { BC.drag = null; if (BC.table) BC.table.peel(0, 0); } }));
+    bcEl('bc-draw').addEventListener('click', () => { if (BC.phase === 'squeeze') bcOpenLast(); else bcDraw(); });
+    bcEl('bc-help').addEventListener('click', () => {
+      bcEl('bc-rule-list').replaceChildren(...BC_RULES.map(miniRuleItem)); bcEl('bc-rules').classList.add('open');
+    });
+    bcEl('bc-rules').addEventListener('click', (e) => { if (e.target.id === 'bc-rules' || e.target.id === 'bc-rules-close') bcEl('bc-rules').classList.remove('open'); });
     bcEl('bc-picks').addEventListener('click', (e) => { const b = e.target.closest('button[data-pick]'); if (b) bcSetPick(b.dataset.pick); });
     bcEl('bc-exit').addEventListener('click', bcExit);
     bcEl('bc-replay').addEventListener('click', bcStart);
@@ -18096,14 +18189,15 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       closeOpenGame();
     });
     // rules: [icon, sentence] pairs, one line each. Numbers come from the games' own constants: change both together.
+    function miniRuleItem([icon, text]) {
+      const li = document.createElement('li'), mark = document.createElement('span'), line = document.createElement('span');
+      mark.textContent = icon; mark.setAttribute('aria-hidden', 'true'); line.textContent = text;
+      li.append(mark, line);
+      return li;
+    }
     function miniStartShow(title, rules, onStart, onCancel) {
       document.getElementById('mini-start-title').textContent = title;
-      document.getElementById('mini-start-description').replaceChildren(...rules.map(([icon, text]) => {
-        const li = document.createElement('li'), mark = document.createElement('span'), line = document.createElement('span');
-        mark.textContent = icon; mark.setAttribute('aria-hidden', 'true'); line.textContent = text;
-        li.append(mark, line);
-        return li;
-      }));
+      document.getElementById('mini-start-description').replaceChildren(...rules.map(miniRuleItem));
       MINI_START_ACTION = onStart;
       MINI_START_CANCEL = onCancel;
       document.getElementById('mini-start-gate').classList.add('open');
@@ -18612,7 +18706,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         updateSpeechBubblePosition();
       }
 
-      renderer.render(scene, camera);
+      // At a casino table the main view is fully covered by the game's own one: drawing it too would only cost a phone its frame rate.
+      if (!(BC.on && BC.table) && !(window.ChibieonRussianBlackjack && window.ChibieonRussianBlackjack.isActive())) renderer.render(scene, camera);
 
       // Photo capture must happen right after render, in the same frame, before the buffer is cleared
       if (state.capturePending) {

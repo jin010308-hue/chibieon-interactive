@@ -39,9 +39,9 @@ html.ios body.menu-open #game-picker { padding-top: var(--menu-bottom, 80px); }
 }
 
 /* ---------- mini-games ---------- */
-html.ios :is(#lp-exit, #cs-exit, #cf-exit, #ll-exit, #bc-exit, #hp-exit) { right: calc(10px + var(--sr)); }
-html.ios :is(#lp-hud, #cs-hud, #cf-top, #ll-top, #bc-top, #hp-top) { left: calc(10px + var(--sl)); }
-html.ios :is(#lp-hud, #cs-hud, #ll-top, #bc-top, #hp-top) { right: calc(56px + var(--sr)); }
+html.ios :is(#lp-exit, #cs-exit, #cf-exit, #ll-exit, #hp-exit) { right: calc(10px + var(--sr)); }
+html.ios :is(#lp-hud, #cs-hud, #cf-top, #ll-top, #hp-top) { left: calc(10px + var(--sl)); }
+html.ios :is(#lp-hud, #cs-hud, #ll-top, #hp-top) { right: calc(56px + var(--sr)); }
 html.ios .rbj-shell { padding-left: calc(10px + var(--sl)); padding-right: calc(10px + var(--sr)); }
 
 /* ---------- snack time and the photo studio ---------- */

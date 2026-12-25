@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
 
   // ---------- 1. Particles, shake, combo slam: effects-core.js ----------
-  const CORE = window.GfxCore(() => $($('rbj-game').classList.contains('open') ? 'rbj-dealer-view' : HP.on ? 'hp-court-wrap' : 'canvas-container'));
+  const CORE = window.GfxCore(() => $($('rbj-game').classList.contains('open') ? 'rbj-dealer-view' : $('baccarat').classList.contains('open') ? 'bc-view' : HP.on ? 'hp-court-wrap' : 'canvas-container'));
   const { calm, burst, rain, shake, bad, edge } = CORE;
 
   // ---------- 2. Watch the games: score, combo, time and the floating "+100" ----------
@@ -44,8 +44,8 @@
     const v = new THREE.Vector3(0, id === 'accessory-grid' ? 1.9 : 0.75, 0.6).project(camera); burst((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, 1.4);
   }));
 
-  // ---------- 3. Stage behind Chibion in the three games that stood in the empty studio ----------
-  const STAGE_GAMES = ['card-flip', 'baccarat', 'lucky-link'];
+  // ---------- 3. Stage behind Chibion in the two games that stood in the empty studio ----------
+  const STAGE_GAMES = ['card-flip', 'lucky-link']; // Point Battle has its own table (pointBattleTable.js)
   const uni = { t: { value: 0 }, heat: { value: 0 }, res: { value: new THREE.Vector2(1, 1) }, c: { value: new THREE.Vector2(0.5, 0.7) } };
   const stage = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: uni, depthTest: false, depthWrite: false,
