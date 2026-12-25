@@ -81,6 +81,12 @@
     }
     return out;
   }
+  // iPhones hold a page's sound until a finger is lifted, and stop it ("interrupted") for a call, Siri or a locked screen. The next tap
+  // starts it again. Old: only "suspended" was handled, so the page stayed silent after a call until it was loaded again.
+  const wakeSound = () => outputs.forEach((out, ctx) => {
+    if (ctx.state !== 'running' && ctx.state !== 'closed' && !doc.hidden) ctx.resume().catch(() => {});
+  });
+  ['touchend', 'pointerup', 'click', 'keydown', 'visibilitychange'].forEach((type) => doc.addEventListener(type, wakeSound, { capture: true, passive: true }));
   function setVolume(v, { keep = true } = {}) {
     state.volume = clampVolume(v);
     if (state.volume > 0) state.lastVolume = state.volume;

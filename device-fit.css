@@ -1,0 +1,64 @@
+/* iPhone-only fit (html.ios is set by device-fit.js). Android and desktop never match a rule in this file. Loaded last. */
+html.ios {
+  --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px);
+  background-color: #ede0c8; /* Safari 26 tints its bars with it; a gradient alone gives white bars */
+  overscroll-behavior: none; -webkit-text-size-adjust: 100%;
+}
+html.ios:has(body.lp-on), html.ios:has(#rbj-game.open) { background-color: #1c0820; }
+
+/* Safari knows only the prefixed name: a long press selected the button words and opened the magnifier. Typing needs text back. */
+:where(html.ios) * { -webkit-user-select: none; }
+html.ios :is(input, textarea) { -webkit-user-select: text; user-select: text; font-size: max(16px, 1em); /* below 16px Safari zooms in on typing */ }
+html.ios :is(button, a) { -webkit-touch-callout: none; }
+/* Safari ignores user-scalable=no, so quick taps zoomed the page. :where keeps every stronger rule (touch-action: none on canvases). */
+:where(html.ios *) { touch-action: manipulation; }
+
+/* ---------- main page: keep clear of the notch, the rounded corners and the home bar ---------- */
+html.ios #hud-profile { top: calc(12px + var(--st)); left: calc(12px + var(--sl)); }
+html.ios body:not(.dress-open) #top-controls { top: calc(12px + var(--st)); right: calc(12px + var(--sr)); }
+html.ios body > footer { bottom: max(12px, calc(var(--sb) - 6px)); max-width: min(540px, calc(94vw - var(--sl) - var(--sr))); }
+html.ios #toast-banner { top: calc(20px + var(--st)); }
+html.ios #zoom-indicator { right: calc(12px + var(--sr)); bottom: calc(118px + var(--sb)); }
+html.ios #ar-hint { top: calc(64px + var(--st)); }
+html.ios #ar-controls { right: calc(12px + var(--sr)); }
+html.ios :is(#touch-panel, #sound-panel, #bg-panel, #texture-panel, #accessory-panel, #costume-panel, #color-studio-panel) { right: calc(12px + var(--sr)); }
+html.ios :is(#photo-modal, #name-modal, .secret-modal, #mini-start-gate, #game-picker) {
+  box-sizing: border-box; padding: calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl)); }
+html.ios body.menu-open #game-picker { padding-top: var(--menu-bottom, 80px); }
+
+@media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
+  html.ios .menu-group.open { left: calc(12px + var(--sl)); right: calc(12px + var(--sr)); }
+  html.ios body.menu-open:not(.dress-open) #top-controls { left: calc(12px + var(--sl)); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  html.ios .menu-group.open { bottom: calc(76px + var(--sb)); }
+  /* the dressing sheet runs to the edge of the screen, its content does not */
+  html.ios body.dress-open #top-controls { padding-right: calc(10px + var(--sr)); }
+  html.ios body.dress-open :is(#bg-panel, #texture-panel, #accessory-panel, #costume-panel, #color-studio-panel, #emote-panel) { padding-right: calc(12px + var(--sr)) !important; }
+  html.ios body.dress-open :is(#accessory-panel, #costume-panel) > div:last-child { right: calc(54px + var(--sr)); }
+}
+
+/* ---------- mini-games ---------- */
+html.ios :is(#lp-exit, #cs-exit, #cf-exit, #ll-exit, #bc-exit, #hp-exit) { right: calc(10px + var(--sr)); }
+html.ios :is(#lp-hud, #cs-hud, #cf-top, #ll-top, #bc-top, #hp-top) { left: calc(10px + var(--sl)); }
+html.ios :is(#lp-hud, #cs-hud, #ll-top, #bc-top, #hp-top) { right: calc(56px + var(--sr)); }
+html.ios .rbj-shell { padding-left: calc(10px + var(--sl)); padding-right: calc(10px + var(--sr)); }
+
+/* ---------- snack time and the photo studio ---------- */
+@media (max-height: 500px) and (orientation: landscape) {
+  html.ios #cf-grid { right: calc(58px + var(--sr)); }
+  html.ios .ps-top { left: calc(12px + var(--sl)); }
+  html.ios .play-screen .ps-top { right: calc(48vw + 10px); } html.ios :is(#snack-time, #four-cut) .ps-top { right: calc(10px + var(--sr)); }
+  html.ios .ps-tray { padding-right: calc(14px + var(--sr)); padding-bottom: calc(10px + var(--sb)); }
+  html.ios .snack span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; min-height: 2.3em; font-size: 10px; letter-spacing: -.04em; line-height: 1.15; text-align: center; word-break: keep-all; }
+  html.ios .fc-sheet { max-height: calc(100dvh - 28px); }
+  html.ios [data-step="result"] .fc-result { padding-left: calc(14px + var(--sl)); padding-right: calc(60px + var(--sr)); }
+}
+
+/* ---------- Pang ---------- */
+html.ios:has(body.pang) { background-color: #fff7eb; }
+html.ios body.pang { min-height: 100dvh; padding: calc(12px + var(--st)) calc(8px + var(--sr)) calc(12px + var(--sb)) calc(8px + var(--sl)); }
+html.ios .pang :is(#readyModal, #gameOverModal) { box-sizing: border-box; padding: calc(12px + var(--st)) calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl)); }
+
+.ios-only { display: none; }
+html.ios .ios-only { display: block; }

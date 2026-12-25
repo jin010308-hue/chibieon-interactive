@@ -26,6 +26,8 @@ body.play-on > header, body.play-on > footer, body.play-on > aside, body.play-on
   .play-screen .ps-top { right: calc(48vw + 10px); } #snack-time .ps-top { right: 10px; justify-content: flex-start; } #snack-time .ps-hint { max-width: calc(52vw - 34px); margin: 0; padding: 5px 14px 6px; } #snack-time .ps-title { margin-right: 54px; } .snack img { max-width: 50px; }
 }
 
+@media (max-width: 420px) { html:lang(ko) .snack span { letter-spacing: -.055em; } } /* "딸기 찹쌀떡" was cut on every phone up to 412 px wide */
+
 /* 네 컷 사진관 */
 body.fc-on #speech-bubble { display: none !important; }
 .fc-view { position: absolute; border-radius: 26px; border: 4px solid #fff; box-shadow: 0 0 0 200vmax rgba(70, 40, 18, .3); } #four-cut { overflow: hidden; } #four-cut[data-step="result"] .fc-view { display: none; }

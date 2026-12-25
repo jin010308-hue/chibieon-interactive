@@ -15,6 +15,7 @@ function serve() {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const pathname = decodeURIComponent(req.url.split('?')[0]);
+      if (pathname === '/api/backup') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"ok":true,"data":null}'); }   // the Vercel function, not served here
       const file = path.join(ROOT, pathname === '/' ? 'index.html' : pathname);
       if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
         res.writeHead(404); return res.end();
