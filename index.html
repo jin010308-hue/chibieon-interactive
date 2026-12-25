@@ -1032,9 +1032,13 @@
     @keyframes hp-hurry { from { transform: scale(1); box-shadow: 0 0 0 rgba(255, 77, 126, 0); } to { transform: scale(1.08); box-shadow: 0 0 14px rgba(255, 209, 102, 0.85); } }
     #hp-exit { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; width: 38px; height: 38px; border-radius: 50%;
       border: 2px solid #e8b730; background: rgba(24, 8, 36, 0.78); color: #fff; font-size: 18px; font-weight: 900; }
-    #hp-court-wrap { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(88vw, 380px, 40vh);   /* court 4:5; leave room for Chibion's body above it */
-      border-radius: 18px; border: 2px solid rgba(232, 183, 48, 0.7); overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.45); }
-    #hp-court { display: block; width: 100%; aspect-ratio: 4 / 5; touch-action: none; }
+    #hoop { background: linear-gradient(#160a26 50%, #9a5a2c 70%); /* seen for a moment at the edge when the court shakes */ } #hp-top, #hp-exit, #hp-banner, #hp-result { z-index: 1; } #hp-top { pointer-events: none; }
+    #hp-court-wrap { position: absolute; inset: 0; }   /* the court fills the screen (hpFit) */
+    #hp-court { display: block; width: 100%; height: 100%; touch-action: none; }
+    @media (orientation: landscape) and (max-height: 519px) {   /* phone held sideways: HUD to the left of the court */
+      #hp-top { left: max(10px, env(safe-area-inset-left)); right: auto; margin: 0; width: calc(50vw - 36vh - max(10px, env(safe-area-inset-left))); }
+      #hp-hud, #hp-line { flex-wrap: wrap; } #hp-hud .lp-box { flex: 1 1 40% !important; } #hp-say { flex-basis: 100%; }
+    }
     #hp-banner { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; pointer-events: none; white-space: nowrap;
       font-size: 32px; font-weight: 900; color: #ffd34d; text-shadow: 0 3px 0 #7a1a10, 0 0 20px rgba(255,180,60,0.8); }
     #hp-banner.show { animation: cf-hand 1.1s ease-out forwards; }
@@ -13881,7 +13885,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function showSecretReward() {
       if (!GEO.queue.length || GEO.stamping || rewardModalEl.classList.contains('open')) return;
-      if (MINI_DEALER.on) return; // undressMiniDealer() calls this again when the game ends
+      if (MINI_DEALER.on || HP.on) return; // hpExit() and undressMiniDealer() calls this again when the game ends
       const store = GEO.queue[0], def = COS_BY_ID[store.costume];
       if (!store.inked) { playStamp(store); return; }
       document.getElementById('reward-icon').textContent = def ? def.icon : '🎁';
@@ -17341,22 +17345,33 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // Buzzer beater (user 12-26): a ball still in the air at 0 s stays live. If it drops in, the goal counts as usual (combo, x1.5)
     // plus a flat HP_BUZZER, so the last second is worth playing without deciding the whole game (a good run is about 3,000).
     // The result screen waits for that ball. Old: the game ended at 0 s, so a ball in the air was lost.
+    // Full screen (user 12-26: "like Pang", no dealer Chibion). The ball starts 460 units under the rim (was 340, in a 380 px card) with more
+    // gravity, so a throw takes as long as before (1.4 s) and scores still compare. The world is the same on every phone; hpFit() only
+    // decides how much arena is seen around it. A pull is stronger too: in the card the thumb hit the screen edge before the ball could reach the rim.
     // End: gameReward('hoop') + 25 when the best combo reached 3, coins = floor(score/25) (callback only).
-    const HP_W = 480, HP_H = 600, HP_G = 980, HP_BALL_R = 18, HP_RIM_HALF = 42, HP_RIM_R = 5, HP_HOOP_Y = 175;
+    const HP_W = 480, HP_H = 720, HP_G = 1236, HP_BALL_R = 18, HP_RIM_HALF = 42, HP_RIM_R = 5, HP_HOOP_Y = 175;
     const HP_SEC = 60, HP_MOVE_AFTER = 15, HP_MOVE_SCORE = 800, HP_HOOP_SPEED = 70;
     const HP_BUZZER = 300, HP_LAST_CALL = 2, HP_BUZZER_SHOW = 1.3, HP_BUZZER_MAX = 6;   // points · s before the end · s of cheering before the result · safety limit
     const HP_START = { x: HP_W / 2, y: HP_H - 85 };
     const HP = { on: false, phase: 'off', time: 0, score: 0, combo: 0, bestCombo: 0, misses: 0, hoopX: HP_W / 2, hoopV: 0,
-      ball: null, drag: null, parts: [], texts: [], saved: null, ctx: null, dpr: 1, affection: 0, fever: false,
-      rimY: 0, rimV: 0, net: 0, trail: [], clock: 0, buzzer: 0, buzzT: 0, goalT: 0, lastCall: false };   // motion extras (user 12-16): rim spring, net wave, gold trail
+      ball: null, drag: null, parts: [], texts: [], ctx: null, dpr: 1, affection: 0, fever: false,
+      view: null, rimY: 0, rimV: 0, net: 0, trail: [], clock: 0, buzzer: 0, buzzT: 0, goalT: 0, lastCall: false };   // motion extras (user 12-16): rim spring, net wave, gold trail
     const hpEl = (id) => document.getElementById(id);
 
-    // The live 3D Chibion above the court is the sidekick (no second 2D Chibion inside the court: the user's draft drew one,
-    // which would put two Chibions on screen). Idle = its normal idle, aim = this, goal = cheer, miss = fluster, 2 misses = comfort.
-    const HP_EMOTES = {
-      aim: { id: 'hp-aim', duration: 1.2, face: { eyes: 'normal', mouth: 'w', brows: 'angry' }, symbols: { emojis: ['✨'], every: 0.6, count: 1 },
-        pose(p, t) { const k = Math.sin(Math.min(1, t / 0.25) * Math.PI / 2); p.headX = 0.12 * k; p.arms = { lz: 0.35, rz: -0.35, lx: -1.25 * k, rx: -1.25 * k }; } }
-    };
+    // px per unit and where the world sits on this screen: the rim, its board and the thumb's room under the ball always fit below the HUD.
+    // Extra height goes to the arena above (70 %) and the floor below; extra width to the stands left and right.
+    const HP_TOP = 57, HP_BOTTOM = 785;   // units that must stay visible: top of the shot clock .. thumb room
+    function hpFit() {
+      const cv = hpEl('hp-court'), w = hpEl('hoop').clientWidth, h = hpEl('hoop').clientHeight;
+      if (!w || !h) return;
+      const side = w > h && h < 520, hud = side ? 0 : hpEl('hp-hud').getBoundingClientRect().bottom + 38;   // phone held sideways: the HUD stands beside the court
+      const v = HP.view, dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(3.4e6 / (w * h)));
+      if (v && v.w === w && v.h === h && Math.abs(v.hud - hud) < 1 && HP.dpr === dpr) return;
+      const s = Math.min(w / HP_W, (h - hud) / (HP_BOTTOM - HP_TOP)), spare = Math.max(0, h - hud - (HP_BOTTOM - HP_TOP) * s), below = Math.min(70 * s, spare * 0.3);
+      HP.view = { w, h, hud, s, ox: (w / s - HP_W) / 2, oy: (h - below) / s - HP_BOTTOM };
+      HP.dpr = dpr; cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); HP.ctx = cv.getContext('2d');
+    }
+    function hpToScreen(x, y) { const r = hpEl('hp-court').getBoundingClientRect(), v = HP.view; return { x: r.left + (x + v.ox) * v.s, y: r.top + (y + v.oy) * v.s }; }
     function hpResetBall() { HP.ball = { x: HP_START.x, y: HP_START.y, vx: 0, vy: 0, fly: false, rim: false, scored: false, prevY: HP_START.y, rot: 0, spin: 0 }; }
     function hpSay(t) { hpEl('hp-say').textContent = t; }
     function hpHud() {
@@ -17384,7 +17399,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const d = HP.drag; if (!d) return null;
       const dx = d.sx - d.cx, dy = d.sy - d.cy, pull = Math.hypot(dx, dy);
       if (pull < 12) return null;
-      const k = Math.min(pull, 175) / pull * 6.35;
+      const k = Math.min(pull, 150) / pull * 10;
       return { vx: dx * k, vy: dy * k };
     }
     function hpShoot(v) {
@@ -17429,15 +17444,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const bn = hpEl('hp-banner'); bn.textContent = late ? 'BUZZER BEATER!' : 'HOT GOLDEN ZONE'; bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
       }
       hpSay(late ? `버저비터!! 마지막 슛 성공! (+${gain})` : swish ? `노터치 스위시!! ${HP.combo}연속 골! (+${gain})` : `골인! 황금 슛 대박! (+${gain})`);
-      csEmote(late || swish || HP.combo >= 2 ? CF_EMOTES.cheer : CF_EMOTES.wave);
       lpChime(); if (late) SoundFX.fanfare(); else if (swish) SoundFX.chipSpin();
       hpHud();
     }
     function hpMiss() {
       HP.misses++;
       const broke = HP.combo > 0; HP.combo = 0;
-      if (HP.misses >= 2) { hpSay('살짝 높았어! 각도만 살짝 조절해 보자!'); csEmote(BC_EMOTES.comfort); }
-      else { hpSay(broke ? '아깝다! 콤보가 끊겼지만 다시 가자!' : '조금만 더 힘 조절해서 골대 안으로!'); csEmote(CF_EMOTES.fluster); }
+      if (HP.misses >= 2) { hpSay('살짝 높았어! 각도만 살짝 조절해 보자!'); }
+      else { hpSay(broke ? '아깝다! 콤보가 끊겼지만 다시 가자!' : '조금만 더 힘 조절해서 골대 안으로!'); }
       hpHud();
     }
     function hpStep(dt) {                                       // physics in small steps so the rim never gets skipped
@@ -17466,8 +17480,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
     function hpDraw() { HoopCourt.draw(); }   // hoop-court.js
     function hpPointer(e) {
-      const r = hpEl('hp-court').getBoundingClientRect();
-      return { x: (e.clientX - r.left) * HP_W / r.width, y: (e.clientY - r.top) * HP_H / r.height };
+      const r = hpEl('hp-court').getBoundingClientRect(), v = HP.view;
+      return { x: (e.clientX - r.left) / v.s - v.ox, y: (e.clientY - r.top) / v.s - v.oy };
     }
 
     function hpStart() {
@@ -17478,19 +17492,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (CF.on) cfExit();
       if (BC.on) bcExit();
       if (LL.on) llExit();
-      if (!HP.on) HP.saved = { turntable: state.turntableActive, rotY: turntableGroup.rotation.y };
-      dressMiniDealer();
-      state.turntableActive = false; turntableGroup.rotation.y = 0;
-      try { stopEmote(); } catch (e) { /* none */ }
-      const cv = hpEl('hp-court');
-      HP.dpr = Math.min(window.devicePixelRatio || 1, 2); cv.width = HP_W * HP.dpr; cv.height = HP_H * HP.dpr; HP.ctx = cv.getContext('2d');
+      HoopCourt.load(); HoopCourt.reset();   // no dealer here (user 12-26): the 3D Chibion is not drawn while the court covers the screen
       Object.assign(HP, { on: true, phase: 'wait', time: HP_SEC, score: 0, combo: 0, bestCombo: 0, misses: 0, hoopX: HP_W / 2, hoopV: 0,
         drag: null, parts: [], texts: [], affection: 0, rimY: 0, rimV: 0, net: 0, trail: [],
         buzzer: 0, buzzT: 0, goalT: 0, lastCall: false });
-      hpResetBall();
+      hpResetBall(); HP.clock = 0; syncGameBack();
       document.body.classList.add('lp-on');
       hpEl('hp-banner').classList.remove('show');
-      hpEl('hoop').classList.add('open'); hpEl('hp-result').classList.remove('open');
+      hpEl('hoop').classList.add('open'); hpEl('hp-result').classList.remove('open'); hpFit();
       hpSay('시작 버튼을 누르면 60초가 시작돼요.'); hpHud(); SoundFX.boing();
       miniStartShow('골든 볼 농구', [
         ['👆', '공을 뒤로 당겼다 놓거나,\n던질 곳을 톡 누르세요.'],
@@ -17506,10 +17515,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (!HP.on) return;
       miniStartHide();
       Object.assign(HP, { on: false, phase: 'off', drag: null });
-      try { stopEmote(); } catch (e) { /* none */ }
-      if (HP.saved) { state.turntableActive = HP.saved.turntable; turntableGroup.rotation.y = HP.saved.rotY; }
-      undressMiniDealer();
+      HoopCourt.free(); syncGameBack(); saveProgress();
       document.body.classList.remove('lp-on');
+      showSecretReward();   // a store reached during the game is announced after it
       hpEl('hoop').classList.remove('open'); hpEl('hp-result').classList.remove('open');
     }
     // 0 s: a ball in the air (not one that already scored) stays live, anything else ends the game. A ball still being pulled is not a shot.
@@ -17534,12 +17542,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       hpSay(HP.buzzer ? '버저비터라니! 오늘의 주인공은 너야!' : HP.score > 0 ? '오늘 골든 볼 슛 정말 멋졌어!' : '괜찮아, 다음엔 꼭 들어갈 거야!');
       if (HP.bestCombo >= 3 || HP.buzzer) {
         if (!HP.buzzer) setTimeout(() => { if (HP.phase === 'end') SoundFX.fanfare(); }, live ? 0 : 600);   // after the buzzer sound; a buzzer beater already had its fanfare
-        csEmote(CF_EMOTES.cheer);
-      } else csEmote(CF_EMOTES.wave);
+      }
       if (typeof window.onHoopComplete === 'function') window.onHoopComplete({ score: HP.score, bestCombo: HP.bestCombo, buzzerBonus: HP.buzzer, affectionGain: HP.affection, coinGain: coins });
     }
     function hoopFrame(dt) {
-      lpFitBand(hpEl('hp-top'), hpEl('hp-court-wrap'), 10);
+      hpFit();
       HP.clock += dt;
       for (let i = HP.trail.length - 1; i >= 0; i--) { const t = HP.trail[i]; t.a -= dt * 1.4; t.r *= 0.96; if (t.a <= 0) HP.trail.splice(i, 1); }
       if (HP.ball && HP.ball.fly) { HP.trail.push({ x: HP.ball.x, y: HP.ball.y, a: 0.55, r: HP_BALL_R * 0.85 }); if (HP.trail.length > 14) HP.trail.shift(); }
@@ -17566,7 +17573,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const p = hpPointer(e), b = HP.ball;
       if (Math.hypot(p.x - b.x, p.y - b.y) <= 56) {
         HP.drag = { sx: b.x, sy: b.y, cx: p.x, cy: p.y }; hpEl('hp-court').setPointerCapture(e.pointerId);
-        csEmote(HP_EMOTES.aim);                                                     // 3D Chibion leans in and focuses while you aim
       }
       else hpShoot(hpAimFor(p.x, p.y));                                            // tap shot: arc tops out at the tap
     });
@@ -18037,7 +18043,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     // The phone's back button closes the open game (it used to leave the site). A game holds one extra history entry.
     // Checked after the current tap is done, so replaying or switching games (exit, then start) keeps the same entry.
-    function gameOpen() { return MINI_DEALER.on || document.getElementById('mini-start-gate').classList.contains('open'); }
+    function gameOpen() { return MINI_DEALER.on || HP.on || document.getElementById('mini-start-gate').classList.contains('open'); }
     const GAME_BACK = { held: false, dropping: false, timer: 0 };
     function syncGameBack() {
       clearTimeout(GAME_BACK.timer);
@@ -18275,6 +18281,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         keepARCanvasVisible();
         if (!turntableGroup.visible) turntableGroup.visible = true;
       }
+      // The basketball court covers the whole screen: step and draw only the court, not the 3D scene behind it.
+      if (HP.on) { hoopFrame(gameDt); return; }
       // 배경(카지노 홀)은 일반 화면 전용. AR 모드에서는 첫 프레임부터 숨긴다.
       updateBackground();
 
@@ -18324,7 +18332,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       for (let i = 0; i < gameSteps && CS.on; i++) cupShuffleFrame(gameDt / gameSteps);
       if (CF.on) cardFlipFrame(gameDt);
       if (BC.on) bcFrame(gameDt);
-      if (HP.on) hoopFrame(gameDt);   // steps its own ball at 120 Hz
       if (LL.on) luckyLinkFrame(gameDt);
       if (window.ChibieonRussianBlackjack && window.ChibieonRussianBlackjack.isActive()) {
         window.ChibieonRussianBlackjack.update(gameDt, t);
