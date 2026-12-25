@@ -14817,8 +14817,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       grid.addEventListener('scroll', mark, { passive: true });
     });
     // The picture is moved and scaled as a whole (camera view offset), so the zoom level, the walls and the user's own angle stay as they are.
-    // host: another screen's tray to keep clear of (snack time) instead of a dressing panel
-    const DRESS = { host: null, top: 74, on: false, k: 0, s: 1, x: 0, y: 0 };
+    // host: another screen's tray to keep clear of (snack time) instead of a dressing panel; drop: how far that screen lowers Chibion
+    const DRESS = { host: null, top: 74, drop: 0, on: false, k: 0, s: 1, x: 0, y: 0 };
     const DRESS_FIGURE = { top: 3.0, bottom: -0.2, half: 1.12 }; // world units: tall hats down to the feet on the pedestal
     function dressSync(on) {
       if (on === DRESS.on) return;
@@ -14832,7 +14832,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const side = r.offsetLeft > 0, right = side ? r.offsetLeft - 8 : w, bottom = side ? h - 8 : h - r.offsetHeight - 6, top = DRESS.host ? DRESS.top : 12;
       const px = h * camera.zoom / (2 * Math.min(zoomLevelToRadius(state.zoomLevel), wallRadius()) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
       DRESS.s = Math.min(1, (bottom - top) / ((DRESS_FIGURE.top - DRESS_FIGURE.bottom) * px), (right - 16) / (2 * DRESS_FIGURE.half * px));
-      const mid = h / 2 - ((DRESS_FIGURE.top + DRESS_FIGURE.bottom) / 2 - state.targetCamY) * px;
+      const mid = h / 2 - ((DRESS_FIGURE.top + DRESS_FIGURE.bottom) / 2 + DRESS.drop - state.targetCamY) * px;
       DRESS.x = w / 2 - right / 2 / DRESS.s;
       DRESS.y = mid - (top + bottom) / 2 / DRESS.s;
     }
@@ -18128,9 +18128,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       updateBackground();
 
       // No pedestal inside the mini games (user 12-26): it stood behind the tables and showed up through Lucky Pop's pits.
-      // Where a game has its own floor (Lucky Pop, Cup Shuffle) Chibion steps down onto it.
-      pedestalGroup.visible = !(AR.mode || document.body.classList.contains('lp-on'));
-      if (!AR.mode) turntableGroup.position.y = LP.on || CS.on ? LP_FLOOR_Y : 0;
+      // Where a game has its own floor (Lucky Pop, Cup Shuffle) Chibion steps down onto it. The four-cut booth has no pedestal
+      // either (user 12-26); there Chibion, pets and floor props stand on the ground, where their shadow falls.
+      const inBooth = document.body.classList.contains('fc-on');
+      pedestalGroup.visible = !(AR.mode || inBooth || document.body.classList.contains('lp-on'));
+      if (!AR.mode) turntableGroup.position.y = LP.on || CS.on || inBooth ? LP_FLOOR_Y : 0;
 
       // 1. Smooth Orbit Camera Interpolation (ignored by WebXR, which drives the camera itself)
       const camLerp = 1 - Math.exp(-9.5 * dt);
@@ -18469,6 +18471,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
   <script src="classic-emotes.js"></script>
   <script src="play-moves.js"></script>
   <script src="fun-play.js"></script>
+  <script src="stages.js"></script>
   <script src="pet-play.js"></script>
   <script src="snack-time.js"></script>
   <script src="four-cut.js"></script>

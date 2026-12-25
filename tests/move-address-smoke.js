@@ -5,13 +5,13 @@ const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript' };
-const OLD = 'https://chibieon-interactive.vercel.app', NEW = 'https://chibion.vercel.app';
+const OLD = 'https://chibieon-interactive.vercel.app', NEW = 'https://chibion.vercel.app', COPY = 'https://chibion-interactive.vercel.app';
 let failed = 0;
 const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${ok ? '' : ` — ${JSON.stringify(info)}`}`); if (!ok) failed++; };
 const sent = [];
 async function serve(route) {
   const u = new URL(route.request().url());
-  if (u.origin !== OLD && u.origin !== NEW && u.origin !== 'https://other.example') {
+  if (u.origin !== OLD && u.origin !== COPY && u.origin !== NEW && u.origin !== 'https://other.example') {
     if (/three\.min\.js/.test(u.pathname)) return route.fulfill({ path: path.join(ROOT, 'node_modules/three/build/three.min.js'), contentType: 'application/javascript' });
     return route.fulfill({ body: '', contentType: 'text/plain' });
   }
@@ -47,6 +47,8 @@ const save = (level, extra) => JSON.stringify({ format: 'chibion-progress', vers
     check('새 주소의 기록이 더 많으면 덮지 않음 (팡으로 들어와도 같은 화면)', await level() === 30, await level());
     await set(NEW, {}); await page.goto(OLD + '/walk'); await page.waitForURL(NEW + '/walk');
     check('워크로 들어와도 이어짐', await level() === 27, await level());
+    await set(COPY, { 'chibion-progress-v1': save(33) }); await page.goto(COPY + '/'); await page.waitForURL(NEW + '/'); await ready();
+    check('12-11 사본 주소에서도 기록과 함께 옴', await page.evaluate(() => state.level) === 33, await page.evaluate(() => state.level));
     await page.goto(OLD + '/qr'); await page.waitForURL(NEW + '/qr');
     check('QR 페이지도 새 주소로 감', true);
     await page.goto(OLD + '/?test=1'); await page.waitForURL(NEW + '/?test=1');
