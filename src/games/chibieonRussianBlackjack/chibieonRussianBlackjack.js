@@ -625,7 +625,7 @@
       match.round + '판 완료 · ' + match.wins + '승 ' + match.draws + '무 ' + match.losses + '패' +
       ' · 총 베팅 ' + match.totalWagered.toLocaleString('ko-KR') + '칩' +
       ' · 순손익 ' + (net > 0 ? '+' : '') + net.toLocaleString('ko-KR') + '칩';
-    $('rbj-result-gain').textContent = match.totalAffection > 0 ? '친밀도 +' + match.totalAffection + '%' : '';
+    $('rbj-result-gain').textContent = match.totalAffection > 0 ? '친밀도 +' + match.totalAffection : '';
     $('rbj-result-label-chips').textContent = '최종 보유 칩';
     $('rbj-result-label-aff').textContent = '매치 전적';
     $('rbj-result-label-exp').textContent = '총 베팅';
@@ -669,7 +669,7 @@
     game.rewardCoins = Math.floor(game.roundPoints / 25);
     game.rewardExp = game.result === 'win' ? 12 + (game.doubleUsed ? 8 : 0) : game.result === 'draw' ? 5 : 2;
     // gauge percent, at most 10 a round (5 rounds = 50, the same limit as the other mini-games)
-    game.affection = game.roundPoints > 0 ? Math.min(10, Math.floor(game.roundPoints / 100) + (game.result === 'win' ? 5 : 2)) : 0;
+    game.affection = game.roundPoints > 0 ? Math.min(50, Math.floor(game.roundPoints / 20) + (game.result === 'win' ? 25 : 10)) : 0;
 
     match.totalReturned += game.roundPoints;
     match.bankroll += game.roundPoints;
@@ -700,7 +700,7 @@
       (game.swapUsed ? ' · 강제 교환 적용' : '') +
       ' · 판돈 ' + wager.toLocaleString('ko-KR') + '칩';
     // A line of its own: glued to the sentence above, no translation pattern matched and the whole text stayed Korean.
-    $('rbj-result-gain').textContent = game.affection > 0 ? '친밀도 +' + game.affection + '%' : '';
+    $('rbj-result-gain').textContent = game.affection > 0 ? '친밀도 +' + game.affection : '';
     $('rbj-result-label-chips').textContent = '이번 판 반환';
     $('rbj-result-label-aff').textContent = '현재 보유';
     $('rbj-result-label-exp').textContent = '매치 전적';

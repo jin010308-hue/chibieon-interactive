@@ -403,7 +403,9 @@
     .tex-opt { transition: transform 0.15s ease, background 0.15s ease; }
     .tex-opt.active { background: #f59e0b; color: #fff; box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35); }
     .tex-opt.active span:last-child { color: #fff; }
-    .tex-opt.tex-locked { opacity: 0.55; }
+    .lock-icon { filter: grayscale(1) brightness(0.8); opacity: 0.45; } /* locked: its own picture without the colour (a black shape made cards and bricks the same grey square) */
+    .chip-preview.lock-icon { filter: none; }
+    .lock-tag { color: #92400e; font-size: 10px; font-weight: 800; line-height: 1.2; white-space: nowrap; }
     .clay-seg {
       border: 1.5px solid rgba(180, 120, 50, 0.35);
       background: rgba(255, 255, 255, 0.8);
@@ -1406,6 +1408,7 @@
 </style>
   <link rel="stylesheet" href="candy-ui.css" />
   <link rel="stylesheet" href="play-time.css" />
+<style>/* test servers: no Vercel preview toolbar over the game (user 12-26) */ vercel-live-feedback{display:none!important}</style>
   <link rel="stylesheet" href="device-fit.css" />
 </head>
 <body class="look">
@@ -1432,7 +1435,7 @@
         <h2>🎰 LUCKY POP 결과</h2>
         <div class="lp-big" id="lp-final">0</div>
         <span id="lp-newbest" style="display:none">최고 기록!</span>
-        <div class="lp-row"><div>최대 콤보<b id="lp-maxcombo">0</b></div><div>최고 점수<b id="lp-best">0</b></div><div>친밀도<b id="lp-resaff">+0%</b></div></div>
+        <div class="lp-row"><div>최대 콤보<b id="lp-maxcombo">0</b></div><div>최고 점수<b id="lp-best">0</b></div><div>친밀도<b id="lp-resaff">+0</b></div></div>
         <div class="rk" data-rk="pop"></div>
         <button id="lp-replay" type="button">다시 하기</button><button id="lp-close" type="button">나가기</button>
       </div>
@@ -1684,7 +1687,7 @@
         <h2>🏆 GOLDEN CUP 결과</h2>
         <div class="lp-big" id="cs-final">0 / 5</div>
         <div id="cs-dots"></div>
-        <div class="lp-row"><div>획득 칩<b id="cs-chips">0</b></div><div>최고 연속<b id="cs-best">0</b></div><div>친밀도<b id="cs-resaff">+0%</b></div></div>
+        <div class="lp-row"><div>획득 칩<b id="cs-chips">0</b></div><div>최고 연속<b id="cs-best">0</b></div><div>친밀도<b id="cs-resaff">+0</b></div></div>
         <div class="rk" data-rk="cup"></div>
         <button id="cs-replay" type="button">다시 하기</button><button id="cs-close" type="button">나가기</button>
       </div>
@@ -1724,7 +1727,7 @@
             <h1 class="font-cute text-lg sm:text-xl leading-none text-amber-950 truncate">치비언</h1>
             <span class="text-[11px] font-bold tracking-tight text-amber-700/80 uppercase">Chibion</span>
           </div>
-          <p class="text-[11px] font-semibold text-amber-800/75 mt-0.5 truncate">GKL 마스코트 · 신입사원</p>
+          <p class="text-[11px] font-semibold text-amber-800/75 mt-0.5 truncate" id="job-title">GKL 마스코트 · 신입사원</p>
         </div>
       </div>
 
@@ -1735,6 +1738,7 @@
             <span>❤️</span>
             <span>친밀도</span>
           </span>
+          <span id="affection-points" class="ml-auto mr-1.5 text-amber-900/70">20/100</span>
           <span id="level-label" class="text-amber-900 bg-amber-200/70 px-2 py-0.5 rounded-full">Lv. 1</span>
         </div>
         <div class="w-full h-2.5 rounded-full bg-amber-950/10 overflow-hidden p-0.5">
@@ -1744,45 +1748,47 @@
         </div>
       </div>
 
-      <!-- Level unlock shortcuts: Lv.3 emotes · Lv.5 accessories · Lv.6 fur · Lv.7 colours -->
+      <!-- What the next level opens, without colour; a tap shows the whole way (level-journey.js) -->
+      <button id="btn-journey" type="button" class="action-btn" aria-haspopup="dialog"><b></b><span class="jn-next"></span><i aria-hidden="true">›</i></button>
+
       <div id="hud-shortcuts" class="mt-2.5 grid grid-cols-2 gap-1.5">
         <button id="btn-emote-shortcut" type="button"
                 class="action-btn w-full min-w-0 rounded-2xl px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between border border-amber-400/50 bg-amber-100/70 hover:bg-amber-200/70 text-amber-950">
           <span class="flex items-center gap-1 truncate min-w-0">
-            <span id="emote-lock-emoji">🔒</span>
-            <span id="emote-shortcut-text" class="truncate">Lv.3 감정표현</span>
+            <span>😊</span>
+            <span id="emote-shortcut-text" class="truncate">감정표현 열기</span>
           </span>
           <span class="text-amber-700 text-xs">›</span>
         </button>
         <button id="btn-accessory-shortcut" type="button"
                 class="action-btn w-full min-w-0 rounded-2xl px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between border border-amber-400/50 bg-amber-100/70 hover:bg-amber-200/70 text-amber-950">
           <span class="flex items-center gap-1 truncate min-w-0">
-            <span id="accessory-lock-emoji">🔒</span>
-            <span id="accessory-shortcut-text" class="truncate">Lv.5 소품</span>
+            <span>🎒</span>
+            <span id="accessory-shortcut-text" class="truncate">소품 열기</span>
           </span>
           <span class="text-amber-700 text-xs">›</span>
         </button>
         <button id="btn-fur-shortcut" type="button"
                 class="action-btn w-full min-w-0 rounded-2xl px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between border border-amber-400/50 bg-amber-100/70 hover:bg-amber-200/70 text-amber-950">
           <span class="flex items-center gap-1 truncate min-w-0">
-            <span id="fur-lock-emoji">🔒</span>
-            <span id="fur-shortcut-text" class="truncate">Lv.6 질감</span>
+            <span>🧱</span>
+            <span id="fur-shortcut-text" class="truncate">질감 고르기</span>
           </span>
           <span class="text-amber-700 text-xs">›</span>
         </button>
         <button id="btn-studio-shortcut" type="button"
                 class="action-btn w-full min-w-0 rounded-2xl px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between border border-amber-400/50 bg-amber-100/70 hover:bg-amber-200/70 text-amber-950">
           <span class="flex items-center gap-1 truncate min-w-0">
-            <span id="studio-lock-emoji">🔒</span>
-            <span id="studio-shortcut-text" class="truncate">Lv.7 컬러</span>
+            <span>🎨</span>
+            <span id="studio-shortcut-text" class="truncate">컬러 스튜디오</span>
           </span>
           <span class="text-amber-700 text-xs">›</span>
         </button>
         <button id="btn-costume-shortcut" type="button" style="grid-column: 1 / -1;"
                 class="action-btn w-full min-w-0 rounded-2xl px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between border border-amber-400/50 bg-amber-100/70 hover:bg-amber-200/70 text-amber-950">
           <span class="flex items-center gap-1 truncate min-w-0">
-            <span id="costume-lock-emoji">🔒</span>
-            <span id="costume-shortcut-text" class="truncate">Lv.4 코스튬</span>
+            <span>👘</span>
+            <span id="costume-shortcut-text" class="truncate">코스튬 열기</span>
           </span>
           <span class="text-amber-700 text-xs">›</span>
         </button>
@@ -1836,14 +1842,14 @@
     <button id="btn-accessory"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="소품 39종 착용하기">
+            title="소품 착용하기">
       <span>🎒</span>
       <span class="hidden sm:inline">소품</span>
     </button>
     <button id="btn-emote"
             type="button"
             class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
-            title="감정표현 13종 열기">
+            title="감정표현 열기">
       <span>😊</span>
       <span class="hidden sm:inline">감정표현</span>
     </button>
@@ -2007,17 +2013,16 @@
     </div>
   </div>
 
-  <!-- 16-Emote Floating Panel (Unlocked at Lv. 3) -->
+  <!-- Emote Floating Panel -->
   <aside id="emote-panel"
          class="panel-hidden fixed top-16 right-3 sm:top-20 sm:right-5 z-30 w-[min(92vw,340px)] max-h-[calc(100vh-155px)] flex flex-col glass-panel rounded-3xl p-4 shadow-2xl">
     <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-amber-900/10">
       <div>
         <h2 class="font-cute text-lg text-amber-950 flex items-center gap-1.5 leading-tight">
           <span>😊</span>
-          <span>치비언 감정표현 13종</span>
+          <span id="emote-panel-title">치비언 감정표현</span>
         </h2>
         <p id="emote-status-desc" class="text-[11px] font-semibold text-amber-800/80 mt-0.5">
-          친밀도 Lv.3 달성 시 감정표현이 해금돼요!
         </p>
       </div>
       <button id="btn-close-emote"
@@ -2093,7 +2098,7 @@
     </div>
   </aside>
 
-  <!-- Texture Panel (Lv.6): 기본 · 털 · 레고 · 유리 -->
+  <!-- Texture Panel: 기본 · 털 · 레고 · 유리 -->
   <aside id="texture-panel"
          class="panel-hidden fixed top-16 right-3 sm:top-20 sm:right-5 z-30 w-[min(92vw,320px)] glass-panel rounded-3xl p-4 shadow-2xl">
     <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-amber-900/10">
@@ -2115,7 +2120,7 @@
     </div>
   </aside>
 
-  <!-- Accessory Floating Panel (Unlocked at Lv. 5) -->
+  <!-- Accessory Floating Panel -->
   <aside id="accessory-panel"
          class="panel-hidden fixed top-16 right-3 sm:top-20 sm:right-5 z-30 w-[min(92vw,340px)] max-h-[calc(100vh-155px)] flex flex-col glass-panel rounded-3xl p-4 shadow-2xl">
     <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-amber-900/10">
@@ -2125,7 +2130,6 @@
           <span id="acc-panel-title">치비언 소품</span>
         </h2>
         <p id="accessory-status-desc" class="text-[11px] font-semibold text-amber-800/80 mt-0.5">
-          친밀도 Lv.5 달성 시 소품이 해금돼요!
         </p>
       </div>
       <button id="btn-close-accessory"
@@ -2153,7 +2157,6 @@
           <span id="cos-panel-title">치비언 코스튬</span>
         </h2>
         <p id="costume-status-desc" class="text-[11px] font-semibold text-amber-800/80 mt-0.5">
-          친밀도 Lv.4부터 코스튬이 열려요!
         </p>
       </div>
       <button id="btn-close-costume"
@@ -2171,7 +2174,7 @@
     </div>
   </aside>
 
-  <!-- 8-Color Studio Floating Panel (Unlocked at Lv. 7) -->
+  <!-- 8-Color Studio Floating Panel -->
   <aside id="color-studio-panel"
          class="panel-hidden fixed top-16 right-3 sm:top-20 sm:right-5 z-30 w-[min(92vw,340px)] max-h-[calc(100vh-155px)] flex flex-col glass-panel rounded-3xl p-4 shadow-2xl">
     <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-amber-900/10">
@@ -2181,7 +2184,6 @@
           <span>치비언 8종 컬러 스튜디오</span>
         </h2>
         <p id="studio-status-desc" class="text-[11px] font-semibold text-amber-800/80 mt-0.5">
-          친밀도 Lv.7 달성 시 8가지 컬러가 모두 해금돼요!
         </p>
       </div>
       <button id="btn-close-studio"
@@ -2200,7 +2202,6 @@
     <!-- Bottom Studio Actions -->
     <div class="mt-3 pt-2.5 border-t border-amber-900/10 flex items-center justify-between gap-2">
       <div id="studio-progress-pill" class="text-[11px] font-bold text-amber-900/80">
-        현재 Lv.1 / Lv.7
       </div>
       <button id="btn-random-theme"
               type="button"
@@ -2225,7 +2226,7 @@
       <div class="flex items-center gap-2 text-[11px] font-bold text-amber-950">
         <span class="shrink-0">뭉치는 속도</span>
         <input id="clay-speed" class="clay-range flex-1 min-w-0" type="range" min="1" max="100" value="45" />
-        <span class="touch-gain shrink-0 text-rose-600">❤️ 친밀도 +0.0%</span>
+        <span class="touch-gain shrink-0 text-rose-600">❤️ 친밀도 +0.0</span>
       </div>
       <div class="flex gap-1.5">
         <button id="btn-clay-undo" type="button" class="clay-seg flex-1 rounded-xl py-1.5 text-xs font-bold">↩ 되돌리기</button>
@@ -2242,7 +2243,7 @@
       </div>
       <div class="flex items-center justify-center gap-3 text-xs font-bold">
         <span id="bubble-count" class="text-sky-950">터뜨린 뽁뽁이 0 / 0</span>
-        <span class="touch-gain text-rose-600">❤️ 친밀도 +0.0%</span>
+        <span class="touch-gain text-rose-600">❤️ 친밀도 +0.0</span>
       </div>
       <div class="flex gap-1.5">
         <button id="btn-bubble-reset" type="button" class="clay-seg flex-1 rounded-xl py-1.5 text-xs font-bold">🔄 원래대로</button>
@@ -2310,6 +2311,7 @@
   </footer>
 
   <script src="candy-ui.js"></script>
+  <script src="level-plan.js"></script>
   <script src="crochet-material.js"></script>
   <script src="terrazzo-material.js"></script>
   <script src="galaxy-material.js"></script>
@@ -2338,10 +2340,8 @@
     // ==========================================================================
     // 1. CONFIGURATION, 8-COLOR THEMES & WEB AUDIO SYNTHESIZER
     // ==========================================================================
-    const UNLOCK_LEVEL = 7;
-    const EMOTE_UNLOCK_LEVEL = 3;
-    // Affection gain multiplier: 0.05 is one twentieth of the previous 1.0 rate.
-    const AFFECTION_RATE = 0.05;
+    // what opens at which level, and how much a level needs: level-plan.js
+    const AFFECTION_RATE = 0.05; // affection points per unit; a level needs LevelPlan.need(level) points, shown as they are (+1.3 per pet)
     // 시연용 테스트 모드 (사용자 결정, 2026-12-14): 주소에 ?test=1 → 친밀도 Lv.40(모든 기능 해금)으로 보인다.
     // 실제 진행 저장(chibion-progress-v1)은 읽지도 쓰지도 않는다. 일반 주소로 열면 원래 레벨·설정 그대로.
     const TEST_MODE = (() => { try { return new URLSearchParams(location.search).get('test') === '1'; } catch (e) { return false; } })();
@@ -4526,13 +4526,10 @@
 
       // Affection & Leveling
       level: 1,
-      affection: 20, // 0..100 per level
-      unlockedStudio: false,
-      unlockedEmotes: false,
+      affection: 20, // 0..100: percent of the current level's points (kept as percent, so old saves fit)
+      legacyLevel: 0, // level reached before the unlock plan; what it had opened stays open
       emotePanelOpen: false,
-      unlockedAccessories: false,
       accessoryPanelOpen: false,
-      unlockedFur: false,
       costumePanelOpen: false,
       emote: null, // { def, t, symbolTimer }
       capturePending: false,
@@ -4692,8 +4689,6 @@
     const studioGridEl = document.getElementById('color-studio-grid');
     const studioStatusDescEl = document.getElementById('studio-status-desc');
     const studioProgressPillEl = document.getElementById('studio-progress-pill');
-    const studioLockEmojiEl = document.getElementById('studio-lock-emoji');
-    const studioShortcutTextEl = document.getElementById('studio-shortcut-text');
     const btnRandomThemeEl = document.getElementById('btn-random-theme');
     const toastBannerEl = document.getElementById('toast-banner');
     const toastIconEl = document.getElementById('toast-icon');
@@ -4811,22 +4806,23 @@
       }
     }
 
-    // Mini-game reward in gauge percent: what the result screen shows is exactly what the gauge gains (user 12-23: games are
-    // the main way to level up). Old: the screen said "+10" but AFFECTION_RATE cut it to 0.5 %. A good run gives about 30 %.
+    // Mini-game reward in affection points: what the result screen shows is exactly what the gauge gains (user 12-23: games are
+    // the main way to level up). A good run gives about 150 = 40 s of steady petting. Old: about 30, less than 10 s of petting.
     // Pang (own page) has its formula in pang.html, Russian Blackjack (per round) in its own file.
-    const GAME_REWARD = { pop: 200, cup: 50, card: 50, duel: 50, hoop: 100, link: 150 }, GAME_REWARD_MAX = 50;   // points per 1 %
+    const GAME_REWARD = { pop: 40, cup: 10, card: 10, duel: 10, hoop: 20, link: 30 }, GAME_REWARD_MAX = 250;   // score per 1 point
     function gameReward(game, score, bonus = 0) {
       return Math.min(GAME_REWARD_MAX, Math.max(score > 0 ? 1 : 0, Math.floor(score / GAME_REWARD[game])) + bonus);
     }
     // Returns the text for the result screen.
-    function payGameReward(percent) {
-      if (!(percent > 0)) return '+0%';
+    function payGameReward(points) {
+      if (!(points > 0)) return '+0';
       const from = state.level;
-      addAffection(percent / AFFECTION_RATE, window.innerWidth * 0.5, window.innerHeight * 0.3);
-      return `+${percent}%${state.level > from ? ` · Lv.${state.level}!` : ''}`;
+      addAffection(points / AFFECTION_RATE, window.innerWidth * 0.5, window.innerHeight * 0.3);
+      return `+${points}${state.level > from ? ` · Lv.${state.level}!` : ''}`;
     }
-    // Mini-game unlock levels (user 12-23). Games not listed are open from the start.
-    const GAME_LEVELS = { duel: 6, hoop: 6, link: 6, pang: 10, 'russian-blackjack': 10 };
+    // Is it open at this level (or was it already open for this player under the old levels)? kind and id as in level-plan.js
+    function isOpen(kind, id, level = state.level) { return LevelPlan.isOpen(kind, id, level, state.legacyLevel); }
+    const lockLevel = (kind, id) => LevelPlan.levelOf(kind, id);
     function gameName(id) { return document.querySelector(`#game-picker .gp-item[data-game="${id}"] b`).textContent; }
 
     // Clay and bubble-wrap play (user 12-23: both modes build affection). Rate limit, not a total cap (the user wants none on
@@ -4835,7 +4831,7 @@
     const TOUCH_PLAY = { rate: 26 / 0.36, burst: 26, left: 26, at: 0, gain: 0 };   // points per second · points
     function touchPlaying() { return state.clayMode || BUBBLE.on; }
     function showTouchGain() {
-      document.querySelectorAll('.touch-gain').forEach((el) => { el.textContent = `❤️ 친밀도 +${TOUCH_PLAY.gain.toFixed(1)}%`; });
+      document.querySelectorAll('.touch-gain').forEach((el) => { el.textContent = `❤️ 친밀도 +${TOUCH_PLAY.gain.toFixed(1)}`; });
     }
     function resetTouchGain() { TOUCH_PLAY.gain = 0; showTouchGain(); }
     function addTouchAffection(amount, x, y) {
@@ -4850,73 +4846,23 @@
       addAffection(paid, x, y);
     }
 
-    // Update Affection & Check for Lv.7 Studio Unlock
+    // Adds affection and levels up. What a level opens is announced by one card (level-journey.js), never by opening a menu.
+    // Old: each unlock opened its own panel, which with a reward at nearly every level would have kept interrupting the petting.
     function addAffection(amount, screenX, screenY) {
-      state.affection += amount * AFFECTION_RATE;
       const prevLevel = state.level;
-      let leveledUp = false;
-      // Opening a menu leaves clay / bubble-wrap mode and throws the sculpture away, so a level-up there only shows its toast.
-      const openPanel = (toggle) => { if (!touchPlaying() && !document.body.classList.contains('play-on')) toggle(true); }; // nor over snack time / the photo booth
-      while (state.affection >= 100) {
-        state.affection -= 100;
-        state.level += 1;
-        leveledUp = true;
+      let points = amount * AFFECTION_RATE;
+      while (!TEST_MODE) { // each level is longer than the last, so the rest is counted in points, not in percent
+        const need = LevelPlan.need(state.level), left = need * (1 - state.affection / 100);
+        if (points < left - 1e-9) break;
+        points -= left; state.affection = 0; state.level += 1;
       }
-      if (TEST_MODE) { state.level = TEST_LEVEL; leveledUp = false; } // 테스트 모드는 항상 Lv.40
-
-      levelLabelEl.textContent = `Lv. ${state.level}`;
-      affectionBarEl.style.width = `${Math.min(100, state.affection).toFixed(1)}%`;
-
-      if (leveledUp) {
-        const newGames = Object.keys(GAME_LEVELS).filter((id) => GAME_LEVELS[id] > prevLevel && GAME_LEVELS[id] <= state.level);
-        // after the level's own toast (4.2 s), which would hide it
-        if (newGames.length) setTimeout(() => showToast('🎮', `미니게임 해금!\n${newGames.map(gameName).join(' · ')}`, 4200), 4400);
+      state.affection = Math.min(99.999, state.affection + points / LevelPlan.need(state.level) * 100); // test mode stays at its level
+      showLevel();
+      if (state.level > prevLevel) {
         SoundFX.fanfare();
         spawnParticles(['✨', '🎉', '💛', '⭐'], screenX, screenY, 8);
-        if (onCostumeLevelUp()) {
-          renderColorStudioGrid();
-        } else if (prevLevel < STYLE_TEX_LEVEL && state.level >= STYLE_TEX_LEVEL && furUnlocked()) {
-          renderTextureGrid();
-          showToast('🍮', `친밀도 Lv.${STYLE_TEX_LEVEL} 달성! 질감 4종이 해금되었어요!\n젤리·홀로그램·크롬·은하수 레진`, 4200);
-          showSpeech(`Lv.${STYLE_TEX_LEVEL} 달성! 탱글탱글 젤리, 반짝이는 홀로그램 치비언이 될 수 있어요~ 💠`, 3600);
-          renderColorStudioGrid();
-          openPanel(toggleTexturePanel);
-        } else if (state.level >= UNLOCK_LEVEL && !state.unlockedStudio) {
-          state.unlockedStudio = true;
-          studioLockEmojiEl.textContent = '🎨';
-          studioShortcutTextEl.textContent = '컬러 스튜디오';
-          showToast('🎨', '친밀도 Lv.7 달성! 8종 컬러 스튜디오가 해금되었어요!', 4200);
-          showSpeech('우와~ Lv.7 달성! 이제 8가지 컬러로 변신할 수 있어요! 🎨✨', 3800);
-          renderColorStudioGrid();
-          openPanel(toggleColorStudio);
-        } else if (state.level >= FUR_UNLOCK_LEVEL && !state.unlockedFur) {
-          unlockFur();
-          showToast('🧱', `친밀도 Lv.${FUR_UNLOCK_LEVEL} 달성! 질감 6종이 해금되었어요!\n기본·털·레고·유리·코바늘 니트·테라조 스톤`, 4200);
-          showSpeech('Lv.6 달성! 🧱 질감 버튼으로 털·레고·유리 치비언이 될 수 있어요~', 3600);
-          renderColorStudioGrid();
-        } else if (state.level >= ACCESSORY_UNLOCK_LEVEL && !state.unlockedAccessories) {
-          unlockAccessories();
-          showToast('🎒', `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성! 소품 ${ACCESSORIES.filter(accessoryItemUnlocked).length}종이 해금되었어요!`, 4200);
-          showSpeech(`Lv.${ACCESSORY_UNLOCK_LEVEL} 달성! 모자랑 안경, 자전거까지 써볼 수 있어요~ 🎒`, 3600);
-          renderColorStudioGrid();
-          openPanel(toggleAccessoryPanel);
-        } else if (state.level >= EMOTE_UNLOCK_LEVEL && !state.unlockedEmotes) {
-          unlockEmotes();
-          showToast('😊', `친밀도 Lv.${EMOTE_UNLOCK_LEVEL} 달성! 감정표현 13종이 해금되었어요!`, 4200);
-          showSpeech(`Lv.${EMOTE_UNLOCK_LEVEL} 달성! 이제 13가지 감정을 보여줄 수 있어요~ 😊`, 3600);
-          renderColorStudioGrid();
-          openPanel(toggleEmotePanel);
-        } else {
-          showToast('⭐', `치비언과 더 친해졌어요! 친밀도 Lv.${state.level} 달성!`);
-          renderColorStudioGrid();
-          renderEmoteGrid();
-          renderAccessoryGrid();
-        }
-        renderTextureGrid();
-      } else {
-        studioProgressPillEl.textContent = state.unlockedStudio
-          ? `✨ Lv.${state.level} 해금 완료`
-          : `현재 Lv.${state.level} / Lv.${UNLOCK_LEVEL}`;
+        renderColorStudioGrid(); renderEmoteGrid(); renderAccessoryGrid(); renderCostumeGrid(); renderTextureGrid();
+        LevelJourney.levelUp(prevLevel);
       }
       saveProgress();
     }
@@ -4976,19 +4922,14 @@
 
     // Render all 8 theme cards inside the Color Studio panel
     function renderColorStudioGrid() {
-      const unlocked = state.unlockedStudio || state.level >= UNLOCK_LEVEL;
-      studioStatusDescEl.textContent = unlocked
-        ? '원하는 컬러를 골라 치비언의 갈기와 꼬리를 바꿔보세요!'
-        : `친밀도 Lv.${UNLOCK_LEVEL} 달성 시 8가지 컬러가 모두 해금돼요!`;
-      studioProgressPillEl.textContent = unlocked
-        ? `✨ Lv.${state.level} 해금 완료`
-        : `현재 Lv.${state.level} / Lv.${UNLOCK_LEVEL}`;
-      btnRandomThemeEl.disabled = !unlocked;
+      const open = COLOR_THEMES.filter((theme) => isOpen('color', theme.id));
+      studioStatusDescEl.textContent = '원하는 컬러를 골라 치비언의 갈기와 꼬리를 바꿔보세요!';
+      studioProgressPillEl.textContent = `${open.length}/${COLOR_THEMES.length}`;
+      btnRandomThemeEl.disabled = open.length < 2;
 
       studioGridEl.innerHTML = '';
       COLOR_THEMES.forEach((theme) => {
-        const isOriginal = theme.id === 'original';
-        const isLocked = !unlocked && !isOriginal;
+        const isLocked = !isOpen('color', theme.id), level = lockLevel('color', theme.id);
         const isActive = state.activeThemeId === theme.id;
 
         const btn = document.createElement('button');
@@ -4997,25 +4938,25 @@
           isActive
             ? 'active border-amber-500'
             : 'border-amber-900/10 bg-white/75 hover:bg-white'
-        } ${isLocked ? 'opacity-65' : ''}`;
+        }`;
 
         btn.innerHTML = `
-          <div class="chip-preview" style="background: ${buildChipConicCSS(theme.baseHex, theme.stripeHex)}; --chip-base: ${theme.baseHex};"></div>
+          <div class="chip-preview ${isLocked ? 'lock-icon' : ''}" style="background: ${buildChipConicCSS(theme.baseHex, theme.stripeHex)}; --chip-base: ${theme.baseHex};"></div>
           <div class="min-w-0 flex-1">
             <div class="text-xs font-extrabold text-amber-950 truncate flex items-center gap-1">
               <span>${theme.name}</span>
             </div>
             <div class="text-[10px] font-semibold text-amber-800/75 truncate mt-0.5">${theme.tag}</div>
             ${isActive ? '<span class="inline-block mt-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500 text-white">착용 중</span>' : ''}
-            ${isLocked ? '<span class="inline-block mt-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-amber-950/15 text-amber-900">🔒 Lv.7 해금</span>' : ''}
+            ${isLocked ? lockTag(level) : ''}
           </div>
         `;
 
         btn.addEventListener('click', () => {
           if (isLocked) {
             SoundFX.locked();
-            showToast('🔒', `친밀도 Lv.${UNLOCK_LEVEL}이 되면 '${theme.name}' 컬러를 사용할 수 있어요!`);
-            showSpeech(`조금만 더 쓰다듬어 주세요! Lv.${UNLOCK_LEVEL}에 변신할게요~`, 2600);
+            showToast('🔒', `친밀도 Lv.${level}이 되면 '${theme.name}' 컬러를 사용할 수 있어요!`);
+            showSpeech(`조금만 더 쓰다듬어 주세요! Lv.${level}에 변신할게요~`, 2600);
             return;
           }
           applyColorTheme(theme.id);
@@ -5038,14 +4979,12 @@
 
 
     // ==========================================================================
-    // 6-B. EMOTES: 13 here, 10 more in new-emotes.js (Unlocked at Lv.3): props, poses, faces & moods
+    // 6-B. EMOTES: 13 here, 10 more in new-emotes.js (levels: level-plan.js): props, poses, faces & moods
     // ==========================================================================
     const emoteBackdropEl = document.getElementById('emote-backdrop');
     const emotePanelEl = document.getElementById('emote-panel');
     const emoteGridEl = document.getElementById('emote-grid');
     const emoteStatusDescEl = document.getElementById('emote-status-desc');
-    const emoteLockEmojiEl = document.getElementById('emote-lock-emoji');
-    const emoteShortcutTextEl = document.getElementById('emote-shortcut-text');
 
     // ---- Props ----
     const propMat = (hex, extra = {}) => new THREE.MeshStandardMaterial(Object.assign({
@@ -5589,36 +5528,35 @@
       return p;
     }
 
-    function unlockEmotes() {
-      state.unlockedEmotes = true;
-      emoteLockEmojiEl.textContent = '😊';
-      emoteShortcutTextEl.textContent = '감정표현 열기';
-      renderEmoteGrid();
+    // Lists show what is open first, then the locked items in the order they open: the real icon without colour, and its level
+    // (old: 34 costumes, all as the same padlock, said nothing about what is worth waiting for).
+    const lockTag = (level) => `<span class="lock-tag">🔒 Lv.${level}</span>`;
+    function byLevel(defs, kind) {
+      const at = (def) => (isOpen(kind, def.id) ? 0 : lockLevel(kind, def.id));
+      return defs.map((def, i) => [def, i]).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map(([def]) => def);
     }
-
     function renderEmoteGrid() {
-      const unlocked = state.unlockedEmotes || state.level >= EMOTE_UNLOCK_LEVEL;
-      emoteStatusDescEl.textContent = unlocked
-        ? '감정을 눌러 치비언의 다양한 표정과 몸짓을 구경하세요!'
-        : `친밀도 Lv.${EMOTE_UNLOCK_LEVEL} 달성 시 감정표현이 해금돼요! (현재 Lv.${state.level})`;
-
+      const defs = EMOTES.filter((def) => !def.hidden), open = defs.filter((def) => isOpen('emote', def.id));
+      emoteStatusDescEl.textContent = '감정을 눌러 치비언의 다양한 표정과 몸짓을 구경하세요!';
+      document.getElementById('emote-panel-title').textContent = `치비언 감정표현 ${open.length}/${defs.length}`;
       emoteGridEl.innerHTML = '';
-      EMOTES.filter((def) => !def.hidden).forEach((def) => {
+      byLevel(defs, 'emote').forEach((def) => {
+        const unlocked = isOpen('emote', def.id), level = lockLevel('emote', def.id);
         const isActive = state.emote && state.emote.def.id === def.id;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `emote-card rounded-2xl py-2 px-1 border flex flex-col items-center gap-0.5 ${
           isActive ? 'active border-amber-500' : 'border-amber-900/10 bg-white/75 hover:bg-white'
-        } ${unlocked ? '' : 'locked opacity-55'}`;
+        } ${unlocked ? '' : 'locked'}`;
         btn.innerHTML = `
-          <span class="text-2xl leading-none">${unlocked ? def.icon : '🔒'}</span>
-          <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>
+          <span class="text-2xl leading-none ${unlocked ? '' : 'lock-icon'}">${def.icon}</span>
+          <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>${unlocked ? '' : lockTag(level)}
         `;
         btn.addEventListener('click', () => {
           if (!unlocked) {
             SoundFX.locked();
-            showToast('🔒', `친밀도 Lv.${EMOTE_UNLOCK_LEVEL}이 되면 '${def.name}' 감정표현을 볼 수 있어요!`);
-            showSpeech(`조금만 더 친해지면 보여줄게요! Lv.${EMOTE_UNLOCK_LEVEL}까지 화이팅~`, 2400);
+            showToast('🔒', `친밀도 Lv.${level}이 되면 '${def.name}' 감정표현을 볼 수 있어요!`);
+            showSpeech(`조금만 더 친해지면 보여줄게요! Lv.${level}까지 화이팅~`, 2400);
             return;
           }
           if (isActive) stopEmote();
@@ -5641,12 +5579,10 @@
 
 
     // ==========================================================================
-    // 6-C. WEARABLE ACCESSORIES (Lv.5): hat · glasses · sunglasses · scarf ·
+    // 6-C. WEARABLE ACCESSORIES: hat · glasses · sunglasses · scarf ·
     //      camera · magnifier · clover · gift box · bug net · bicycle.
     //      One item per body slot; items in different slots stack freely.
     // ==========================================================================
-    const ACCESSORY_UNLOCK_LEVEL = 5;
-    const ZODIAC_HAT_LEVEL = 9; // 십이지 수호단 모자 (accessory head slot)
     const ACC_SLOTS = {
       head: '머리', eyes: '눈', face: '얼굴', mask: '가면', neck: '목', back: '등', hand: '손', ride: '탈것', pal: '펫'
     };
@@ -7029,10 +6965,7 @@
       if (left) queueMicrotask(() => { row.scrollLeft = left; });
       row.addEventListener('scroll', () => { COLOR_ROW.left = row.scrollLeft; }, { passive: true });
     }
-    // level gate for single items (십이지 모자 = Lv.9) on top of the Lv.5 accessory unlock
-    function accessoryItemUnlocked(def) {
-      return accessoriesUnlocked() && state.level >= (def.level || 0);
-    }
+    function accessoryItemUnlocked(def) { return def.mask ? isOpen('mask', def.section) : isOpen('acc', def.id); }
     ACCESSORIES.slice().forEach(registerAccessory);
 
     // slot -> equipped id
@@ -7064,12 +6997,6 @@
     const accPanelEl = document.getElementById('accessory-panel');
     const accGridEl = document.getElementById('accessory-grid');
     const accStatusEl = document.getElementById('accessory-status-desc');
-    const accLockEmojiEl = document.getElementById('accessory-lock-emoji');
-    const accShortcutTextEl = document.getElementById('accessory-shortcut-text');
-
-    function accessoriesUnlocked() {
-      return state.unlockedAccessories || state.level >= ACCESSORY_UNLOCK_LEVEL;
-    }
 
     function equipAccessory(id) {
       const def = ACC_BY_ID[id];
@@ -7316,13 +7243,6 @@
       applyTailVisibility();
     }
 
-    function unlockAccessories() {
-      state.unlockedAccessories = true;
-      accLockEmojiEl.textContent = '🎒';
-      accShortcutTextEl.textContent = '소품 열기';
-      renderAccessoryGrid();
-    }
-
     const ACC_UI = { maskMenu: null };
     // picker tile icon: a render of the mask's 3D model
     function maskIcon(src) {
@@ -7349,15 +7269,12 @@
 
     function renderAccessoryGrid() {
       updateItemActionButton();
-      const unlocked = accessoriesUnlocked();
-      accStatusEl.textContent = unlocked
-        ? '자리마다 하나씩 고르세요. 자리가 다르면 함께 착용할 수 있어요.'
-        : `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL} 달성 시 소품이 해금돼요! (현재 Lv.${state.level})`;
-      document.getElementById('acc-panel-title').textContent = `치비언 소품 ${ACCESSORIES.length}종`;
+      accStatusEl.textContent = '자리마다 하나씩 고르세요. 자리가 다르면 함께 착용할 수 있어요.';
+      document.getElementById('acc-panel-title').textContent = `치비언 소품 ${ACCESSORIES.filter(accessoryItemUnlocked).length}/${ACCESSORIES.length}`;
       accGridEl.innerHTML = '';
       accGridEl.style.gridTemplateColumns = ACC_UI.maskMenu ? 'repeat(5, minmax(0, 1fr))' : ''; // 랜덤 + 8 masks + 해제 = 5 × 2
       accPanelEl.classList.toggle('mask-mini', !!ACC_UI.maskMenu);
-      const ACC_SECTIONS = { zodiac: { title: `🐯 십이지 수호단 모자 · Lv.${ZODIAC_HAT_LEVEL}` } };
+      const ACC_SECTIONS = { zodiac: { title: '🐯 십이지 수호단 모자' } };
       const addHeader = (text) => {
         const head = document.createElement('div');
         head.className = 'text-[10px] font-bold text-amber-800/80 pt-0.5';
@@ -7375,22 +7292,21 @@
         btn.dataset.acc = def.id;
         btn.className = `emote-card rounded-2xl py-2 px-1 border flex flex-col items-center gap-0.5 ${
           isOn && !covered ? 'active border-amber-500' : 'border-amber-900/10 bg-white/75 hover:bg-white'
-        } ${open ? '' : 'locked opacity-55'} ${maskBlocked ? 'opacity-45' : ''}`;
+        } ${open ? '' : 'locked'} ${maskBlocked ? 'opacity-45' : ''}`;
         btn.setAttribute('aria-pressed', String(isOn && !covered));
         if (maskBlocked) btn.setAttribute('aria-disabled', 'true');
         btn.setAttribute('aria-label', `${def.name} · ${covered ? '옷에 가려짐, 누르면 다시 보임' : isOn ? '착용 중, 다시 누르면 해제' : '미착용, 누르면 착용'}`);
         btn.innerHTML = `
-          <span class="text-2xl leading-none">${open ? def.icon : '🔒'}</span>
+          <span class="text-2xl leading-none ${open ? '' : 'lock-icon'}">${def.icon}</span>
           <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>${
-          def.grip ? `<span class="text-[9px] font-bold ${def.grip === 'one' ? 'text-sky-700' : 'text-rose-700'}">${def.grip === 'one' ? '✋ 한 손' : '🙌 두 손'}</span>` : ''}${
-          def.level && !open && accessoriesUnlocked() ? `<span class="text-[9px] font-bold text-amber-700">Lv.${def.level}</span>` : ''}${
+          def.grip && open ? `<span class="text-[9px] font-bold ${def.grip === 'one' ? 'text-sky-700' : 'text-rose-700'}">${def.grip === 'one' ? '✋ 한 손' : '🙌 두 손'}</span>` : ''}${
+          open ? '' : lockTag(lockLevel('acc', def.id))}${
           covered ? '<span class="text-[9px] font-bold text-amber-700">👘 옷에 가려짐</span>' : ''}${
           maskBlocked && open ? '<span class="text-[9px] font-bold text-rose-700">🎭 가면 중</span>' : ''}`;
         btn.addEventListener('click', () => {
           if (!accessoryItemUnlocked(def)) {
             SoundFX.locked();
-            const lv = accessoriesUnlocked() ? def.level : ACCESSORY_UNLOCK_LEVEL;
-            showToast('🔒', `친밀도 Lv.${lv}이 되면 '${def.name}'을(를) 착용할 수 있어요!`);
+            showToast('🔒', `친밀도 Lv.${lockLevel('acc', def.id)}이 되면 '${def.name}'을(를) 착용할 수 있어요!`);
             return;
           }
           equipAccessory(def.id);
@@ -7398,20 +7314,21 @@
         accGridEl.appendChild(btn);
       };
       // 🎭 가면 › 경극 / 봉산탈춤: second-level picker with the family's 8 masks + a random tile
-      const addTile = ({ key, iconHtml, label, sub, on, onClick, aria }) => {
+      const addTile = ({ key, iconHtml, label, sub, on, onClick, aria, family }) => {
+        const unlocked = isOpen('mask', family);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.dataset.acc = key;
         btn.className = `emote-card rounded-2xl py-2 px-1 border flex flex-col items-center gap-0.5 ${
-          on ? 'active border-amber-500' : 'border-amber-900/10 bg-white/75 hover:bg-white'} ${unlocked ? '' : 'locked opacity-55'}`;
+          on ? 'active border-amber-500' : 'border-amber-900/10 bg-white/75 hover:bg-white'} ${unlocked ? '' : 'locked'}`;
         if (aria) btn.setAttribute('aria-label', aria);
         if (on !== undefined) btn.setAttribute('aria-pressed', String(!!on));
-        btn.innerHTML = `${unlocked ? iconHtml : '<span class="text-2xl leading-none">🔒</span>'}
-          <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${label}</span>${sub ? `<span class="text-[9px] font-bold text-amber-700 truncate max-w-full">${sub}</span>` : ''}`;
+        btn.innerHTML = `${unlocked ? iconHtml : `<span class="lock-icon">${iconHtml}</span>`}
+          <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${label}</span>${!unlocked ? lockTag(lockLevel('mask', family)) : sub ? `<span class="text-[9px] font-bold text-amber-700 truncate max-w-full">${sub}</span>` : ''}`;
         btn.addEventListener('click', () => {
           if (!unlocked) {
             SoundFX.locked();
-            showToast('🔒', `친밀도 Lv.${ACCESSORY_UNLOCK_LEVEL}이 되면 가면을 착용할 수 있어요!`);
+            showToast('🔒', `친밀도 Lv.${lockLevel('mask', family)}이 되면 가면을 착용할 수 있어요!`);
             return;
           }
           onClick();
@@ -7443,11 +7360,11 @@
           badge,
           makeBtn('mask-close', '✕', '가면 선택창 닫기', () => toggleAccessoryPanel(false)));
         accGridEl.appendChild(bar);
-        addTile({ key: 'mask-random', iconHtml: '<span class="text-2xl leading-none">🎲</span>', label: '랜덤', sub: menu.randomSub, aria: '랜덤 · 8종 중 지금 가면이 아닌 하나',
+        addTile({ family: menu.key, key: 'mask-random', iconHtml: '<span class="text-2xl leading-none">🎲</span>', label: '랜덤', sub: menu.randomSub, aria: '랜덤 · 8종 중 지금 가면이 아닌 하나',
           onClick: () => equipAccessory(pickRandomMask(menu.key)) });
         menu.masks.forEach((m) => {
           const id = menu.prefix + m.id, on = accEquipped.mask === id;
-          addTile({ key: id, iconHtml: maskMenuIcon(ACC_BY_ID[id]), label: m.name, sub: m.colorLabel, on,
+          addTile({ family: menu.key, key: id, iconHtml: maskMenuIcon(ACC_BY_ID[id]), label: m.name, sub: m.colorLabel, on,
             aria: `${menu.title(m)} · ${m.meaning} · ${on ? '착용 중, 다시 누르면 해제' : '미착용, 누르면 착용'}`,
             onClick: () => equipAccessory(id) });
         });
@@ -7459,14 +7376,14 @@
         return;
       }
       syncMaskPicker();
-      if (unlocked) addColorRow(accGridEl, Object.values(accEquipped).filter(Boolean).map((id) => ACC_BY_ID[id]).filter((d) => d.colors && accessoryWins(d.slot)).sort((a, b) => (b.id === COLOR_ROW.first) - (a.id === COLOR_ROW.first)));
+      addColorRow(accGridEl, Object.values(accEquipped).filter(Boolean).map((id) => ACC_BY_ID[id]).filter((d) => d.colors && accessoryWins(d.slot)).sort((a, b) => (b.id === COLOR_ROW.first) - (a.id === COLOR_ROW.first)));
       Object.keys(ACC_SLOTS).forEach((slot) => {
         if (slot === 'mask') {
           const worn = accEquipped.mask && ACC_BY_ID[accEquipped.mask];
           addHeader('가면');
           Object.entries(MASK_FAMILIES).forEach(([key, menu]) => {
             const mine = worn && worn.section === key ? worn : null;
-            addTile({ key: `mask-${key}`, iconHtml: mine ? maskMenuIcon(mine) : `<span class="text-2xl leading-none">${menu.icon}</span>`, label: menu.label,
+            addTile({ family: key, key: `mask-${key}`, iconHtml: mine ? maskMenuIcon(mine) : `<span class="text-2xl leading-none">${menu.icon}</span>`, label: menu.label,
               sub: mine ? mine.name : '8종', on: !!mine, aria: `${menu.label} 가면 고르기${mine ? ` · ${mine.name} 착용 중` : ''}`,
               onClick: () => { ACC_UI.maskMenu = key; SoundFX.pop(); MaskSounds.prepare(SoundFX.ctx, key); renderAccessoryGrid(); menu.preload(menu.masks.map((m) => m.id), () => ACC_UI.maskMenu === key && state.accessoryPanelOpen); } });
           });
@@ -7475,12 +7392,12 @@
         const items = ACCESSORIES.filter((d) => d.slot === slot && !d.section);
         const all = ACCESSORIES.filter((d) => d.slot === slot);
         addHeader(`${ACC_SLOTS[slot]}${all.length > 1 ? ' · 하나만 선택' : ''}`);
-        items.forEach(addItem);
+        byLevel(items, 'acc').forEach(addItem);
         Object.entries(ACC_SECTIONS).forEach(([key, sec]) => {
           const extra = ACCESSORIES.filter((d) => d.slot === slot && d.section === key);
           if (!extra.length) return;
           addHeader(`${sec.title} · ${ACC_SLOTS[slot]} 자리`);
-          extra.forEach(addItem);
+          byLevel(extra, 'acc').forEach(addItem);
         });
       });
     }
@@ -7977,21 +7894,19 @@
     document.getElementById('btn-accessory-shortcut').addEventListener('click', () => toggleAccessoryPanel(true));
     document.getElementById('btn-close-accessory').addEventListener('click', () => toggleAccessoryPanel(false));
     document.getElementById('btn-acc-clear').addEventListener('click', () => {
-      if (!accessoriesUnlocked()) return;
       clearAccessories();
       showSpeech('다 벗었어요! 다시 골라 주세요~', 2000);
     });
     renderAccessoryGrid();
 
     // ==========================================================================
-    // 6-D. PLUSH FUR TEXTURE (Lv.6): shell fur. Each furry mesh gets N thin
+    // 6-D. PLUSH FUR TEXTURE: shell fur. Each furry mesh gets N thin
     //      "shell" copies that SHARE its geometry, pushed out along the normal
     //      in the vertex shader and cut into strands in the fragment shader.
     //      Because geometry/material state is shared or re-synced every frame,
     //      belly squish, clay sculpting, emote skin tints, colour themes, AR
     //      and photos all keep working with fur on.
     // ==========================================================================
-    const FUR_UNLOCK_LEVEL = 6;
     const FUR_IS_MOBILE = Math.min(window.innerWidth, window.innerHeight) < 640;
     const FUR = {
       on: false,
@@ -8308,20 +8223,11 @@ float furHash(vec3 p) {
       saveProgress();
     }
 
-    function furUnlocked() {
-      return state.unlockedFur || state.level >= FUR_UNLOCK_LEVEL;
-    }
     const furBtnEl = document.getElementById('btn-fur');
-    const furLockEmojiEl = document.getElementById('fur-lock-emoji');
     const furShortcutTextEl = document.getElementById('fur-shortcut-text');
-    function unlockFur() {
-      state.unlockedFur = true;
-      furLockEmojiEl.textContent = '🧱';
-      furShortcutTextEl.textContent = '질감 고르기';
-    }
 
     // ==========================================================================
-    // 6-D2. TEXTURE TAB (Lv.6): 기본 · 털 · 레고 · 유리 — one at a time.
+    // 6-D2. TEXTURE TAB: 기본 · 털 · 레고 · 유리 — one at a time.
     //   레고: every skin mesh is rebuilt from studded bricks (an InstancedMesh per
     //         mesh, in that mesh's own space so it follows the head/arms/tail);
     //         the face disc stays smooth like a printed minifigure face.
@@ -8334,18 +8240,12 @@ float furHash(vec3 p) {
       glass: { icon: '🔮', name: '유리', speech: '반짝반짝~ 투명한 유리 치비언! 🔮' },
       crochet: { icon: '🧶', name: '코바늘 니트', speech: '한 코 한 코 포근하게 짠 코바늘 치비언! 🧶' },
       terrazzo: { icon: '🪨', name: '테라조 스톤', speech: '알록달록 석재 칩을 박아 연마한 테라조 치비언! 🪨' },
-      galaxy: { icon: '🌌', name: '은하수 레진', speech: '별빛을 품은 은하수 레진 치비언! 🌌', level: 13 },
-      // 화풍 질감 = 친밀도 Lv.13 해금 (사용자 결정 2026-12-15). 기본·털·레고·유리는 Lv.6 그대로.
-      jelly: { icon: '🍮', name: '젤리', speech: '탱글탱글~ 과즙 가득 젤리 치비언! 🍮', style: 1, level: 13 },
-      holo: { icon: '💠', name: '홀로그램', speech: '삐빅~ 홀로그램 치비언 접속 완료! 💠', style: 3, level: 13 },
-      chrome: { icon: '🔩', name: '크롬', speech: '차르르~ 거울처럼 빛나는 크롬 치비언! ✨', level: 13 }
+      galaxy: { icon: '🌌', name: '은하수 레진', speech: '별빛을 품은 은하수 레진 치비언! 🌌' },
+      jelly: { icon: '🍮', name: '젤리', speech: '탱글탱글~ 과즙 가득 젤리 치비언! 🍮', style: 1 },
+      holo: { icon: '💠', name: '홀로그램', speech: '삐빅~ 홀로그램 치비언 접속 완료! 💠', style: 3 },
+      chrome: { icon: '🔩', name: '크롬', speech: '차르르~ 거울처럼 빛나는 크롬 치비언! ✨' }
     };
-    const STYLE_TEX_LEVEL = 13;
-    // 레벨은 내려가지 않으므로 따로 저장 필드 없이 현재 레벨로 판단한다(테스트 모드 = Lv.40이라 전부 열림)
-    function texModeUnlocked(id) {
-      const d = TEX_MODES[id];
-      return !!d && (!d.level || state.level >= d.level);
-    }
+    function texModeUnlocked(id) { return !!TEX_MODES[id] && isOpen('tex', id); } // levels: level-plan.js
     function restoredTextureMode(saved) {
       // Migrate known standalone skin IDs, but never let an invalid stored skin silently select another preset.
       const legacySkin = saved && saved.skin;
@@ -8360,7 +8260,7 @@ float furHash(vec3 p) {
       return saved && saved.furOn ? 'fur' : 'clay';
     }
     const STYLE_TEX = ['jelly', 'holo']; // Shader-based art styles only.
-    const EXTRA_TEX = [...STYLE_TEX, 'chrome', 'galaxy']; // Additional Lv.13 material presets.
+    const EXTRA_TEX = [...STYLE_TEX, 'chrome', 'galaxy']; // Additional material presets.
     const TEXTURE = { mode: 'clay', bricks: [], key: '', keyAt: 0, pendingKey: '', panelOpen: false, features: null, faceKey: '', pendingFace: '' };
     const BRICK = 0.062;
     const brickMat = new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.0, envMapIntensity: 0.55 });
@@ -9240,7 +9140,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         applyTerrazzoTexture(); TEXTURE.mode = 'terrazzo';
         furBtnEl.classList.toggle('fur-on', true); setTextureButtonIcon('terrazzo');
         document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.classList.toggle('active', b.dataset.tex === 'terrazzo'));
-        if (furUnlocked()) furShortcutTextEl.textContent = '질감: ' + TEX_MODES.terrazzo.name;
+        furShortcutTextEl.textContent = '질감: ' + TEX_MODES.terrazzo.name;
         if (!silent) { SoundFX.pop(); showSpeech(TEX_MODES.terrazzo.speech, 2200); }
         saveProgress(); return;
       }
@@ -9250,7 +9150,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         applyGalaxyTexture(); TEXTURE.mode = 'galaxy';
         furBtnEl.classList.toggle('fur-on', true); setTextureButtonIcon('galaxy');
         document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.classList.toggle('active', b.dataset.tex === 'galaxy'));
-        if (furUnlocked()) furShortcutTextEl.textContent = '질감: ' + TEX_MODES.galaxy.name;
+        furShortcutTextEl.textContent = '질감: ' + TEX_MODES.galaxy.name;
         if (!silent) { SoundFX.pop(); showSpeech(TEX_MODES.galaxy.speech, 2200); }
         saveProgress(); return;
       }
@@ -9271,7 +9171,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         furBtnEl.classList.toggle('fur-on', true);
         setTextureButtonIcon('crochet');
         document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.classList.toggle('active', b.dataset.tex === 'crochet'));
-        if (furUnlocked()) furShortcutTextEl.textContent = '질감: ' + TEX_MODES.crochet.name;
+        furShortcutTextEl.textContent = '질감: ' + TEX_MODES.crochet.name;
         if (!silent) { SoundFX.pop(); showSpeech(TEX_MODES.crochet.speech, 2200); }
         saveProgress();
         return;
@@ -9302,7 +9202,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       furBtnEl.classList.toggle('fur-on', mode !== 'clay');
       setTextureButtonIcon(mode);
       document.querySelectorAll('#texture-grid .tex-opt').forEach((b) => b.classList.toggle('active', b.dataset.tex === mode));
-      if (furUnlocked()) furShortcutTextEl.textContent = '질감: ' + TEX_MODES[mode].name;
+      furShortcutTextEl.textContent = '질감: ' + TEX_MODES[mode].name;
       if (!silent) { SoundFX.pop(); showSpeech(TEX_MODES[mode].speech, 2200); }
       saveProgress();
     }
@@ -10080,27 +9980,24 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       renderTextureGrid();
       furBtnEl.title = '질감 고르기 (기본 · 털 · 레고 · 유리 · 코바늘 니트 · 테라조 스톤 · 젤리 · 홀로그램 · 크롬 · 은하수 레진)';
     }
-    // 젤리·홀로그램 칸: Lv.13 전에는 🔒 + 'Lv.13'(누르면 안내), 해금되면 원래 아이콘·이름
+    // Every tile in the order it opens; a locked one shows its icon without colour and its level.
     function renderTextureGrid() {
-      EXTRA_TEX.forEach((id) => {
-        const b = document.querySelector(`#texture-grid [data-tex="${id}"]`);
+      const grid = document.getElementById('texture-grid');
+      byLevel(Object.keys(TEX_MODES).map((id) => ({ id })), 'tex').forEach(({ id }) => {
+        const b = grid.querySelector(`[data-tex="${id}"]`);
         if (!b) return;
         const d = TEX_MODES[id], open = texModeUnlocked(id);
         b.classList.toggle('tex-locked', !open);
-        b.innerHTML = `<span class="text-2xl">${open ? d.icon : '🔒'}</span><span class="text-[11px] font-bold text-amber-950">${open ? d.name : `${d.name} Lv.${d.level}`}</span>`;
+        b.innerHTML = `<span class="text-2xl ${open ? '' : 'lock-icon'}">${d.icon}</span><span class="text-[11px] font-bold text-amber-950">${d.name}</span>${open ? '' : lockTag(lockLevel('tex', id))}`;
+        grid.appendChild(b);
       });
     }
     function textureModeLocked(id) {
       SoundFX.locked();
-      showToast('🔒', `친밀도 Lv.${TEX_MODES[id].level}이 되면 '${TEX_MODES[id].name}' 질감을 고를 수 있어요!`);
+      showToast('🔒', `친밀도 Lv.${lockLevel('tex', id)}이 되면 '${TEX_MODES[id].name}' 질감을 고를 수 있어요!`);
     }
     const texturePanelEl = document.getElementById('texture-panel');
     function toggleTexturePanel(force) {
-      if (!furUnlocked()) {
-        SoundFX.locked();
-        showToast('🔒', `친밀도 Lv.${FUR_UNLOCK_LEVEL}이 되면 질감(기본·털·레고·유리·코바늘 니트·테라조 스톤)을 고를 수 있어요!`);
-        return;
-      }
       const opening = typeof force === 'boolean' ? force : !TEXTURE.panelOpen;
       // 뽁뽁이 모드 중엔 질감을 고를 수 없다(들어갈 때 질감·소품·코스튬을 다 벗는 컨셉, 사용자 결정 2026-12-14)
       if (opening && BUBBLE.on) { bubbleTextureLocked(); return; }
@@ -10191,19 +10088,19 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
 
     // ==========================================================================
-    // 6-E. COSTUMES (Lv.9 십이지 · Lv.10 전통/시즌 · Lv.12 한국여행 · Lv.14 할로윈 · Lv.15 특별)
+    // 6-E. COSTUMES (levels, one per costume: level-plan.js)
     //      Parametric outfits built from parts (top, pants, skirt, sleeves,
     //      headwear, held props, tails). Only one costume at a time; it shares
     //      body slots with the accessories and the most recent choice wins.
     // ==========================================================================
     const COS_GROUPS = [
-      { level: 4, key: 'crew', title: '세븐럭 크루', icon: '🎰' },
-      { level: 8, key: 'dream', title: '꿈꾸는 하루', icon: '🌈' }, // baker, bee, astronaut, strawberry: fun-wardrobe.js
-      { level: 10, key: 'season', title: '전통·시즌', icon: '🎎' },
-      { level: 12, key: 'travel', title: '한국여행', icon: '🧳' },
-      { level: 14, key: 'halloween', title: '할로윈', icon: '🎃' }, // Dracula, Frankenstein's monster, jack-o'-lantern, zombie, witch, mummy (user decision)
-      { level: 15, key: 'special', title: '특별', icon: '🌟' }, // Peter Pan, panda, Pinocchio, nutcracker (user decision; the lion moved to 시크릿)
-      { level: null, key: 'secret', title: '시크릿', icon: '🗝️' } // earned by store visit, never by level; stays last
+      { key: 'crew', title: '세븐럭 크루', icon: '🎰' },
+      { key: 'dream', title: '꿈꾸는 하루', icon: '🌈' }, // baker, bee, astronaut, strawberry: fun-wardrobe.js
+      { key: 'season', title: '전통·시즌', icon: '🎎' },
+      { key: 'travel', title: '한국여행', icon: '🧳' },
+      { key: 'halloween', title: '할로윈', icon: '🎃' }, // Dracula, Frankenstein's monster, jack-o'-lantern, zombie, witch, mummy (user decision)
+      { key: 'special', title: '특별', icon: '🌟' }, // Peter Pan, panda, Pinocchio, nutcracker (user decision; the lion moved to 시크릿)
+      { key: 'secret', title: '시크릿', icon: '🗝️' } // earned by store visit, never by level; stays last
     ];
     // Secret costumes by store visit (user decision 12-23): reaching a store gives its stamp and its costume.
     // Coordinates are the pins of the user's own Google Maps links. Everything is compared on the device: a position is
@@ -11475,11 +11372,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function buildZodiacTail(spec) { const g = new THREE.Group(); spec.tail(g); return g; }
 
-    // 십이지 수호단: Lv.9 hats in the accessory panel (head slot), built on first wear.
+    // 십이지 수호단: hats in the accessory panel (head slot), built on first wear.
     // Saved progress that still points at an old 'z_<animal>' costume is moved to 'zh_<animal>'.
     Object.entries(ZODIAC_DEFS).forEach(([id, spec]) => {
       registerAccessory({
-        id: 'zh_' + id, name: spec.name, icon: spec.icon, slot: 'head', section: 'zodiac', level: ZODIAC_HAT_LEVEL,
+        id: 'zh_' + id, name: spec.name, icon: spec.icon, slot: 'head', section: 'zodiac',
         hideEars: true, hideBangs: true, lazy: true, disposeOnUnequip: true, build: () => buildHood(spec, id),
         speech: `${spec.name} 수호대 출동! ${spec.icon}`
       });
@@ -11540,7 +11437,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       } }
     });
 
-    // ---------- 🎰 세븐럭 크루 (Lv.4): casino dealer uniform ----------
+    // ---------- 🎰 세븐럭 크루: casino dealer uniform ----------
     // white shirt + collar, red V-neck vest with gold buttons and the Seven Luck mark on the chest
     // red tartan: dark wide bands + thin black / white lines over red, both ways
     function paintTartan(ctx, T, base = '#bf1e2c') {
@@ -11815,7 +11712,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       });
       return sl;
     }
-    // ---------- costume catalogue (Lv.10 · Lv.12) ----------
+    // ---------- costume catalogue ----------
     function crestPatch(ctx, x, y, r) {
       PT.circle(ctx, x, y, r, '#ffffff');
       ctx.save(); ctx.beginPath(); ctx.arc(x, y, r * 0.62, 0, Math.PI * 2); ctx.clip();
@@ -12647,8 +12544,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
     function costumeUnlocked(def) {
       if (def.group === 'secret') return TEST_MODE || SECRET_STORES.some((s) => s.costume === def.id && !!STORE_STAMPS[s.id]);
-      const grp = COS_GROUPS.find((g) => g.key === def.group);
-      return state.level >= grp.level;
+      return isOpen('cos', def.id);
     }
     function cosHasSlot(slot) { return !!(COS.active && COS.active.slots.has(slot)); }
     // true when the accessory in this slot should show (it is newer than the costume part)
@@ -12664,7 +12560,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         COS.active = null;
         applyTailVisibility();
         renderCostumeGrid();
-        if (accessoriesUnlocked()) renderAccessoryGrid(); // the hand prop and its action button come back with it
+        renderAccessoryGrid(); // the hand prop and its action button come back with it
         if (prev) {
           SoundFX.pop();
           showToast(prev.icon, `${prev.name} 코스튬을 벗었어요`);
@@ -12689,7 +12585,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       showSpeech(def.speech, 2600);
       def.equips.forEach((fn) => fn());
       renderCostumeGrid();
-      if (accessoriesUnlocked()) renderAccessoryGrid(); // also updates the item action button
+      renderAccessoryGrid(); // also updates the item action button
       saveProgress();
     }
     // the worn costume again, in the colour just picked
@@ -12882,36 +12778,32 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const cosStatusEl = document.getElementById('costume-status-desc');
     function renderCostumeGrid() {
       if (!cosGridEl) return;
-      const first = COS_GROUPS[0].level;
       // secrets not earned yet are left out of the count, or the number would give them away
-      document.getElementById('cos-panel-title').textContent = `치비언 코스튬 ${COSTUMES.filter((d) => d.group !== 'secret' || costumeUnlocked(d)).length}종`;
-      cosStatusEl.textContent = state.level >= first
-        ? '코스튬은 한 번에 하나만 입을 수 있어요. 다시 누르면 벗어요!'
-        : `친밀도 Lv.${first}부터 코스튬이 열려요! (현재 Lv.${state.level})`;
+      document.getElementById('cos-panel-title').textContent = `치비언 코스튬 ${COSTUMES.filter(costumeUnlocked).length}/${COSTUMES.filter((d) => d.group !== 'secret' || costumeUnlocked(d)).length}`;
+      cosStatusEl.textContent = '코스튬은 한 번에 하나만 입을 수 있어요. 다시 누르면 벗어요!';
       cosGridEl.innerHTML = '';
       if (COS.active && COS.active.colors) addColorRow(cosGridEl, [COS.active]);
       COS_GROUPS.forEach((grp) => {
         const secret = grp.key === 'secret';
         // unearned secrets are not shown at all, and neither is the section until the first one is earned (user decision)
-        const defs = COSTUMES.filter((d) => d.group === grp.key && (!secret || costumeUnlocked(d)));
+        const defs = byLevel(COSTUMES.filter((d) => d.group === grp.key && (!secret || costumeUnlocked(d))), 'cos'), open = defs.filter(costumeUnlocked).length;
         if (secret && !defs.length) return;
-        const unlocked = secret || state.level >= grp.level;
         const head = document.createElement('div');
         head.className = 'text-[10px] font-bold text-amber-800/80 pt-0.5';
         head.style.gridColumn = '1 / -1';
-        head.textContent = secret ? `${grp.icon} ${grp.title}` : `${grp.icon} Lv.${grp.level} ${grp.title}${unlocked ? '' : ' 🔒'}`;
+        head.textContent = `${grp.icon} ${grp.title}${secret ? '' : ` · ${open}/${defs.length}`}`;
         cosGridEl.appendChild(head);
         defs.forEach((def) => {
-          const on = COS.active && COS.active.id === def.id;
+          const on = COS.active && COS.active.id === def.id, unlocked = costumeUnlocked(def), level = lockLevel('cos', def.id);
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.dataset.cos = def.id;
-          btn.className = `emote-card rounded-2xl py-2 px-1 border flex flex-col items-center gap-0.5 ${on ? 'active border-amber-500' : 'border-amber-900/10 bg-white/75 hover:bg-white'} ${unlocked ? '' : 'locked opacity-55'}`;
-          btn.innerHTML = `<span class="text-2xl leading-none">${unlocked ? def.icon : '🔒'}</span><span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>`;
+          btn.className = `emote-card rounded-2xl py-2 px-1 border flex flex-col items-center gap-0.5 ${on ? 'active border-amber-500' : 'border-amber-900/10 bg-white/75 hover:bg-white'} ${unlocked ? '' : 'locked'}`;
+          btn.innerHTML = `<span class="text-2xl leading-none ${unlocked ? '' : 'lock-icon'}">${def.icon}</span><span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>${unlocked ? '' : lockTag(level)}`;
           btn.addEventListener('click', () => {
             if (!costumeUnlocked(def)) {
               SoundFX.locked();
-              showToast('🔒', `친밀도 Lv.${grp.level}이 되면 '${def.name}' 코스튬을 입을 수 있어요!`);
+              showToast('🔒', `친밀도 Lv.${level}이 되면 '${def.name}' 코스튬을 입을 수 있어요!`);
               return;
             }
             setCostume(def.id);
@@ -12929,30 +12821,6 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         closeMenuPanels('costume');
         renderCostumeGrid();
       }
-    }
-    const cosShortcutTextEl = document.getElementById('costume-shortcut-text');
-    const cosLockEmojiEl = document.getElementById('costume-lock-emoji');
-    function refreshCostumeShortcut() {
-      if (state.level >= COS_GROUPS[0].level) { cosLockEmojiEl.textContent = '👘'; cosShortcutTextEl.textContent = '코스튬 열기'; }
-    }
-    function onCostumeLevelUp() {
-      const lv = state.level;
-      if (lv === ZODIAC_HAT_LEVEL && accessoriesUnlocked()) {
-        renderAccessoryGrid();
-        showToast('🐯', `친밀도 Lv.${lv} 달성! '십이지 수호단' 모자 12종이 소품에 생겼어요!`, 4200);
-        showSpeech(`Lv.${lv} 달성! 띠 동물 모자 12종을 써볼 수 있어요~ 🐯`, 3600);
-        if (!touchPlaying()) toggleAccessoryPanel(true);
-        return true;
-      }
-      const grp = COS_GROUPS.find((g) => g.level === lv);
-      refreshCostumeShortcut();
-      renderCostumeGrid();
-      if (!grp) return false;
-      const n = COSTUMES.filter((d) => d.group === grp.key).length;
-      showToast('👘', `친밀도 Lv.${lv} 달성! '${grp.title}' 코스튬 ${n}종이 해금되었어요!`, 4200);
-      showSpeech(`Lv.${lv} 달성! 새 코스튬 ${n}벌이 생겼어요~ 갈아입어 볼까요? 👘`, 3600);
-      if (!touchPlaying()) toggleCostumePanel(true);
-      return true;
     }
     document.getElementById('btn-costume').addEventListener('click', () => toggleCostumePanel());
     document.getElementById('btn-costume-shortcut').addEventListener('click', () => toggleCostumePanel(true));
@@ -13538,7 +13406,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     let progressStorageReady = false;
     // Two tabs share one save. progressSeen = the stored text this tab last read or wrote, progressLook = its own look at that time.
     let progressSeen = null, progressLook = '';
-    const PROGRESS_EARNED = ['savedAt', 'level', 'affection', 'unlockedStudio', 'unlockedEmotes', 'unlockedAccessories', 'unlockedFur', 'luckyPopBest', 'storeStamps', 'snacks'];
+    const PROGRESS_EARNED = ['savedAt', 'level', 'affection', 'unlockPlan', 'legacyLevel', 'unlockedStudio', 'unlockedEmotes', 'unlockedAccessories', 'unlockedFur', /* the four flags: older saves */ 'luckyPopBest', 'storeStamps', 'snacks'];
     const lookOf = (data) => { const look = { ...data }; PROGRESS_EARNED.forEach((key) => delete look[key]); return look; };
 
     function progressSnapshot() {
@@ -13549,10 +13417,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           savedAt: new Date().toISOString(),
           level: state.level,
           affection: state.affection,
-          unlockedStudio: state.unlockedStudio,
-          unlockedEmotes: state.unlockedEmotes,
-          unlockedAccessories: state.unlockedAccessories,
-          unlockedFur: state.unlockedFur,
+          unlockPlan: LevelPlan.VERSION,           // (added field) a save without it comes from before the unlock plan …
+          legacyLevel: state.legacyLevel,          // (added field) … and what its level had opened stays open
           activeThemeId: state.activeThemeId,
           // 뽁뽁이 모드 중엔 잠깐 벗겨 둔 상태가 아니라 나오면 다시 입을 원래 상태를 저장한다
           accessories: { ...accessorySnapshot },
@@ -13597,6 +13463,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // Takes over level, unlocks, best score and stamps from another tab's save where they are further than here.
     function adoptEarned(other) {
       const level = Math.floor(Number(other.level)) || 1, affection = Math.max(0, Math.min(99.999, Number(other.affection) || 0));
+      state.legacyLevel = Math.max(state.legacyLevel, LevelPlan.legacyOf(other));
       const ahead = level * 100 + affection > state.level * 100 + state.affection;
       state.luckyPopBest = Math.max(state.luckyPopBest || 0, Math.floor(Number(other.luckyPopBest) || 0));
       readSnacks(other);
@@ -13604,10 +13471,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       fresh.forEach((id) => { STORE_STAMPS[id] = stamps[id]; });
       if (ahead) {
         state.level = level; state.affection = affection;
-        reconcileUnlocks(other); showUnlocks();
+        showLevel();
         renderColorStudioGrid(); renderTextureGrid();
-        if (state.unlockedAccessories) renderAccessoryGrid();
-        if (state.unlockedEmotes) renderEmoteGrid();
+        renderAccessoryGrid();
+        renderEmoteGrid();
       }
       if (ahead || fresh.length) { renderCostumeGrid(); renderStamps(); }
     }
@@ -13724,37 +13591,19 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       SECRET_STORES.forEach((s) => { if (typeof from[s.id] === 'string' && from[s.id]) stamps[s.id] = from[s.id].slice(0, 10); });
       return stamps;
     }
-    // Unlocks are restored explicitly and also reconciled with their level thresholds.
-    function reconcileUnlocks(saved) {
-      state.unlockedEmotes = !!saved.unlockedEmotes || state.level >= EMOTE_UNLOCK_LEVEL;
-      state.unlockedAccessories = !!saved.unlockedAccessories || state.level >= ACCESSORY_UNLOCK_LEVEL;
-      state.unlockedFur = !!saved.unlockedFur || state.level >= FUR_UNLOCK_LEVEL;
-      state.unlockedStudio = !!saved.unlockedStudio || state.level >= UNLOCK_LEVEL;
-    }
     function showLevel() {
+      const need = LevelPlan.need(state.level);
       levelLabelEl.textContent = `Lv. ${state.level}`;
       affectionBarEl.style.width = `${Math.min(100, state.affection).toFixed(1)}%`;
-      studioProgressPillEl.textContent = state.unlockedStudio
-        ? `✨ Lv.${state.level} 해금 완료`
-        : `현재 Lv.${state.level} / Lv.${UNLOCK_LEVEL}`;
-    }
-    function showUnlocks() {
-      showLevel();
-      if (state.unlockedEmotes) unlockEmotes();
-      if (state.unlockedAccessories) unlockAccessories();
-      if (state.unlockedFur) unlockFur();
-      if (state.unlockedStudio) {
-        studioLockEmojiEl.textContent = '🎨';
-        studioShortcutTextEl.textContent = '컬러 스튜디오';
-      }
-      refreshCostumeShortcut();
+      document.getElementById('affection-points').textContent = `${Math.floor(state.affection / 100 * need + 1e-6)}/${need}`;
+      document.getElementById('job-title').textContent = `GKL 마스코트 · ${LevelPlan.title(state.level)}`;
+      if (window.LevelJourney) LevelJourney.refresh();
     }
     function restoreProgress() {
       try { progressSeen = localStorage.getItem(PROGRESS_STORAGE_KEY); } catch (error) { /* storage blocked */ }
       const saved = TEST_MODE ? {
         activeThemeId: 'original', affection: 20, ...takeTrip(),
-        format: 'chibion-progress', version: 1, level: TEST_LEVEL,
-        unlockedStudio: true, unlockedEmotes: true, unlockedAccessories: true, unlockedFur: true
+        format: 'chibion-progress', version: 1, level: TEST_LEVEL
       } : readProgress();
       const sections = saved ? [
         ['level', () => {
@@ -13766,11 +13615,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           // before the 'costume' section: a saved secret outfit is only worn again when its stamp is there
           Object.assign(STORE_STAMPS, readStamps(saved));
           readSnacks(saved);
-          reconcileUnlocks(saved);
+          state.legacyLevel = LevelPlan.legacyOf(saved);
           showLevel();
-        }],
-        ['unlocks', () => {
-          showUnlocks();
         }],
         ['colors', () => {
           Object.entries(saved.itemColors && typeof saved.itemColors === 'object' ? saved.itemColors : {}).forEach(([id, i]) => {
@@ -13806,7 +13652,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         ['accessories', () => {
           const restoreOne = (slot, id, rawTime) => {
             const def = ACC_BY_ID[id];
-            if (!def || def.slot !== slot || state.level < (def.level || 0) || accEquipped[slot]) return;
+            if (!def || def.slot !== slot || !accessoryItemUnlocked(def) || accEquipped[slot]) return;
             try {
               ensureAccessoryBuilt(def);
               accEquipped[slot] = id;
@@ -13843,15 +13689,15 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           applyColorTheme(savedTheme, true);
         }],
         ['panels', () => {
-          if (state.unlockedAccessories) renderAccessoryGrid();
-          if (state.unlockedEmotes) renderEmoteGrid();
+          renderAccessoryGrid();
+          renderEmoteGrid();
           renderCostumeGrid();
           updateItemActionButton();
           applyTailVisibility();
         }],
         ['texture', () => {
           // Keep existing texture saves; migrate legacy standalone skin=crochet records into the texture field.
-          if (state.unlockedFur) setTexture(restoredTextureMode(saved), { silent: true });
+          setTexture(restoredTextureMode(saved), { silent: true });
           renderTextureGrid();
         }],
         ['background', () => {
@@ -13886,7 +13732,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         failed.forEach(([name, run]) => {
           try { run(); } catch (error) { console.warn(`Chibion progress section "${name}" could not be restored:`, error); }
         });
-        try { renderCostumeGrid(); if (state.unlockedAccessories) renderAccessoryGrid(); updateItemActionButton(); applyTailVisibility(); } catch (error) { /* UI 갱신 실패는 저장과 무관 */ }
+        try { renderCostumeGrid(); renderAccessoryGrid(); updateItemActionButton(); applyTailVisibility(); } catch (error) { /* UI 갱신 실패는 저장과 무관 */ }
         finish();
       }, 0);
     }
@@ -13897,7 +13743,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       tag.id = 'test-mode-tag';
       tag.textContent = '테스트';
       tag.style.cssText = 'margin-left:4px;padding:1px 6px;border-radius:9999px;background:#7c3aed;color:#fff;font-size:10px;font-weight:800;';
-      (levelLabelEl.previousElementSibling || levelLabelEl.parentElement).appendChild(tag); // '❤️ 친밀도 [테스트]'
+      document.getElementById('affection-points').previousElementSibling.appendChild(tag); // '❤️ 친밀도 [테스트]'
       document.documentElement.classList.add('test-mode');
     }
     // Lucky Pop must stay in its canonical, undecorated character form regardless of saved appearance.
@@ -13908,13 +13754,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // TEST_MODE bypasses readProgress/saveProgress, so this cannot overwrite real or test-user progress.
     if (TEST_MODE) {
       state.level = TEST_LEVEL;
-      state.unlockedStudio = true;
-      state.unlockedEmotes = true;
-      state.unlockedAccessories = true;
-      state.unlockedFur = true;
-      levelLabelEl.textContent = `Lv. ${TEST_LEVEL}`;
-      affectionBarEl.style.width = `${Math.min(100, state.affection).toFixed(1)}%`;
-      studioProgressPillEl.textContent = `✨ Lv.${TEST_LEVEL} 해금 완료`;
+      showLevel();
     }
     // 브라우저가 저장 공간을 정리할 때(사파리 7일 규칙 등) 진행 저장이 지워지지 않도록 영구 저장을 요청한다.
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (error) { /* 지원 안 함 */ }
@@ -14134,8 +13974,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     document.getElementById('btn-close-studio').addEventListener('click', () => toggleColorStudio(false));
 
     btnRandomThemeEl.addEventListener('click', () => {
-      if (!state.unlockedStudio && state.level < UNLOCK_LEVEL) return;
-      const candidates = COLOR_THEMES.filter((t) => t.id !== state.activeThemeId);
+      const candidates = COLOR_THEMES.filter((t) => t.id !== state.activeThemeId && isOpen('color', t.id));
+      if (!candidates.length) return;
       const next = candidates[Math.floor(Math.random() * candidates.length)];
       applyColorTheme(next.id);
     });
@@ -14922,10 +14762,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       document.body.classList.toggle('tray-open', !!id);
     }
     function syncMenuLocks() {
-      const need = { 'btn-emote': EMOTE_UNLOCK_LEVEL, 'btn-costume': COS_GROUPS[0].level, 'btn-accessory': ACCESSORY_UNLOCK_LEVEL, 'btn-fur': FUR_UNLOCK_LEVEL, 'btn-color-studio': UNLOCK_LEVEL, 'btn-fourcut': EMOTE_UNLOCK_LEVEL };
+      const need = { 'btn-fourcut': lockLevel('place', 'fourcut') };
       Object.keys(need).forEach((id) => {
         const b = document.getElementById(id);
-        if (state.level < need[id]) b.dataset.lock = `Lv.${need[id]}`; else delete b.dataset.lock;
+        if (!isOpen('place', 'fourcut')) b.dataset.lock = `Lv.${need[id]}`; else delete b.dataset.lock;
       });
     }
     document.getElementById('top-controls').addEventListener('click', (e) => {
@@ -16954,7 +16794,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // Match +120, plus combo x 30 from the 2nd match in a row (spec text: 3 combo = +90). Miss -20 (floor 0), combo 0.
     // All cleared: +15 per second left. Hands: 2+ pairs ONE PAIR, combo 3+ THREE OF A KIND, all clear ROYAL FLUSH.
     // The live Chibion above the cards reacts (curious / wave or cheer / flustered). Affection at the end:
-    // gameReward('card') + 5 for a clear, in gauge percent (test mode never saves it).
+    // gameReward('card') + 25 for a clear, in affection points (test mode never saves it).
     const CF_RANKS = ['A', 'K', 'Q', 'J', '10', '9', '8', '7'];
     const CF_SUITS = [{ s: '♠', red: false }, { s: '♥', red: true }, { s: '♦', red: true }, { s: '♣', red: false }];
     const CF_MODES = { 12: { sec: 35 }, 16: { sec: 45 } };
@@ -17003,7 +16843,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       cfEl('cf-time').textContent = Math.ceil(Math.max(0, CF.time));
       cfEl('cf-score').textContent = CF.score.toLocaleString();
       cfEl('cf-combo').textContent = CF.combo;
-      cfEl('cf-aff').textContent = `+${gameReward('card', CF.score)}%`;
+      cfEl('cf-aff').textContent = `+${gameReward('card', CF.score)}`;
       cfEl('cf-hand').textContent = CF_HANDS[CF.hand];
       cfEl('cf-mode').textContent = `${CF.count}장`;
     }
@@ -17100,7 +16940,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       CF.phase = 'end'; CF.lock = true;
       const left = Math.max(0, Math.ceil(CF.time)), bonus = cleared ? left * CF_TIME_BONUS : 0;
       CF.score += bonus;
-      CF.affection = gameReward('card', CF.score, (cleared ? 5 : 0));
+      CF.affection = gameReward('card', CF.score, (cleared ? 25 : 0));
       const paid = payGameReward(CF.affection);
       cfHud(); cfEl('cf-aff').textContent = `+${CF.affection}%`;
       cfEl('cf-title').textContent = cleared ? '올클리어! 행운 폭발! 🎉' : '시간 종료!';
@@ -17165,7 +17005,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // ===== Mini-game: Chibion Point Duel (simplified baccarat, test page only, user spec 12-16) =====
     // Chibion team vs dealer team, 2 cards each, point = last digit of the sum (A=1, 2-9 face value, 10/J/Q/K=0).
     // 5 rounds. Win: +120 + streak x 25 (streak counts this win; first win = +145). Tie: +180, streak kept.
-    // Loss: streak 0, +20 consolation. End: gameReward('duel') + 5 when 3+ rounds were won, coins = floor(score/25).
+    // Loss: streak 0, +20 consolation. End: gameReward('duel') + 25 when 3+ rounds were won, coins = floor(score/25).
     // The coin has no currency in the app yet, so it only goes into the onBattleComplete payload (parent app hook).
     // Bonus rounds (user 12-16): hitting the bet in all of rounds 1-5 unlocks round 6, and each further hit unlocks the
     // next (no end). "Hit" = the bet won; a tie that pushes a Player/Banker bet is not a hit, so it ends the run.
@@ -17215,7 +17055,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       bcEl('bc-round').textContent = BC.round > BC_ROUNDS ? `${BC.round}★` : `${BC.round}/${BC_ROUNDS}`;
       bcEl('bc-score').textContent = BC.score.toLocaleString();
       bcEl('bc-streak').textContent = BC.streak;
-      bcEl('bc-aff').textContent = `+${BC.phase === 'summary' ? BC.affection : gameReward('duel', BC.score)}%`;
+      bcEl('bc-aff').textContent = `+${BC.phase === 'summary' ? BC.affection : gameReward('duel', BC.score)}`;
     }
     function bcStart() {
       if (AR.mode) { showToast('🎴', 'AR 화면에서는 미니 게임을 할 수 없어요'); return; }
@@ -17327,7 +17167,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function bcEnd() {
       BC.phase = 'summary';
-      BC.affection = gameReward('duel', BC.score, (BC.wins >= 3 ? 5 : 0));
+      BC.affection = gameReward('duel', BC.score, (BC.wins >= 3 ? 25 : 0));
       const coins = Math.floor(BC.score / 25);
       const paid = payGameReward(BC.affection);
       bcHud();
@@ -17368,7 +17208,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // the top of its arc is the tapped point. Goal +100, swish (no rim touch) +160. Every goal adds 1 to the combo;
     // combo bonus = combo x 30 from the 2nd goal in a row (spec text: 3 in a row = +90). Combo 3+ = HOT GOLDEN ZONE,
     // x1.5. A miss resets the combo. The hoop starts sliding after 15 s or at 800 points.
-    // End: gameReward('hoop') + 5 when the best combo reached 3, coins = floor(score/25) (callback only).
+    // End: gameReward('hoop') + 25 when the best combo reached 3, coins = floor(score/25) (callback only).
     const HP_W = 480, HP_H = 600, HP_G = 980, HP_BALL_R = 18, HP_RIM_HALF = 42, HP_RIM_R = 5, HP_HOOP_Y = 175;
     const HP_SEC = 60, HP_MOVE_AFTER = 15, HP_MOVE_SCORE = 800, HP_HOOP_SPEED = 70;
     const HP_START = { x: HP_W / 2, y: HP_H - 85 };
@@ -17390,7 +17230,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       hpEl('hp-time').parentElement.classList.toggle('hp-hurry', HP.phase === 'play' && HP.time <= 5);   // last 5 s: red/gold pulse
       hpEl('hp-score').textContent = HP.score.toLocaleString();
       hpEl('hp-combo').textContent = HP.combo;
-      hpEl('hp-aff').textContent = `+${HP.phase === 'end' ? HP.affection : gameReward('hoop', HP.score)}%`;
+      hpEl('hp-aff').textContent = `+${HP.phase === 'end' ? HP.affection : gameReward('hoop', HP.score)}`;
       const zone = HP.combo >= 3 ? 'HOT GOLDEN 1.5x' : hpMoving() ? 'MOVING HOOP' : 'NORMAL ZONE';
       const z = hpEl('hp-zone'); z.textContent = zone; z.dataset.zone = HP.combo >= 3 ? 'hot' : hpMoving() ? 'move' : '';
     }
@@ -17537,7 +17377,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function hpEnd() {
       HP.phase = 'end'; HP.drag = null;
-      HP.affection = gameReward('hoop', HP.score, (HP.bestCombo >= 3 ? 5 : 0));
+      HP.affection = gameReward('hoop', HP.score, (HP.bestCombo >= 3 ? 25 : 0));
       const coins = Math.floor(HP.score / 25);
       const paid = payGameReward(HP.affection);
       hpHud();
@@ -17899,7 +17739,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const left = Math.max(0, Math.ceil(LL.time)), bonus = cleared ? left * LL_TIME_BONUS : 0, pairs = llPairsLeft();
       LL.bonus = bonus; LL.score += bonus;
       // Scores run higher than Card Flip (max ~7,200): see GAME_REWARD.
-      LL.affection = gameReward('link', LL.score, (cleared ? 5 : 0));
+      LL.affection = gameReward('link', LL.score, (cleared ? 25 : 0));
       const paid = payGameReward(LL.affection);
       llPaint(); llHud();
       llEl('ll-title').textContent = cleared ? '올클리어! 행운이 이어졌어요! 🎉' : '시간 종료!';
@@ -18200,12 +18040,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       return true;
     }
 
-    function gameLocked(id) { return state.level < (GAME_LEVELS[id] || 0); }
+    function gameLocked(id) { return !isOpen('game', id); }
     function openGamePicker() {
       document.querySelectorAll('#game-picker .gp-item').forEach((b) => {
         const lock = gameLocked(b.dataset.game); b.classList.toggle('gp-locked', lock); b.setAttribute('aria-disabled', String(lock));
         let tag = b.querySelector('i'); if (lock && !tag) { tag = document.createElement('i'); b.appendChild(tag); }
-        if (tag) { if (lock) tag.textContent = `🔒 Lv.${GAME_LEVELS[b.dataset.game]}`; else tag.remove(); }
+        if (tag) { if (lock) tag.textContent = `🔒 Lv.${lockLevel('game', b.dataset.game)}`; else tag.remove(); }
       });
       closeMenuPanels('games');
       csEl('game-picker').classList.add('open');
@@ -18221,24 +18061,24 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     csEl('btn-walk').addEventListener('click', () => {
       leaveForPage('./walk.html?from=chibion' + (TEST_MODE ? '&test=1' : ''));
     });
-    // Pang runs on its own page, so it leaves its reward (gauge percent) in this key and we collect it on return
+    // Pang runs on its own page, so it leaves its reward (affection points) in this key and we collect it on return
     // (pageshow also covers the browser's back button, where this page is still alive).
     function claimPangReward() {
       if (TEST_MODE) return;
       try {
         const locked = sessionStorage.getItem('chibion-pang-locked'); sessionStorage.removeItem('chibion-pang-locked');
-        const p = Math.min(1000, Math.floor(Number(localStorage.getItem('chibion-pang-reward')) || 0)); localStorage.removeItem('chibion-pang-reward');
-        if (locked) showToast('🔒', `친밀도 Lv.${GAME_LEVELS.pang}이 되면 '치비언 팡!'을 할 수 있어요!`);
+        const p = Math.min(5000, Math.floor(Number(localStorage.getItem('chibion-pang-reward')) || 0)); localStorage.removeItem('chibion-pang-reward');
+        if (locked) showToast('🔒', `친밀도 Lv.${lockLevel('game', 'pang')}이 되면 '치비언 팡!'을 할 수 있어요!`);
         if (!(p > 0)) return;
         const from = state.level; payGameReward(p);
-        if (state.level === from) showToast('💥', `치비언 팡! 보상으로 친밀도 +${p}%`);
+        if (state.level === from) showToast('💥', `치비언 팡! 보상으로 친밀도 +${p}`);
       } catch (e) { /* storage blocked: no reward to collect */ }
     }
     window.addEventListener('pageshow', claimPangReward);
     csEl('game-picker').addEventListener('click', (e) => {
       const item = e.target.closest('.gp-item');
       if (item) {
-        if (gameLocked(item.dataset.game)) { showToast('🔒', `친밀도 Lv.${GAME_LEVELS[item.dataset.game]}이 되면 '${gameName(item.dataset.game)}'을(를) 할 수 있어요!`); return; }
+        if (gameLocked(item.dataset.game)) { showToast('🔒', `친밀도 Lv.${lockLevel('game', item.dataset.game)}이 되면 '${gameName(item.dataset.game)}'을(를) 할 수 있어요!`); return; }
         closeGamePicker();
         if (item.dataset.game === 'pang') {
           leaveForPage('./pang.html' + (TEST_MODE ? '?test=1' : ''));
@@ -18280,6 +18120,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       }
       // 배경(카지노 홀)은 일반 화면 전용. AR 모드에서는 첫 프레임부터 숨긴다.
       updateBackground();
+
+      // No pedestal inside the mini games (user 12-26): it stood behind the tables and showed up through Lucky Pop's pits.
+      // Where a game has its own floor (Lucky Pop, Cup Shuffle) Chibion steps down onto it.
+      pedestalGroup.visible = !(AR.mode || document.body.classList.contains('lp-on'));
+      if (!AR.mode) turntableGroup.position.y = LP.on || CS.on ? LP_FLOOR_Y : 0;
 
       // 1. Smooth Orbit Camera Interpolation (ignored by WebXR, which drives the camera itself)
       const camLerp = 1 - Math.exp(-9.5 * dt);
@@ -18621,6 +18466,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
   <script src="pet-play.js"></script>
   <script src="snack-time.js"></script>
   <script src="four-cut.js"></script>
+  <script src="level-journey.js"></script>
   <script src="effects-core.js"></script>
   <script src="game-effects.js"></script>
 </body>

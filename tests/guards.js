@@ -54,7 +54,7 @@ check("아이템 동작 버튼 이름은 '상호작용'", /const ITEM_ACTION_LAB
 check('상호작용: 카메라·선물·잠자리채·돋보기·뿅망치·광선검',
   ['camera', 'gift', 'net', 'magnifier', 'hammer', 'sword'].every((id) => new RegExp(`\\b${id}: \\{[^\\n]*dur:`).test(src.slice(src.indexOf('const ITEM_ACTIONS'), src.indexOf('const ITEM_ACTIONS') + 3000))));
 check("광선검 상호작용 대사 \"I'm your father\"", /showSpeech\("I'm your father"/.test(src));
-check("딜러 코스튬 = Lv.4 '세븐럭 크루' 그룹", /\{ level: 4, key: 'crew'/.test(src) && /id: 'dealer', name: '딜러'[^\n]*group: 'crew'/.test(src));
+check("딜러 코스튬 = '세븐럭 크루' 그룹", /\{ key: 'crew'/.test(src) && /id: 'dealer', name: '딜러'[^\n]*group: 'crew'/.test(src));
 check("질감 기본 6칸 이름: 기본 · 털 · 레고 · 유리 · 코바늘 · 테라조 (나머지 추가 질감은 스크립트가 덧붙임)",
   ['clay"[^\\n]*>기본<', 'fur"[^\\n]*>털<', 'brick"[^\\n]*>레고<', 'glass"[^\\n]*>유리<',
     'crochet"[^\\n]*>코바늘 니트<', 'terrazzo"[^\\n]*>테라조 스톤<'].every((r) => new RegExp('data-tex="' + r).test(src)));
@@ -85,7 +85,7 @@ function serve() {
       const p = decodeURIComponent(req.url.split('?')[0]);
       const file = path.join(ROOT, p === '/' ? 'index.html' : p);
       if (!file.startsWith(ROOT) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { 'Content-Type': file.endsWith('.html') ? 'text/html; charset=utf-8' : file.endsWith('.js') ? 'application/javascript; charset=utf-8' : 'application/octet-stream' });
+      res.writeHead(200, { 'Content-Type': file.endsWith('.html') ? 'text/html; charset=utf-8' : file.endsWith('.js') ? 'application/javascript; charset=utf-8' : file.endsWith('.css') ? 'text/css; charset=utf-8' /* else the browser drops the app's own style sheets */ : 'application/octet-stream' });
       fs.createReadStream(file).pipe(res);
     }).listen(0, '127.0.0.1', () => resolve(srv));
   });
@@ -155,7 +155,7 @@ function serve() {
       const look = () => page.evaluate(() => ({ theme: state.activeThemeId, cos: COS.active && COS.active.id,
         acc: Object.fromEntries(Object.entries(accEquipped).filter(([, v]) => v)), tex: TEXTURE.mode, bg: BG.mode, ready: progressStorageReady }));
       await page.evaluate(() => {
-        const pick = (slot) => ACCESSORIES.find((a) => a.slot === slot && (a.level || 0) <= state.level);
+        const pick = (slot) => ACCESSORIES.find((a) => a.slot === slot && accessoryItemUnlocked(a));
         ['head', 'neck', 'hand'].forEach((sl) => { const d = pick(sl); if (d && accEquipped[sl] !== d.id) equipAccessory(d.id); });
         setCostume(COSTUMES.find((c) => costumeUnlocked(c)).id);
         applyColorTheme(COLOR_THEMES[3].id, true);
@@ -285,7 +285,7 @@ function serve() {
     console.log('\n[실행 가드] 은하수 레진: 절차적 PBR · 금색 이목구비 · UV 애니메이션 · 모드 격리');
     {
       const original = await page.evaluate(() => {
-        const saved = { level: state.level, unlockedFur: state.unlockedFur, mode: TEXTURE.mode, theme: state.activeThemeId };
+        const saved = { level: state.level, mode: TEXTURE.mode, theme: state.activeThemeId };
         window.__galaxyOriginals = {
           torso: torsoMesh.material, face: faceMesh.material, bangs: bangsMesh.material,
           backMane: backManeMesh.material, tail: tailTip.material, ring: maneRing.material, ringGeometry: maneRing.geometry,
@@ -296,7 +296,6 @@ function serve() {
           rotation: m.rotation.clone(), scale: m.scale.clone(), uv: m.geometry.attributes.uv
         }));
         state.level = 40;
-        state.unlockedFur = true;
         renderTextureGrid();
         toggleTexturePanel(true);
         return saved;
@@ -563,7 +562,6 @@ function serve() {
         if (TEXTURE.mode !== saved.mode) setTexture(saved.mode, { silent: true });
         if (state.activeThemeId !== saved.theme) applyColorTheme(saved.theme, true);
         state.level = saved.level;
-        state.unlockedFur = saved.unlockedFur;
         renderTextureGrid();
         toggleTexturePanel(false);
       }, original);
@@ -809,7 +807,7 @@ function serve() {
         }
         return { L, R, maxY, vis, emote, speech: speech.replace(/\s+/g, ' ').trim() };
       }, [prop, emoteId]);
-      await page.evaluate(() => { state.unlockedAccessories = true; });
+      await page.evaluate(() => { state.legacyLevel = 40; });
 
       const n = await greet(null);
       check('빈손 인사: 점프 없음', n.maxY < 0.005, `max=${n.maxY.toFixed(3)}`);
@@ -863,7 +861,7 @@ function serve() {
     console.log('\n[실행 가드] KF-94 마스크와 안경·선글라스를 함께 쓰면 안경이 마스크 앞에 위치(겹침 없음)');
     {
       const r = await page.evaluate(async () => {
-        state.unlockedAccessories = true;
+        state.legacyLevel = 40;
         const out = {};
         if (accEquipped.face !== 'kf94Mask') equipAccessory('kf94Mask');
         for (const id of ['glasses', 'sunglasses']) {
@@ -904,7 +902,7 @@ function serve() {
     console.log('\n[실행 가드] 경극 가면: 8종 착용 · 착용 시 모자·눈·얼굴 소품 벗김 · 쓰는 동안 차단 · 변검 랜덤은 다른 가면');
     {
       const r = await page.evaluate(async () => {
-        state.unlockedAccessories = true;
+        state.legacyLevel = 40;
         const out = { built: [] };
         ['hat', 'glasses', 'kf94Mask'].forEach((id) => { if (!Object.values(accEquipped).includes(id)) equipAccessory(id); });
         equipAccessory('pk_guanyu');
@@ -969,7 +967,7 @@ function serve() {
     console.log('\n[실행 가드] 봉산탈: 8종 착용 · 경극 가면과 교체 시 모델 해제 · 랜덤 · 배지 · 해제 · 저장값 복원');
     {
       const r = await page.evaluate(async () => {
-        state.unlockedAccessories = true;
+        state.legacyLevel = 40;
         const out = { built: [], ids: BONGSAN_MASKS.map((m) => m.id).join() };
         const loaded = async (id) => {
           const g = ACC_BY_ID[id].group, ready = () => { let ok = false; g.traverse((o) => { if (o.userData.pkReady) ok = true; }); return ok; };
@@ -1025,7 +1023,7 @@ function serve() {
     console.log('\n[실행 가드] 가부키 가면: 8종 착용 · 경극과 한 자리 공유 · 미에 후 정면 · 랜덤은 다른 가면');
     {
       const r = await page.evaluate(async () => {
-        state.unlockedAccessories = true;
+        state.legacyLevel = 40;
         const out = { built: [] }, wait = (ms) => new Promise((res) => setTimeout(res, ms));
         const ready = (g) => { let ok = false; g.traverse((o) => { if (o.userData.pkReady) ok = true; }); return ok; };
         if (accEquipped.mask) equipAccessory(accEquipped.mask);
@@ -1116,7 +1114,7 @@ function serve() {
       // The Tailwind CDN is not loaded in tests: add the few utilities the layout depends on.
       await p9.addStyleTag({ content: '#top-controls,#accessory-panel,footer{position:fixed} #top-controls{top:12px;right:12px} #accessory-panel{right:12px;display:flex;flex-direction:column} #accessory-grid{display:grid} footer{bottom:12px;left:12px;right:12px} #action-dock{display:flex;height:64px}' });
       const r = await p9.evaluate(() => {
-        state.level = 20; state.unlockedAccessories = true;
+        state.legacyLevel = 40;
         const out = {}, view = () => [state.zoomLevel, state.lookPanY].map((v) => +v.toFixed(4)).join();
         const home = view(), dock = document.getElementById('action-dock').getBoundingClientRect();
         const yOf = (w) => innerHeight / 2 - (w - state.targetCamY) * innerHeight / (2 * state.targetRadius * Math.tan(camera.fov * Math.PI / 360));
@@ -1152,7 +1150,7 @@ function serve() {
     console.log('\n[실행 가드] 가면 소리: 나라별 타격음 · 0.3~0.6초 · 겹침 방지 · 재생 속도 흔들기');
     {
       const r = await page.evaluate(async () => {
-        state.unlockedAccessories = true;
+        state.legacyLevel = 40;
         if (accEquipped.mask) equipAccessory(accEquipped.mask);
         const out = { fam: {}, rates: [], secs: [] }, live = new Set();
         const pop = SoundFX.pop; let pops = 0; SoundFX.pop = function () { pops++; };
@@ -1185,7 +1183,7 @@ function serve() {
     console.log('\n[실행 가드] 딜러 유니폼: 모든 미니게임(포인트 배틀·러시안 블랙잭 등) 중 기본 질감 + 딜러 코스튬 · 소품 벗김 · 저장값은 원래 옷차림 · 나가면 복원');
     {
       const r = await page.evaluate(async () => {
-        state.unlockedAccessories = true;
+        state.legacyLevel = 40;
         stopEmote(); setCostume(null);
         Object.keys(accEquipped).forEach((s) => { if (accEquipped[s]) equipAccessory(accEquipped[s]); });
         setTexture('crochet', { silent: true });
@@ -1237,7 +1235,7 @@ function serve() {
       for (const cs of cases) {
         const r = await page.evaluate(async (cs) => {
           const [kind, id] = cs.split(':');
-          stopEmote(); setCostume(null); state.unlockedAccessories = true;
+          stopEmote(); setCostume(null); state.legacyLevel = 40;
           Object.keys(accEquipped).forEach((s) => { if (accEquipped[s]) equipAccessory(accEquipped[s]); });
           if (kind === 'acc') equipAccessory(id); else setCostume(id);
           state.turntableActive = false; turntableGroup.rotation.y = 0;
@@ -1310,7 +1308,7 @@ function serve() {
       const fails = [];
       for (const id of ['magnifier', 'net', 'hammer', 'sword', 'fan']) {
         const r = await page.evaluate(async (id) => {
-          stopEmote(); setCostume(null); state.unlockedAccessories = true;
+          stopEmote(); setCostume(null); state.legacyLevel = 40;
           if (accEquipped.hand) equipAccessory(accEquipped.hand);
           equipAccessory(id);
           await new Promise((res) => setTimeout(res, 600));
@@ -1409,7 +1407,7 @@ function serve() {
     console.log('\n[실행 가드] 질감: 레고는 얼굴까지 브릭 · 표정 따라 바뀜 · 유리는 진한 색 · 저장 유지');
     {
       const r = await page.evaluate(async () => {
-        state.level = 30; state.unlockedFur = true; stopEmote(); setCostume(null);
+        state.level = 30; stopEmote(); setCostume(null);
         setTexture('brick', { silent: true });
         await new Promise((res) => setTimeout(res, 300));
         const face = TEXTURE.bricks.find((b) => b.isFace);
@@ -2099,7 +2097,7 @@ function serve() {
             stopEmote();
           }
           renderer.render = loop; clock.getDelta = dt; renderer.setAnimationLoop(animate); }
-        // 특별 4종 = Lv.15 (the lion is a store secret, the mummy is 할로윈): locked at 14 (tap does nothing), opened by the level-up itself; qipao and hanfu stay at Lv.10
+        // one level per costume (level-plan.js): the nutcracker is locked at 23 (tap does nothing) and opened by the level-up itself; no menu opens by itself
         // the lion's forelock is its own brown fur: the normal one stays hidden and no theme or texture recolours the fur, hat on or off
         { setCostume('ref_lion'); const fl = COS.active.parts.head.getObjectByName('lion_forelock'), theme = state.activeThemeId, tex = TEXTURE.mode, was = [], sig = () => { const q = []; fl.traverse((m) => { if (m.isMesh) q.push(m.material.uuid, m.material.color.getHexString(), m.geometry.attributes.color ? Array.from(m.geometry.attributes.color.array.slice(0, 30)).join() : ''); }); return q.join('|'); };
           const base = sig(), ok = () => { applyTailVisibility(); updateCostumes(0); return !bangsMesh.visible && !maneRing.visible && !backManeMesh.visible && fl.visible && sig() === base; };
@@ -2109,17 +2107,18 @@ function serve() {
           equipAccessory(open.id); was.push(ok()); equipAccessory(hood.id); applyTailVisibility(); updateCostumes(0); was.push(!fl.visible && !bangsMesh.visible); equipAccessory(hood.id);
           setCostume(null); applyTailVisibility(); was.push(bangsMesh.visible && maneRing.visible && backManeMesh.visible); applyColorTheme(theme, true); setTexture(tex, { silent: true }); out.lionBangs = was; }
         const special = ['ref_pan', 'ref_panda', 'ref_pinocchio', 'ref_nutcracker'], btn = (id) => document.querySelector(`[data-cos="${id}"]`);
-        setCostume(null); state.level = 14; state.affection = 0; renderCostumeGrid(); special.forEach((id) => btn(id).click());
-        out.lock14 = !COS.active && special.every((id) => btn(id).textContent.includes('🔒')) && ['ref_qipao', 'ref_hanfu'].every((id) => !btn(id).textContent.includes('🔒'));
-        addAffection(100 / AFFECTION_RATE, 0, 0); out.up15 = [state.level, special.every((id) => !btn(id).textContent.includes('🔒')), state.costumePanelOpen];
-        btn('ref_pan').click(); out.worn15 = !!COS.active && COS.active.id === 'ref_pan'; toggleCostumePanel(false); state.level = 40;
+        const shut = () => special.filter((id) => btn(id).textContent.includes('🔒')).join();
+        setCostume(null); state.level = 23; state.affection = 0; state.legacyLevel = 0; renderCostumeGrid(); btn('ref_nutcracker').click();
+        out.lock23 = [!COS.active, shut()].join();
+        addAffection(LevelPlan.need(23) / AFFECTION_RATE, 0, 0); out.up24 = [state.level, shut(), state.costumePanelOpen].join();
+        btn('ref_nutcracker').click(); out.worn24 = !!COS.active && COS.active.id === 'ref_nutcracker'; toggleCostumePanel(false); state.level = 40;
         for (let k = 0; k < 2; k++) { for (const id of Object.keys(want)) { setCostume(id); renderer.render(scene, camera); } out.mem.push(renderer.info.memory.textures); }
         setCostume(null); return out;
       });
       check('사진 의상 8종 부위·선택창 버튼 있음', r.missing.length === 0, r.missing.join(' '));
       check('꼬리가 의상을 뚫지 않음 (흔들림 5자세)', Object.values(r.tail).every((n) => n === 0), JSON.stringify(r.tail));
       check('한푸·피노키오 깃이 칩 링 앞뒤를 가리지 않음', Object.values(r.ring).every((n) => n === 0), JSON.stringify(r.ring));
-      check('특별 코스튬 4종: Lv.14 잠김 · Lv.15 레벨업 순간 해금 · 치파오·한푸는 Lv.10 그대로', r.lock14 && r.up15[0] === 15 && r.up15[1] && r.up15[2] && r.worn15, JSON.stringify([r.lock14, r.up15, r.worn15]));
+      check('코스튬은 한 벌씩 자기 레벨에 열림: 호두까기 Lv.23 잠김 · Lv.24 레벨업 순간 해금', r.lock23 === 'true,ref_pan,ref_panda,ref_nutcracker' && r.up24 === '24,ref_pan,ref_panda,false' && r.worn24, JSON.stringify([r.lock23, r.up24, r.worn24]));
       check('사자: 앞머리는 뒷머리 털, 테마색 링·뒷머리는 안 그림 (컬러 테마·질감·모자에도 그대로, 벗으면 복구)', r.lionBangs.every(Boolean), r.lionBangs.join());
       check('새 의상 15종 인사: 얼굴에 입은 하나', Object.values(r.move.mouths).every((n) => n === 1), JSON.stringify(r.move.mouths));
       check('새 의상 인사: 팔뚝·손이 칩 링을 뚫지 않음', Object.values(r.move.depth).every((d) => d > -0.04), JSON.stringify(r.move.depth));
@@ -2221,7 +2220,7 @@ function serve() {
       await c2.close();
     }
 
-    console.log('\n[실행 가드] 할로윈 코스튬 — Lv.14 해금 · 몸 색/얼굴 원상 복구 · 가면과 교대 · 칩 링 안 가림 · 옛 마녀 저장값');
+    console.log('\n[실행 가드] 할로윈 코스튬 — Lv.20 해금 · 몸 색/얼굴 원상 복구 · 가면과 교대 · 칩 링 안 가림 · 옛 마녀 저장값');
     {
       const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), pg = await c.newPage(), boot = async () => { await pg.goto(url); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 }); };
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
@@ -2229,8 +2228,8 @@ function serve() {
       await boot();
       const r = await pg.evaluate(async () => {
         const ids = ['dracula', 'frankenstein', 'jackolantern', 'zombie', 'witch', 'ref_mummy'], own = ids.slice(0, 5), out = { mem: [], ring: {}, face: {} }, frame = async (n = 2) => { for (let i = 0; i < n; i++) await new Promise((q) => requestAnimationFrame(q)); }, btn = (id) => document.querySelector(`[data-cos="${id}"]`), open = (id) => !btn(id).textContent.includes('🔒');
-        stopEmote(); state.level = 13; state.affection = 0; renderCostumeGrid(); ids.forEach((id) => btn(id).click()); out.lock13 = !COS.active && !ids.some(open);
-        addAffection(100 / AFFECTION_RATE, 0, 0); out.up14 = [state.level, ids.every(open), open('ref_pan')]; toggleCostumePanel(false);
+        stopEmote(); state.level = 19; state.affection = 0; renderCostumeGrid(); ids.forEach((id) => btn(id).click()); out.lock19 = !COS.active && !ids.some(open);
+        addAffection(LevelPlan.need(19) / AFFECTION_RATE, 0, 0); out.up20 = [state.level, ids.every(open), open('ref_pan')]; toggleCostumePanel(false);
         out.group = COSTUMES.filter((d) => d.group === 'halloween').map((d) => d.id).join() === ['dracula', 'frankenstein', 'jackolantern', 'zombie', 'witch', 'ref_mummy'].slice().sort((a, b) => COSTUMES.findIndex((d) => d.id === a) - COSTUMES.findIndex((d) => d.id === b)).join();
         // body look: every colour buffer and every hidden part must come back exactly
         const parts = () => [faceMesh, leftCheek, rightCheek, faceFeatures, maneRing, ...browsNormal.children, ...eyesNormal.children], look = () => { const ears = []; earGroups.forEach((g) => g.traverse((o) => { if (o.isMesh && o.geometry.attributes.color) ears.push(...o.geometry.attributes.color.array.slice(0, 900)); })); return JSON.stringify([state.activeThemeId, matYellow.color.getHex(), matCheek.color.getHex(), FACE_PALETTES.normal.light, Array.from(torsoGeo.attributes.color.array.slice(0, 3000)), ears, parts().map((o) => o.visible)]); };
@@ -2244,11 +2243,11 @@ function serve() {
         // hands = Chibion's own round mitten: no costume part (thumb, finger, claw) at hand level except the broom
         out.hands = {}; for (const id of own) { setCostume(id); let n = 0; [['armL', cosArmL], ['armR', cosArmR]].forEach(([k, root]) => { root.updateWorldMatrix(true, true); const inv = root.matrixWorld.clone().invert(), v = new THREE.Vector3(), g = COS.active.parts[k]; g.traverse((m) => { if (!m.isMesh) return; for (let q = m; q; q = q.parent) if (q.name === 'witch_broom') return; const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) if (v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv).y < -0.31) n++; }); }); out.hands[id] = n; }
         // masks and Halloween costumes take turns
-        state.unlockedAccessories = true; const mask = ACCESSORIES.find((a) => a.slot === 'mask').id; if (accEquipped.mask !== mask) equipAccessory(mask); const m1 = !COS.active && accEquipped.mask === mask; setCostume('dracula'); const m2 = !accEquipped.mask && COS.active.id === 'dracula'; out.mask = [m1, m2];
+        state.legacyLevel = 40; const mask = ACCESSORIES.find((a) => a.slot === 'mask').id; if (accEquipped.mask !== mask) equipAccessory(mask); const m1 = !COS.active && accEquipped.mask === mask; setCostume('dracula'); const m2 = !accEquipped.mask && COS.active.id === 'dracula'; out.mask = [m1, m2];
         for (let k = 0; k < 2; k++) { for (const id of own) { setCostume(null); setCostume(id); await frame(); } out.mem.push([renderer.info.memory.textures, renderer.info.memory.geometries]); }
-        setCostume('zombie'); state.level = 14; saveProgress(); return out;
+        setCostume('zombie'); state.level = 20; saveProgress(); return out;
       });
-      check('할로윈 6종(미이라 포함): Lv.13 잠김 · Lv.14 레벨업 순간 해금 · 특별(Lv.15)은 아직 잠김', r.group && r.lock13 && r.up14[0] === 14 && r.up14[1] && !r.up14[2], JSON.stringify([r.group, r.lock13, r.up14]));
+      check('할로윈 6종(미이라 포함): Lv.19 잠김 · Lv.20 레벨업 순간 해금 · 피터팬은 아직 잠김', r.group && r.lock19 && r.up20[0] === 20 && r.up20[1] && !r.up20[2], JSON.stringify([r.group, r.lock19, r.up20]));
       check('벗으면 피부·귀·볼·얼굴 부품이 그대로 복구 (테마 2종 × 5벌), 마녀는 몸을 안 바꿈', Object.values(r.look).every(Boolean), JSON.stringify(r.look));
       check('할로윈 옷이 칩 링 앞을 가리지 않음', Object.values(r.ring).every((n) => n === 0), JSON.stringify(r.ring));
       check('좀비 눈·입은 기본 표정일 때만 (입이 두 개로 겹치지 않음)', Object.values(r.face).every(Boolean), JSON.stringify(r.face));
@@ -2256,8 +2255,8 @@ function serve() {
       check('가면 ↔ 할로윈 코스튬은 서로 벗김', r.mask.every(Boolean), JSON.stringify(r.mask));
       check('할로윈 5종을 돌려 입어도 텍스처·지오메트리가 쌓이지 않음', r.mem[1][0] <= r.mem[0][0] && r.mem[1][1] <= r.mem[0][1], JSON.stringify(r.mem));
       const reload = async (id, level) => { await pg.evaluate(([id, level]) => { saveProgress(); progressStorageReady = false; const raw = JSON.parse(localStorage.getItem('chibion-progress-v1')); raw.costumeId = id; raw.level = level; localStorage.setItem('chibion-progress-v1', JSON.stringify(raw)); }, [id, level]); await boot(); return pg.evaluate(() => [state.level, COS.active ? COS.active.id : null, FACE_PALETTES.normal.light]); };
-      const s1 = await reload('zombie', 14), s2 = await reload('witch', 14), s3 = await reload('witch', 12);
-      check('저장값 복원: 좀비 Lv.14 · 옛 마녀 저장값은 새 마녀로, Lv.12면 벗은 상태', s1[1] === 'zombie' && s2[1] === 'witch' && s3[0] === 12 && s3[1] === null, JSON.stringify([s1, s2, s3]));
+      const s1 = await reload('zombie', 20), s2 = await reload('witch', 20), s3 = await reload('witch', 18);
+      check('저장값 복원: 좀비 Lv.20 · 옛 마녀 저장값은 새 마녀로, Lv.18이면 벗은 상태', s1[1] === 'zombie' && s2[1] === 'witch' && s3[0] === 18 && s3[1] === null, JSON.stringify([s1, s2, s3]));
       await c.close();
     }
     await ctx.close();
@@ -2564,8 +2563,7 @@ function serve() {
       await pg.goto(url + '?test=1'); await ready();
       const t = await pg.evaluate((k) => {
         const o = { level: state.level, label: levelLabelEl.textContent.trim(), tag: !!document.getElementById('test-mode-tag'),
-          unlocks: [state.unlockedEmotes, state.unlockedAccessories, state.unlockedFur, state.unlockedStudio].every(Boolean),
-          costumesOpen: COS_GROUPS.every((g) => state.level >= g.level), theme: state.activeThemeId };
+          unlocks: LevelPlan.items.every((x) => isOpen(x.kind, x.id)), costumesOpen: COSTUMES.every(costumeUnlocked), lockTags: document.querySelectorAll('.lock-tag').length, theme: state.activeThemeId };
         addAffection(99999, 10, 10); o.afterGain = state.level; o.afterLabel = levelLabelEl.textContent.trim();
         setTexture('brick', { silent: true }); setBackground('studio', { silent: true });
         saveProgress(); window.dispatchEvent(new Event('pagehide'));
@@ -2573,7 +2571,7 @@ function serve() {
         return o;
       }, KEY);
       check('?test=1 → 친밀도 Lv.40 표시', t.level === 40 && t.label === 'Lv. 40', `${t.level} '${t.label}'`);
-      check('?test=1 → 감정·소품·질감·컬러·코스튬 전부 해금', t.unlocks && t.costumesOpen);
+      check('?test=1 → 감정·소품·질감·컬러·코스튬 전부 해금', t.unlocks && t.costumesOpen && !t.lockTags, String(t.lockTags));
       check("?test=1 → '테스트' 표시", t.tag);
       check('?test=1 → 저장된 진행을 읽지 않음 (저장 컬러 snow 안 씀)', t.theme === 'original', t.theme);
       check('?test=1 → 친밀도를 아무리 올려도 Lv.40 그대로', t.afterGain === 40 && t.afterLabel === 'Lv. 40', `${t.afterGain}`);
@@ -3144,7 +3142,7 @@ function serve() {
         let ring = null; headModelGroup.traverse((o) => { if (o.isMesh && o.material === matManeRing && !o.userData.isFurShell) ring = o; });
         for (const [kind, id] of items) {
           stopEmote(); setCostume(null); Object.keys(accEquipped).forEach((k) => { if (accEquipped[k]) equipAccessory(accEquipped[k]); });
-          if (kind === 'cos') setCostume(id); else { state.unlockedAccessories = true; equipAccessory(id); }
+          if (kind === 'cos') setCostume(id); else { state.legacyLevel = 40; equipAccessory(id); }
           await new Promise((r) => setTimeout(r, 400)); scene.updateMatrixWorld(true);
           const hat = []; (kind === 'cos' ? cosHead : accHeadGroup).traverse((o) => { if (o.isMesh && shownInChain(o)) hat.push(o); });
           // 챙 = 가장 넓은 원판(원기둥·회전체) — 그 부모 그룹의 위쪽 방향
@@ -3216,7 +3214,7 @@ function serve() {
         setBackground('studio', { silent: true }); setTexture('fur', { silent: true }); undress(); await wait();
         const out = { bare: cutTotal() };
         for (const [kind, id] of items) {
-          undress(); if (kind === 'cos') setCostume(id); else { state.unlockedAccessories = true; equipAccessory(id); }
+          undress(); if (kind === 'cos') setCostume(id); else { state.legacyLevel = 40; equipAccessory(id); }
           await wait(); out[id] = { ...pokes(2), cut: cutTotal() };
         }
         undress(); await wait(); out.after = cutTotal();
@@ -3278,24 +3276,24 @@ function serve() {
         o.camR = Math.hypot(camera.position.x, camera.position.z); o.wallR = CASINO_R;
         resetViewFull(); await frames(2);
         // 저장: 새 질감·새 배경도 진행 저장에 남아 새로고침 뒤 그대로(필드 추가 없이 기존 texture·background 필드)
-        // 젤리·홀로그램 = Lv.13 해금 (사용자 결정 2026-12-15): Lv.12까지 잠김(🔒·눌러도 안 바뀜), 13 레벨업 순간 열림
+        // jelly Lv.19, hologram Lv.21, chrome Lv.24, glass Lv.14 (level-plan.js): locked below (a tap changes nothing), open at the level-up
         const hb = () => document.querySelector('#texture-grid [data-tex="holo"]'), jb = () => document.querySelector('#texture-grid [data-tex="jelly"]');
-        state.level = 12; state.unlockedFur = true; unlockFur(); renderTextureGrid(); setTexture('clay', { silent: true });
+        state.level = 18; state.legacyLevel = 0; renderTextureGrid(); setTexture('clay', { silent: true });
         hb().click(); jb().click();
         o.lock12 = { tex: TEXTURE.mode, style: STYLE.id, cls: hb().classList.contains('tex-locked') && jb().classList.contains('tex-locked'), icon: hb().textContent.includes('🔒'),
           glass: (document.querySelector('#texture-grid [data-tex="glass"]').click(), TEXTURE.mode) };
         setTexture('clay', { silent: true });
-        state.affection = 99.9; addAffection(50, 100, 100); toggleTexturePanel(false);
-        o.up13 = { level: state.level, open: !hb().classList.contains('tex-locked') && !jb().classList.contains('tex-locked') && hb().textContent.includes('홀로그램') };
-        hb().click(); o.up13.tex = TEXTURE.mode;
-        state.level = 13; setTexture('holo', { silent: true }); setBackground('coex', { silent: true }); saveProgress();
+        state.level = 20; state.affection = 99.9; addAffection(50, 100, 100);
+        o.up21 = { level: state.level, open: !hb().classList.contains('tex-locked') && !jb().classList.contains('tex-locked') && hb().textContent.includes('홀로그램') };
+        hb().click(); o.up21.tex = TEXTURE.mode;
+        state.level = 21; setTexture('holo', { silent: true }); setBackground('coex', { silent: true }); saveProgress();
         const raw = JSON.parse(localStorage.getItem('chibion-progress-v1') || '{}');
         o.saved = { texture: raw.texture, background: raw.background, version: raw.version, format: raw.format };
-        // Liquid Chrome unlocks at Lv.13, uses physical materials and restores source materials.
-        state.level = 12; renderTextureGrid(); setTexture('clay', { silent: true });
+        // Liquid Chrome unlocks at Lv.24, uses physical materials and restores source materials.
+        state.level = 23; renderTextureGrid(); setTexture('clay', { silent: true });
         document.querySelector('#texture-grid [data-tex="chrome"]').click();
         o.chromeLocked = TEXTURE.mode === 'clay' && document.querySelector('#texture-grid [data-tex="chrome"]').classList.contains('tex-locked');
-        state.level = 13; renderTextureGrid();
+        state.level = 24; renderTextureGrid();
         // Exercise the actual user-facing button handler, not setTexture() directly.
         document.querySelector('#texture-grid [data-tex="chrome"]').click();
         o.chromeOn = LIQUID_CHROME.active && torsoMesh.material instanceof THREE.MeshPhysicalMaterial
@@ -3324,19 +3322,19 @@ function serve() {
         o.chromeRestored = !LIQUID_CHROME.active && torsoMesh.material === matTorso && chromeRimLeft.intensity === 0
           && backManeMesh.material === matClayVertex && faceMesh.material === matFace
           && tailStem.material === matYellow && tailTip.material === matTailTip && maneRing.material === matManeRing;
-        // The chrome checks above end in clay at Lv.13; put back the holo + coex state saved earlier,
+        // The chrome checks above end in clay at Lv.24; put back the holo + coex state saved earlier,
         // or the later saveProgress() overwrites it and the reload check below sees clay.
-        state.level = 13; renderTextureGrid(); setTexture('holo', { silent: true }); setBackground('coex', { silent: true });
+        state.level = 21; renderTextureGrid(); setTexture('holo', { silent: true }); setBackground('coex', { silent: true });
         return o;
       });
       check('일반 주소: 유리는 진한 유리 그대로', n2.darkGlass, JSON.stringify(n2));
-      check('크롬: Lv.12 잠김 · Lv.13에서 실제 버튼 클릭으로 물리 재질/PMREM/림 라이트 활성화', n2.chromeLocked && n2.chromeOn, JSON.stringify({ locked: n2.chromeLocked, on: n2.chromeOn }));
+      check('크롬: Lv.23 잠김 · Lv.24에서 실제 버튼 클릭으로 물리 재질/PMREM/림 라이트 활성화', n2.chromeLocked && n2.chromeOn, JSON.stringify({ locked: n2.chromeLocked, on: n2.chromeOn }));
       check('크롬: 앞머리·뒷머리 같은 금색 · 얼굴/몸통/팔다리 은색 · 꼬리 끝 적색 · 칩 링 패턴 유지',
         Object.values(n2.chromeRoles || {}).every(Boolean), JSON.stringify(n2.chromeRoles));
       check('크롬: 컬러 스튜디오 테마를 따름(링·꼬리 끝) · 오리지널은 시안 팔레트 · 전용 반사 환경', Object.values(n2.chromeTheme || {}).every(Boolean), JSON.stringify(n2.chromeTheme));
       check('크롬: 기본 질감으로 돌아오면 모든 원본 재질과 림 라이트 복원', n2.chromeRestored, JSON.stringify({ restored: n2.chromeRestored }));
-      check('젤리·홀로그램: Lv.12까지 잠김(🔒, 눌러도 질감 그대로) · 유리는 Lv.6부터 그대로', n2.lock12.tex === 'clay' && !n2.lock12.style && n2.lock12.cls && n2.lock12.icon && n2.lock12.glass === 'glass', JSON.stringify(n2.lock12));
-      check('젤리·홀로그램: Lv.13 레벨업 순간 해금 → 홀로그램 선택됨', n2.up13.level === 13 && n2.up13.open && n2.up13.tex === 'holo', JSON.stringify(n2.up13));
+      check('젤리·홀로그램: Lv.18에는 잠김(🔒, 눌러도 질감 그대로) · 유리는 열림', n2.lock12.tex === 'clay' && !n2.lock12.style && n2.lock12.cls && n2.lock12.icon && n2.lock12.glass === 'glass', JSON.stringify(n2.lock12));
+      check('홀로그램: Lv.21 레벨업 순간 해금 → 선택됨', n2.up21.level === 21 && n2.up21.open && n2.up21.tex === 'holo', JSON.stringify(n2.up21));
       check('일반 주소: 시선은 위아래만(옆 이동 없음, 정수리 2.45까지)', n2.noSide && n2.maxY <= 2.4501 && n2.maxY > 2.3, JSON.stringify(n2));
       check('일반 주소: 보이지 않는 벽 — 홀에서 끝까지 축소해도 카메라가 벽 안', n2.camR < n2.wallR, `${n2.camR.toFixed(2)} < ${n2.wallR}`);
       check("일반 주소: 진행 저장 키·형식 그대로(chibion-progress-v1, version 1)에 새 질감·배경 저장", n2.saved.texture === 'holo' && n2.saved.background === 'coex' && n2.saved.version === 1 && n2.saved.format === 'chibion-progress', JSON.stringify(n2.saved));
@@ -3494,14 +3492,14 @@ function serve() {
         click('btn-group-dress'); await Promise.resolve(); t.back = [open(), tray()].join('/');
         document.getElementById('canvas-container').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); t.away = tray();
         t.words = [...document.querySelectorAll('#top-controls button:not(#btn-toggle-modes)')].filter((b) => !/[가-힣A-Z]/.test([...b.children].filter((c) => !c.matches('.mg-wide, #btn-sound-icon')).map((c) => c.textContent).join(''))).map((b) => b.id).join();
-        const level = state.level; state.level = 4; syncMenuLocks(); t.locks = [...document.querySelectorAll('[data-lock]')].map((b) => b.dataset.lock).join(); state.level = level; syncMenuLocks();
+        const level = state.level; state.level = 2; state.legacyLevel = 0; syncMenuLocks(); t.locks = [...document.querySelectorAll('[data-lock]')].map((b) => b.dataset.lock).join(); state.level = level; syncMenuLocks();
         return { bad, on, strip, t, off: !document.body.classList.contains('menu-open') };
       });
       check('어떤 메뉴에서 어떤 버튼을 눌러도 누른 것만 열림', !r.bad.length, r.bad.slice(0, 4).join(' | '));
       check('폰: 꾸미기 창이 열리면 도구 7개가 시트의 탭으로 남아 계속 눌림, 닫으면 원래대로', r.on && r.strip === 7 && r.off, JSON.stringify(r));
       check('폰 메뉴: 꾸미기·놀기·AR·설정 네 개, 묶음 열기·전환·바깥 눌러 닫기, 잠긴 도구의 레벨 표시, 모든 버튼에 글자',
         r.t.main === 'btn-group-dress,btn-group-play,btn-ar,btn-sound' && r.t.dress === 'dress' && r.t.tools === 11 && r.t.badge === 'dress' && r.t.play === 'play'
-        && r.t.games === 'games/play' && r.t.back === '/dress' && r.t.away === '' && !r.t.words && r.t.locks === 'Lv.5,Lv.6,Lv.7', JSON.stringify(r.t));
+        && r.t.games === 'games/play' && r.t.back === '/dress' && r.t.away === '' && !r.t.words && r.t.locks === 'Lv.3', JSON.stringify(r.t));
       // Dressing on a phone (user 12-25): the sheet leaves room, and Chibion from the hat to the feet stands inside that room.
       for (const [w, h] of [[390, 844], [390, 664], [360, 640], [844, 390]]) {
         await mp.setViewportSize({ width: w, height: h }); await mp.waitForTimeout(300);
@@ -3600,7 +3598,7 @@ function serve() {
       const tctx = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), tp = await tctx.newPage();
       await tp.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await tp.goto(url);
-      await tp.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 });
+      await tp.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && camera.position.length() > 1 /* the first counted frames are warm-up renders, before the view is set */ && progressStorageReady, null, { timeout: 20000 });
       const r = await tp.evaluate(() => {
         // stepped clock, all in one task: the render loop never runs in between
         const real = performance.now, o = {}; let now = real.call(performance); performance.now = () => now;
@@ -3609,20 +3607,22 @@ function serve() {
         try {
           stopEmote(); state.level = 1; state.affection = 0;
           enterClayMode();
-          const x = innerWidth / 2; let y = innerHeight * 0.2; while (y < innerHeight * 0.8 && !clayPick(x, y)) y += 8;
-          y += 60;
+          // first solid spot below the top edge: the breathing pose decides what is under a fixed offset, and a gap there gave 0 (failed on main too)
+          const x = innerWidth / 2, solid = (px) => [-6, 0, 6].every((d) => clayPick(x, px + d));
+          const aim = (below) => { scene.updateMatrixWorld(true); let v = innerHeight * 0.2; while (v < innerHeight * 0.9 && !clayPick(x, v)) v += 8; v += below; while (v < innerHeight * 0.9 && !solid(v)) v += 4; return v; };
+          let y = aim(60);
           o.press = gain(() => { clayPointerStart(x, y); clayPointerEnd(); });
           o.hold5 = gain(() => { clayPointerStart(x, y); hold(5); clayPointerEnd(); });
           o.miss = gain(() => { clayPointerStart(2, 2); hold(3); clayPointerEnd(); });
           o.shown = [...document.querySelectorAll('#clay-toolbar .touch-gain')].map((e) => e.textContent).join(); o.sum = TOUCH_PLAY.gain.toFixed(1);
           for (let i = 0; i < 40; i++) { buildKneadTargets(new THREE.Vector3()); applyKnead(1); }   // knead until finished
-          characterRoot.updateMatrixWorld(true); const yb = y; y = innerHeight * 0.2; while (y < innerHeight * 0.9 && !clayPick(x, y)) y += 8; y += 30;   // the finished cube is shorter
+          const yb = y; y = aim(6);   // 40 full presses leave a lump about 25 px high
           clayPointerStart(x, y); hold(12);   // the finger's own dent is packed flat again first
           o.done = gain(() => hold(5)); clayPointerEnd();
           o.mash = gain(() => { for (let i = 0; i < 150; i++) { clayPointerStart(x, y); clayPointerEnd(); now += 1000 / 15; } });   // 15 taps/s for 10 s
-          clayReset(); y = yb; state.level = 4; state.affection = 99.9; state.unlockedAccessories = false;
+          clayReset(); y = yb; state.level = 4; state.affection = 99.95;
           clayPointerStart(x, y); clayPointerEnd();
-          o.up = [state.level, state.clayMode, state.accessoryPanelOpen, state.unlockedAccessories];
+          o.up = [state.level, state.clayMode, state.accessoryPanelOpen, isOpen('acc', 'duckling')]; o.card = document.getElementById('level-card').classList.contains('open');
           exitClayMode();
 
           enterBubbleMode(); o.zero = TOUCH_PLAY.gain; state.level = 1; state.affection = 0;
@@ -3632,22 +3632,22 @@ function serve() {
             bubblePointerStart(x, y);
             for (let i = 1; i <= 600; i++) { now += 1000 / 60; bubblePointerMove(x + Math.sin(i / 5) * 110, y + i / 600 * 330); }
             bubblePointerEnd(); o.popped = BUBBLE.popped - n0; });
-          state.level = 9; state.affection = 99.95; resetBubbles(); now += 5000;
+          state.level = 9; state.affection = 99.98; resetBubbles(); now += 5000;
           bubblePointerStart(x, y); bubblePointerEnd();
           o.bubbleUp = [state.level, BUBBLE.on, state.costumePanelOpen]; exitBubbleMode();
         } finally { performance.now = real; }
         return o;
       });
-      check('찰흙: 누를 때 0.6%, 꾹 누르는 동안 1초마다 0.6%, 빈 곳은 0', r.press === 0.6 && r.hold5 >= 3 && r.hold5 <= 3.6 && r.miss === 0, JSON.stringify(r));
+      check('찰흙: 누를 때 0.6, 꾹 누르는 동안 1초마다 0.6, 빈 곳은 0', r.press === 0.6 && r.hold5 >= 3 && r.hold5 <= 3.6 && r.miss === 0, JSON.stringify(r));
       check('찰흙: 다 뭉쳐져 더 안 변하면 계속 누르고 있어도 0', r.done === 0, JSON.stringify(r));
-      check('뽁뽁이: 방울 하나 0.2%, 이미 터진 방울은 0', r.pop === 0.2 && r.again === 0, JSON.stringify(r));
-      check('연타·문지르기 10초 ≤ 쓰다듬기(36%) + 첫 1회분', r.mash > 30 && r.mash <= 37.5 && r.popped > 200 && r.scrub <= 37.5, JSON.stringify(r));
-      check('도구줄에 이번에 쌓인 친밀도 표시, 모드에 들어갈 때 0부터', r.shown === `❤️ 친밀도 +${r.sum}%` && r.sum > 3 && r.zero === 0, JSON.stringify(r));
-      check('촉감 모드 중 레벨업해도 모드가 꺼지지 않음 (해금은 됨)', r.up.join() === '5,true,false,true' && r.bubbleUp.join() === '10,true,false', JSON.stringify(r));
+      check('뽁뽁이: 방울 하나 0.2, 이미 터진 방울은 0', r.pop === 0.2 && r.again === 0, JSON.stringify(r));
+      check('연타·문지르기 10초 ≤ 쓰다듬기(36) + 첫 1회분', r.mash > 30 && r.mash <= 37.5 && r.popped > 200 && r.scrub <= 37.5, JSON.stringify(r));
+      check('도구줄에 이번에 쌓인 친밀도 표시, 모드에 들어갈 때 0부터', r.shown === `❤️ 친밀도 +${r.sum}` && r.sum > 3 && r.zero === 0, JSON.stringify(r));
+      check('촉감 모드 중 레벨업해도 모드가 꺼지지 않음 (해금 · 카드 안내)', r.card && r.up.join() === '5,true,false,true' && r.bubbleUp.join() === '10,true,false', JSON.stringify(r));
       await tctx.close();
     }
 
-    console.log('\n[실행 가드] 미니게임 해금 레벨·친밀도 보상 — Lv.6/Lv.10 · 화면 숫자 = 게이지 · 치비언 팡! 정산');
+    console.log('\n[실행 가드] 미니게임 해금 레벨·친밀도 보상 — 해금표 레벨 · 화면 숫자 = 게이지 · 치비언 팡! 정산');
     {
       const gctx = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), gp = await gctx.newPage();
       await gp.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
@@ -3655,26 +3655,26 @@ function serve() {
       await gp.goto(url); await up();
       const r = await gp.evaluate(() => {
         const locked = (lv) => { state.level = lv; openGamePicker(); return [...document.querySelectorAll('#game-picker .gp-locked')].map((b) => b.dataset.game).sort().join(); };
-        const out = { l1: locked(1), l5: locked(5), l6: locked(6), l9: locked(9), l10: locked(10) };
+        const out = { l1: locked(1), l6: locked(6), l9: locked(9), l12: locked(12) };
         locked(5); document.querySelector('#game-picker [data-game="duel"]').click();
-        out.blocked = !BC.on && document.getElementById('game-picker').classList.contains('open') && toastTextEl.textContent.includes('Lv.6');
+        out.blocked = !BC.on && document.getElementById('game-picker').classList.contains('open') && toastTextEl.textContent.includes('Lv.9');
         closeGamePicker(); state.level = 1; state.affection = 0;
-        out.text = payGameReward(gameReward('card', 1300, 5)); out.gauge = Math.round(state.affection * 100) / 100;
-        out.cap = gameReward('pop', 1e6, 5); out.zero = [gameReward('cup', 0), payGameReward(0)];
-        state.affection = 80; out.up = payGameReward(30); out.after = [state.level, Math.round(state.affection)];
-        state.level = 9; state.affection = 0; saveProgress(); return out;
+        out.text = payGameReward(gameReward('card', 650, 25)); out.gauge = Math.round(state.affection * 100) / 100;
+        out.cap = gameReward('pop', 1e6, 25); out.zero = [gameReward('cup', 0), payGameReward(0)];
+        state.affection = 80; out.up = payGameReward(46); out.after = [state.level, Math.round(state.affection)];
+        state.level = 6; state.affection = 0; saveProgress(); return out;
       });
-      check('Lv.6 포인트 배틀·농구·럭키 링크, Lv.10 팡·러시안 블랙잭 해금', r.l1 === r.l5 && r.l5 === 'duel,hoop,link,pang,russian-blackjack' && r.l6 === r.l9 && r.l9 === 'pang,russian-blackjack' && r.l10 === '', JSON.stringify(r));
+      check('게임은 하나씩: 카드 2 · 링크 4 · 농구 6 · 팡 7 · 배틀 9 · 블랙잭 12', r.l1 === 'card,duel,hoop,link,pang,russian-blackjack' && r.l6 === 'duel,pang,russian-blackjack' && r.l9 === 'russian-blackjack' && r.l12 === '', JSON.stringify(r));
       check('잠긴 게임을 누르면 시작되지 않고 필요한 레벨 안내', r.blocked, JSON.stringify(r));
-      check('결과 화면 숫자 = 게이지 상승량, 최대 50%, 0점은 0%', r.text === '+31%' && r.gauge === 31 && r.cap === 50 && r.zero[0] === 0 && r.zero[1] === '+0%' && r.up === '+30% · Lv.2!' && r.after[0] === 2 && r.after[1] === 10, JSON.stringify(r));
+      check('결과 화면 숫자 = 오른 친밀도, 최대 250, 0점은 0 · 넘친 점수는 다음 레벨 기준으로 이어짐', r.text === '+90' && r.gauge === 90 && r.cap === 250 && r.zero[0] === 0 && r.zero[1] === '+0' && r.up === '+46 · Lv.2!' && r.after[0] === 2 && r.after[1] === 20, JSON.stringify(r));
       await gp.goto(url + 'pang.html'); await gp.waitForURL(url, { timeout: 60000 }); await up();
-      check('Lv.9에서 pang.html 직접 접속 → 치비언으로 돌아와 안내', await gp.evaluate(() => toastTextEl.textContent.includes('Lv.10')));
-      await gp.evaluate(() => { state.level = 10; state.affection = 0; saveProgress(); localStorage.setItem('chibion-pang-reward', '24'); });
+      check('Lv.6에서 pang.html 직접 접속 → 치비언으로 돌아와 안내', await gp.evaluate(() => toastTextEl.textContent.includes('Lv.7')));
+      await gp.evaluate(() => { state.level = 7; state.affection = 0; saveProgress(); localStorage.setItem('chibion-pang-reward', '97'); });
       await gp.reload(); await up();
       const c = await gp.evaluate(() => [state.level, Math.round(state.affection), localStorage.getItem('chibion-pang-reward')]);
-      check('치비언 팡! 보상은 돌아왔을 때 한 번만 정산', c[0] === 10 && c[1] === 24 && c[2] === null, JSON.stringify(c));
+      check('치비언 팡! 보상은 돌아왔을 때 한 번만 정산', c[0] === 7 && c[1] === Math.round(97 / 390 * 100) && c[2] === null, JSON.stringify(c));
       await gp.goto(url + 'pang.html'); await gp.waitForTimeout(500);
-      check('Lv.10이면 pang.html이 열림', gp.url().endsWith('/pang.html') && await gp.locator('#startBtn').count() === 1);
+      check('Lv.7이면 pang.html이 열림', gp.url().endsWith('/pang.html') && await gp.locator('#startBtn').count() === 1);
       await gctx.close();
     }
 
@@ -3869,8 +3869,8 @@ function serve() {
         const press = (x, y) => { onPointerStart(x, y); const m = state.pointerMode; onPointerEnd(x, y); return m; }, screen = (v) => { v.project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
         step(3); document.getElementById('btn-fourcut').click(); o.locked = !FourCut.C.on; state.level = 40; syncMenuLocks(); o.open = !document.getElementById('btn-fourcut').dataset.lock;
         // snacks: each one is eaten, pays once and leaves nothing behind; a mask is lifted only meanwhile
-        state.unlockedAccessories = true; equipAccessory('kf94Mask'); document.getElementById('btn-snack').click(); step(2); o.mask = [accFaceGroup.visible]; tap('gold'); o.gold = SnackTime.busy; SnackTime.S.craving = 'gold'; o.gain = [];
-        for (const s of SnackTime.SNACKS) { SnackTime.S.craving = s.id === 'melon' ? 'melon' : 'none'; if (s.id === 'gold') { SnackTime.S.craving = 'none'; } const a0 = state.level * 100 + state.affection; tap(s.id); step(150); const mid = SnackTime.busy; step(150); o.gain.push(+(state.level * 100 + state.affection - a0).toFixed(2)); if (!mid || SnackTime.busy || state.emote || Math.abs(characterRoot.position.y) > 0.03) o.bad = (o.bad || '') + s.id; await new Promise((r) => setTimeout(r)); }
+        state.legacyLevel = 40; equipAccessory('kf94Mask'); document.getElementById('btn-snack').click(); step(2); o.mask = [accFaceGroup.visible]; tap('gold'); o.gold = SnackTime.busy; SnackTime.S.craving = 'gold'; o.gain = [];
+        for (const s of SnackTime.SNACKS) { SnackTime.S.craving = s.id === 'melon' ? 'melon' : 'none'; if (s.id === 'gold') { SnackTime.S.craving = 'none'; } const a0 = state.affection; tap(s.id); step(150); const mid = SnackTime.busy; step(150); o.gain.push(+((state.affection - a0) / 100 * LevelPlan.need(40)).toFixed(2)); if (!mid || SnackTime.busy || state.emote || Math.abs(characterRoot.position.y) > 0.03) o.bad = (o.bad || '') + s.id; await new Promise((r) => setTimeout(r)); }
         o.fortune = [document.getElementById('snack-time').classList.contains('card'), SNACK_LOG.fortune && SNACK_LOG.fortune.line]; SNACK_LOG.fortune && (document.querySelector('.f-ok').click(), tap('cookie'), step(300)); o.same = SNACK_LOG.fortune.line === o.fortune[1]; document.querySelector('.f-ok').click();
         // dropped away from the mouth: not eaten
         { const b = document.querySelector('[data-snack="lemon"]'), r = b.getBoundingClientRect(), e = (x, y) => ({ pointerId: 8, clientX: x, clientY: y, pointerType: 'mouse', bubbles: true }), n = SNACK_LOG.tasted.lemon; b.dispatchEvent(new PointerEvent('pointerdown', e(r.left + 9, r.top + 9))); step(3); window.dispatchEvent(new PointerEvent('pointermove', e(20, r.top - 20))); step(6); window.dispatchEvent(new PointerEvent('pointerup', e(20, r.top - 20))); step(40); o.away = !SnackTime.busy && SNACK_LOG.tasted.lemon === n; }
@@ -3899,7 +3899,7 @@ function serve() {
         FourCut.close(); step(2); o.after = [BG.off, BG.mode === wasBg, container.style.background, !!state.emote]; saveProgress(); clock.getDelta = d0; renderer.render = real; return o; });
       check('저장된 간식 기록 복원 · 잘못된 값은 무시', x.log === '{"tasted":{"lemon":2},"fortune":null}', x.log);
       check('네 컷 사진관은 Lv.3부터', x.locked && x.open, JSON.stringify([x.locked, x.open]));
-      check('간식 10가지: 먹고 나면 제자리 · 친밀도 +2%(먹고 싶던 것 +5%) · 황금은 9가지를 다 먹은 뒤', !x.bad && !x.gold && x.gain.every((g, i) => Math.abs(g - (i === 3 ? 5 : 2)) < 0.02), JSON.stringify([x.bad, x.gold, x.gain]));
+      check('간식 10가지: 먹고 나면 제자리 · 친밀도 +10(먹고 싶던 것 +25) · 황금은 9가지를 다 먹은 뒤', !x.bad && !x.gold && x.gain.every((g, i) => Math.abs(g - (i === 3 ? 25 : 10)) < 0.02), JSON.stringify([x.bad, x.gold, x.gain]));
       check('포춘쿠키 쪽지는 하루에 하나(다시 먹어도 같은 쪽지)', x.fortune[0] && x.fortune[1] >= 0 && x.same, JSON.stringify([x.fortune, x.same]));
       check('입에서 먼 곳에 놓으면 먹지 않음 · 마스크는 먹는 동안만 벗음', x.away && x.mask.join() === 'false,true,false', JSON.stringify([x.away, x.mask]));
       check('실로폰 건반·아기 오리·비눗방울 터치, 머리는 그대로 쓰다듬기', x.touch.join() === 'fun,true,fun,true,fun,true,pet', x.touch.join());
@@ -3916,6 +3916,49 @@ function serve() {
       check('맛본 간식과 오늘의 쪽지가 새로고침 뒤에도 유지', kept.join() === '10,true', kept.join());
       check('간식·네 컷에서 오류 없음', !errs.length, errs.slice(0, 3).join(' | '));
       await fctx.close();
+    }
+    console.log('\n[실행 가드] 해금표 — 빠진 항목 없음 · 옛 기록은 그대로 열림 · 다음 목표 · 레벨 여정 · 레벨업 카드 (사용자 요청 2026-12-26)');
+    {
+      const KEY = 'chibion-progress-v1', visit = async (save) => {
+        const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), p = await c.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(e.message));
+        await p.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+        if (save) await p.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [KEY, JSON.stringify({ format: 'chibion-progress', version: 1, affection: 20, ...save })]);
+        p.up = () => p.waitForFunction(() => typeof LevelJourney !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 60000 });
+        await p.goto(url); await p.up(); return p;
+      };
+      const p = await visit(null), a = await p.evaluate(() => {
+        const o = {}, all = [...ACCESSORIES.filter((d) => !d.mask).map((d) => 'acc:' + d.id), ...Object.keys(MASK_FAMILIES).map((k) => 'mask:' + k), ...COSTUMES.filter((d) => d.group !== 'secret').map((d) => 'cos:' + d.id),
+          ...EMOTES.filter((d) => !d.hidden).map((d) => 'emote:' + d.id), ...Object.keys(TEX_MODES).map((k) => 'tex:' + k), ...COLOR_THEMES.map((d) => 'color:' + d.id), ...SnackTime.SNACKS.filter((d) => d.id !== 'gold').map((d) => 'snack:' + d.id),
+          ...FourCut.FRAMES.map((d) => 'frame:' + d.id), ...[...document.querySelectorAll('#game-picker .gp-item')].map((b) => 'game:' + b.dataset.game), 'place:fourcut'], plan = LevelPlan.items.map((x) => `${x.kind}:${x.id}`);
+        o.unlisted = all.filter((k) => !plan.includes(k)); o.unknown = plan.filter((k) => !all.includes(k)); o.twice = plan.length - new Set(plan).size;
+        o.empty = []; for (let lv = 1; lv <= LevelPlan.TOP; lv++) if (!LevelPlan.items.some((x) => x.level === lv)) o.empty.push(lv);
+        o.fresh = [state.legacyLevel, LevelPlan.items.filter((x) => isOpen(x.kind, x.id)).every((x) => x.level === 1), COSTUMES.some(costumeUnlocked)];
+        o.goal = document.getElementById('btn-journey').textContent; o.points = document.getElementById('affection-points').textContent;
+        document.getElementById('btn-journey').click(); const page = document.getElementById('journey'); o.page = [page.classList.contains('open'), page.querySelectorAll('li').length, page.querySelector('.next').dataset.level];
+        page.querySelector('[data-item="acc:dragon"]').click(); o.shut = [page.classList.contains('open'), !accEquipped.pal]; page.querySelector('.jn-close').click();
+        // a big reward crosses several levels: one card, points carried over exactly, no menu opened
+        addAffection(500 / AFFECTION_RATE, 9, 9); const card = document.getElementById('level-card'); o.up = [state.level, Math.round(state.affection / 100 * LevelPlan.need(state.level)), card.classList.contains('open'), Object.keys(MENU_PANELS).some(menuPanelOpen)];
+        card.querySelector('.jn-item').click(); o.jump = [document.getElementById('game-picker').classList.contains('open'), card.classList.contains('open')]; closeGamePicker();
+        // during a game the card waits
+        cfStart(12); addAffection(LevelPlan.need(state.level) / AFFECTION_RATE, 9, 9); o.wait = card.classList.contains('open'); cfExit(); o.level = state.level; return o; });
+      await p.waitForFunction(() => document.getElementById('level-card').classList.contains('open'), null, { timeout: 15000 });
+      const kept = await p.evaluate(async (k) => { setCostume('dealer'); saveProgress(); return JSON.parse(localStorage.getItem(k)); }, KEY);
+      check('모든 게임·코스튬·소품·펫·가면·감정·질감·컬러·간식·프레임이 해금표에 한 번씩 있고, Lv.1~30 빈 레벨 없음', !a.unlisted.length && !a.unknown.length && !a.twice && !a.empty.length, JSON.stringify(a));
+      check('첫 방문: Lv.1 항목만 열림 · 상태창에 다음 목표와 점수', a.fresh.join() === '0,true,false' && a.goal.includes('다음 Lv.2') && a.points === '20/100', JSON.stringify([a.fresh, a.goal, a.points]));
+      check('레벨 여정: 30레벨 + 승진 2단계, 다음 목표 표시, 잠긴 칸은 눌러도 입지 않음', a.page.join() === 'true,32,2' && a.shut.join() === 'true,true', JSON.stringify([a.page, a.shut]));
+      check('큰 보상은 레벨마다 필요한 점수를 빼며 여러 단계 오름, 카드 한 장, 창은 안 열림', a.up.join() === '4,120,true,false', JSON.stringify(a.up)); // 520 - 100 - 130 - 170
+      check('레벨업 카드의 칸을 누르면 바로 그 기능으로, 게임 중에는 끝날 때까지 기다림', a.jump.join() === 'true,false' && a.wait === false && a.level === 5, JSON.stringify([a.jump, a.wait, a.level]));
+      check('저장: unlockPlan · legacyLevel 필드 추가, 형식과 버전은 그대로', kept.unlockPlan === 2 && kept.legacyLevel === 0 && kept.version === 1 && kept.format === 'chibion-progress' && kept.level === 5, JSON.stringify([kept.unlockPlan, kept.legacyLevel, kept.level]));
+      check('해금표 오류 없음', !p.errs.length, p.errs.slice(0, 3).join(' | ')); await p.context().close();
+
+      // a save from before the plan: everything its level had opened stays open, worn things stay on, and only the rest waits
+      const v = await visit({ level: 10, costumeId: 'royal_red', texture: 'glass', activeThemeId: 'vip', accessories: { pal: 'dragon' }, storeStamps: { coex: '2026-12-24' } });
+      const look = () => v.evaluate(() => ({ worn: [COS.active && COS.active.id, TEXTURE.mode, state.activeThemeId, accEquipped.pal].join(), legacy: state.legacyLevel, lost: LevelPlan.items.filter((x) => LevelPlan.oldLevel(x.kind, x.id) <= 10 && !isOpen(x.kind, x.id)).map((x) => x.id),
+        shut: ['cos:dracula', 'cos:ref_pan', 'tex:galaxy', 'cos:t_kpop'].every((k) => !isOpen(...k.split(':'))), blackjack: isOpen('game', 'russian-blackjack'), lion: costumeUnlocked(COS_BY_ID.ref_lion), genie: costumeUnlocked(COS_BY_ID.secret_genie) }));
+      const b1 = await look(); await v.reload(); await v.up(); const b2 = await look();
+      check('옛 기록 Lv.10: 열려 있던 것은 하나도 안 잠김 · 입은 옷 그대로 · 새로고침해도 유지', b1.worn === 'royal_red,glass,vip,dragon' && !b1.lost.length && b1.shut && b1.blackjack && b1.legacy === 10 && JSON.stringify(b1) === JSON.stringify(b2), JSON.stringify([b1, b2]));
+      check('매장 스탬프 의상은 레벨과 상관없이 스탬프로만 열림', b1.lion && !b1.genie, JSON.stringify([b1.lion, b1.genie]));
+      await v.goto(url + 'pang.html'); await v.waitForTimeout(400); check('옛 기록으로 치비언 팡! 바로 열림', v.url().endsWith('/pang.html')); await v.context().close();
     }
   } finally { await browser.close(); srv.close(); }
   console.log(failures.length ? `\n❌ 회귀 가드 실패 ${failures.length}건 — 배포 금지` : '\n✅ 회귀 가드 통과');

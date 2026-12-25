@@ -69,7 +69,7 @@ window.FourCut = (() => {
   const $ = (q) => root.querySelector(q), tray = $('.ps-tray'), view = $('.fc-view'), count = $('.fc-count'), hint = $('.ps-hint b'), thumbs = {};
   function drawFrames() {
     root.querySelectorAll('.fc-frames').forEach((box) => { box.replaceChildren(...FRAMES.map((f) => { if (!thumbs[f.id]) { const s = document.createElement('canvas'); s.width = 120; s.height = 160; s.getContext('2d').drawImage(compose(f, []), 0, 0, 120, 160); thumbs[f.id] = s.toDataURL('image/jpeg', 0.85); }
-      const b = document.createElement('button'); b.type = 'button'; b.dataset.frame = f.id; b.className = f === C.frame ? 'on' : ''; b.innerHTML = `<img alt="" src="${thumbs[f.id]}"><span></span>`; b.lastElementChild.textContent = f.name; return b; })); });
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.frame = f.id; b.className = f === C.frame ? 'on' : ''; b.innerHTML = `<img alt="" src="${thumbs[f.id]}"><span></span>`; const open = isOpen('frame', f.id); b.lastElementChild.textContent = open ? f.name : `🔒 Lv.${lockLevel('frame', f.id)}`; b.classList.toggle('locked', !open); return b; })); });
   }
   function drawPoses() { const next = C.plan[C.shots.length]; $('.fc-poses').replaceChildren(...allPoses().map((p) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.pose = p.id; b.className = next && next.id === p.id ? 'on' : ''; b.innerHTML = '<i></i><span></span>'; b.firstElementChild.textContent = p.icon; b.lastElementChild.textContent = p.name; return b; })); const on = $('.fc-poses .on'); if (on) on.parentElement.scrollTo({ left: on.offsetLeft - on.parentElement.offsetLeft - 80, behavior: 'smooth' }); $('.ps-count').textContent = `${Math.min(4, C.shots.length + 1)}/4`; }
   // the part of the screen that goes into a cut
@@ -80,7 +80,7 @@ window.FourCut = (() => {
   function backdrop() { BG.off = C.on && C.booth; container.style.background = C.on && C.booth ? back(C.frame) : ''; }
   function setStep(s) {
     C.step = s; root.dataset.step = s; count.textContent = '';
-    hint.textContent = { setup: '프레임을 고르고 찍기를 눌러요', shoot: '포즈를 고르고, 끌어서 돌려요', result: '완성! 친밀도 +3%' }[s]; requestAnimationFrame(layout);
+    hint.textContent = { setup: '프레임을 고르고 찍기를 눌러요', shoot: '포즈를 고르고, 끌어서 돌려요', result: '완성! 친밀도 +40' }[s]; requestAnimationFrame(layout);
   }
   function start() { // four different poses; what is worn always gets its turn
     const it = itemPose(), pool = POSES.slice().sort(() => Math.random() - 0.5); C.plan = pool.slice(0, 4); if (it) C.plan[Math.floor(Math.random() * 3) + 1] = it; if (!C.plan.some((p) => p.id === 'cut_smile')) C.plan[0] = POSES[0]; // a plain smile keeps every prop in the picture
@@ -91,7 +91,7 @@ window.FourCut = (() => {
     renderer.render(scene, camera); s.getContext('2d').drawImage(g, a.x * k, a.y * k, a.w * k, a.h * k, 0, 0, s.width, s.height); // same task as the draw: the buffer is still there
     C.shots.push(s); root.classList.remove('flash'); void root.offsetWidth; root.classList.add('flash'); SoundFX.playTone(1500, 700, 0.05, 'square', 0.07); SoundFX.playTone(500, 240, 0.08, 'triangle', 0.09, 0.06);
   }
-  function showResult() { stopEmote(); setStep('result'); const h = { x: innerWidth / 2, y: innerHeight * 0.4 }; $('.fc-sheet').src = compose(C.frame, C.shots).toDataURL('image/jpeg', 0.9); SoundFX.fanfare(); addAffection(60, h.x, h.y); spawnParticles(['✨', '🎉', '💛'], h.x, h.y, 8); }
+  function showResult() { stopEmote(); setStep('result'); const h = { x: innerWidth / 2, y: innerHeight * 0.4 }; $('.fc-sheet').src = compose(C.frame, C.shots).toDataURL('image/jpeg', 0.9); SoundFX.fanfare(); addAffection(40 / AFFECTION_RATE, h.x, h.y); spawnParticles(['✨', '🎉', '💛'], h.x, h.y, 8); }
   function frame(dt) {
     if (!C.on || C.step !== 'shoot') return;
     C.t -= dt; const p = C.plan[C.shots.length];
@@ -101,6 +101,7 @@ window.FourCut = (() => {
   }
   root.addEventListener('click', (e) => {
     const f = e.target.closest('[data-frame]'), q = e.target.closest('[data-pose]');
+    if (f && !isOpen('frame', f.dataset.frame)) { SoundFX.locked(); showToast('🔒', `친밀도 Lv.${lockLevel('frame', f.dataset.frame)}이 되면 '${FRAMES.find((x) => x.id === f.dataset.frame).name}' 프레임을 쓸 수 있어요!`); return; }
     if (f) { C.frame = FRAMES.find((x) => x.id === f.dataset.frame); drawFrames(); backdrop(); SoundFX.pop(); if (C.step === 'result') $('.fc-sheet').src = compose(C.frame, C.shots).toDataURL('image/jpeg', 0.9); }
     if (q && C.step === 'shoot') { C.plan[C.shots.length] = allPoses().find((x) => x.id === q.dataset.pose); C.t = Math.max(C.t, 3.4); C.last = 0; if (C.posed) { C.posed = false; stopEmote(); } count.textContent = ''; SoundFX.pop(); drawPoses(); } // time to get into the new pose
   });
@@ -109,7 +110,7 @@ window.FourCut = (() => {
   $('.fc-save').addEventListener('click', () => showPhoto(compose(C.frame, C.shots), 'chibion-4cut'));
   function open() {
     if (C.on) return;
-    if (state.level < EMOTE_UNLOCK_LEVEL) { SoundFX.locked(); showToast('🔒', `친밀도 Lv.${EMOTE_UNLOCK_LEVEL}이 되면 네 컷 사진관이 열려요!`); return; }
+    if (!isOpen('place', 'fourcut')) { SoundFX.locked(); showToast('🔒', `친밀도 Lv.${lockLevel('place', 'fourcut')}이 되면 네 컷 사진관이 열려요!`); return; }
     closeMenuPanels(); if (state.clayMode) exitClayMode(); if (BUBBLE.on) exitBubbleMode(); stopEmote();
     C.on = true; document.body.classList.add('play-on', 'fc-on'); root.classList.add('open'); if (document.fonts && document.fonts.load) document.fonts.load('64px "Jua"', '치비언 네 컷'); drawFrames(); resetViewFull(); DRESS.host = tray; DRESS.top = 74; dressSync(true); backdrop(); setStep('setup'); layout();
   }
