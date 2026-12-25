@@ -54,7 +54,7 @@ window.Stages = (() => {
   // the nameplate: a thick rounded plate bent round the stand
   function plate({ r, y, h = 0.135, arc = 0.64, back, ink, line, depth = 0.022, lean = 0, glow = 0, round = 0.5 }) {
     const W = arc * r, draw = (x, w, H) => { x.fillStyle = back; x.fillRect(0, 0, w, H); if (line) { x.strokeStyle = line; x.lineWidth = 7; const m = 17, q = (H - 2 * m) * round; x.beginPath(); x.moveTo(m + q, m); x.arcTo(w - m, m, w - m, H - m, q); x.arcTo(w - m, H - m, m, H - m, q); x.arcTo(m, H - m, m, m, q); x.arcTo(m, m, w - m, m, q); x.closePath(); x.stroke(); }
-      x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '96px "Jua", "Inter", sans-serif'; x.fillText('GKL 마스코트 치비언', w / 2, H / 2 + 5, w * 0.86); };
+      x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '96px "Jua", "Inter", sans-serif'; x.fillText(PEDESTAL_NAME, w / 2, H / 2 + 5, w * 0.86); };
     const map = picture(1024, Math.round(1024 * h / W), draw), P = [], U = [], C = [], I = [], cols = 48, rows = [[1, 0], [1, 0.55], [0.965, 0.88], [0.9, 1], [-0.9, 1], [-0.965, 0.88], [-1, 0.55], [-1, 0]], q = h * round;
     for (let i = 0; i <= cols; i++) { const u = 0.5 - 0.5 * Math.cos(i / cols * PI), e = Math.min(u, 1 - u) * W, k = e >= q ? 1 : (h / 2 - q + Math.sqrt(Math.max(0, q * q - (q - e) * (q - e)))) / (h / 2), end = smooth(0, 0.02, e);
       rows.forEach(([v, d]) => { const yy = v * k * h / 2, a = (u - 0.5) * arc, R = r + depth * d * end - yy * lean; P.push(Math.sin(a) * R, y + yy, Math.cos(a) * R); U.push(u, 0.5 + yy / h); C.push(1, 1, 1); }); }
