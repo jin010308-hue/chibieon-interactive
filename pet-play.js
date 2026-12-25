@@ -1,7 +1,7 @@
 /* Pets on the pedestal and the Cowardly Lion's two friends (user 12-25: more pets; the lion's friends join in; a pet never overlaps).
    Loaded after fun-play.js. A pet has its own idle habits, an answer to a finger and one move behind the 상호작용 button.
    Where it stands is measured, not fixed: SPOT looks at what the costume, vehicle and props put on the pedestal and takes the first
-   free place; with no free ring for a lap the pet runs along the front and back again. Models: pets.js, fun-wardrobe.js. */
+   free place; with no free ring for a lap the pet runs along the front and back again. Models: pets.js. */
 window.PetPlay = (() => {
   'use strict';
   const PI = Math.PI, TAU = PI * 2, V = (x, y, z) => new THREE.Vector3(x, y, z), { worn, moving, move, model, once, puff, clamp01, smooth, hill, rnd, sph } = FunPlay.kit, { mesh } = PROP_KIT;
@@ -60,7 +60,7 @@ window.PetPlay = (() => {
         const hop = clamp01(P.poke / 0.5), w = T * 13; P.y = Math.sin(hop * PI) * 0.2; if (hop < 1) flap = Math.max(flap, 0.9); P.turn = P.spin ? TAU * smooth(0, 0.6, P.poke) : 0;
         u.body.rotation.z = Math.sin(w) * 0.13 * step; u.body.position.y = Math.abs(Math.cos(w)) * 0.012 * step + Math.sin(T * 2.6) * 0.0025; u.feet.forEach((f, i) => { const s = Math.sin(w + i * PI); f.position.z = s * 0.045 * step; f.position.y = Math.max(0, Math.cos(w + i * PI)) * 0.03 * step; });
         u.wings.forEach((x, i) => { x.rotation.z = (i ? 1 : -1) * (0.08 + flap * (0.65 + 0.55 * Math.sin(T * 34))); }); u.tail.rotation.y = Math.sin(T * (step || flap ? 16 : 3)) * 0.2;
-        u.head.rotation.set(headX, headY, 0); u.low.rotation.x = 0.2 + (P.quack > 0 ? 0.42 * Math.abs(Math.sin(P.quack * 17)) : 0);
+        blink(u, hop < 1); u.head.rotation.set(headX, headY, 0); u.low.rotation.x = 0.2 + (P.quack > 0 ? 0.42 * Math.abs(Math.sin(P.quack * 17)) : 0);
       } },
 
     kitten: { emoji: ['💛', '🐾'], poke() { if (P.n % 3 === 2) SNORT.purr(); else SNORT.cat(); }, lines: ['야옹~ 살살 쓰다듬어 달래요 🐱', '골골골… 기분이 좋은가 봐요!', '흥! 하면서도 꼬리는 살랑살랑이에요', '냐앙~ 한 번 더 만져 달라는데요?'],

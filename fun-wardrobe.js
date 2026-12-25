@@ -167,12 +167,11 @@ const FUN_COSTUMES = (() => {
   return [f_chef, f_bee, f_astro, f_berry];
 })();
 
-// ---------- props: bubble wand, balloons, toy xylophone, duckling ----------
+// ---------- props: bubble wand, balloons, toy xylophone (the duckling is in pets.js) ----------
 Object.assign(PROP_COLORS, {
   bubbles: [{ sw: '#ff8fb8', a: '#ff7fae', b: '#ffe27a' }, { sw: '#5fb8f0', a: '#4aa9ea', b: '#ffffff' }, { sw: '#9b7cf0', a: '#8b6cf0', b: '#9ff0d8' }],
   balloons: [{ sw: '#ff6b7a', set: ['#ff5d70', '#ffc93c', '#4fb3f0', '#7ddb8a', '#b48cff'] }, { sw: '#ffc4d6', set: ['#ffb3cb', '#ffe0ea', '#ffffff', '#ff8fb0', '#f7c7ff'] }, { sw: '#d9a93f', set: ['#f2c14a', '#fff2cc', '#26262c', '#f2c14a', '#ffffff'] }],
-  xylophone: [{ sw: '#c98a4b', wood: '#c98a4b' }, { sw: '#ffffff', wood: '#fdfbf5' }, { sw: '#ff9dbb', wood: '#ff9dbb' }],
-  duckling: [{ sw: '#ffd84a', a: '#ffd84a', s: '#e8344a' }, { sw: '#ffffff', a: '#fffdf6', s: '#4a90e2' }, { sw: '#ffb3c8', a: '#ffb3c8', s: '#ffffff' }, { sw: '#5a4a48', a: '#6a5852', s: '#ffd35c' }]
+  xylophone: [{ sw: '#c98a4b', wood: '#c98a4b' }, { sw: '#ffffff', wood: '#fdfbf5' }, { sw: '#ff9dbb', wood: '#ff9dbb' }]
 });
 const FUN_PROPS = (() => {
   'use strict';
@@ -220,26 +219,10 @@ const FUN_PROPS = (() => {
     const mallets = [-1, 1].map((s) => { const m = new THREE.Group(); m.add(accRod(V(0, 0.05, 0), V(0, -0.27, 0), 0.0115, wood, 10), mesh(new THREE.SphereGeometry(0.037, 20, 14), accMat(s < 0 ? '#ff5d70' : '#4a9bf0', 0.5), [0, -0.29, 0])); g.add(m); return m; });
     g.userData = { bars, mallets, stand: S, tilt: 0.16 }; return g;
   }
-  function duckling(p0) {
-    const p = pal('duckling', p0), g = new THREE.Group(), body = new THREE.Group(), fluff = WARDROBE_KIT.weave(accMat(p.a, 0.8), 'plush'), pale = WARDROBE_KIT.weave(accMat(mix(p.a, '#ffffff', 0.45), 0.85), 'plush'), beak = accMat('#ff9a2e', 0.4), eye = accMat('#1c1410', 0.12, 0, { envMapIntensity: 1 }), sph = new THREE.SphereGeometry(1, 30, 22);
-    const feet = [-1, 1].map((s) => { const f = new THREE.Group(); f.add(mesh(sph, beak, [0, 0.013, 0.03], null, [0.04, 0.014, 0.055])); [-0.5, 0, 0.5].forEach((a) => f.add(mesh(sph, beak, [Math.sin(a) * 0.052, 0.012, 0.03 + Math.cos(a) * 0.044], null, [0.014, 0.011, 0.019]))); f.position.set(s * 0.056, 0, 0); g.add(f); return f; });
-    body.add(mesh(sph, fluff, [0, 0.125, -0.005], null, [0.13, 0.112, 0.145]), mesh(sph, pale, [0, 0.112, 0.05], null, [0.092, 0.084, 0.102]));
-    const tail = mesh(new THREE.ConeGeometry(0.05, 0.11, 20), fluff, [0, 0.175, -0.145], [-0.95, 0, 0], [1, 1, 0.6]); body.add(tail);
-    const wings = [-1, 1].map((s) => { const w = new THREE.Group(); w.add(mesh(sph, fluff, [s * 0.012, -0.045, -0.02], [0.25, 0, 0], [0.024, 0.062, 0.082])); w.position.set(s * 0.118, 0.165, 0.005); body.add(w); return w; });
-    const head = new THREE.Group(); head.position.set(0, 0.215, 0.045); head.add(mesh(sph, fluff, [0, 0.07, 0], null, [0.108, 0.1, 0.1]));
-    [-1, 1].forEach((s) => { head.add(mesh(sph, eye, [s * 0.044, 0.082, 0.087], null, [0.0125, 0.0155, 0.009]), mesh(sph, accMat('#ffffff', 0.2), [s * 0.041, 0.089, 0.0955], null, [0.0042, 0.0042, 0.003]), mesh(sph, accMat('#ff9f9f', 0.8), [s * 0.068, 0.055, 0.075], [0, s * 0.7, 0], [0.018, 0.0125, 0.006])); });
-    const up = mesh(sph, beak, [0, 0.058, 0.115], [0.1, 0, 0], [0.034, 0.0135, 0.034]), low = mesh(sph, accMat('#f07f1a', 0.45), [0, 0.046, 0.108], [0.2, 0, 0], [0.026, 0.0095, 0.026]); head.add(up, low);
-    [[-0.3, 0.05], [0, 0.065], [0.32, 0.048]].forEach(([a, l]) => head.add(mesh(new THREE.ConeGeometry(0.0095, l, 10), fluff, [Math.sin(a) * 0.03, 0.165 + l * 0.3, 0], [0.15, 0, -a * 1.5]))); body.add(head);
-    // chip-striped scarf
-    const c = document.createElement('canvas'); c.width = 256; c.height = 16; const x = c.getContext('2d'); for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? p.s : mix(p.s, p.s === '#ffffff' ? '#ff6f95' : '#ffffff', 0.92); x.fillRect(i * 16, 0, 16, 16); } const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
-    const sm = WARDROBE_KIT.weave(accMat('#ffffff', 0.8, 0, { map: t }), 'knit'); body.add(mesh(new THREE.TorusGeometry(0.078, 0.024, 12, 40), sm, [0, 0.218, 0.03], [PI / 2 - 0.12, 0, 0], [1, 1, 0.85]), mesh(WARDROBE.rounded(0.042, 0.085, 0.016, 0.012, 0.004), WARDROBE_KIT.weave(accMat(p.s, 0.8), 'knit'), [0.05, 0.17, 0.115], [-0.35, 0.3, 0.2]));
-    g.add(body); g.userData = { body, head, low, wings, feet, tail }; g.scale.setScalar(1.32); return g;
-  }
   void gold;
   return { WAND_POSE, BALLOON_POSE, NOTES, FILM_TIME, filmMaterial, list: [
     { id: 'bubbles', name: '비눗방울', icon: '🫧', slot: 'hand', grip: 'one', holdHand: 'r', build: bubbles, mount: 'arm', speech: '후우~ 비눗방울을 톡톡 터뜨려 보세요! 🫧', arms: { l: null, r: WAND_POSE } },
     { id: 'balloons', name: '풍선 다발', icon: '🎈', slot: 'hand', grip: 'one', holdHand: 'r', build: balloons, mount: 'arm', speech: '풍선이 두둥실~ 놓치지 않게 꼭! 🎈', arms: { l: null, r: BALLOON_POSE } },
-    { id: 'xylophone', name: '실로폰', icon: '🎶', slot: 'hand', grip: 'two', build: xylophone, speech: '건반을 톡톡 눌러 같이 연주해요! 🎶', arms: { l: { z: 0.12, x: -1.02 }, r: { z: -0.12, x: -1.02 } } },
-    { id: 'duckling', name: '아기 오리', icon: '🐥', slot: 'pal', build: duckling, speech: '새 친구 아기 오리예요. 톡 건드려 보세요! 🐥' }
+    { id: 'xylophone', name: '실로폰', icon: '🎶', slot: 'hand', grip: 'two', build: xylophone, speech: '건반을 톡톡 눌러 같이 연주해요! 🎶', arms: { l: { z: 0.12, x: -1.02 }, r: { z: -0.12, x: -1.02 } } }
   ] };
 })();
