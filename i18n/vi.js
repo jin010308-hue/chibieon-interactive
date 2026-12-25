@@ -1268,5 +1268,11 @@ ChibiSettings.addLanguage('vi', {
 "양반": "Yangban",
 "샌님": "quý tộc",
 "{0} ({1}) · {2} — {3} · {4} 벗음": "{0} ({1}) · {2} — {3} · Đã tháo {4}",
-"{0} · {1} — {2} · {3} 벗음": "{0} · {1} — {2} · Đã tháo {3}"
+"{0} · {1} — {2} · {3} 벗음": "{0} · {1} — {2} · Đã tháo {3}",
+"버저비터!! 마지막 슛 성공! (+{0})": "Ghi điểm lúc còi vang!! Cú ném cuối đã vào! (+{0})",
+"버저가 울릴 때 떠 있던 공이 들어가면 300점을 더 받아요.": "Bóng đang bay khi còi vang mà vào rổ thì được thêm 300 điểm.",
+"버저가 울렸어! 이 공이 들어가면 버저비터!": "Còi vang rồi! Bóng này vào là buzzer beater!",
+"버저비터라니! 오늘의 주인공은 너야!": "Buzzer beater! Hôm nay bạn là nhân vật chính!",
+"곧 버저! 지금 마지막 슛을 던져!": "Sắp hết giờ! Ném cú cuối ngay!",
+"버저비터 보너스": "Thưởng buzzer beater"
 });

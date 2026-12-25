@@ -1268,5 +1268,11 @@ ChibiSettings.addLanguage('en', {
 "양반": "Yangban",
 "샌님": "noble",
 "{0} ({1}) · {2} — {3} · {4} 벗음": "{0} ({1}) · {2} — {3} · {4} off",
-"{0} · {1} — {2} · {3} 벗음": "{0} · {1} — {2} · {3} off"
+"{0} · {1} — {2} · {3} 벗음": "{0} · {1} — {2} · {3} off",
+"버저비터!! 마지막 슛 성공! (+{0})": "Buzzer beater!! The last shot is in! (+{0})",
+"버저가 울릴 때 떠 있던 공이 들어가면 300점을 더 받아요.": "If a ball is in the air at the buzzer and goes in, you get 300 extra points.",
+"버저가 울렸어! 이 공이 들어가면 버저비터!": "The buzzer! If this ball goes in, it's a buzzer beater!",
+"버저비터라니! 오늘의 주인공은 너야!": "A buzzer beater! You are today's hero!",
+"곧 버저! 지금 마지막 슛을 던져!": "Almost the buzzer! Take your last shot now!",
+"버저비터 보너스": "Buzzer-beater bonus"
 });

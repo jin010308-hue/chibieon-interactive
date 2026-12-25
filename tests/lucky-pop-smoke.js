@@ -325,6 +325,24 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       HP.time = 0.01; hoopFrame(0.05);
       out.phase = HP.phase; out.aff = HP.affection; out.payload = payload; out.modal = document.getElementById('hp-result').classList.contains('open');
       document.getElementById('hp-replay').click(); document.getElementById('mini-start-begin').click(); out.replay = HP.phase === 'play' && HP.score === 0 && HP.time === HP_SEC;
+      { // buzzer beater: in the air at 0 s = live; goal = normal points + 300; miss, held ball and an already scored ball add nothing
+        const open = () => document.getElementById('hp-result').classList.contains('open'), again = () => { hpExit(); hpStart(); document.getElementById('mini-start-begin').click(); };
+        const run = () => { let n = 0; while (HP.phase === 'buzzer' && n++ < 2000) hoopFrame(1 / 60); return n / 60; };
+        const row = () => !document.getElementById('hp-buzzer').hidden;
+        const good = () => {   // lead the sliding hoop: be over it when the ball comes back down to the rim
+          const v = hpAimFor(HP.hoopX, HP_HOOP_Y - 120), fall = -v.vy / HP_G + Math.sqrt(240 / HP_G), slide = hpMoving() ? HP.hoopV || HP_HOOP_SPEED : 0;
+          return { vx: (HP.hoopX + slide * fall - HP.ball.x) / fall, vy: v.vy };
+        };
+        HP.time = 0.5; hpShoot(good()); for (let i = 0; i < 40; i++) hoopFrame(1 / 60);
+        const b = { mid: [HP.phase, HP.score, open(), HP.time], relock: hpShoot(good()) }; b.wait = run();
+        b.hit = [HP.phase, HP.score, HP.buzzer, HP.affection, payload.score, payload.buzzerBonus, document.getElementById('hp-final').textContent, row(), open()];
+        again(); HP.combo = 2; HP.time = 0.5; hpShoot(good()); for (let i = 0; i < 40; i++) hoopFrame(1 / 60); run(); b.hot = HP.score;
+        again(); b.reset = [HP.buzzer, HP.time]; HP.time = 0.2; hpShoot({ vx: -40, vy: -300 }); for (let i = 0; i < 15; i++) hoopFrame(1 / 60); b.missLive = HP.phase; run(); b.miss = [HP.phase, HP.score, HP.buzzer, row(), open()];
+        again(); HP.time = 0.02; HP.drag = { sx: HP.ball.x, sy: HP.ball.y, cx: HP.ball.x, cy: HP.ball.y + 150 }; hoopFrame(0.05); b.held = [HP.phase, HP.score, HP.drag];
+        again(); hpShoot(good()); while (!HP.ball.scored) hpStep(1 / 120); HP.time = 0.005; hoopFrame(0.02); b.scoredBefore = [HP.phase, HP.score, HP.buzzer];
+        again(); HP.time = 1.2; hpShoot(good()); hoopFrame(0.25); while (HP.phase === 'play') hoopFrame(0.25); while (HP.phase === 'buzzer') hoopFrame(0.25); b.slow = [HP.score, HP.buzzer];   // 4 fps
+        out.buzz = b;
+      }
       hpExit(); out.closed = !HP.on && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible';
       return out;
     });
@@ -334,6 +352,11 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('농구: 실제 궤적 스위시 3연속 160 → 380 → 755 + HOT GOLDEN, 날아가는 중 재발사 잠금',
       hp.s1[0] === true && hp.s1[1] === false && JSON.stringify(hp.r1) === '[160,1]' && JSON.stringify(hp.r2) === '[380,2]' && JSON.stringify(hp.r3) === '[755,3,"hot"]', hp);
     check('농구: 빗나가면 연속 골 0, 15초 전엔 골대 고정 → 15초 지나면 이동', JSON.stringify(hp.miss) === '[755,0,1]' && hp.still && hp.moved, hp);
+    const bz = hp.buzz;
+    check('농구 버저비터: 0초에 떠 있는 공은 결과 창 전에 기다림, 새 슛은 잠김', JSON.stringify(bz.mid) === '["buzzer",0,false,0]' && bz.relock === false && bz.wait < 4, bz);
+    check('농구 버저비터: 골 점수 + 300이 결과·친밀도·콜백에 반영, 3연속이면 1.5배 골 + 300', JSON.stringify(bz.hit) === '["end",460,300,23,460,300,"460",true,true]' && bz.hot === 675, bz);
+    check('농구 버저비터: 빗나감·당기던 공·이미 들어간 공은 보너스 없음, 다시 하면 초기화', JSON.stringify(bz.reset) === '[0,60]' && bz.missLive === 'buzzer' && JSON.stringify(bz.miss) === '["end",0,0,false,true]' &&
+      JSON.stringify(bz.held) === '["end",0,null]' && JSON.stringify(bz.scoredBefore) === '["end",160,0]' && JSON.stringify(bz.slow) === '[460,300]', bz);
     check('농구: 끝 → 결과 창, 친밀도 = 100점당 1% + 3연속 +5%, onHoopComplete · 다시 하기 · 나가기',
       hp.phase === 'end' && hp.modal && hp.aff === 62 && hp.payload && hp.payload.score === 755 && hp.payload.bestCombo === 3 && hp.payload.affectionGain === 62 && hp.payload.coinGain === 30 && hp.replay && hp.closed, hp);
 
