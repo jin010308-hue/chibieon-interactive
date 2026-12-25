@@ -143,5 +143,6 @@
         once(t, 3.2, 'up', () => { SoundFX.surprise(); puff(['❗', '💦'], 3); });
       } }
   );
+  window.EMOTE_KIT = { clamp01, smooth, spring, mesh, prop, face, once, puff, glossy, sphere, heartGeo }; // for classic-emotes.js
   renderEmoteGrid();
 })();

@@ -31,7 +31,7 @@
     if (result) { let open = false; new MutationObserver(() => { const now = result.classList.contains('open'); if (now && !open) rain(); open = now; }).observe(result, { attributes: true, attributeFilter: ['class'] }); }
   });
   const float = window.lpFloat;
-  window.lpFloat = function (text, x, y, cls) { float(text, x, y, cls); if (cls === 'lp-bad') bad(); else { burst(x, y + 14, cls === 'lp-gold' ? 2 + Math.min(2, combo * 0.2) : 1, scoreBox()); shake(cls === 'lp-gold' ? 0.42 : 0.28); } };
+  window.lpFloat = function (text, x, y, cls) { float(text, x, y, cls); if (cls === 'lp-bad') bad(); else { burst(x, y + 14, cls === 'lp-gold' ? 2 + Math.min(2, combo * 0.2) : 1, scoreBox()); shake(cls === 'lp-gold' ? 0.42 : 0.28, LP.fever ? 0.5 : 0.8); /* fever hits come so fast that they added up to the full 15 px */ } };
   const goal = window.hpGoal;
   window.hpGoal = function () { const was = HP.score; goal(); if (HP.score > was) { const r = $('hp-court').getBoundingClientRect(); burst(r.left + HP.hoopX / HP_W * r.width, r.top + (HP_HOOP_Y + 14) / HP_H * r.height, HP.ball.rim ? 2 : 3, scoreBox()); shake(HP.ball.rim ? 0.4 : 0.55); } };
   const deal = window.cfRender;

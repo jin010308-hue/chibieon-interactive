@@ -334,7 +334,7 @@
       function spawnLineBeam(r,c,dir){const beam=document.createElement('div');beam.className=dir==='col'?'line-beam line-beam-col':'line-beam';if(dir==='col'){beam.style.left=((c+.15)/SIZE*100)+'%';beam.style.top='0%';beam.style.width=(.7/SIZE*100)+'%';beam.style.height='100%'}else{beam.style.top=((r+.15)/SIZE*100)+'%';beam.style.left='0%';beam.style.height=(.7/SIZE*100)+'%';beam.style.width='100%'}fxLayer.appendChild(beam);setTimeout(()=>beam.remove(),380)}
       // A pop in progress stops here for good once its game is over or restarted; it used to add its score to the next game.
       // Candy effects (effects-core.js): sparks at the pop, coins into the score, combo slam. Colours of the popped tiles stay as they are.
-      const FX=window.GfxCore?window.GfxCore(()=>document.querySelector('.board-frame')):null,comboSeen={n:0};
+      const FX=window.GfxCore?window.GfxCore(()=>document.querySelector('.board-frame'),.4):null,comboSeen={n:0};
       const cellPoint=(r,c)=>{const b=boardGrid.getBoundingClientRect(),p=getCellCenterPercent(r,c);return[b.left+b.width*p.x/100,b.top+b.height*p.y/100]};
       function fxPop(r,c,power){if(!FX)return;const[x,y]=cellPoint(r,c);FX.burst(x,y,power,scoreDisplay);FX.shake(Math.min(.6,.1+power*.12));scoreDisplay.classList.remove('gfx-pop');void scoreDisplay.offsetWidth;scoreDisplay.classList.add('gfx-pop')}
       const sleep=ms=>{const run=runId;return new Promise(resolve=>setTimeout(()=>{if(run===runId)resolve()},ms))};

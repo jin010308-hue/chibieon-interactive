@@ -3488,6 +3488,29 @@ function serve() {
         return out.join();
       });
       check('게임 시작 카드 7개: 규칙이 한 줄씩 네 개', rules === '4,4,4,4,4,4,4', rules);
+      const gates = await mp.evaluate(() => {
+        const out = [], gate = document.getElementById('mini-start-gate');
+        for (const [id, start, on] of [['lucky-pop', lpStart], ['cup-shuffle', csStart], ['card-flip', cfStart], ['baccarat', bcStart], ['hoop', hpStart], ['lucky-link', llStart], ['rbj-game', rbjPrepare]]) {
+          start(); const game = document.getElementById(id);
+          if (!game.classList.contains('open')) out.push(id + ': 게임이 아직 안 열림');
+          if (!gate.contains(document.elementFromPoint(innerWidth / 2, innerHeight / 2))) out.push(id + ': 시작 카드가 가려짐');
+          document.getElementById('mini-start-cancel').click(); if (game.classList.contains('open') || gameOpen()) out.push(id + ': 나가기 뒤에도 남음');
+        }
+        return out;
+      });
+      check('시작 카드는 7개 모두 로비가 아니라 게임 화면 위에 뜨고, 나가기로 닫힘 (사용자 보고 12-25 블랙잭)', gates.length === 0, gates.join(' / '));
+      const sticky = await mp.evaluate(async () => {
+        const out = []; state.level = 40; renderCostumeGrid(); renderAccessoryGrid();
+        for (const [open, grid, wear] of [[() => toggleCostumePanel(true), 'costume-grid', () => setCostume('t_fisher')], [() => toggleAccessoryPanel(true), 'accessory-grid', () => { setCostume(null); ['hat', 'sunglasses', 'scarf', 'wings', 'fan'].forEach((i) => { if (accEquipped[ACC_BY_ID[i].slot] !== i) equipAccessory(i); }); }]]) {
+          open(); wear(); const el = document.getElementById(grid); Object.assign(el.style, { maxHeight: '240px', overflowY: 'auto' }); /* Tailwind may be blocked here */ el.scrollTop = el.scrollHeight; await new Promise((r) => requestAnimationFrame(r));
+          const at = el.scrollTop, row = el.querySelector('.color-row'), a = row.getBoundingClientRect(), b = el.getBoundingClientRect();
+          if (at < 50 || Math.abs(a.top - b.top) > 2 || a.height < 38 || a.height > 60) out.push([grid, at, a.top - b.top, a.height].map(String).join());
+          if (grid === 'accessory-grid' && !row.querySelector('.color-dot').dataset.color.startsWith('fan:')) out.push('방금 고른 소품이 맨 앞이 아님');
+          row.querySelectorAll('.color-dot')[1].click(); await new Promise((r) => requestAnimationFrame(r)); if (Math.abs(el.scrollTop - at) > 2) out.push(grid + ' 목록이 튐 ' + (el.scrollTop - at));
+        }
+        closeMenuPanels(); return out;
+      });
+      check('색 고르기 줄: 목록을 맨 아래로 내려도 위에 붙어 있고, 색을 골라도 목록이 안 움직임', sticky.length === 0, sticky.join(' / '));
       // 치비언 팡 has its own page. Sideways its start button was below the screen until the card got two columns.
       const pp = await mctx.newPage(); await pp.setViewportSize({ width: 740, height: 360 }); await pp.goto(url + 'pang.html?test=1', { waitUntil: 'domcontentloaded' });
       const pr = await pp.evaluate(() => ({ rules: document.querySelectorAll('#pangRules li').length, h: document.querySelector('#readyModal > div').offsetHeight,
@@ -3755,7 +3778,9 @@ function serve() {
         bare(); equipAccessory('scarf'); equipAccessory('fan'); step(60); const a0 = rightArmPivot.rotation.x; pressItemAction(); step(130); pressItemAction(); step(40); o.hand = [state.emote && state.emote.def.id, +(rightArmPivot.rotation.x - a0).toFixed(3)]; stopEmote();
         // emote props parked on the head must not blow up the fisher's headband
         bare(); startEmote('flower'); step(20); setCostume('t_fisher'); step(2); const box = new THREE.Box3().setFromObject(COS.active.parts.head), sz = box.getSize(new THREE.Vector3()); o.band = [+sz.x.toFixed(2), +sz.z.toFixed(2)]; stopEmote();
+        bare(); const slow = clock.getDelta; clock.getDelta = () => { clock.elapsedTime += 0.1; return 0.1; }; o.emotes = EMOTES.filter((d) => !d.hidden).map((d) => { startEmote(d.id); let bad = ''; for (let k = 0; state.emote && k < 200; k++) { step(1); if (![...characterRoot.position.toArray(), characterRoot.rotation.y, characterRoot.scale.y, leftArmPivot.rotation.x].every(Number.isFinite)) bad = 'NaN'; } if (state.emote) bad += ' 안 끝남'; if (ALL_PROPS.some((m) => m.visible)) bad += ' 소품 남음'; step(25); if (Math.abs(characterRoot.rotation.y) > 0.06 || Math.abs(characterRoot.position.x) > 0.03) bad += ' 제자리 아님'; return bad ? d.id + bad : ''; }).filter(Boolean); clock.getDelta = slow;
         bare(); setCostume('dealer'); pickItemColor(COS_BY_ID.dealer, 2); equipAccessory('wings'); pickItemColor(ACC_BY_ID.wings, 3); saveProgress(); clock.getDelta = d0; renderer.render = real; return o; });
+      check('감정표현 23개: 끝까지 재생되고, 소품이 사라지고, 치비언이 제자리로 돌아옴', x.emotes.length === 0, x.emotes.join(' / '));
       check('코스튬 28벌·소품 32개(가면·KF-94 제외) 모두 색 3가지 이상과 상호작용', x.counts.join() === '28,32' && !x.noColor.length && !x.noMove.length, JSON.stringify([x.counts, x.noColor, x.noMove]));
       check('저장된 색 복원 · 잘못된 값은 무시', x.restored === '{"hat":2}', x.restored);
       check('색을 바꿔도 같은 자리에 하나만 남음', !x.colour.length, x.colour.join());

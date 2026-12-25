@@ -144,7 +144,11 @@
     #action-dock .action-btn > span:first-child { font-size: 18px; line-height: 1; }
     #action-dock .action-btn > span + span { max-width: 100%; overflow: hidden; text-overflow: clip; }
     #action-dock #btn-reset-view, #action-dock #btn-capture { flex: 0 0 38px; }
-    .color-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 2px 2px 4px; }
+    /* Stays on top while the list scrolls (user 12-25), in one line that slides sideways, so it never eats a short list. */
+    .color-row { grid-column: 1 / -1; position: sticky; top: 0; z-index: 6; display: flex; gap: 12px; align-items: center; padding: 5px 10px; min-width: 0; min-height: 42px;
+      overflow-x: auto; scrollbar-width: none; background: #fff6e2; border-radius: 14px; box-shadow: 0 3px 8px rgba(90, 50, 10, .2); }
+    .color-row::-webkit-scrollbar { display: none; }
+    .color-row > * { flex: none; }
     .color-row strong { font-size: 11px; font-weight: 800; color: #6b3f12; }
     .color-set { display: flex; align-items: center; gap: 2px; font-size: 15px; }
     .color-dot { position: relative; width: 32px; height: 32px; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
@@ -832,7 +836,7 @@
     #gp-close { width: 100%; margin-top: 10px; padding: 10px 0; border-radius: 16px; border: 0; background: #4a2a5e; color: #fff; font-size: 15px; font-weight: 900; }
 
     /* Every mini-game opens behind an explicit start gate: clocks only run after the player taps Start. */
-    #mini-start-gate { position: fixed; inset: 0; z-index: 65; display: none; align-items: center; justify-content: center;
+    #mini-start-gate { position: fixed; inset: 0; z-index: 75; /* over the blackjack table (70) and its sparks (72) */ display: none; align-items: center; justify-content: center;
       padding: 18px; background: rgba(10, 4, 18, .68); }
     #mini-start-gate.open { display: flex; }
     #mini-start-gate .msg-card { width: min(92vw, 360px); padding: 24px 20px; border: 3px solid #e8b730; border-radius: 26px;
@@ -4713,8 +4717,8 @@
     // gives a true gray / red skin, which a multiplicative tint on yellow cannot.
     const FACE_PALETTES = {
       normal: { dark: '#efb43a', light: '#ffdb74' },
-      pale:   { dark: '#7c879e', light: '#cdd4e2' },
-      angry:  { dark: '#8a3426', light: '#cf5f48' }
+      pale:   { dark: '#8ea4c9', light: '#e4ecf9' },
+      angry:  { dark: '#d2492f', light: '#ff9474' }
     };
     const SKIN_NORMAL = FACE_PALETTES.normal, SKIN_LIGHT = srgbColor(SKIN_NORMAL.light);
     const faceSkin = { dark: srgbColor(FACE_PALETTES.normal.dark), light: srgbColor(FACE_PALETTES.normal.light) };
@@ -6983,7 +6987,9 @@
       const hp = getHeadScreenPos(); spawnParticles(['✨', '🎨'], hp.x, hp.y + 60, 5);
       saveProgress();
     }
-    // One line of colour dots per worn item, on top of the costume and prop lists.
+    // Colour dots of everything worn, on top of the costume and prop lists: the item picked last comes first, and the line
+    // keeps its sideways position when it is drawn again after a pick.
+    const COLOR_ROW = { first: null, left: 0 };
     function addColorRow(grid, defs) {
       const row = document.createElement('div');
       row.className = 'color-row';
@@ -7002,7 +7008,11 @@
         });
         row.appendChild(box);
       });
-      if (defs.length) grid.appendChild(row);
+      if (!defs.length) return;
+      grid.appendChild(row);
+      const left = COLOR_ROW.left; // set once the whole list is back: a layout now, with only this line in it, throws the list to its top
+      if (left) queueMicrotask(() => { row.scrollLeft = left; });
+      row.addEventListener('scroll', () => { COLOR_ROW.left = row.scrollLeft; }, { passive: true });
     }
     // level gate for single items (십이지 모자 = Lv.9) on top of the Lv.5 accessory unlock
     function accessoryItemUnlocked(def) {
@@ -7059,6 +7069,7 @@
       // the xylophone stands where a handlebar is: only one of the two
       const clash = id === 'xylophone' ? accEquipped.ride : def.slot === 'ride' && accEquipped.hand === 'xylophone' ? 'xylophone' : null;
       if (clash && accEquipped[def.slot] !== id) { const off = ACC_BY_ID[clash]; off.group.visible = false; disposeAccessoryModel(off); accEquipped[off.slot] = null; showToast(off.icon, `${off.name}을(를) 벗었어요`); }
+      COLOR_ROW.first = id; COLOR_ROW.left = 0;
       ensureAccessoryBuilt(def);
       if (def.slot === 'hand') resetItemAction();
       let maskRemoved = [];
@@ -7376,7 +7387,7 @@
         return;
       }
       syncMaskPicker();
-      if (unlocked) addColorRow(accGridEl, Object.values(accEquipped).filter(Boolean).map((id) => ACC_BY_ID[id]).filter((d) => d.colors && accessoryWins(d.slot)));
+      if (unlocked) addColorRow(accGridEl, Object.values(accEquipped).filter(Boolean).map((id) => ACC_BY_ID[id]).filter((d) => d.colors && accessoryWins(d.slot)).sort((a, b) => (b.id === COLOR_ROW.first) - (a.id === COLOR_ROW.first)));
       Object.keys(ACC_SLOTS).forEach((slot) => {
         if (slot === 'mask') {
           const worn = accEquipped.mask && ACC_BY_ID[accEquipped.mask];
@@ -18160,21 +18171,24 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       return { root: clone, head: map.get(headPivot), leftArm: map.get(leftArmPivot), rightArm: map.get(rightArmPivot), setFace, costumeId: COS.active ? COS.active.id : null, textureMode: TEXTURE.mode };
     }
 
+    // Like the other games: open the game first, then the start card on top of it. This game used to ask before it opened
+    // (mount() deals at once), so its card stood in the lobby. Now it waits at the betting step, where no clock runs.
     function rbjPrepare() {
       if (AR.mode) { showToast('🃏', 'AR 화면에서는 미니 게임을 할 수 없어요'); return; }
       if (state.clayMode || (typeof BUBBLE !== 'undefined' && BUBBLE.on)) { showToast('🃏', '촉감 모드를 끄고 다시 눌러 주세요'); return; }
+      if (!rbjStart()) return;
       miniStartShow('치비언 러시안 블랙잭', [
         ['🃏', '카드 합이 21에 가까운 쪽이 이겨요.\n21을 넘으면 져요.'],
         ['🪙', '1,000칩으로 최대 5판,\n판마다 베팅을 정하세요.'],
         ['👆', '내 비공개 카드를 확인하고,\n더 받을지 멈출지 고르세요.'],
         ['✨', '마지막에 더블 업, 강제 교환,\n그대로 승부 중 하나를 골라요.']
-      ], rbjStart, function () {});
+      ], () => { SoundFX.chipSpin(); }, () => window.ChibieonRussianBlackjack.exit());
     }
 
     function rbjStart() {
       if (AR.mode || state.clayMode || (typeof BUBBLE !== 'undefined' && BUBBLE.on)) {
         showToast('🃏', '현재 모드에서는 블랙잭을 시작할 수 없어요');
-        return;
+        return false;
       }
       if (LP.on) lpExit();
       if (CS.on) csExit();
@@ -18229,7 +18243,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         }
         RBJ_SAVED = null;
         undressMiniDealer();
+        return false;
       }
+      return true;
     }
 
     function gameLocked(id) { return state.level < (GAME_LEVELS[id] || 0); }
@@ -18647,6 +18663,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
   </script>
   <script src="hoop-court.js"></script>
   <script src="new-emotes.js"></script>
+  <script src="classic-emotes.js"></script>
   <script src="play-moves.js"></script>
   <script src="fun-play.js"></script>
   <script src="snack-time.js"></script>
