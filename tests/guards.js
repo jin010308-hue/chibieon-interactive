@@ -3955,6 +3955,11 @@ function serve() {
         setCostume('f_berry'); renderer.render = real; const wasBg = BG.mode; document.getElementById('btn-fourcut').click(); FourCut.start(); renderer.render = () => {}; const C = FourCut.C; let n = 0; const off = BG.off; while (C.step === 'shoot' && n++ < 900) { if (C.t < 0.04) renderer.render = real; step(1); renderer.render = () => {}; }
         await new Promise((r) => setTimeout(r, 900)); const sig = C.shots.map((c) => { const q = document.createElement('canvas'); q.width = q.height = 16; const k = q.getContext('2d'); k.drawImage(c, 0, 0, 16, 16); return [...k.getImageData(0, 0, 16, 16).data].join(); }); o.cuts = [C.step, new Set(sig).size, C.plan.some((q) => q.id === 'move_f_berry'), off];
         document.querySelector('.fc-save').click(); o.photo = [document.getElementById('photo-modal').classList.contains('open'), photoSaveEl.download.replace(/\d+-\d+/, ''), photoPreviewEl.src.slice(0, 15)]; photoModalEl.classList.remove('open'); const sheet = FourCut.compose(C.frame, C.shots); o.size = [sheet.width, sheet.height];
+        // every emote of the menu is a pose, in the menu's order; a locked one cannot be picked; looking through the list stops the countdown
+        { const lv = state.level, old = state.legacyLevel, tiles = () => [...document.querySelectorAll('.fc-poses [data-pose]')], menu = LevelPlan.inOrder('emote', EMOTES.filter((d) => !d.hidden)).map((d) => d.id); FourCut.start(); const all = tiles().map((b) => b.dataset.pose).filter((id) => menu.includes(id)).join() === menu.join() && !tiles().some((b) => b.classList.contains('locked'));
+          state.level = 3; state.legacyLevel = 0; let leak = ''; for (let i = 0; i < 40; i++) { FourCut.start(); C.plan.forEach((q) => { if (menu.includes(q.id) && !isOpen('emote', q.id)) leak += q.id; }); }
+          const locked = tiles().filter((b) => b.classList.contains('locked')).map((b) => b.dataset.pose).join() === menu.filter((id) => !isOpen('emote', id)).join(), was = C.plan[0].id; document.querySelector('[data-pose="soul"]').click(); const kept = C.plan[0].id === was; document.querySelector('[data-pose="kiss"]').click(); const chosen = C.plan[0].id;
+          step(30); const runs = C.t < 3; document.querySelector('.fc-poses').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); step(10); o.emotes = [all, leak, locked, kept, chosen, runs, C.t >= 3.4]; state.level = lv; state.legacyLevel = old; }
         FourCut.close(); step(2); o.after = [BG.off, BG.mode === wasBg, container.style.background, !!state.emote]; saveProgress(); clock.getDelta = d0; renderer.render = real; return o; });
       check('저장된 간식 기록 복원 · 잘못된 값은 무시', x.log === '{"tasted":{"lemon":2},"fortune":null}', x.log);
       check('네 컷 사진관은 Lv.3부터', x.locked && x.open, JSON.stringify([x.locked, x.open]));
@@ -3969,6 +3974,7 @@ function serve() {
       check('겁쟁이 사자: 두 친구가 터치에 반응하고 함께 춤춘 뒤 제자리', x.friends.join() === 'funtrue,funtrue' && x.dance.join() === 'true,true', JSON.stringify([x.friends, x.dance]));
       check('찰흙 모드처럼 소품을 숨기면 아기 오리도 숨음', x.pal.join() === 'false,true', x.pal.join());
       check('네 컷: 서로 다른 사진 4장, 입은 코스튬 포즈 포함', x.cuts.join() === 'result,4,true,true', x.cuts.join());
+      check('네 컷: 감정표현 메뉴의 모든 감정표현이 같은 순서로 · 잠긴 것은 못 고름 · 고르는 동안 카운트다운 멈춤', x.emotes.join() === 'true,,true,true,kiss,true,true', x.emotes.join());
       check('네 컷 저장: 사진 창 · JPEG · 1200×1600', x.photo[0] && x.photo[1] === 'chibion-4cut-.jpg' && x.photo[2] === 'data:image/jpeg' && x.size.join() === '1200,1600', JSON.stringify([x.photo, x.size]));
       check('사진관을 나가면 배경·표정이 원래대로', x.after.join() === 'false,true,,false', x.after.join());
       await f.reload(); await up(); const kept = await f.evaluate(() => [Object.keys(SNACK_LOG.tasted).length, !!SNACK_LOG.fortune]);
