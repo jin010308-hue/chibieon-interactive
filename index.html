@@ -5536,7 +5536,7 @@
       emoteStatusDescEl.textContent = '감정을 눌러 치비언의 다양한 표정과 몸짓을 구경하세요!';
       document.getElementById('emote-panel-title').textContent = `치비언 감정표현 ${open.length}/${defs.length}`;
       emoteGridEl.innerHTML = '';
-      byLevel(defs, 'emote').forEach((def) => {
+      LevelPlan.inOrder('emote', defs).forEach((def) => {
         const unlocked = isOpen('emote', def.id), level = lockLevel('emote', def.id);
         const isActive = state.emote && state.emote.def.id === def.id;
         const btn = document.createElement('button');

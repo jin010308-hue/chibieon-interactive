@@ -51,6 +51,10 @@ window.LevelPlan = (() => {
     items.push({ kind, id, level: +lv }); at[kind + ':' + id] = +lv;
   })));
   const levelOf = (kind, id) => at[kind + ':' + id] || 1;
+  // Buttons in the order of this table (user 12-26: emotes and snacks stand in the order they unlock). Fixed places: a tile does not
+  // jump when it opens. Not listed here (the golden snack, a collection reward) = last.
+  const rank = new Map(items.map((x, i) => [x.kind + ':' + x.id, i]));
+  const inOrder = (kind, defs) => { const r = (d) => (rank.has(kind + ':' + d.id) ? rank.get(kind + ':' + d.id) : items.length); return defs.slice().sort((a, b) => r(a) - r(b)); };
 
   // The levels before this plan. A save from then keeps everything its level had opened (progress field `legacyLevel`):
   // nobody loses a game or an outfit to the new table.
@@ -85,5 +89,5 @@ window.LevelPlan = (() => {
     return kept;
   }
   const isOpen = (kind, id, level, legacy, kept = {}) => level >= levelOf(kind, id) || (legacy > 0 && legacy >= oldLevel(kind, id)) || kept[kind + ':' + id] === true;
-  return { VERSION, LEVELS, TOP, TITLES, items, need, title, levelOf, oldLevel, legacyOf, keptOf, isOpen };
+  return { VERSION, LEVELS, TOP, TITLES, items, need, title, levelOf, inOrder, oldLevel, legacyOf, keptOf, isOpen };
 })();
