@@ -2292,6 +2292,7 @@
   <script src="venue-halls.js"></script>
   <script src="src/games/chibieonRussianBlackjack/russianBlackjackEngine.js"></script>
   <script src="src/games/chibieonRussianBlackjack/heartbeatAudio.js"></script>
+  <script src="src/games/chibieonRussianBlackjack/casinoTable.js"></script>
   <script src="src/games/chibieonRussianBlackjack/chibieonRussianBlackjack.js"></script>
   <script>
     // ==========================================================================
@@ -4988,7 +4989,7 @@
 
 
     // ==========================================================================
-    // 6-B. 13 EMOTES (Unlocked at Lv.3): props, poses, faces & moods
+    // 6-B. EMOTES: 13 here, 10 more in new-emotes.js (Unlocked at Lv.3): props, poses, faces & moods
     // ==========================================================================
     const emoteBackdropEl = document.getElementById('emote-backdrop');
     const emotePanelEl = document.getElementById('emote-panel');
@@ -18266,107 +18267,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       for (let i = HP.texts.length - 1; i >= 0; i--) { const t = HP.texts[i]; t.life -= dt; t.y -= 55 * dt; if (t.life <= 0) HP.texts.splice(i, 1); }
     }
 
-    // Court drawing (design pass, user 12-16): Seven Luck hall mood (purple/gold, spotlight cones, gold/red floor lines,
-    // chip stacks), gold trail, spinning ball, power ring + elastic band while aiming, springy rim and a net that flares on a goal.
-    // Layer order: back rim -> ball -> net -> front rim, so the ball drops *through* the hoop.
-    function hpChip(c, x, y, r, col) {
-      c.fillStyle = col; c.beginPath(); c.ellipse(x, y, r, r * 0.38, 0, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = 'rgba(255, 240, 200, 0.85)'; c.lineWidth = 2; c.setLineDash([4, 5]);
-      c.beginPath(); c.ellipse(x, y, r * 0.78, r * 0.28, 0, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
-    }
-    function hpDraw() {
-      const c = HP.ctx; if (!c) return;
-      c.setTransform(HP.dpr, 0, 0, HP.dpr, 0, 0);
-      c.textAlign = 'center';
-      const g = c.createLinearGradient(0, 0, 0, HP_H);
-      g.addColorStop(0, '#1d1338'); g.addColorStop(0.6, '#151029'); g.addColorStop(1, '#2a1a40');
-      c.fillStyle = g; c.fillRect(0, 0, HP_W, HP_H);
-      [[95, -0.18], [HP_W - 95, 0.18]].forEach(([sx, tilt], i) => {                  // spotlight cones from the ceiling
-        const sway = Math.sin(HP.clock * 0.7 + i * 2) * 14, ex = sx + tilt * 600 + sway;
-        const cg = c.createLinearGradient(sx, 0, ex, HP_H * 0.85);
-        cg.addColorStop(0, 'rgba(255, 223, 140, 0.22)'); cg.addColorStop(1, 'rgba(255, 223, 140, 0)');
-        c.fillStyle = cg; c.beginPath(); c.moveTo(sx - 10, 0); c.lineTo(sx + 10, 0); c.lineTo(ex + 95, HP_H * 0.85); c.lineTo(ex - 95, HP_H * 0.85); c.closePath(); c.fill();
-      });
-      const fg = c.createLinearGradient(0, HP_H - 120, 0, HP_H);                     // floor glow
-      fg.addColorStop(0, 'rgba(120, 30, 70, 0)'); fg.addColorStop(1, 'rgba(120, 30, 70, 0.45)');
-      c.fillStyle = fg; c.fillRect(0, HP_H - 120, HP_W, 120);
-      c.lineWidth = 2;                                                               // gold + red floor lines, key arc
-      c.strokeStyle = 'rgba(255, 209, 102, 0.55)'; c.beginPath(); c.moveTo(14, HP_H - 30); c.lineTo(HP_W - 14, HP_H - 30); c.stroke();
-      c.strokeStyle = 'rgba(214, 35, 63, 0.6)'; c.beginPath(); c.moveTo(14, HP_H - 24); c.lineTo(HP_W - 14, HP_H - 24); c.stroke();
-      c.strokeStyle = 'rgba(255, 209, 102, 0.22)'; c.beginPath(); c.arc(HP_W / 2, HP_H - 30, 150, Math.PI, 0); c.stroke();
-      [[38, '#d6233f'], [38, '#2f5fa8'], [38, '#d6233f']].forEach(([x, col], i) => hpChip(c, x, HP_H - 40 - i * 7, 20, col));      // chip stacks
-      [[HP_W - 40, '#1f8a5b'], [HP_W - 40, '#d6233f']].forEach(([x, col], i) => hpChip(c, x, HP_H - 40 - i * 7, 20, col));
-      const x = HP.hoopX, y = HP_HOOP_Y, ry = y + HP.rimY, hot = HP.combo >= 3;
-      if (hot) {                                                                     // HOT GOLDEN ZONE aura
-        const a = c.createRadialGradient(x, y, 10, x, y, 120);
-        a.addColorStop(0, `rgba(255, 210, 90, ${0.45 + 0.15 * Math.sin(HP.clock * 8)})`); a.addColorStop(1, 'rgba(255, 150, 40, 0)');
-        c.fillStyle = a; c.fillRect(x - 130, y - 130, 260, 260);
-      }
-      c.fillStyle = 'rgba(255, 253, 247, 0.12)'; c.strokeStyle = '#ffd166'; c.lineWidth = 3;   // backboard + shooter's square
-      c.fillRect(x - 63, y - 80, 126, 70); c.strokeRect(x - 63, y - 80, 126, 70);
-      c.lineWidth = 2.5; c.strokeRect(x - 22, y - 46, 44, 32);
-      c.fillStyle = 'rgba(255, 209, 102, 0.8)'; c.font = '900 13px Arial, sans-serif'; c.fillText('CHIBION', x, y - 56);
-      c.fillStyle = '#b8862a'; c.fillRect(x - 4, y - 12, 8, 12 + HP.rimY);           // bracket
-      const rimCol = hot ? '#ff5d8f' : '#ffd166';
-      c.strokeStyle = hot ? '#b8325c' : '#b8862a'; c.lineWidth = 5;                  // back rim (behind the ball)
-      c.beginPath(); c.ellipse(x, ry, HP_RIM_HALF, 7, 0, Math.PI, Math.PI * 2); c.stroke();
-      const v = hpDragVelocity();                                                    // trajectory preview
-      if (v) {
-        c.fillStyle = 'rgba(255, 209, 102, 0.85)';
-        for (let s = 1; s <= 12; s++) {
-          const t = s * 0.06, px = HP.ball.x + v.vx * t, py = HP.ball.y + v.vy * t + 0.5 * HP_G * t * t;
-          if (py > HP_H) break;
-          c.beginPath(); c.arc(px, py, Math.max(2, 5.5 - s * 0.3), 0, Math.PI * 2); c.fill();
-        }
-      }
-      const b = HP.ball;
-      c.globalCompositeOperation = 'lighter';                                        // additive gold trail (plain alpha read as grey on purple)
-      HP.trail.forEach((t) => { c.fillStyle = `rgba(255, 200, 80, ${Math.max(0, t.a) * 1.1})`; c.beginPath(); c.arc(t.x, t.y, t.r, 0, Math.PI * 2); c.fill(); });
-      c.globalCompositeOperation = 'source-over';
-      if (HP.drag) {                                                                 // aiming: elastic band, power ring, max marker
-        const d = HP.drag, dx = d.cx - d.sx, dy = d.cy - d.sy, pull = Math.hypot(dx, dy), k = Math.min(1, pull / 175);
-        const col = `rgb(255, ${Math.round(209 - 116 * k)}, ${Math.round(102 + 41 * k)})`;   // gold -> hot pink
-        if (pull > 4) {
-          const ux = dx / pull, uy = dy / pull, hx = d.sx + ux * Math.min(pull, 175), hy = d.sy + uy * Math.min(pull, 175);
-          c.strokeStyle = col; c.lineWidth = 3 - k; c.beginPath();
-          c.moveTo(d.sx - uy * 20, d.sy + ux * 20); c.lineTo(hx, hy); c.lineTo(d.sx + uy * 20, d.sy - ux * 20); c.stroke();
-          c.fillStyle = col; c.beginPath(); c.arc(hx, hy, 6, 0, Math.PI * 2); c.fill();
-          const mx = d.sx + ux * 175, my = d.sy + uy * 175;                           // max-power marker
-          c.strokeStyle = 'rgba(255, 247, 220, 0.6)'; c.lineWidth = 2; c.beginPath(); c.moveTo(mx - uy * 9, my + ux * 9); c.lineTo(mx + uy * 9, my - ux * 9); c.stroke();
-        }
-        c.strokeStyle = 'rgba(255, 255, 255, 0.18)'; c.lineWidth = 5; c.beginPath(); c.arc(b.x, b.y, HP_BALL_R + 9, 0, Math.PI * 2); c.stroke();
-        c.strokeStyle = col; c.lineWidth = 5; c.beginPath(); c.arc(b.x, b.y, HP_BALL_R + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); c.stroke();
-      }
-      const bg = c.createRadialGradient(b.x - 6, b.y - 6, 3, b.x, b.y, HP_BALL_R);  // golden ball
-      bg.addColorStop(0, '#fff2b2'); bg.addColorStop(0.55, '#ffd166'); bg.addColorStop(1, '#d98200');
-      c.save(); c.shadowColor = 'rgba(255, 209, 102, 0.6)'; c.shadowBlur = 14; c.fillStyle = bg;
-      c.beginPath(); c.arc(b.x, b.y, HP_BALL_R, 0, Math.PI * 2); c.fill(); c.restore();
-      c.save(); c.translate(b.x, b.y); c.rotate(b.rot);                              // seams turn with the spin
-      c.beginPath(); c.arc(0, 0, HP_BALL_R - 0.5, 0, Math.PI * 2); c.clip();
-      c.strokeStyle = 'rgba(110, 55, 0, 0.55)'; c.lineWidth = 1.6;
-      c.beginPath(); c.moveTo(-HP_BALL_R, 0); c.lineTo(HP_BALL_R, 0); c.stroke();
-      c.beginPath(); c.arc(-HP_BALL_R * 1.1, 0, HP_BALL_R * 0.95, -0.75, 0.75); c.stroke();
-      c.beginPath(); c.arc(HP_BALL_R * 1.1, 0, HP_BALL_R * 0.95, Math.PI - 0.75, Math.PI + 0.75); c.stroke();
-      c.restore();
-      // net (over the ball): bottom flares out and sways after a goal, then settles
-      const n = HP.net, nb = ry + 46 + n * 8, sway = (k) => Math.sin(HP.clock * 26 + k * 0.9) * 6 * n;
-      const top = (k) => [x - HP_RIM_HALF + k * HP_RIM_HALF / 3, ry + 2];
-      const bot = (k) => [x + (k - 3) / 3 * 26 * (1 + 0.35 * n) + sway(k), nb];
-      const at = (k, f) => { const a = top(k), z = bot(k); return [a[0] + (z[0] - a[0]) * f, a[1] + (z[1] - a[1]) * f]; };
-      c.strokeStyle = 'rgba(255, 255, 255, 0.6)'; c.lineWidth = 1.5;
-      for (let k = 0; k <= 6; k++) { const [tx, ty] = top(k), [bx, by] = bot(k); c.beginPath(); c.moveTo(tx, ty); c.lineTo(bx, by); c.stroke(); }
-      [0.35, 0.7].forEach((f) => { c.beginPath(); for (let k = 0; k <= 6; k++) { const [px, py] = at(k, f); k ? c.lineTo(px, py) : c.moveTo(px, py); } c.stroke(); });
-      c.strokeStyle = rimCol; c.lineWidth = 6;                                       // front rim (over ball and net)
-      c.beginPath(); c.ellipse(x, ry, HP_RIM_HALF, 7, 0, 0, Math.PI); c.stroke();
-      HP.parts.forEach((p) => { c.globalAlpha = Math.max(0, p.life / 0.8); c.fillStyle = p.color; c.beginPath(); c.arc(p.x, p.y, p.size, 0, Math.PI * 2); c.fill(); });
-      c.globalAlpha = 1; c.font = '900 20px Arial, sans-serif';
-      HP.texts.forEach((t) => { c.globalAlpha = Math.max(0, t.life); c.fillStyle = t.color; c.fillText(ChibiSettings.t(t.text), t.x, t.y); });
-      c.globalAlpha = 1;
-      if (HP.phase === 'play' && !b.fly && !HP.drag) {                                // hint
-        c.fillStyle = 'rgba(255, 247, 220, 0.75)'; c.font = '800 15px Arial, sans-serif';
-        c.fillText(ChibiSettings.t('공을 당겼다 놓거나, 공이 꼭대기에 닿을 곳을 톡!'), HP_W / 2, HP_H - 8, HP_W - 16);
-      }
-    }
+    function hpDraw() { HoopCourt.draw(); }   // hoop-court.js
     function hpPointer(e) {
       const r = hpEl('hp-court').getBoundingClientRect();
       return { x: (e.clientX - r.left) * HP_W / r.width, y: (e.clientY - r.top) * HP_H / r.height };
@@ -19309,6 +19210,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       updateStyle(dt);
       characterRoot.position.set(emoteBlend.offX, jumpY + emoteBlend.offY + getAccessoryLift(), emoteBlend.offZ);
       characterRoot.rotation.set(emoteBlend.rotX, emoteBlend.rotY, emoteBlend.rotZ);
+      if (ep && state.emote && state.emote.def.body) state.emote.def.body(characterRoot, state.emote.t); // whole-body turns of new-emotes.js
       const actBody = itemActionBody();
       if (actBody) { characterRoot.rotation.y += actBody.rotY; characterRoot.rotation.x += actBody.rotX; }
       characterRoot.scale.set(squashXZ, squashY, squashXZ);
@@ -19484,6 +19386,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       }, 450);
     };
   </script>
+  <script src="hoop-court.js"></script>
+  <script src="new-emotes.js"></script>
+  <script src="effects-core.js"></script>
   <script src="game-effects.js"></script>
 </body>
 </html>

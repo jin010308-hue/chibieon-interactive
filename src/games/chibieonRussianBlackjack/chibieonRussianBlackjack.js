@@ -22,7 +22,7 @@
   let pointer = null;
   let squeeze = null;
   let elapsed = 0;
-  let lastRender = 0;
+  let shadowTick = 0;
   let dealerMotion = { mood: 'idle', moodTime: 0, focus: 'player', focusTime: 0, dealPulse: 0 };
   let tableWorld = null;
   let sweatDrop = null;
@@ -32,12 +32,22 @@
   const MATCH_START_STACK = 1000;
   const MATCH_MIN_BET = 50;
   const MATCH_BET_STEP = 50;
+  const DEALER_Y = 0.12; // the legs are behind the table, the hands at its edge
 
 
 
   function on(target, type, handler, options) {
     target.addEventListener(type, handler, options);
     listeners.push(() => target.removeEventListener(type, handler, options));
+  }
+
+  // Sparks, coins and shake of the other mini-games (game-effects.js); the game works without them.
+  function fx(from, power, to) {
+    const E = root.GameEffects, el = typeof from === 'string' ? document.querySelector(from) : from;
+    if (!E || !el) return;
+    const r = el.getBoundingClientRect(); if (!r.width) return;
+    E.burst(r.left + r.width / 2, r.top + r.height / 2, power, to ? document.querySelector(to) : null);
+    E.shake(0.12 + power * 0.1);
   }
 
   function fmtTime(value) {
@@ -100,12 +110,7 @@
     if (stackNode) stackNode.textContent = stack.toLocaleString('ko-KR');
     const seriesNode = $('rbj-series-round');
     if (seriesNode) seriesNode.textContent = 'GKL · ROUND ' + (match ? Math.min(match.round + (game.phase === 'betting' ? 1 : 0), 5) : 1) + '/5';
-    if (tableWorld && tableWorld.userData.betStacks) {
-      const lift = clamp(((game.bet || MATCH_MIN_BET) - 100) / 600, 0, 1) * 0.8;
-      tableWorld.userData.betStacks.forEach((stackGroup, index) => {
-        stackGroup.scale.y = 1 + lift * (index === 2 ? 1.0 : 0.72);
-      });
-    }
+    if (tableWorld) tableWorld.userData.setBet(game.bet || 0);
   }
 
   function setMessage(text, tone) {
@@ -242,235 +247,14 @@
     renderStatus();
   }
 
-  function tableOutline(THREE, scale) {
-    const s = scale || 1;
-    const shape = new THREE.Shape();
-    shape.moveTo(-3.18 * s, 1.62 * s);
-    shape.lineTo(3.18 * s, 1.62 * s);
-    shape.quadraticCurveTo(4.05 * s, 0.18 * s, 3.76 * s, -1.38 * s);
-    shape.quadraticCurveTo(3.25 * s, -3.38 * s, 0, -3.78 * s);
-    shape.quadraticCurveTo(-3.25 * s, -3.38 * s, -3.76 * s, -1.38 * s);
-    shape.quadraticCurveTo(-4.05 * s, 0.18 * s, -3.18 * s, 1.62 * s);
-    return shape;
-  }
+  // A phone held upright shows about 40% of the width a desktop does. One wide table left only flat green there,
+  // so the table is built as wide as the view: the curved rail is in sight on every screen.
+  function tableWidth(aspect) { return aspect < 0.56 ? 1.12 : aspect < 0.75 ? 1.5 : aspect < 1.25 ? 2.3 : 3.35; }
 
-  function shapeSurface(THREE, scale, y, material, name) {
-    const geometry = new THREE.ShapeGeometry(tableOutline(THREE, scale), 48);
-    geometry.rotateX(-Math.PI / 2);
-    geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = name;
-    mesh.position.y = y;
-    mesh.receiveShadow = true;
-    return mesh;
-  }
-
-  function shapeApron(THREE, scale, y, material) {
-    const geometry = new THREE.ExtrudeGeometry(tableOutline(THREE, scale), {
-      depth: 0.28, bevelEnabled: true, bevelSegments: 3,
-      steps: 1, bevelSize: 0.075, bevelThickness: 0.065, curveSegments: 32
-    });
-    geometry.rotateX(-Math.PI / 2);
-    geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = 'rbj-wood-apron';
-    mesh.position.y = y;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    return mesh;
-  }
-
-  function makeFeltTexture(THREE) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1024; canvas.height = 1024;
-    const ctx = canvas.getContext('2d');
-    const gradient = ctx.createRadialGradient(500, 420, 80, 512, 512, 690);
-    gradient.addColorStop(0, '#176347');
-    gradient.addColorStop(0.62, '#0d5038');
-    gradient.addColorStop(1, '#073626');
-    ctx.fillStyle = gradient; ctx.fillRect(0, 0, 1024, 1024);
-    let seed = 918273;
-    const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-    for (let i = 0; i < 26000; i++) {
-      const x = rand() * 1024, y = rand() * 1024;
-      const alpha = 0.018 + rand() * 0.035;
-      ctx.fillStyle = rand() > 0.48 ? 'rgba(255,255,255,' + alpha + ')' : 'rgba(0,8,4,' + alpha + ')';
-      ctx.fillRect(x, y, 1 + rand() * 1.2, 1 + rand() * 1.2);
-    }
-    ctx.strokeStyle = 'rgba(235,202,123,.66)';
-    ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.ellipse(512, 690, 355, 152, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
-    ctx.strokeStyle = 'rgba(244,220,164,.23)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(512, 690, 380, 177, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
-    ctx.fillStyle = 'rgba(240,218,168,.74)';
-    ctx.textAlign = 'center';
-    ctx.font = '900 28px Arial';
-    ctx.fillText('BLACKJACK PAYS 3 TO 2', 512, 154);
-    ctx.font = '800 16px Arial';
-    ctx.fillText('INSURANCE  ·  DEALER MUST STAND ON 17', 512, 188);
-    ctx.font = '900 17px Arial';
-    ctx.fillText('DEALER', 512, 318);
-    ctx.fillText('PLAYER', 512, 910);
-    ctx.font = '700 13px Arial';
-    ctx.fillText('SEVEN LUCK  ·  CHIBION PRIVATE TABLE', 512, 965);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.encoding = THREE.sRGBEncoding;
-    texture.anisotropy = 4;
-    texture.needsUpdate = true;
-    return texture;
-  }
-
-  function createChipStack(THREE, parent, x, z, count, color, radius, baseY) {
-    const group = new THREE.Group();
-    group.position.set(x, baseY === undefined ? 0.79 : baseY, z);
-    const r = radius || 0.115;
-    const chipMat = new THREE.MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.12 });
-    const edgeMat = new THREE.MeshStandardMaterial({ color: '#f8e7c2', roughness: 0.48, metalness: 0.08 });
-    const chipInstances = new THREE.InstancedMesh(new THREE.CylinderGeometry(r, r, 0.046, 24), chipMat, count);
-    const bandInstances = new THREE.InstancedMesh(new THREE.TorusGeometry(r * 0.84, 0.009, 4, 20), edgeMat, count);
-    const dummy = new THREE.Object3D();
-    for (let i = 0; i < count; i++) {
-      const y = i * 0.055;
-      dummy.position.set(0, y, 0);
-      dummy.rotation.set(0, 0, 0);
-      dummy.updateMatrix();
-      chipInstances.setMatrixAt(i, dummy.matrix);
-      dummy.position.set(0, y + 0.024, 0);
-      dummy.rotation.set(Math.PI / 2, 0, 0);
-      dummy.updateMatrix();
-      bandInstances.setMatrixAt(i, dummy.matrix);
-    }
-    chipInstances.instanceMatrix.needsUpdate = true;
-    bandInstances.instanceMatrix.needsUpdate = true;
-    chipInstances.frustumCulled = false;
-    bandInstances.frustumCulled = false;
-    chipInstances.castShadow = true;
-    group.add(chipInstances, bandInstances);
-    group.userData.chipCount = count;
-    parent.add(group);
-    return group;
-  }
-
-  function addBox(THREE, parent, name, position, size, material, bevel) {
-    const geometry = new THREE.BoxGeometry(size[0], size[1], size[2]);
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = name;
-    mesh.position.set(position[0], position[1], position[2]);
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
-  }
-
-  function makeTableLettering(THREE) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 1024; canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, 1024, 512);
-    ctx.strokeStyle = 'rgba(242,211,145,.68)';
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.ellipse(512, 260, 355, 145, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(320, 175, 384, 132, 22) : ctx.rect(320, 175, 384, 132); ctx.stroke();
-    ctx.fillStyle = 'rgba(246,224,175,.70)';
-    ctx.textAlign = 'center';
-    ctx.font = '900 24px Arial';
-    ctx.fillText('DEALER CARDS', 512, 124);
-    ctx.font = '900 20px Arial';
-    ctx.fillText('INSURANCE', 512, 356);
-    ctx.font = '800 18px Arial';
-    ctx.fillText('PLAYER BETTING AREA', 512, 430);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.encoding = THREE.sRGBEncoding;
-    texture.needsUpdate = true;
-    return texture;
-  }
-
-  function createCasinoTable(THREE) {
-    const group = new THREE.Group();
-    group.name = 'rbj-table-world';
-    const wood = new THREE.MeshStandardMaterial({ color: '#432319', roughness: 0.28, metalness: 0.12 });
-    const woodLight = new THREE.MeshStandardMaterial({ color: '#a8753d', roughness: 0.32, metalness: 0.24 });
-    const leather = new THREE.MeshStandardMaterial({ color: '#171b1a', roughness: 0.43, metalness: 0.04 });
-    const felt = new THREE.MeshStandardMaterial({ color: '#ffffff', map: makeFeltTexture(THREE), roughness: 0.94, metalness: 0.0 });
-    const brass = new THREE.MeshStandardMaterial({ color: '#d9b56a', roughness: 0.28, metalness: 0.72 });
-    const darkMetal = new THREE.MeshStandardMaterial({ color: '#252c2c', roughness: 0.24, metalness: 0.62 });
-
-    group.add(shapeApron(THREE, 1.105, 0.22, wood));
-    group.add(shapeSurface(THREE, 1.075, 0.665, woodLight, 'rbj-wood-inlay'));
-    group.add(shapeSurface(THREE, 1.045, 0.682, leather, 'rbj-padded-rail'));
-    group.add(shapeSurface(THREE, 0.942, 0.704, felt, 'rbj-felt-tabletop'));
-
-    // A transparent printed layer keeps betting arcs and table rules crisp at every scale.
-    const lettering = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.8, 3.15),
-      new THREE.MeshBasicMaterial({ map: makeTableLettering(THREE), transparent: true, depthWrite: false, side: THREE.DoubleSide })
-    );
-    lettering.name = 'rbj-felt-markings';
-    lettering.rotation.x = -Math.PI / 2;
-    lettering.position.set(0, 0.736, -0.05);
-    group.add(lettering);
-
-    // Leather armrest bumper: thin raised perimeter bands, with a warm brass pinstripe.
-    const railBand = shapeSurface(THREE, 1.018, 0.716, leather, 'rbj-rail-crown');
-    group.add(railBand);
-    const brassLine = shapeSurface(THREE, 1.002, 0.724, brass, 'rbj-brass-rail');
-    group.add(brassLine);
-    const innerFeltCover = shapeSurface(THREE, 0.948, 0.731, felt, 'rbj-felt-inset');
-    group.add(innerFeltCover);
-
-    // Decorative rear wall and soft casino lighting.
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(11, 5.4), new THREE.MeshStandardMaterial({ color: '#101d2a', roughness: 0.92 }));
-    wall.name = 'rbj-casino-backdrop';
-    wall.position.set(0, 2.55, -4.1);
-    group.add(wall);
-    [-3.35, 3.35].forEach((x) => {
-      addBox(THREE, group, 'rbj-backdrop-column', [x, 2.18, -3.96], [0.12, 3.4, 0.22], brass);
-    });
-    for (let i = 0; i < 8; i++) {
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10),
-        new THREE.MeshBasicMaterial({ color: i % 2 ? '#efcb82' : '#9ad2b6' }));
-      bulb.position.set(-2.6 + i * 0.74, 3.75 + Math.sin(i * 0.9) * 0.10, -3.92);
-      group.add(bulb);
-    }
-
-    // Dealer's card shoe, discard tray and stacked chip rack.
-    const shoe = new THREE.Group();
-    shoe.name = 'rbj-card-shoe';
-    shoe.position.set(-1.9, 0.75, -0.65);
-    group.add(shoe);
-    addBox(THREE, shoe, 'rbj-shoe-base', [0, 0.17, 0], [0.62, 0.28, 0.78], darkMetal);
-    addBox(THREE, shoe, 'rbj-shoe-face', [0, 0.29, 0.18], [0.55, 0.035, 0.42], brass);
-    addBox(THREE, shoe, 'rbj-shoe-card-slot', [0, 0.325, 0.16], [0.42, 0.015, 0.28], new THREE.MeshBasicMaterial({ color: '#f1e8d4' }));
-
-    const discard = new THREE.Group();
-    discard.name = 'rbj-discard-tray';
-    discard.position.set(1.85, 0.75, -0.62);
-    group.add(discard);
-    addBox(THREE, discard, 'rbj-discard-base', [0, 0.09, 0], [0.72, 0.18, 0.65], wood);
-    addBox(THREE, discard, 'rbj-discard-slot', [0, 0.19, 0], [0.57, 0.02, 0.49], darkMetal);
-    const discardCard = addBox(THREE, discard, 'rbj-discard-card', [0, 0.207, 0], [0.41, 0.012, 0.28],
-      new THREE.MeshStandardMaterial({ color: '#f9eedb', roughness: 0.64 }));
-    discardCard.rotation.y = -0.12;
-
-    const rack = new THREE.Group();
-    rack.name = 'rbj-dealer-chip-rack';
-    rack.position.set(2.78, 0.75, -0.46);
-    group.add(rack);
-    addBox(THREE, rack, 'rbj-chip-rack-base', [0, 0.08, 0], [0.42, 0.16, 0.88], woodLight);
-    createChipStack(THREE, rack, -0.10, -0.23, 5, '#b83242', 0.09, 0.18);
-    createChipStack(THREE, rack, 0.10, -0.23, 5, '#316ac2', 0.09, 0.18);
-    createChipStack(THREE, rack, -0.10, 0.22, 5, '#e6e6df', 0.09, 0.18);
-    createChipStack(THREE, rack, 0.10, 0.22, 5, '#25282e', 0.09, 0.18);
-
-    // Player's active bet is visually anchored near the camera edge.
-    const betStacks = [
-      createChipStack(THREE, group, -0.78, 2.12, 3, '#b83242', 0.105),
-      createChipStack(THREE, group, -0.50, 2.18, 2, '#e7e2d5', 0.105),
-      createChipStack(THREE, group, 0.00, 2.52, 2, '#d8ad52', 0.108),
-      createChipStack(THREE, group, 0.78, 2.12, 3, '#316ac2', 0.105)
-    ];
-    group.userData = { tableMeshCount: 0, hasFelt: true, hasLeatherRail: true, hasWoodApron: true, hasCardShoe: true, hasDiscardTray: true, hasDealerChipRack: true, betStacks };
-    group.traverse((object) => { if (object.isMesh) { group.userData.tableMeshCount++; object.frustumCulled = false; } });
-    return group;
+  function buildTable(THREE, halfWidth) {
+    if (tableWorld) { disposeTable(); }
+    tableWorld = root.ChibieonCasinoTable.create(THREE, { halfWidth, depth: halfWidth < 2 ? 4.3 : 4.6, chipRadius: halfWidth < 2 ? 0.13 : 0.15, eye: dealerCamera.position });
+    dealerScene.add(tableWorld);
   }
 
   function createDealerRenderer(THREE) {
@@ -482,8 +266,9 @@
     dealerScene.environment = bridge.environment || null;
     dealerCamera = new THREE.PerspectiveCamera(36, width / height, 0.1, 45);
     // Seated player POV: dealer occupies the upper third, the felt table fills the foreground.
-    dealerCamera.position.set(0, 4.15, 8.65);
-    dealerCamera.lookAt(0, 1.58, -0.35);
+    // Looking down at about 35 degrees; at the old 16 degrees the felt was a thin strip and the cards seemed to stand on it.
+    dealerCamera.position.set(0, 6.7, 7.3);
+    dealerCamera.lookAt(0, 1.1, -0.35);
     dealerRenderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
@@ -495,11 +280,18 @@
     dealerRenderer.toneMapping = THREE.ACESFilmicToneMapping;
     dealerRenderer.toneMappingExposure = 0.98;
     dealerRenderer.setClearColor(0x000000, 0);
+    dealerRenderer.shadowMap.enabled = true;
+    dealerRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    dealerRenderer.shadowMap.autoUpdate = false; // the dealer only sways: a new shadow every 6th frame looks the same
     host.replaceChildren(dealerRenderer.domElement);
 
     dealerScene.add(new THREE.HemisphereLight(0xfff1d2, 0x10261e, 1.35));
     const key = new THREE.DirectionalLight(0xffedc3, 2.25);
-    key.position.set(-2.5, 5.2, 4.5);
+    key.position.set(-2.2, 7.2, 2.6);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, { left: -4.6, right: 4.6, top: 4.6, bottom: -4.6, near: 1, far: 16 });
+    key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02; key.shadow.radius = 5;
     dealerScene.add(key);
     const fill = new THREE.DirectionalLight(0x9fcaff, 0.72);
     fill.position.set(3.4, 2.8, 0.2);
@@ -511,14 +303,14 @@
     warm.position.set(-3.8, 2.8, 2.4);
     dealerScene.add(warm);
 
-    tableWorld = createCasinoTable(THREE);
-    dealerScene.add(tableWorld);
+    buildTable(THREE, tableWidth(width / height));
 
     dealer = bridge.cloneDealer ? bridge.cloneDealer() : null;
     if (dealer && dealer.root) {
       dealer.root.name = 'rbj-dealer-chibion';
-      dealer.root.position.set(0, 0.74, -2.52);
+      dealer.root.position.set(0, DEALER_Y, -2.2);
       dealer.root.scale.setScalar(0.94);
+      dealer.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       dealerScene.add(dealer.root);
       if (dealer.head) {
         dealer.root.updateMatrixWorld(true);
@@ -552,7 +344,7 @@
     tableSceneReport = {
       cameraFov: dealerCamera.fov,
       cameraPosition: dealerCamera.position.toArray(),
-      cameraTarget: [0, 1.58, -0.35],
+      cameraTarget: [0, 1.1, -0.35],
       tableMeshCount: tableWorld.userData.tableMeshCount,
       hasFelt: tableWorld.userData.hasFelt,
       hasLeatherRail: tableWorld.userData.hasLeatherRail,
@@ -643,6 +435,7 @@
     match.totalWagered += bet;
     match.round += 1;
     match.selectedBet = bet;
+    fx('.rbj-bet-confirm', 1, '#rbj-pot-value');
     startRound(bet);
   }
 
@@ -690,6 +483,7 @@
     focus('player');
     heartbeat.setIntensity(0.42);
     render();
+    fx('#rbj-player-cards .rbj-card:last-child', 1);
     if (Engine.scoreHand(game.player).total >= 21) stand();
   }
 
@@ -702,6 +496,7 @@
     dealerMotion.dealPulse = 0.45;
     heartbeat.setIntensity(clamp((score.total - 10) / 15, 0.35, 0.78));
     render();
+    fx('#rbj-player-cards .rbj-card:last-child', score.bust ? 1 : score.total === 21 ? 2.5 : 1);
     if (score.bust) {
       game.playerBust = true;
       beginShowdown(true);
@@ -738,6 +533,7 @@
     dealerMotion.dealPulse = 0.7;
     heartbeat.setIntensity(0.96);
     render();
+    fx('#rbj-pot-value', 2);
     beginShowdown(false);
   }
 
@@ -839,6 +635,7 @@
     $('rbj-new-match').style.display = 'block';
     $('rbj-ranking').style.display = 'block';
     $('rbj-result').classList.add('open');
+    if (net > 0 && root.GameEffects) { root.GameEffects.rain(); fx('#rbj-result-chips', 3); }
     if (!match.rankSubmitted && bridge && typeof bridge.onMatchComplete === 'function') {
       match.rankSubmitted = true;
       bridge.onMatchComplete({
@@ -914,6 +711,7 @@
     $('rbj-next-round').textContent = matchDecided() ? '매치 결과 보기' : '다음 판 베팅';
     $('rbj-next-round').style.display = 'block';
     $('rbj-result').classList.add('open');
+    if (root.GameEffects) { if (game.result === 'win') { root.GameEffects.rain(); fx('#rbj-result-chips', 3); } else if (game.result === 'lose') root.GameEffects.bad(); }
 
     if (bridge && typeof bridge.onComplete === 'function') {
       bridge.onComplete({
@@ -1048,6 +846,7 @@
     dealerCamera.aspect = w / h;
     dealerCamera.updateProjectionMatrix();
     dealerRenderer.setSize(w, h, false);
+    if (tableWorld && tableWorld.userData.halfWidth !== tableWidth(w / h)) { buildTable(bridge.THREE, tableWidth(w / h)); if (game) tableWorld.userData.setBet(game.bet || 0); }
     if (!dealerHead) return;
     dealerCamera.updateMatrixWorld();
     const y = (v) => (1 - dealerHead[v].clone().project(dealerCamera).y) / 2 * h;
@@ -1059,7 +858,27 @@
     const zone = $('rbj-dealer-reaction').parentElement.getBoundingClientRect(); // half the table on a phone held sideways
     dealerTarget = { zoom, x: x - (zone.left - box.left + zone.width / 2) / zoom, y: (top + bottom) / 2 - (from + to) / 2 / zoom };
     if (!dealerView) dealerView = Object.assign({}, dealerTarget);
+    placeOnFelt(w, h, box);
     applyDealerView();
+  }
+  // The cards and the bet label are page elements. Find the felt under each one, so the printed boxes and the 3D chips lie there.
+  function placeOnFelt(w, h, box) {
+    if (!tableWorld) return;
+    const THREE = bridge.THREE, t = dealerTarget, u = tableWorld.userData, ray = new THREE.Raycaster();
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -u.top), hit = new THREE.Vector3();
+    dealerCamera.setViewOffset(w, h, t.x, t.y, w / t.zoom, h / t.zoom);
+    const at = (px, py) => { ray.setFromCamera({ x: (px - box.left) / w * 2 - 1, y: 1 - (py - box.top) / h * 2 }, dealerCamera); return ray.ray.intersectPlane(plane, hit) ? hit.clone() : null; };
+    ['rbj-dealer-cards', 'rbj-player-cards'].forEach((id, i) => {
+      const cards = Array.from($(id).children).map((c) => c.getBoundingClientRect()), r = $(id).getBoundingClientRect();
+      if (!cards.length || r.height < 20) { u.placeHand(i, 0, 0, 0, 0); return; }
+      const left = Math.min(...cards.map((c) => c.left)) - 14, right = Math.max(...cards.map((c) => c.right)) + 14, top = Math.min(...cards.map((c) => c.top)) - 9, bottom = Math.max(...cards.map((c) => c.bottom)) + 9;
+      const mid = (left + right) / 2, a = at(mid, top), b = at(mid, bottom), l = at(left, (top + bottom) / 2), q = at(right, (top + bottom) / 2);
+      if (!a || !b || !l || !q) return;
+      const back = Math.max(a.z, -1.42), x = (l.x + q.x) / 2; // never past the dealer's edge, nor off the felt when the phone lies sideways
+      u.placeHand(i, x, (back + b.z) / 2, Math.abs(x) < u.halfWidth * 0.6 ? q.x - l.x : 0, b.z - back);
+    });
+    const pot = document.querySelector('.rbj-pot').getBoundingClientRect();
+    if (pot.width) { const c = at(pot.left + pot.width / 2, pot.top + pot.height * 0.62), r = at(pot.right, pot.top + pot.height * 0.62); if (c && r) u.placeBet(c.x, c.z, r.x - c.x + (u.halfWidth < 2 ? 0.18 : 0.24)); }
   }
   function applyDealerView() {
     const w = dealerRenderer.domElement.clientWidth || 1, h = dealerRenderer.domElement.clientHeight || 1, v = dealerView;
@@ -1071,7 +890,7 @@
     const rootGroup = dealer.root;
     const t = elapsed;
     const breath = Math.sin(t * 2.0) * 0.018;
-    rootGroup.position.y = 0.74 + breath;
+    rootGroup.position.y = DEALER_Y + breath;
     rootGroup.rotation.y = Math.sin(t * 0.64) * 0.035;
     rootGroup.rotation.z = Math.sin(t * 1.3) * 0.012;
     if (dealer.head) {
@@ -1108,6 +927,8 @@
       ['zoom', 'x', 'y'].forEach((key) => { dealerView[key] += (dealerTarget[key] - dealerView[key]) * k; });
       applyDealerView();
     }
+    if (tableWorld) tableWorld.userData.update(dt);
+    if (dealerRenderer) dealerRenderer.shadowMap.needsUpdate = shadowTick++ % 6 === 0;
     if (dealerRenderer && dealerScene && dealerCamera) dealerRenderer.render(dealerScene, dealerCamera);
   }
 
@@ -1168,6 +989,31 @@
     $('rbj-heart-toggle').classList.toggle('is-off', false);
   }
 
+  function disposeTable() {
+    if (!tableWorld) return;
+    const disposedGeometries = new Set();
+    const disposedMaterials = new Set();
+    const disposedTextures = new Set();
+    tableWorld.traverse((object) => {
+      if (object.geometry && !disposedGeometries.has(object.geometry)) {
+        disposedGeometries.add(object.geometry);
+        object.geometry.dispose();
+      }
+      const materials = Array.isArray(object.material) ? object.material : (object.material ? [object.material] : []);
+      materials.forEach((material) => {
+        if (disposedMaterials.has(material)) return;
+        disposedMaterials.add(material);
+        ['map','bumpMap','alphaMap','roughnessMap','normalMap','metalnessMap','emissiveMap'].forEach((key) => {
+          const texture = material[key];
+          if (texture && !disposedTextures.has(texture)) { disposedTextures.add(texture); texture.dispose(); }
+        });
+        material.dispose();
+      });
+    });
+    if (tableWorld.parent) tableWorld.parent.remove(tableWorld);
+    tableWorld = null;
+  }
+
   function shutdown() {
     if (!active && !dealerRenderer) return;
     const exitBridge = bridge;
@@ -1184,27 +1030,7 @@
       const canvas = dealerRenderer.domElement;
       if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
     }
-    if (tableWorld) {
-      const disposedGeometries = new Set();
-      const disposedMaterials = new Set();
-      const disposedTextures = new Set();
-      tableWorld.traverse((object) => {
-        if (object.geometry && !disposedGeometries.has(object.geometry)) {
-          disposedGeometries.add(object.geometry);
-          object.geometry.dispose();
-        }
-        const materials = Array.isArray(object.material) ? object.material : (object.material ? [object.material] : []);
-        materials.forEach((material) => {
-          if (disposedMaterials.has(material)) return;
-          disposedMaterials.add(material);
-          ['map','alphaMap','roughnessMap','normalMap','metalnessMap','emissiveMap'].forEach((key) => {
-            const texture = material[key];
-            if (texture && !disposedTextures.has(texture)) { disposedTextures.add(texture); texture.dispose(); }
-          });
-          material.dispose();
-        });
-      });
-    }
+    disposeTable();
     if (sweatDrop) {
       if (sweatDrop.geometry) sweatDrop.geometry.dispose();
       const materials = Array.isArray(sweatDrop.material) ? sweatDrop.material : [sweatDrop.material];

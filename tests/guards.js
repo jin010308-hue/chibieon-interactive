@@ -829,7 +829,7 @@ function serve() {
       const e = await greet('camera', 'cheer');
       check('다른 이모트 중엔 기존처럼 소품을 내려놓음', !e.vis);
       const panel = await page.evaluate(() => EMOTES.filter((d) => !d.hidden).length);
-      check('감정표현 패널은 13종 그대로 (인사는 패널에 안 보임)', panel === 13, String(panel));
+      check('감정표현 패널은 23종 (처음 13종 + 새 10종, 인사는 패널에 안 보임)', panel === 23, String(panel));
       await page.evaluate(() => { stopEmote(); if (accEquipped.hand) equipAccessory(accEquipped.hand); });
     }
 
