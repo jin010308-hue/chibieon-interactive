@@ -1445,7 +1445,8 @@
     </div>
   </div>
 
-  <!-- Mobile-first 3×3 mini-game picker: every active tile is square and touch-friendly. -->
+  <!-- Mobile-first 3×3 mini-game picker: every active tile is square and touch-friendly.
+       Tiles stand in the order they unlock (level-plan.js, user 12-26): a new game goes where its level puts it. -->
   <div id="game-picker" role="dialog" aria-label="미니 게임 고르기">
     <div class="lp-card gp-card">
       <h2>🎮 미니 게임</h2>
@@ -1453,10 +1454,10 @@
         <button type="button" class="gp-item" data-game="pop"><span>🎯</span><b>럭키 팝</b></button>
         <button type="button" class="gp-item" data-game="cup"><span>🏆</span><b>골든 컵 셔플</b></button>
         <button type="button" class="gp-item" data-game="card"><span>🃏</span><b>럭키 카드 플립</b></button>
-        <button type="button" class="gp-item" data-game="duel"><span>🎴</span><b>포인트 배틀</b></button>
-        <button type="button" class="gp-item" data-game="hoop"><span>🏀</span><b>골든 볼 농구</b></button>
         <button type="button" class="gp-item" data-game="link"><span>🀄</span><b>치비언 럭키 링크</b></button>
+        <button type="button" class="gp-item" data-game="hoop"><span>🏀</span><b>골든 볼 농구</b></button>
         <button type="button" class="gp-item" data-game="pang"><span>💥</span><b>치비언 팡!</b></button>
+        <button type="button" class="gp-item" data-game="duel"><span>🎴</span><b>포인트 배틀</b></button>
         <button type="button" class="gp-item" data-game="russian-blackjack"><span>🂡</span><b>러시안 블랙잭</b></button>
         <div class="gp-soon" aria-label="준비 중"><span>✨</span><b>COMING SOON</b></div>
       </div>
@@ -4543,6 +4544,7 @@
       level: 1,
       affection: 20, // 0..100: percent of the current level's points (kept as percent, so old saves fit)
       legacyLevel: 0, // level reached before the unlock plan; what it had opened stays open
+      keptOpen: LevelPlan.keptOf(null), // items this player opened before they moved to a higher level
       emotePanelOpen: false,
       accessoryPanelOpen: false,
       costumePanelOpen: false,
@@ -4836,7 +4838,7 @@
       return `+${points}${state.level > from ? ` · Lv.${state.level}!` : ''}`;
     }
     // Is it open at this level (or was it already open for this player under the old levels)? kind and id as in level-plan.js
-    function isOpen(kind, id, level = state.level) { return LevelPlan.isOpen(kind, id, level, state.legacyLevel); }
+    function isOpen(kind, id, level = state.level) { return LevelPlan.isOpen(kind, id, level, state.legacyLevel, state.keptOpen); }
     const lockLevel = (kind, id) => LevelPlan.levelOf(kind, id);
     function gameName(id) { return document.querySelector(`#game-picker .gp-item[data-game="${id}"] b`).textContent; }
 
@@ -13421,7 +13423,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     let progressStorageReady = false;
     // Two tabs share one save. progressSeen = the stored text this tab last read or wrote, progressLook = its own look at that time.
     let progressSeen = null, progressLook = '';
-    const PROGRESS_EARNED = ['savedAt', 'level', 'affection', 'unlockPlan', 'legacyLevel', 'unlockedStudio', 'unlockedEmotes', 'unlockedAccessories', 'unlockedFur', /* the four flags: older saves */ 'luckyPopBest', 'storeStamps', 'snacks'];
+    const PROGRESS_EARNED = ['savedAt', 'level', 'affection', 'unlockPlan', 'legacyLevel', 'keptOpen', 'unlockedStudio', 'unlockedEmotes', 'unlockedAccessories', 'unlockedFur', /* the four flags: older saves */ 'luckyPopBest', 'storeStamps', 'snacks'];
     const lookOf = (data) => { const look = { ...data }; PROGRESS_EARNED.forEach((key) => delete look[key]); return look; };
 
     function progressSnapshot() {
@@ -13434,6 +13436,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           affection: state.affection,
           unlockPlan: LevelPlan.VERSION,           // (added field) a save without it comes from before the unlock plan …
           legacyLevel: state.legacyLevel,          // (added field) … and what its level had opened stays open
+          keptOpen: { ...state.keptOpen },         // (added field) opened before it moved to a higher level: stays open
           activeThemeId: state.activeThemeId,
           // 뽁뽁이 모드 중엔 잠깐 벗겨 둔 상태가 아니라 나오면 다시 입을 원래 상태를 저장한다
           accessories: { ...accessorySnapshot },
@@ -13479,6 +13482,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function adoptEarned(other) {
       const level = Math.floor(Number(other.level)) || 1, affection = Math.max(0, Math.min(99.999, Number(other.affection) || 0));
       state.legacyLevel = Math.max(state.legacyLevel, LevelPlan.legacyOf(other));
+      Object.entries(LevelPlan.keptOf(other)).forEach(([key, kept]) => { if (kept) state.keptOpen[key] = true; });
       const ahead = level * 100 + affection > state.level * 100 + state.affection;
       state.luckyPopBest = Math.max(state.luckyPopBest || 0, Math.floor(Number(other.luckyPopBest) || 0));
       readSnacks(other);
@@ -13631,6 +13635,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           Object.assign(STORE_STAMPS, readStamps(saved));
           readSnacks(saved);
           state.legacyLevel = LevelPlan.legacyOf(saved);
+          state.keptOpen = LevelPlan.keptOf(saved);
           showLevel();
         }],
         ['colors', () => {
@@ -14826,8 +14831,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       grid.addEventListener('scroll', mark, { passive: true });
     });
     // The picture is moved and scaled as a whole (camera view offset), so the zoom level, the walls and the user's own angle stay as they are.
-    // host: another screen's tray to keep clear of (snack time) instead of a dressing panel
-    const DRESS = { host: null, top: 74, on: false, k: 0, s: 1, x: 0, y: 0 };
+    // host: another screen's tray to keep clear of (snack time) instead of a dressing panel; drop: how far that screen lowers Chibion
+    const DRESS = { host: null, top: 74, drop: 0, on: false, k: 0, s: 1, x: 0, y: 0 };
     const DRESS_FIGURE = { top: 3.0, bottom: -0.2, half: 1.12 }; // world units: tall hats down to the feet on the pedestal
     function dressSync(on) {
       if (on === DRESS.on) return;
@@ -14841,7 +14846,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const side = r.offsetLeft > 0, right = side ? r.offsetLeft - 8 : w, bottom = side ? h - 8 : h - r.offsetHeight - 6, top = DRESS.host ? DRESS.top : 12;
       const px = h * camera.zoom / (2 * Math.min(zoomLevelToRadius(state.zoomLevel), wallRadius()) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
       DRESS.s = Math.min(1, (bottom - top) / ((DRESS_FIGURE.top - DRESS_FIGURE.bottom) * px), (right - 16) / (2 * DRESS_FIGURE.half * px));
-      const mid = h / 2 - ((DRESS_FIGURE.top + DRESS_FIGURE.bottom) / 2 - state.targetCamY) * px;
+      const mid = h / 2 - ((DRESS_FIGURE.top + DRESS_FIGURE.bottom) / 2 + DRESS.drop - state.targetCamY) * px;
       DRESS.x = w / 2 - right / 2 / DRESS.s;
       DRESS.y = mid - (top + bottom) / 2 / DRESS.s;
     }
@@ -18164,9 +18169,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       updateBackground();
 
       // No pedestal inside the mini games (user 12-26): it stood behind the tables and showed up through Lucky Pop's pits.
-      // Where a game has its own floor (Lucky Pop, Cup Shuffle) Chibion steps down onto it.
-      pedestalGroup.visible = !(AR.mode || document.body.classList.contains('lp-on'));
-      if (!AR.mode) turntableGroup.position.y = LP.on || CS.on ? LP_FLOOR_Y : 0;
+      // Where a game has its own floor (Lucky Pop, Cup Shuffle) Chibion steps down onto it. The four-cut booth has no pedestal
+      // either (user 12-26); there Chibion, pets and floor props stand on the ground, where their shadow falls.
+      const inBooth = document.body.classList.contains('fc-on');
+      pedestalGroup.visible = !(AR.mode || inBooth || document.body.classList.contains('lp-on'));
+      if (!AR.mode) turntableGroup.position.y = LP.on || CS.on || inBooth ? LP_FLOOR_Y : 0;
 
       // 1. Smooth Orbit Camera Interpolation (ignored by WebXR, which drives the camera itself)
       const camLerp = 1 - Math.exp(-9.5 * dt);
@@ -18505,6 +18512,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
   <script src="classic-emotes.js"></script>
   <script src="play-moves.js"></script>
   <script src="fun-play.js"></script>
+  <script src="stages.js"></script>
   <script src="pet-play.js"></script>
   <script src="snack-time.js"></script>
   <script src="four-cut.js"></script>
