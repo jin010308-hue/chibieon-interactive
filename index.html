@@ -670,6 +670,39 @@
       :is(#accessory-panel, #costume-panel, #color-studio-panel):not(.mask-mini) > .studio-scroll { margin-top: 6px; grid-auto-rows: max-content; }
       :is(#accessory-panel, #costume-panel, #color-studio-panel):not(.mask-mini) > :last-child { margin-top: 6px; padding-top: 6px; }
     }
+    /* Phones, a dressing tool is open: a sheet at the bottom (sideways: on the right) and Chibion whole in the room that is left
+       (user 12-25: "꾸미기를 할 때 치비언의 모습을 실시간으로 보지 못한다"). The tools of 꾸미기 are the tabs of the sheet; dressFrame() moves the picture.
+       Old: the list hung from the top and covered Chibion from the crown to the pedestal. */
+    .sheet-chips { display: none; }
+    @media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
+      body.dress-open { --sheet: clamp(270px, 43vh, 400px); --sheet: clamp(270px, 43dvh, 400px); }
+      body.dress-open > footer, body.dress-open #speech-bubble, body.dress-open #zoom-indicator, body.dress-open #top-controls > button { display: none !important; }
+      body.dress-open #top-controls { position: fixed; display: block !important; top: auto; left: 0; right: 0; bottom: calc(var(--sheet) - 58px); padding: 7px 10px; }
+      body.dress-open :is(#bg-panel, #texture-panel, #accessory-panel, #costume-panel, #color-studio-panel, #emote-panel) {
+        position: fixed; box-sizing: border-box; display: flex; flex-direction: column; top: auto !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: auto !important; max-width: none;
+        height: var(--sheet) !important; max-height: none !important; padding: 58px 12px calc(8px + env(safe-area-inset-bottom, 0px)) !important; border-radius: 26px 26px 0 0; z-index: 40; overflow: hidden; }
+      body.dress-open :is(#bg-panel, #texture-panel, #accessory-panel, #costume-panel, #color-studio-panel, #emote-panel):not(.panel-hidden) { transform: none !important; }
+      body.dress-open :is(#bg-panel, #texture-panel, #accessory-panel, #costume-panel, #color-studio-panel, #emote-panel).panel-hidden { visibility: hidden; transform: translateY(24px) !important; }
+      body.dress-open :is(#bg-panel, #texture-panel, #accessory-panel, #costume-panel, #color-studio-panel, #emote-panel) > div:first-child { flex: none; min-height: 38px; padding-bottom: 6px !important; }
+      body.dress-open :is(#bg-panel, #texture-panel, #color-studio-panel) p { display: none; }
+      body.dress-open :is(#btn-close-bg, #btn-close-texture, #btn-close-accessory, #btn-close-costume, #btn-close-studio, #btn-close-emote) { width: 34px !important; height: 34px !important; flex: 0 0 34px; font-size: 14px !important; }
+      body.dress-open :is(#bg-panel, #texture-panel) > div:last-child, body.dress-open :is(#accessory-grid, #costume-grid, #color-studio-grid) { flex: 1 1 auto; min-height: 0; margin-top: 6px; overflow-y: auto; align-content: start; }
+      body.dress-open #emote-grid { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: hidden auto !important; align-content: start; }
+      body.dress-open #emote-grid .emote-card { width: auto; min-width: 0; }
+      /* costumes and props: the header row jumps between the sections, 벗기 sits beside the close button */
+      body.dress-open :is(#accessory-panel, #costume-panel) > div:first-child > div { display: none; }
+      body.dress-open :is(#accessory-panel, #costume-panel) > div:last-child { position: absolute; top: 58px; right: 54px; margin: 0 !important; padding: 0 !important; border: 0; }
+      body.dress-open :is(#btn-acc-clear, #btn-cos-clear) { height: 34px; padding: 0 10px; font-size: 11px; white-space: nowrap; }
+      body.dress-open .sheet-chips { display: flex; flex: 1 1 0; min-width: 0; gap: 6px; margin-right: var(--clear, 96px); overflow-x: auto; scrollbar-width: none; }
+      .sheet-chips::-webkit-scrollbar { display: none; }
+      .sheet-chips button { flex: none; height: 32px; padding: 0 11px; border-radius: 16px; font-size: 12px; font-weight: 700; color: #6b3a12; background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(120, 53, 15, 0.14); white-space: nowrap; }
+      .sheet-chips button.on { color: #fff; background: #b45309; border-color: #b45309; }
+    }
+    @media (max-height: 500px) and (orientation: landscape) {
+      body.dress-open { --sheet: 100vh; --sheet: 100dvh; --sheet-left: 46vw; }
+      body.dress-open #top-controls { left: var(--sheet-left); top: 0; bottom: auto; }
+      body.dress-open :is(#bg-panel, #texture-panel, #accessory-panel, #costume-panel, #color-studio-panel, #emote-panel) { left: var(--sheet-left) !important; border-radius: 26px 0 0 26px; }
+    }
     /* Mask pickers (경극 · 봉산탈춤 · 가부키): a small popup at the bottom right, above the action dock, so the mask being tried on
        stays in view (user 12-23). --dock-top is set by syncMaskPicker(); frameMaskView() keeps the head clear of the popup.
        Old: 3 × 3 cards inside the full accessory panel, which covered Chibion completely on phones. */
@@ -7553,6 +7586,7 @@
     function syncMaskPicker() {
       const on = !!ACC_UI.maskMenu && state.accessoryPanelOpen;
       document.body.classList.toggle('mask-picking', on);
+      if (on || MASK_VIEW.prev) syncMenuOpen(); // the popup and the dressing sheet lay the screen out differently, and the view is measured right below
       if (on) document.body.style.setProperty('--dock-top', `${Math.round(document.getElementById('action-dock').getBoundingClientRect().top)}px`);
       if (on === !!MASK_VIEW.prev) return;
       if (on) {
@@ -15681,16 +15715,78 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (document.body.classList.contains('tray-open') && !e.target.closest('#top-controls')) setMenuTray(null);
     }, true);
     window.addEventListener('resize', () => setMenuTray(null));
-    // The phone emote panel is a strip above the bottom bar and covers no button, so it does not fold the grid.
+    // ---------- Phones: dressing with Chibion in view (user 12-25) ----------
+    const phoneLayout = window.matchMedia('(max-width: 639px), (max-height: 500px) and (orientation: landscape)');
+    const DRESS_PANELS = ['costume', 'accessory', 'emote', 'texture', 'studio', 'bg'];
+    // Sections of the two long lists as buttons, so 34 costumes need no long scroll in a low sheet.
+    [cosGridEl, accGridEl].forEach((grid) => {
+      const chips = document.createElement('nav'), panel = grid.parentElement;
+      chips.className = 'sheet-chips';
+      panel.firstElementChild.prepend(chips);
+      const heads = () => [...grid.children].filter((el) => el.tagName === 'DIV' && el.style.gridColumn);
+      const mark = () => {
+        const list = heads(), end = grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 2;
+        let at = 0;
+        list.forEach((h, i) => { if (h.offsetTop - grid.offsetTop <= grid.scrollTop + 12) at = i; });
+        if (end && grid.scrollTop > 0) at = Math.max(at, list.findIndex((h) => h.offsetTop - grid.offsetTop > grid.scrollTop + 12));
+        [...chips.children].forEach((b, i) => {
+          if (b.classList.toggle('on', i === at) && document.body.classList.contains('dress-open')) chips.scrollTo({ left: b.offsetLeft - chips.offsetLeft - 20 });
+        });
+      };
+      const build = () => {
+        const list = heads();
+        chips.replaceChildren(...list.map((h, i) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = h.textContent.replace(/Lv\.\d+ /, '').split(' · ')[0];
+          b.addEventListener('click', () => { const to = heads()[i]; grid.scrollTo({ top: to.offsetTop - grid.offsetTop, behavior: 'smooth' }); });
+          return b;
+        }));
+        const clear = panel.querySelector(':scope > :last-child button').offsetWidth;
+        if (clear) panel.style.setProperty('--clear', `${clear + 8}px`);
+        mark();
+      };
+      new MutationObserver(build).observe(grid, { childList: true });
+      grid.addEventListener('scroll', mark, { passive: true });
+    });
+    // The picture is moved and scaled as a whole (camera view offset), so the zoom level, the walls and the user's own angle stay as they are.
+    const DRESS = { on: false, k: 0, s: 1, x: 0, y: 0 };
+    const DRESS_FIGURE = { top: 3.0, bottom: -0.2, half: 1.12 }; // world units: tall hats down to the feet on the pedestal
+    function dressSync(on) {
+      if (on === DRESS.on) return;
+      DRESS.on = on;
+      document.body.classList.toggle('dress-open', on);
+      if (on) dressFrame();
+    }
+    function dressFrame() {
+      if (!DRESS.on) return;
+      const w = window.innerWidth, h = window.innerHeight, sheet = MENU_PANELS[DRESS_PANELS.find(menuPanelOpen)], r = document.getElementById(sheet.el);
+      const side = r.offsetLeft > 0, right = side ? r.offsetLeft - 8 : w, bottom = side ? h - 8 : h - r.offsetHeight - 6, top = 12;
+      const px = h * camera.zoom / (2 * Math.min(zoomLevelToRadius(state.zoomLevel), wallRadius()) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+      DRESS.s = Math.min(1, (bottom - top) / ((DRESS_FIGURE.top - DRESS_FIGURE.bottom) * px), (right - 16) / (2 * DRESS_FIGURE.half * px));
+      const mid = h / 2 - ((DRESS_FIGURE.top + DRESS_FIGURE.bottom) / 2 - state.targetCamY) * px;
+      DRESS.x = w / 2 - right / 2 / DRESS.s;
+      DRESS.y = mid - (top + bottom) / 2 / DRESS.s;
+    }
+    window.addEventListener('resize', () => requestAnimationFrame(dressFrame)); // after handleResize fitted the figure again
+    function dressView(ease) {
+      const own = AR.mode || document.body.classList.contains('lp-on');   // AR and the games frame their own picture
+      DRESS.k = own ? 0 : DRESS.k + ((DRESS.on ? 1 : 0) - DRESS.k) * ease;
+      if (DRESS.k < 0.002) { DRESS.k = 0; if (camera.view && camera.view.enabled) camera.clearViewOffset(); return; }
+      const w = window.innerWidth, h = window.innerHeight, s = 1 + (DRESS.s - 1) * DRESS.k;
+      camera.setViewOffset(w, h, DRESS.x * DRESS.k, DRESS.y * DRESS.k, w / s, h / s);
+    }
+    // The phone emote panel folds no button: it is a part of the dressing sheet.
     function syncMenuOpen() {
       const open = Object.keys(MENU_PANELS).filter(menuPanelOpen);
-      document.body.classList.toggle('menu-open', open.some((id) => id !== 'emote'));
+      document.body.classList.toggle('menu-open', open.some((id) => id !== 'emote' || phoneLayout.matches));
       document.querySelectorAll('#top-controls button').forEach((b) => b.classList.toggle('menu-current', open.includes(MENU_BUTTONS[b.id])));
       Object.values(MENU_GROUPS).forEach((g) => {
         const current = !!g.tray.querySelector('.menu-current');
         g.tray.classList.toggle('current', current);
         if (current) g.button.classList.add('menu-current');
       });
+      dressSync(phoneLayout.matches && open.some((id) => DRESS_PANELS.includes(id)) && !accPanelEl.classList.contains('mask-mini')); // the mask pickers have their own small popup
       if (open.length) setMenuTray(null); // a panel opened from the tray, a status shortcut or a level-up
       const bottom = document.getElementById('top-controls').getBoundingClientRect().bottom;
       document.body.style.setProperty('--menu-bottom', `${Math.round(bottom + 8)}px`);
@@ -19066,6 +19162,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const lens = AR.mode || LP.on || CS.on || CF.on ? 1 : camera.zoom + (1 / state.viewScale - camera.zoom) * camLerp;
       if (Math.abs(lens - camera.zoom) > 1e-6) { camera.zoom = lens; camera.updateProjectionMatrix(); }
 
+      dressView(camLerp);
+
       const sinPhi = Math.sin(state.camPhi);
       camera.position.set(
         state.camRadius * sinPhi * Math.sin(state.camTheta),
@@ -19383,6 +19481,16 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         showSpeech('안녕! 난 GKL 마스코트 치비언(Chibion)이야! 배를 콕 누르거나 머리를 쓰다듬어 봐~ 🦁', 3600);
       }, 450);
     };
+  </script>
+  <!-- UI styles on trial (user 12-25): ?ui=lounge, ?ui=candy, ?ui=off. Kept for the tab, so coming back from Pang or the walk keeps it. -->
+  <script>
+    (() => {
+      let look = new URLSearchParams(location.search).get('ui');
+      try { if (look) sessionStorage.setItem('chibion-ui-look', look); else look = sessionStorage.getItem('chibion-ui-look'); } catch (e) { /* private mode: only the address counts */ }
+      if (look !== 'lounge' && look !== 'candy') return;
+      window.CHIBI_UI_LOOK = look;
+      document.body.appendChild(Object.assign(document.createElement('script'), { src: 'look-lab.js' }));
+    })();
   </script>
 </body>
 </html>

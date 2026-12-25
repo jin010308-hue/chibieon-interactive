@@ -3438,7 +3438,7 @@ function serve() {
         closeMenuPanels(); click('btn-costume'); await Promise.resolve();
         const on = document.body.classList.contains('menu-open') && document.getElementById('btn-costume').classList.contains('menu-current');
         const seen = (el) => el.getClientRects().length > 0, buttons = () => [...document.querySelectorAll('#top-controls button')].filter(seen).map((b) => b.id);
-        const strip = buttons().length;   // 4 groups + the 7 tools of 꾸미기
+        const strip = buttons().length;   // the 7 tools of 꾸미기 are the tabs of the dressing sheet
         closeMenuPanels(); await Promise.resolve();
         // the four-button phone menu (user 12-25)
         const tray = () => Object.keys(MENU_GROUPS).filter((k) => seen(MENU_GROUPS[k].tray)).join(), t = { main: buttons().join() };
@@ -3452,10 +3452,33 @@ function serve() {
         return { bad, on, strip, t, off: !document.body.classList.contains('menu-open') };
       });
       check('어떤 메뉴에서 어떤 버튼을 눌러도 누른 것만 열림', !r.bad.length, r.bad.slice(0, 4).join(' | '));
-      check('폰: 창이 열리면 네 묶음 + 같은 묶음 도구 7개가 위에 남아 계속 눌림, 닫으면 원래대로', r.on && r.strip === 11 && r.off, JSON.stringify(r));
+      check('폰: 꾸미기 창이 열리면 도구 7개가 시트의 탭으로 남아 계속 눌림, 닫으면 원래대로', r.on && r.strip === 7 && r.off, JSON.stringify(r));
       check('폰 메뉴: 꾸미기·놀기·AR·설정 네 개, 묶음 열기·전환·바깥 눌러 닫기, 잠긴 도구의 레벨 표시, 모든 버튼에 글자',
         r.t.main === 'btn-group-dress,btn-group-play,btn-ar,btn-sound' && r.t.dress === 'dress' && r.t.tools === 11 && r.t.badge === 'dress' && r.t.play === 'play'
         && r.t.games === 'games/play' && r.t.back === '/dress' && r.t.away === '' && !r.t.words && r.t.locks === 'Lv.5,Lv.6,Lv.7', JSON.stringify(r.t));
+      // Dressing on a phone (user 12-25): the sheet leaves room, and Chibion from the hat to the feet stands inside that room.
+      for (const [w, h] of [[390, 844], [390, 664], [360, 640], [844, 390]]) {
+        await mp.setViewportSize({ width: w, height: h }); await mp.waitForTimeout(300);
+        const d = await mp.evaluate(async () => {
+          const out = [], frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((q) => requestAnimationFrame(q)); };
+          for (const id of ['btn-costume', 'btn-accessory', 'btn-emote', 'btn-fur', 'btn-color-studio', 'btn-bg']) {
+            closeMenuPanels(); document.getElementById(id).click(); await Promise.resolve();
+            for (let i = 0; i < 40 && DRESS.k < 0.985; i++) await frames(1);
+            camera.updateMatrixWorld();
+            const at = (x, y) => { const v = new THREE.Vector3(x, y, 0).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
+            const r = document.getElementById(MENU_PANELS[MENU_BUTTONS[id]].el).getBoundingClientRect(), side = r.left > 0;
+            const head = at(0, 2.9)[1], feet = at(0, 0)[1], left = at(-1, 1.8)[0], right = at(1, 1.8)[0];
+            const ok = head > -4 && left > -4 && (side ? right < r.left + 4 && feet < innerHeight : feet < r.top + 4 && right < innerWidth + 4) && feet - head > innerHeight * 0.38;
+            if (!ok || !document.body.classList.contains('dress-open')) out.push([id, head, feet, left, right, r.left, r.top].map((v) => typeof v === 'number' ? Math.round(v) : v).join());
+          }
+          closeMenuPanels(); await Promise.resolve();
+          for (let i = 0; i < 60 && DRESS.k > 0; i++) await frames(1);
+          if (camera.view && camera.view.enabled) out.push('view stays shifted');
+          return out;
+        });
+        check(`폰 꾸미기 ${w}×${h}: 창 6개 모두 치비언이 모자부터 발까지 보임, 닫으면 화면 원래대로`, d.length === 0, d.join(' / '));
+      }
+      await mp.setViewportSize({ width: 390, height: 664 });
       const rules = await mp.evaluate(() => {
         const out = [], count = () => document.querySelectorAll('#mini-start-description li').length;
         for (const [start, exit] of [[lpStart, lpExit], [csStart, csExit], [cfStart, cfExit], [bcStart, bcExit], [hpStart, hpExit], [llStart, llExit]]) { start(); out.push(count()); exit(); }
@@ -3469,6 +3492,20 @@ function serve() {
         row: document.getElementById('startBtn').offsetTop - document.querySelector('#readyModal a').offsetTop }));
       check('치비언 팡 시작 카드: 규칙 네 개, 가로 화면에서도 두 버튼이 한 줄로 화면 안', pr.rules === 4 && pr.h <= 344 && Math.abs(pr.row) < 6, JSON.stringify(pr));
       await pp.close();
+      // UI styles on trial: only with ?ui=, and the effects layer never touches a score.
+      const lp = await mctx.newPage(), lerr = []; lp.on('pageerror', (e) => lerr.push(e.message));
+      await lp.route('**/three.min.js', (q) => q.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await lp.goto(url + '?test=1&ui=lounge'); await lp.waitForFunction(() => window.ChibiLook && renderer.info.render.frame > 2, null, { timeout: 30000 });
+      const lk = await lp.evaluate(async () => {
+        cfStart(); document.getElementById('mini-start-begin').click(); await Promise.resolve();
+        const stage = ChibiLook.stage.visible, i = 0, j = CF.deck.findIndex((c, x) => x && c.rank === CF.deck[0].rank); cfFlip(i); cfFlip(j);
+        const out = { stage, score: CF.score, flying: ChibiLook.flying > 0, icons: document.querySelectorAll('.lk-icon').length };
+        cfExit(); return out;
+      });
+      await lp.waitForTimeout(100);
+      check('시안(?ui=lounge): 아이콘 21개, 게임 무대와 효과가 켜지고 점수는 그대로, 오류 없음 / 기본 주소에는 없음',
+        lk.stage && lk.score === 120 && lk.flying && lk.icons === 21 && !lerr.length && !(await lp.evaluate(() => ChibiLook.stage.visible)) && !(await mp.evaluate(() => !!window.ChibiLook)), JSON.stringify([lk, lerr]));
+      await lp.close();
       // Sideways phones: the prop and costume lists were 0 px high (found 2026-12-25). This page has no Tailwind (CDN blocked),
       // so the utility classes that matter for the panel height are given here.
       await mp.addStyleTag({ content: '.fixed{position:fixed}.flex{display:flex}.flex-col{flex-direction:column}.grid{display:grid}.grid-cols-4{grid-template-columns:repeat(4,1fr)}.grid-cols-2{grid-template-columns:1fr 1fr}.overflow-y-auto{overflow-y:auto}.hidden{display:none}aside{box-sizing:border-box;width:340px;right:12px}' });
@@ -3479,7 +3516,7 @@ function serve() {
           const bad = [];
           for (const [button, panel, list] of [['btn-accessory', 'accessory-panel', 'accessory-grid'], ['btn-costume', 'costume-panel', 'costume-grid'], ['btn-color-studio', 'color-studio-panel', 'color-studio-grid'], ['btn-fur', 'texture-panel', 'texture-panel'], ['btn-bg', 'bg-panel', 'bg-panel']]) {
             closeMenuPanels(); document.getElementById(button).click(); await Promise.resolve(); syncMenuOpen();
-            const h = document.getElementById(list).clientHeight, p = document.getElementById(panel), scrolls = getComputedStyle(p).overflowY;
+            const h = document.getElementById(list).clientHeight, p = document.getElementById(panel), scrolls = [p, ...p.children].some((el) => getComputedStyle(el).overflowY === 'auto') ? 'auto' : 'no scroll'; // the dressing sheet scrolls its list, not itself
             if (h < want || scrolls !== 'auto' || p.offsetTop + p.offsetHeight > innerHeight) bad.push(`${innerWidth}x${innerHeight} ${panel} list ${h} bottom ${p.offsetTop + p.offsetHeight} ${scrolls}`);
           }
           closeMenuPanels(); return bad;
