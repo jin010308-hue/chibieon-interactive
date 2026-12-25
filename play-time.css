@@ -40,14 +40,15 @@ body.fc-on #speech-bubble { display: none !important; }
 .fc-frames button, .fc-poses button { flex: 0 0 auto; padding: 5px; border: 2.500px solid #ffe0a8; border-radius: 16px; background: #fff; box-shadow: 0 4px 0 #f0c069; color: #451a03; cursor: pointer; transition: transform .25s cubic-bezier(.3, 1.9, .5, 1); } .fc-frames button:active, .fc-poses button:active { transform: scale(.93); }
 .fc-frames img { display: block; width: 54px; height: 72px; border-radius: 9px; } .fc-frames span, .fc-poses span { display: block; margin-top: 3px; text-align: center; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
 .fc-poses button { min-width: 62px; padding: 7px 8px; } .fc-poses i { display: block; font-size: 25px; font-style: normal; line-height: 1.15; text-align: center; } .fc-frames .on, .fc-poses .on { border-color: #ff7a59; background: #ffeedd; box-shadow: 0 4px 0 #e0603c; }
+.fc-poses { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; justify-content: start; gap: 8px 7px; } /* two rows: every emote is in here */ .fc-poses .locked i { filter: grayscale(1); opacity: .4; } .fc-poses .locked span { color: #92400e; }
 .fc-start { display: block; width: 100%; max-width: 420px; margin: 0 auto; padding: 14px; font-size: 18px; }
 #four-cut[data-step="result"] .ps-tray { display: none; }
 [data-step="result"] .fc-result { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: calc(74px + env(safe-area-inset-top, 0px)) 14px calc(20px + env(safe-area-inset-bottom, 0px)); background: rgba(58, 32, 14, .55); pointer-events: auto; }
 .fc-sheet { min-height: 0; flex: 0 1 auto; max-width: 100%; max-height: calc(100% - 180px); border-radius: 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, .4); animation: fc-out .9s cubic-bezier(.2, 1, .3, 1); } @keyframes fc-out { from { transform: translateY(-60%) scale(.92); opacity: 0; } }
 .fc-result .fc-frames { max-width: 100%; margin: 12px 0 6px; } .fc-result .fc-frames img { width: 42px; height: 56px; }
-@media (min-width: 700px) { .fc-frames, .fc-poses { justify-content: center; } }
+@media (min-width: 700px) { .fc-frames { justify-content: center; } .fc-poses { justify-content: safe center; } }
 @media (max-height: 500px) and (orientation: landscape) {
-  .ps-tray .fc-frames, .ps-tray .fc-poses { flex-wrap: wrap; justify-content: flex-start; margin-bottom: 8px; } #four-cut .ps-title { margin-right: 54px; } #four-cut .ps-hint { max-width: calc(52vw - 40px); margin: 0; padding: 4px 14px; } #four-cut .ps-top { right: 10px; justify-content: flex-start; } .fc-frames img { width: 42px; height: 56px; }
+  .ps-tray .fc-frames, .ps-tray .fc-poses { display: flex; flex-wrap: wrap; justify-content: flex-start; margin-bottom: 8px; } #four-cut .ps-title { margin-right: 54px; } #four-cut .ps-hint { max-width: calc(52vw - 40px); margin: 0; padding: 4px 14px; } #four-cut .ps-top { right: 10px; justify-content: flex-start; } .fc-frames img { width: 42px; height: 56px; }
   [data-step="result"] .fc-result { display: grid; grid-template: 1fr auto / auto minmax(0, 46vw); justify-content: center; align-content: center; gap: 6px 18px; padding: 14px 60px 14px 14px; } .fc-sheet { grid-row: 1 / 3; max-height: calc(100vh - 28px); } .fc-result .fc-frames { align-self: end; flex-wrap: wrap; } [data-step="result"] .ps-hint { display: none; }
 }
 body.play-on #toast-banner { top: auto; bottom: 300px; } body.fc-on #toast-banner { bottom: auto; top: 84px; } /* the top belongs to the hint and the speech bubble */

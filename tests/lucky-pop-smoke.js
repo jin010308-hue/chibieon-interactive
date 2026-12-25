@@ -370,7 +370,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       fits.push(await page.evaluate(() => {
         const r = document.getElementById('hp-court').getBoundingClientRect(), hud = document.getElementById('hp-hud').getBoundingClientRect(), v = HP.view;
         const board = [hpToScreen(95 - 74, HP_HOOP_Y - 88), hpToScreen(HP_W - 95 + 74, HP_HOOP_Y - 88)], ball = hpToScreen(HP.ball.x, HP.ball.y);
-        const need = Math.sqrt(2 * HP_G * (HP_START.y - HP_HOOP_Y + 40)) / 10 * v.s;                 // px of pull that lifts the ball over the rim
+        const need = Math.sqrt(2 * HP_G * (HP_START.y - HP_HOOP_Y + 40)) / HP_PULL * v.s;                 // px of pull that lifts the ball over the rim
         const p = hpPointer({ clientX: ball.x, clientY: ball.y }), f = renderer.info.render.frame;
         return { size: [innerWidth, innerHeight], full: r.left === 0 && r.top === 0 && r.width === innerWidth && r.height === innerHeight,
           board: board.every((q) => q.y > hud.bottom || q.x > hud.right) && board[0].x >= 0 && board[1].x <= innerWidth, pull: innerHeight - ball.y - need, tap: Math.hypot(p.x - HP.ball.x, p.y - HP.ball.y) < 0.01,

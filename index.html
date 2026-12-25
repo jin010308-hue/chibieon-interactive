@@ -14861,8 +14861,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       grid.addEventListener('scroll', mark, { passive: true });
     });
     // The picture is moved and scaled as a whole (camera view offset), so the zoom level, the walls and the user's own angle stay as they are.
-    // host: another screen's tray to keep clear of (snack time) instead of a dressing panel; drop: how far that screen lowers Chibion
-    const DRESS = { host: null, top: 74, drop: 0, on: false, k: 0, s: 1, x: 0, y: 0 };
+    // host: another screen's tray to keep clear of (snack time) instead of a dressing panel; fit: { top, bottom, aspect } of that screen's own picture (the photo booth), in world units
+    const DRESS = { host: null, top: 74, fit: null, on: false, k: 0, s: 1, x: 0, y: 0 };
     const DRESS_FIGURE = { top: 3.0, bottom: -0.2, half: 1.12 }; // world units: tall hats down to the feet on the pedestal
     function dressSync(on) {
       if (on === DRESS.on) return;
@@ -14875,8 +14875,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const w = window.innerWidth, h = window.innerHeight, r = DRESS.host || document.getElementById(MENU_PANELS[DRESS_PANELS.find(menuPanelOpen)].el);
       const side = r.offsetLeft > 0, right = side ? r.offsetLeft - 8 : w, bottom = side ? h - 8 : h - r.offsetHeight - 6, top = DRESS.host ? DRESS.top : 12;
       const px = h * camera.zoom / (2 * Math.min(zoomLevelToRadius(state.zoomLevel), wallRadius()) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-      DRESS.s = Math.min(1, (bottom - top) / ((DRESS_FIGURE.top - DRESS_FIGURE.bottom) * px), (right - 16) / (2 * DRESS_FIGURE.half * px));
-      const mid = h / 2 - ((DRESS_FIGURE.top + DRESS_FIGURE.bottom) / 2 + DRESS.drop - state.targetCamY) * px;
+      const fig = DRESS.fit || DRESS_FIGURE, tall = fig.aspect ? Math.min(bottom - top, (right - 20) / fig.aspect) : bottom - top;
+      DRESS.s = Math.min(1, tall / ((fig.top - fig.bottom) * px), (right - 16) / (2 * DRESS_FIGURE.half * px));
+      const mid = h / 2 - ((fig.top + fig.bottom) / 2 - state.targetCamY) * px;
       DRESS.x = w / 2 - right / 2 / DRESS.s;
       DRESS.y = mid - (top + bottom) / 2 / DRESS.s;
     }
@@ -17378,6 +17379,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // End: gameReward('hoop') + 25 when the best combo reached 3, coins = floor(score/25) (callback only).
     const HP_W = 480, HP_H = 720, HP_G = 1236, HP_BALL_R = 18, HP_RIM_HALF = 42, HP_RIM_R = 5, HP_HOOP_Y = 175;
     const HP_SEC = 60, HP_MOVE_AFTER = 15, HP_MOVE_SCORE = 800, HP_HOOP_SPEED = 70;
+    const HP_PULL = 8.8, HP_PULL_MAX = 160;   // speed per unit of pull (10 felt too strong, user 12-26; below about 8 a small phone has no room to reach the rim) · longest pull
     const HP_BUZZER = 300, HP_LAST_CALL = 2, HP_BUZZER_SHOW = 1.3, HP_BUZZER_MAX = 6;   // points · s before the end · s of cheering before the result · safety limit
     const HP_START = { x: HP_W / 2, y: HP_H - 85 };
     const HP = { on: false, phase: 'off', time: 0, score: 0, combo: 0, bestCombo: 0, misses: 0, hoopX: HP_W / 2, hoopV: 0,
@@ -17426,7 +17428,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const d = HP.drag; if (!d) return null;
       const dx = d.sx - d.cx, dy = d.sy - d.cy, pull = Math.hypot(dx, dy);
       if (pull < 12) return null;
-      const k = Math.min(pull, 150) / pull * 10;
+      const k = Math.min(pull, HP_PULL_MAX) / pull * HP_PULL;
       return { vx: dx * k, vy: dy * k };
     }
     function hpShoot(v) {

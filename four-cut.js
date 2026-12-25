@@ -17,13 +17,21 @@ window.FourCut = (() => {
   pose('surprise', { eyes: 'surprised', mouth: 'open' }, (p, t) => { const k = smooth(0.5, 0.7, t); p.rootY = 0.08 * k; p.headX = -0.07 * k; p.squashY = 1 + 0.04 * k; p.arms = { lz: -1.3 * k - 0.3, rz: 1.3 * k + 0.3, lx: -0.5, rx: -0.5 }; });
   const POSES = [
     { id: 'cut_smile', at: 1.2, icon: '😄', name: '활짝' }, { id: 'cut_wink', at: 1.2, icon: '😉', name: '윙크' }, { id: 'cut_jump', at: 1.35, icon: '🙌', name: '점프' }, { id: 'cut_shy', at: 1.2, icon: '☺️', name: '부끄' },
-    { id: 'cut_back', at: 1.3, icon: '😏', name: '뒤태' }, { id: 'cut_surprise', at: 1.1, icon: '😮', name: '깜짝' }, { id: 'love', at: 1.7, icon: '💗', name: '하트' }, { id: 'flower', at: 2.0, icon: '🌸', name: '꽃받침' }, { id: 'cheer', at: 1.6, icon: '📣', name: '응원' }, { id: 'party', at: 1.9, icon: '🎂', name: '케이크' }
+    { id: 'cut_back', at: 1.3, icon: '😏', name: '뒤태' }, { id: 'cut_surprise', at: 1.1, icon: '😮', name: '깜짝' }
   ];
+  // Every emote of the emote menu is a pose as well, in the same order and with the same locks (user: "해금된 모든 감정표현 다 쓸 수
+  // 있게"; old: a hand-written list held 4 of 23). The list comes from EMOTES, so a new emote appears here by itself.
+  // SHOT = the second at which it reads best as a still; an emote without a line is caught halfway.
+  const SHOT = { hello: 0.8, bow: 0.7, cheer: 1.93, love: 1.7, excited: 1.1, curious: 1.15, flower: 2.0, kiss: 1.2, shock: 0.9, cry: 1.0, angry: 1.4, sleep: 2.4, sneeze: 1.7, party: 0.7, peek: 2.6, dizzy: 2.4, gum: 2.0, hurry: 0.45, roll: 0.6, melt: 2.2, surprisebox: 2.2, raincloud: 3.2, soul: 2.0 };
+  // these reach above the head (a jump, a rainbow, a curtain rail): the picture steps back a little for them, in world units
+  const ROOM = { cut_jump: 0.3, cut_surprise: 0.1, cheer: 0.4, curious: 0.55, roll: 0.4, flower: 0.15, shock: 0.25, peek: 0.45, surprisebox: 0.45, raincloud: 0.35, dizzy: 0.15, soul: 0.15 };
+  const emotePoses = () => LevelPlan.inOrder('emote', EMOTES.filter((d) => !d.hidden)).map((d) => ({ id: d.id, at: Math.min(3.3, SHOT[d.id] || d.duration / 2), icon: d.icon, name: d.name, emote: true }));
+  const canPose = (p) => !p.emote || isOpen('emote', p.id);
   // what is worn or held gets a pose too: its own move, caught in the middle
   function itemPose() { const m = playableMoves().find((x) => x.move), e = m && EMOTES.find((d) => d.id === m.move); if (!e) return null;
     let best = e.duration * 0.5; if (e.body) { let least = 9; for (let t = e.duration * 0.3; t < e.duration * 0.8; t += 0.05) { const o = new THREE.Object3D(); e.body(o, t); const off = Math.abs(Math.sin(o.rotation.y / 2)) + Math.abs(t - best) * 0.02; if (off < least) { least = off; best = t; } } } // a turning move is caught facing the camera
     return { id: e.id, at: Math.min(3.3, best), icon: '✨', name: '내 소품' }; }
-  const allPoses = () => { const it = itemPose(); return it ? [it, ...POSES] : POSES; };
+  const allPoses = () => { const it = itemPose(); return [...(it ? [it] : []), ...POSES, ...emotePoses()]; };
 
   // ---------- frames: everything is drawn here ----------
   const heart = (x, r) => { x.beginPath(); x.moveTo(0, r * 0.9); x.bezierCurveTo(-r * 1.5, -r * 0.1, -r * 0.8, -r * 1.1, 0, -r * 0.35); x.bezierCurveTo(r * 0.8, -r * 1.1, r * 1.5, -r * 0.1, 0, r * 0.9); x.fill(); };
@@ -59,7 +67,7 @@ window.FourCut = (() => {
   }
 
   // ---------- state and screen ----------
-  const C = { on: false, step: 'setup', frame: FRAMES[0], booth: true, shots: [], plan: [], t: 0, last: 0, posed: false };
+  const C = { on: false, room: 0, head: 0, browse: 0, step: 'setup', frame: FRAMES[0], booth: true, shots: [], plan: [], t: 0, last: 0, posed: false };
   const root = document.createElement('section'); root.id = 'four-cut'; root.className = 'play-screen'; root.setAttribute('aria-label', '네 컷 사진관');
   root.innerHTML = `<div class="fc-view" aria-hidden="true"><i></i><b class="fc-count"></b></div><div class="fc-flash"></div><div class="ps-top"><p class="ps-hint" aria-live="polite"><small>네 컷 사진관</small><b></b></p><button type="button" class="ps-close" aria-label="네 컷 사진관 닫기">✕</button></div>
     <div class="ps-tray"><div class="fc-setup"><p class="ps-title"><b>프레임 고르기</b><label class="fc-booth"><input type="checkbox" checked> 사진관 배경</label></p><div class="fc-frames"></div><button type="button" class="ps-btn fc-start">📸 네 장 찍기</button></div>
@@ -71,7 +79,7 @@ window.FourCut = (() => {
     root.querySelectorAll('.fc-frames').forEach((box) => { box.replaceChildren(...FRAMES.map((f) => { if (!thumbs[f.id]) { const s = document.createElement('canvas'); s.width = 120; s.height = 160; s.getContext('2d').drawImage(compose(f, []), 0, 0, 120, 160); thumbs[f.id] = s.toDataURL('image/jpeg', 0.85); }
       const b = document.createElement('button'); b.type = 'button'; b.dataset.frame = f.id; b.className = f === C.frame ? 'on' : ''; b.innerHTML = `<img alt="" src="${thumbs[f.id]}"><span></span>`; const open = isOpen('frame', f.id); b.lastElementChild.textContent = open ? f.name : `🔒 Lv.${lockLevel('frame', f.id)}`; b.classList.toggle('locked', !open); return b; })); });
   }
-  function drawPoses() { const next = C.plan[C.shots.length]; $('.fc-poses').replaceChildren(...allPoses().map((p) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.pose = p.id; b.className = next && next.id === p.id ? 'on' : ''; b.innerHTML = '<i></i><span></span>'; b.firstElementChild.textContent = p.icon; b.lastElementChild.textContent = p.name; return b; })); const on = $('.fc-poses .on'); if (on) on.parentElement.scrollTo({ left: on.offsetLeft - on.parentElement.offsetLeft - 80, behavior: 'smooth' }); $('.ps-count').textContent = `${Math.min(4, C.shots.length + 1)}/4`; }
+  function drawPoses() { const next = C.plan[C.shots.length]; $('.fc-poses').replaceChildren(...allPoses().map((p) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.pose = p.id; b.className = next && next.id === p.id ? 'on' : ''; b.innerHTML = '<i></i><span></span>'; b.firstElementChild.textContent = p.icon; const open = canPose(p); b.lastElementChild.textContent = open ? p.name : `🔒 Lv.${lockLevel('emote', p.id)}`; b.classList.toggle('locked', !open); return b; })); const on = $('.fc-poses .on'); if (on) on.parentElement.scrollTo({ left: on.offsetLeft - on.parentElement.offsetLeft - 80, behavior: 'smooth' }); $('.ps-count').textContent = `${Math.min(4, C.shots.length + 1)}/4`; }
   // the part of the screen that goes into a cut
   function area() {
     const w = innerWidth, h = innerHeight, side = tray.offsetLeft > 0, right = side ? tray.offsetLeft - 8 : w, top = 70, bottom = side ? h - 8 : h - tray.offsetHeight - 10, H = Math.min(bottom - top, (right - 20) / ASPECT), W = H * ASPECT; return { x: (right - W) / 2, y: (top + bottom) / 2 - H / 2, w: W, h: H };
@@ -82,6 +90,14 @@ window.FourCut = (() => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); m.rotation.x = -PI / 2; m.position.y = -0.255; m.visible = false; m.raycast = () => {}; scene.add(m); return m;
   })();
   function ground() { contact.visible = C.on; if (!C.on) return; const up = clamp01(characterRoot.position.y / 0.5); contact.material.opacity = 1 - 0.6 * up; contact.scale.set(1.15 - 0.3 * up, 0.8 - 0.2 * up, 1); }
+  // The picture holds the figure from the feet to whatever is highest on the head (a tall hat was cut off; a plain head needs no empty sky).
+  const _box = new THREE.Box3();
+  function headTop() {
+    let top = 0; characterRoot.updateMatrixWorld(true);
+    (function scan(o) { if (!o.visible) return; if (o.isMesh) { const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); top = Math.max(top, _box.copy(g.boundingBox).applyMatrix4(o.matrixWorld).max.y); } o.children.forEach(scan); })(characterRoot);
+    return top - characterRoot.position.y;
+  }
+  function fit() { DRESS.fit = { top: LP_FLOOR_Y + Math.min(3.5, Math.max(2.4, C.head)) + 0.2 + C.room, bottom: LP_FLOOR_Y - 0.24, aspect: ASPECT }; }
   function layout() { if (!C.on) return; dressFrame(); const a = area(); Object.assign(view.style, { left: `${a.x}px`, top: `${a.y}px`, width: `${a.w}px`, height: `${a.h}px` }); }
   function backdrop() { BG.off = C.on && C.booth; container.style.background = C.on && C.booth ? back(C.frame) : ''; }
   function setStep(s) {
@@ -89,8 +105,8 @@ window.FourCut = (() => {
     hint.textContent = { setup: '프레임을 고르고 찍기를 눌러요', shoot: '포즈를 고르고, 끌어서 돌려요', result: '완성! 친밀도 +40' }[s]; requestAnimationFrame(layout);
   }
   function start() { // four different poses; what is worn always gets its turn
-    const it = itemPose(), pool = POSES.slice().sort(() => Math.random() - 0.5); C.plan = pool.slice(0, 4); if (it) C.plan[Math.floor(Math.random() * 3) + 1] = it; if (!C.plan.some((p) => p.id === 'cut_smile')) C.plan[0] = POSES[0]; // a plain smile keeps every prop in the picture
-    C.shots = []; C.t = 3.4; C.last = 0; C.posed = false; stopEmote(); setStep('shoot'); drawPoses();
+    const it = itemPose(), pool = allPoses().filter((p) => (!it || p.id !== it.id) && canPose(p)).sort(() => Math.random() - 0.5); C.plan = pool.slice(0, 4); if (it) C.plan[Math.floor(Math.random() * 3) + 1] = it; if (!C.plan.some((p) => p.id === 'cut_smile')) C.plan[0] = POSES[0]; // a plain smile keeps every prop in the picture
+    C.shots = []; C.t = 3.4; C.last = 0; C.browse = 0; C.posed = false; stopEmote(); setStep('shoot'); drawPoses();
   }
   function shutter() {
     const a = area(), g = renderer.domElement, k = g.width / innerWidth, s = document.createElement('canvas'); s.width = Math.round(Math.min(CELL.w * 1.4, a.w * k)); s.height = Math.round(s.width / ASPECT);
@@ -98,10 +114,15 @@ window.FourCut = (() => {
     C.shots.push(s); root.classList.remove('flash'); void root.offsetWidth; root.classList.add('flash'); SoundFX.playTone(1500, 700, 0.05, 'square', 0.07); SoundFX.playTone(500, 240, 0.08, 'triangle', 0.09, 0.06);
   }
   function showResult() { stopEmote(); setStep('result'); const h = { x: innerWidth / 2, y: innerHeight * 0.4 }; $('.fc-sheet').src = compose(C.frame, C.shots).toDataURL('image/jpeg', 0.9); SoundFX.fanfare(); addAffection(40 / AFFECTION_RATE, h.x, h.y); spawnParticles(['✨', '🎉', '💛'], h.x, h.y, 8); }
+  const rewind = () => { C.t = Math.max(C.t, 3.4); C.last = 0; if (C.posed) { C.posed = false; stopEmote(); } count.textContent = ''; }; // time to get into the new pose
   function frame(dt) {
     ground();
-    if (!C.on || C.step !== 'shoot') return;
-    C.t -= dt; const p = C.plan[C.shots.length];
+    if (!C.on) return;
+    const p = C.plan[C.shots.length], room = C.step === 'shoot' ? ROOM[p.id] || 0 : C.step === 'done' ? C.room : 0;
+    if (Math.abs(room - C.room) > 0.001) { C.room += (room - C.room) * (1 - Math.exp(-6 * dt)); fit(); dressFrame(); }
+    if (C.step !== 'shoot') return;
+    if (performance.now() < C.browse) { rewind(); return; } // no countdown while the long pose list is being looked through
+    C.t -= dt;
     if (!C.posed && C.t <= p.at) { C.posed = true; startEmote(p.id); }
     const n = Math.ceil(C.t); if (n !== C.last && n > 0 && n < 4) { C.last = n; count.textContent = n; count.classList.remove('go'); void count.offsetWidth; count.classList.add('go'); SoundFX.playTone(n === 1 ? 880 : 660, n === 1 ? 880 : 660, 0.09, 'sine', 0.08); }
     if (C.t <= 0) { shutter(); count.textContent = ''; C.last = 0; C.posed = false; C.t = 3.6; if (C.shots.length === 4) { C.t = 1e9; C.end = 0.7; C.step = 'done'; setTimeout(() => { if (C.on && C.step === 'done') showResult(); }, 700); } else drawPoses(); }
@@ -110,8 +131,12 @@ window.FourCut = (() => {
     const f = e.target.closest('[data-frame]'), q = e.target.closest('[data-pose]');
     if (f && !isOpen('frame', f.dataset.frame)) { SoundFX.locked(); showToast('🔒', `친밀도 Lv.${lockLevel('frame', f.dataset.frame)}이 되면 '${FRAMES.find((x) => x.id === f.dataset.frame).name}' 프레임을 쓸 수 있어요!`); return; }
     if (f) { C.frame = FRAMES.find((x) => x.id === f.dataset.frame); drawFrames(); backdrop(); SoundFX.pop(); if (C.step === 'result') $('.fc-sheet').src = compose(C.frame, C.shots).toDataURL('image/jpeg', 0.9); }
-    if (q && C.step === 'shoot') { C.plan[C.shots.length] = allPoses().find((x) => x.id === q.dataset.pose); C.t = Math.max(C.t, 3.4); C.last = 0; if (C.posed) { C.posed = false; stopEmote(); } count.textContent = ''; SoundFX.pop(); drawPoses(); } // time to get into the new pose
+    const w = q && C.step === 'shoot' && allPoses().find((x) => x.id === q.dataset.pose);
+    if (w && !canPose(w)) { SoundFX.locked(); showToast('🔒', `친밀도 Lv.${lockLevel('emote', w.id)}이 되면 '${w.name}' 감정표현을 볼 수 있어요!`); return; }
+    if (w) { C.plan[C.shots.length] = w; C.browse = 0; rewind(); SoundFX.pop(); drawPoses(); }
   });
+  { const list = $('.fc-poses'), look = () => { C.browse = performance.now() + 1500; }; // the list's own scrolling (to the next pose) does not count
+    ['pointerdown', 'wheel'].forEach((n) => list.addEventListener(n, look, { passive: true })); list.addEventListener('scroll', () => { if (performance.now() < C.browse) look(); }, { passive: true }); }
   $('.fc-booth input').addEventListener('change', (e) => { C.booth = e.target.checked; backdrop(); });
   $('.fc-start').addEventListener('click', start); $('.fc-again').addEventListener('click', () => { setStep('setup'); C.shots = []; });
   $('.fc-save').addEventListener('click', () => showPhoto(compose(C.frame, C.shots), 'chibion-4cut'));
@@ -119,14 +144,14 @@ window.FourCut = (() => {
     if (C.on) return;
     if (!isOpen('place', 'fourcut')) { SoundFX.locked(); showToast('🔒', `친밀도 Lv.${lockLevel('place', 'fourcut')}이 되면 네 컷 사진관이 열려요!`); return; }
     closeMenuPanels(); if (state.clayMode) exitClayMode(); if (BUBBLE.on) exitBubbleMode(); stopEmote();
-    C.on = true; document.body.classList.add('play-on', 'fc-on'); root.classList.add('open'); if (document.fonts && document.fonts.load) document.fonts.load('64px "Jua"', '치비언 네 컷'); drawFrames(); resetViewFull(); DRESS.host = tray; DRESS.top = 74; DRESS.drop = LP_FLOOR_Y; dressSync(true); backdrop(); setStep('setup'); layout();
+    C.on = true; document.body.classList.add('play-on', 'fc-on'); root.classList.add('open'); if (document.fonts && document.fonts.load) document.fonts.load('64px "Jua"', '치비언 네 컷'); drawFrames(); resetViewFull(); DRESS.host = tray; DRESS.top = 74; C.head = headTop(); fit(); dressSync(true); backdrop(); setStep('setup'); layout();
   }
-  function close() { if (!C.on) return; C.on = false; C.step = 'setup'; C.shots = []; stopEmote(); root.classList.remove('open', 'flash'); document.body.classList.remove('play-on', 'fc-on'); DRESS.host = null; DRESS.drop = 0; dressSync(false); backdrop(); }
+  function close() { if (!C.on) return; C.on = false; C.step = 'setup'; C.shots = []; stopEmote(); root.classList.remove('open', 'flash'); document.body.classList.remove('play-on', 'fc-on'); DRESS.host = null; DRESS.fit = null; C.room = 0; dressSync(false); backdrop(); }
   $('.ps-close').addEventListener('click', close);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && C.on && !document.getElementById('photo-modal').classList.contains('open')) close(); });
   window.addEventListener('resize', () => requestAnimationFrame(layout));
   document.getElementById('btn-fourcut').addEventListener('click', open);
   FunPlay.hooks.push(frame);
-  return { C, POSES, FRAMES, open, close, start, compose, area, shutter };
+  return { C, POSES, FRAMES, allPoses, open, close, start, compose, area, shutter };
 })();
 FunPlay.setBusy(() => ((SnackTime.S.on && SnackTime.busy) || (FourCut.C.on && FourCut.C.step !== 'setup') ? 'orbit' : false));
