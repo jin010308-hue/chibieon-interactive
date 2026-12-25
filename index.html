@@ -4530,6 +4530,7 @@
       level: 1,
       affection: 20, // 0..100: percent of the current level's points (kept as percent, so old saves fit)
       legacyLevel: 0, // level reached before the unlock plan; what it had opened stays open
+      keptOpen: LevelPlan.keptOf(null), // items this player opened before they moved to a higher level
       emotePanelOpen: false,
       accessoryPanelOpen: false,
       costumePanelOpen: false,
@@ -4823,7 +4824,7 @@
       return `+${points}${state.level > from ? ` · Lv.${state.level}!` : ''}`;
     }
     // Is it open at this level (or was it already open for this player under the old levels)? kind and id as in level-plan.js
-    function isOpen(kind, id, level = state.level) { return LevelPlan.isOpen(kind, id, level, state.legacyLevel); }
+    function isOpen(kind, id, level = state.level) { return LevelPlan.isOpen(kind, id, level, state.legacyLevel, state.keptOpen); }
     const lockLevel = (kind, id) => LevelPlan.levelOf(kind, id);
     function gameName(id) { return document.querySelector(`#game-picker .gp-item[data-game="${id}"] b`).textContent; }
 
@@ -13408,7 +13409,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     let progressStorageReady = false;
     // Two tabs share one save. progressSeen = the stored text this tab last read or wrote, progressLook = its own look at that time.
     let progressSeen = null, progressLook = '';
-    const PROGRESS_EARNED = ['savedAt', 'level', 'affection', 'unlockPlan', 'legacyLevel', 'unlockedStudio', 'unlockedEmotes', 'unlockedAccessories', 'unlockedFur', /* the four flags: older saves */ 'luckyPopBest', 'storeStamps', 'snacks'];
+    const PROGRESS_EARNED = ['savedAt', 'level', 'affection', 'unlockPlan', 'legacyLevel', 'keptOpen', 'unlockedStudio', 'unlockedEmotes', 'unlockedAccessories', 'unlockedFur', /* the four flags: older saves */ 'luckyPopBest', 'storeStamps', 'snacks'];
     const lookOf = (data) => { const look = { ...data }; PROGRESS_EARNED.forEach((key) => delete look[key]); return look; };
 
     function progressSnapshot() {
@@ -13421,6 +13422,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           affection: state.affection,
           unlockPlan: LevelPlan.VERSION,           // (added field) a save without it comes from before the unlock plan …
           legacyLevel: state.legacyLevel,          // (added field) … and what its level had opened stays open
+          keptOpen: { ...state.keptOpen },         // (added field) opened before it moved to a higher level: stays open
           activeThemeId: state.activeThemeId,
           // 뽁뽁이 모드 중엔 잠깐 벗겨 둔 상태가 아니라 나오면 다시 입을 원래 상태를 저장한다
           accessories: { ...accessorySnapshot },
@@ -13466,6 +13468,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function adoptEarned(other) {
       const level = Math.floor(Number(other.level)) || 1, affection = Math.max(0, Math.min(99.999, Number(other.affection) || 0));
       state.legacyLevel = Math.max(state.legacyLevel, LevelPlan.legacyOf(other));
+      Object.entries(LevelPlan.keptOf(other)).forEach(([key, kept]) => { if (kept) state.keptOpen[key] = true; });
       const ahead = level * 100 + affection > state.level * 100 + state.affection;
       state.luckyPopBest = Math.max(state.luckyPopBest || 0, Math.floor(Number(other.luckyPopBest) || 0));
       readSnacks(other);
@@ -13618,6 +13621,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           Object.assign(STORE_STAMPS, readStamps(saved));
           readSnacks(saved);
           state.legacyLevel = LevelPlan.legacyOf(saved);
+          state.keptOpen = LevelPlan.keptOf(saved);
           showLevel();
         }],
         ['colors', () => {
