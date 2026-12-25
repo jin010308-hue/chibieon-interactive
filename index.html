@@ -631,7 +631,29 @@
     @media (max-height: 500px) and (orientation: landscape) {
       #top-controls { max-width: calc(100vw - 250px); }
       #sound-panel { overflow-y: auto; }
-      body.menu-open #sound-panel { max-height: calc(100dvh - var(--menu-bottom, 80px) - 8px); z-index: 40; }
+      /* While a panel is open: icons only, as on an upright phone, and the panel may run down over the bottom bar.
+         Old: three rows of labelled buttons plus the room kept for the bottom bar left 79-129 px for a panel, so the prop and
+         costume lists were 0 px high (nothing could be picked) and the texture and background tiles spilled out of it. */
+      body.menu-open #hud-profile { visibility: hidden; }
+      body.menu-open #top-controls { display: grid !important; left: 12px; max-width: none; gap: 5px !important; }
+      body.menu-open #top-controls > button { grid-column: auto; width: 100%; height: 38px; min-height: 0; padding: 0; justify-content: center; white-space: nowrap; }
+      body.menu-open #top-controls > #btn-toggle-modes { grid-column: span 2; }
+      body.menu-open #top-controls > button:not(#btn-toggle-modes):not(#btn-ar) > .hidden { display: none; }
+      body.menu-open #top-controls > #btn-ar > span:first-child { display: none; }
+      body.menu-open #top-controls.collapsed > button:not(#btn-toggle-modes) { display: flex !important; }
+      body.menu-open #touch-panel, body.menu-open #bg-panel, body.menu-open #texture-panel, body.menu-open #accessory-panel,
+      body.menu-open #costume-panel, body.menu-open #color-studio-panel, body.menu-open #sound-panel {
+        max-height: calc(100dvh - var(--menu-bottom, 80px) - 8px); overflow-y: auto; z-index: 40;
+      }
+      /* the scrolling lists get the height: no help line, tighter header and footer; colour cards keep their own height */
+      body.menu-open :is(#accessory-panel, #costume-panel, #color-studio-panel):not(.mask-mini) { padding: 8px 14px; }
+      :is(#accessory-status-desc, #costume-status-desc, #studio-status-desc) { display: none; }
+      :is(#accessory-panel, #costume-panel, #color-studio-panel):not(.mask-mini) > :first-child { padding-bottom: 6px; }
+      :is(#accessory-panel, #costume-panel, #color-studio-panel):not(.mask-mini) > .studio-scroll { margin-top: 6px; grid-auto-rows: max-content; }
+      :is(#accessory-panel, #costume-panel, #color-studio-panel):not(.mask-mini) > :last-child { margin-top: 6px; padding-top: 6px; }
+    }
+    @media (max-height: 500px) and (min-width: 640px) and (orientation: landscape) {
+      body.menu-open #top-controls { grid-template-columns: repeat(15, minmax(0, 1fr)); }
     }
     /* Mask pickers (경극 · 봉산탈춤 · 가부키): a small popup at the bottom right, above the action dock, so the mask being tried on
        stays in view (user 12-23). --dock-top is set by syncMaskPicker(); frameMaskView() keeps the head clear of the popup.

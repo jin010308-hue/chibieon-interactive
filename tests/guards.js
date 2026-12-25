@@ -3443,6 +3443,23 @@ function serve() {
       });
       check('어떤 메뉴에서 어떤 버튼을 눌러도 누른 것만 열림', !r.bad.length, r.bad.slice(0, 4).join(' | '));
       check('폰: 창이 열리면 버튼이 위쪽 8칸 줄로 접혀 계속 눌림, 닫으면 원래대로', r.on && r.cols === 8 && r.off, JSON.stringify(r));
+      // Sideways phones: the prop and costume lists were 0 px high (found 2026-12-25). This page has no Tailwind (CDN blocked),
+      // so the utility classes that matter for the panel height are given here.
+      await mp.addStyleTag({ content: '.fixed{position:fixed}.flex{display:flex}.flex-col{flex-direction:column}.grid{display:grid}.grid-cols-4{grid-template-columns:repeat(4,1fr)}.grid-cols-2{grid-template-columns:1fr 1fr}.overflow-y-auto{overflow-y:auto}.hidden{display:none}aside{box-sizing:border-box;width:340px;right:12px}' });
+      const low = [];
+      for (const [width, height, want] of [[844, 390, 150], [740, 360, 120], [568, 320, 70]]) {
+        await mp.setViewportSize({ width, height });
+        low.push(...await mp.evaluate(async (want) => {
+          const bad = [];
+          for (const [button, panel, list] of [['btn-accessory', 'accessory-panel', 'accessory-grid'], ['btn-costume', 'costume-panel', 'costume-grid'], ['btn-color-studio', 'color-studio-panel', 'color-studio-grid'], ['btn-fur', 'texture-panel', 'texture-panel'], ['btn-bg', 'bg-panel', 'bg-panel']]) {
+            closeMenuPanels(); document.getElementById(button).click(); await Promise.resolve(); syncMenuOpen();
+            const h = document.getElementById(list).clientHeight, p = document.getElementById(panel), scrolls = getComputedStyle(p).overflowY;
+            if (h < want || scrolls !== 'auto' || p.offsetTop + p.offsetHeight > innerHeight) bad.push(`${innerWidth}x${innerHeight} ${panel} list ${h} bottom ${p.offsetTop + p.offsetHeight} ${scrolls}`);
+          }
+          closeMenuPanels(); return bad;
+        }, want));
+      }
+      check('가로로 돌린 폰: 소품·코스튬·컬러·질감·배경 목록이 보이고 화면 밖으로 안 넘침', !low.length, low.join(' | '));
       await mctx.close();
     }
 
