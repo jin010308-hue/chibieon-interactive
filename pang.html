@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>치비언 팡! - Chibion Pang</title>
   <script src="device-fit.js"></script>
-  <script src="backup.js"></script><script src="move-address.js"></script>
+  <script src="test-server.js"></script><script src="backup.js"></script><script src="move-address.js"></script>
   <script src="chibi-settings.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -196,7 +196,7 @@
       const SIZE = 9, INITIAL_TIME = 60;
       const TEST_MODE = new URLSearchParams(location.search).get('test') === '1';
       // Opens at the level in level-plan.js. A direct link below that goes back to Chibion, which explains the lock.
-      if(!TEST_MODE){let open=false;try{const save=JSON.parse(localStorage.getItem('chibion-progress-v1')||'null');open=LevelPlan.isOpen('game','pang',Number(save&&save.level)||1,LevelPlan.legacyOf(save));if(!open)sessionStorage.setItem('chibion-pang-locked','1')}catch(_){}if(!open){location.replace('./');return}}
+      if(!TEST_MODE){let open=false;try{const save=JSON.parse(localStorage.getItem('chibion-progress-v1')||'null');open=LevelPlan.isOpen('game','pang',Number(save&&save.level)||1,LevelPlan.legacyOf(save),LevelPlan.keptOf(save));if(!open)sessionStorage.setItem('chibion-pang-locked','1')}catch(_){}if(!open){location.replace('./');return}}
       // Reward in affection points. It follows the digits: 3K = 50, 30K = 100, 300K = 150 (a good 60 s run).
       const pangReward=(points)=>points>0?Math.max(1,Math.min(250,Math.floor(50*Math.log10(points/300)))):0;
       // v2 and the ranking board 'pang2' belong to the additive scoring below; v1 scores (up to billions) can't be compared with it.

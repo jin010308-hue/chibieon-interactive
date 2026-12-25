@@ -76,6 +76,12 @@ window.FourCut = (() => {
   function area() {
     const w = innerWidth, h = innerHeight, side = tray.offsetLeft > 0, right = side ? tray.offsetLeft - 8 : w, top = 70, bottom = side ? h - 8 : h - tray.offsetHeight - 10, H = Math.min(bottom - top, (right - 20) / ASPECT), W = H * ASPECT; return { x: (right - W) / 2, y: (top + bottom) / 2 - H / 2, w: W, h: H };
   }
+  // no pedestal in the booth: a soft dark patch keeps the feet on the ground (the light's own shadow falls far to one side)
+  const contact = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(70,40,16,.55)'); g.addColorStop(0.55, 'rgba(70,40,16,.3)'); g.addColorStop(1, 'rgba(70,40,16,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); m.rotation.x = -PI / 2; m.position.y = -0.255; m.visible = false; m.raycast = () => {}; scene.add(m); return m;
+  })();
+  function ground() { contact.visible = C.on; if (!C.on) return; const up = clamp01(characterRoot.position.y / 0.5); contact.material.opacity = 1 - 0.6 * up; contact.scale.set(1.15 - 0.3 * up, 0.8 - 0.2 * up, 1); }
   function layout() { if (!C.on) return; dressFrame(); const a = area(); Object.assign(view.style, { left: `${a.x}px`, top: `${a.y}px`, width: `${a.w}px`, height: `${a.h}px` }); }
   function backdrop() { BG.off = C.on && C.booth; container.style.background = C.on && C.booth ? back(C.frame) : ''; }
   function setStep(s) {
@@ -93,6 +99,7 @@ window.FourCut = (() => {
   }
   function showResult() { stopEmote(); setStep('result'); const h = { x: innerWidth / 2, y: innerHeight * 0.4 }; $('.fc-sheet').src = compose(C.frame, C.shots).toDataURL('image/jpeg', 0.9); SoundFX.fanfare(); addAffection(40 / AFFECTION_RATE, h.x, h.y); spawnParticles(['✨', '🎉', '💛'], h.x, h.y, 8); }
   function frame(dt) {
+    ground();
     if (!C.on || C.step !== 'shoot') return;
     C.t -= dt; const p = C.plan[C.shots.length];
     if (!C.posed && C.t <= p.at) { C.posed = true; startEmote(p.id); }
@@ -112,9 +119,9 @@ window.FourCut = (() => {
     if (C.on) return;
     if (!isOpen('place', 'fourcut')) { SoundFX.locked(); showToast('🔒', `친밀도 Lv.${lockLevel('place', 'fourcut')}이 되면 네 컷 사진관이 열려요!`); return; }
     closeMenuPanels(); if (state.clayMode) exitClayMode(); if (BUBBLE.on) exitBubbleMode(); stopEmote();
-    C.on = true; document.body.classList.add('play-on', 'fc-on'); root.classList.add('open'); if (document.fonts && document.fonts.load) document.fonts.load('64px "Jua"', '치비언 네 컷'); drawFrames(); resetViewFull(); DRESS.host = tray; DRESS.top = 74; dressSync(true); backdrop(); setStep('setup'); layout();
+    C.on = true; document.body.classList.add('play-on', 'fc-on'); root.classList.add('open'); if (document.fonts && document.fonts.load) document.fonts.load('64px "Jua"', '치비언 네 컷'); drawFrames(); resetViewFull(); DRESS.host = tray; DRESS.top = 74; DRESS.drop = LP_FLOOR_Y; dressSync(true); backdrop(); setStep('setup'); layout();
   }
-  function close() { if (!C.on) return; C.on = false; C.step = 'setup'; C.shots = []; stopEmote(); root.classList.remove('open', 'flash'); document.body.classList.remove('play-on', 'fc-on'); DRESS.host = null; dressSync(false); backdrop(); }
+  function close() { if (!C.on) return; C.on = false; C.step = 'setup'; C.shots = []; stopEmote(); root.classList.remove('open', 'flash'); document.body.classList.remove('play-on', 'fc-on'); DRESS.host = null; DRESS.drop = 0; dressSync(false); backdrop(); }
   $('.ps-close').addEventListener('click', close);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && C.on && !document.getElementById('photo-modal').classList.contains('open')) close(); });
   window.addEventListener('resize', () => requestAnimationFrame(layout));
