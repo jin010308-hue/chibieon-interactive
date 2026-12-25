@@ -1,5 +1,15 @@
 // UI text: Korean source -> vi. Used by chibi-settings.js; {0} is a value, {0!} a value that is never translated.
 ChibiSettings.addLanguage('vi', {
+"단상": "Bục đứng",
+"기본 은색": "Bạc cổ điển",
+"캔디 버튼": "Nút kẹo",
+"카지노 칩": "Chip casino",
+"룰렛": "Roulette",
+"무대 전구": "Đèn sân khấu",
+"딸기 케이크": "Bánh dâu",
+"뭉게구름": "Mây bồng",
+"꽃동산": "Vườn hoa",
+"자개 소반": "Khảm xà cừ",
 "치비언 (Chibion) - GKL 마스코트 3D 인터랙티브": "Chibion - Linh vật GKL 3D tương tác",
 "파티시에": "Thợ làm bánh",
 "갓 구운 행복 나왔습니다~ 🧁": "Hạnh phúc mới ra lò đây~ 🧁",
@@ -1243,5 +1253,11 @@ ChibiSettings.addLanguage('vi', {
 "차장": "Phó giám đốc",
 "부장": "Giám đốc",
 "이사": "Thành viên ban điều hành",
-"명예 홍보대사": "Đại sứ danh dự"
+"명예 홍보대사": "Đại sứ danh dự",
+"버저비터!! 마지막 슛 성공! (+{0})": "Ghi điểm lúc còi vang!! Cú ném cuối đã vào! (+{0})",
+"버저가 울릴 때 떠 있던 공이 들어가면 300점을 더 받아요.": "Bóng đang bay khi còi vang mà vào rổ thì được thêm 300 điểm.",
+"버저가 울렸어! 이 공이 들어가면 버저비터!": "Còi vang rồi! Bóng này vào là buzzer beater!",
+"버저비터라니! 오늘의 주인공은 너야!": "Buzzer beater! Hôm nay bạn là nhân vật chính!",
+"곧 버저! 지금 마지막 슛을 던져!": "Sắp hết giờ! Ném cú cuối ngay!",
+"버저비터 보너스": "Thưởng buzzer beater"
 });

@@ -65,6 +65,7 @@ window.HoopCourt = (() => {
     c.save(); c.clip(); c.fillStyle = 'rgba(255, 255, 255, .26)'; [[18, 22], [50, 9]].forEach(([o, w]) => { c.beginPath(); c.moveTo(bx + o + 34, by); c.lineTo(bx + o + 34 + w, by); c.lineTo(bx + o + w - 14, by + bh); c.lineTo(bx + o - 14, by + bh); c.fill(); }); c.restore(); // glass glints
     c.strokeStyle = '#fdfaf2'; c.lineWidth = 4; round(c, bx, by, bw, bh, 8); c.stroke(); c.fillStyle = '#c8283c'; round(c, bx - 2, by + bh - 6, bw + 4, 9, 4); c.fill();       // frame, padded foot
     c.strokeStyle = hot ? '#ffb13d' : '#c8283c'; c.lineWidth = 3.4; c.strokeRect(x - 27, y - 52, 54, 37);
+    if (late()) { c.save(); c.shadowColor = '#ff2038'; c.shadowBlur = 22; c.strokeStyle = '#ff3347'; c.lineWidth = 5; round(c, bx + 5, by + 5, bw - 10, bh - 14, 5); c.stroke(); c.restore(); }   // red buzzer light in the glass
     c.fillStyle = 'rgba(255, 255, 255, .92)'; c.font = '900 13px Arial, sans-serif'; c.fillText('CHIBION', x, by + 21);
     c.fillStyle = '#8d2414'; c.fillRect(x - 11, y - 12, 22, 9 + HP.rimY); c.fillStyle = '#d6482a'; c.fillRect(x - 11, y - 12, 22, 3);                                   // rim plate
   }
@@ -115,6 +116,7 @@ window.HoopCourt = (() => {
     c.strokeStyle = col; c.lineWidth = 5; c.beginPath(); c.arc(b.x, b.y, HP_BALL_R + 11, -Math.PI / 2, -Math.PI / 2 + TAU * k); c.stroke(); c.lineCap = 'butt';
   }
 
+  const late = () => HP.phase === 'buzzer' || HP.phase === 'end' && HP.buzzer > 0;            // the buzzer sounded with a ball in the air
   let last = 0;
   function draw() {
     const c = HP.ctx; if (!c || !HP.ball) return;
@@ -128,7 +130,7 @@ window.HoopCourt = (() => {
     // LED ribbon in front of the crowd
     const lg = c.createLinearGradient(0, 396, 0, FLOOR); lg.addColorStop(0, hot ? '#8a1230' : '#2a1748'); lg.addColorStop(1, hot ? '#d6420f' : '#160b2c'); c.fillStyle = lg; c.fillRect(0, 396, W, FLOOR - 396); c.fillStyle = hot ? '#ffcf5a' : '#d9b15c'; c.fillRect(0, 395, W, 2.5); c.fillRect(0, FLOOR - 2, W, 2.5);
     c.save(); c.beginPath(); c.rect(0, 397, W, FLOOR - 399); c.clip(); c.font = '900 17px Arial, sans-serif'; c.fillStyle = hot ? '#fff3c4' : cheer > 0 ? '#ffe07a' : '#e9c4ff'; c.textAlign = 'left';
-    const line = hot ? 'HOT GOLDEN ZONE  x1.5   ★   ' : cheer > 0 ? 'NICE SHOT!   ★   ' : 'GOLDEN BALL HOOP   ♦   SEVEN LUCK ARENA   ♦   ', len = c.measureText(line).width, off = (HP.clock * (hot ? 120 : 46)) % len; for (let q = -off; q < W; q += len) c.fillText(line, q, 420); c.restore(); c.textAlign = 'center';
+    const line = late() ? (HP.buzzer ? 'BUZZER BEATER!  +300   ★   ' : 'LAST SHOT   ●   ') : hot ? 'HOT GOLDEN ZONE  x1.5   ★   ' : cheer > 0 ? 'NICE SHOT!   ★   ' : 'GOLDEN BALL HOOP   ♦   SEVEN LUCK ARENA   ♦   ', len = c.measureText(line).width, off = (HP.clock * (hot ? 120 : 46)) % len; for (let q = -off; q < W; q += len) c.fillText(line, q, 420); c.restore(); c.textAlign = 'center';
     // spotlights follow the hoop
     c.globalCompositeOperation = 'lighter'; [[70, 0.9], [410, 0.9]].forEach(([sx], i) => { const ex = x + Math.sin(HP.clock * 0.8 + i * 2) * 16, g = c.createLinearGradient(sx, 50, ex, FLOOR + 60), k = hot ? 0.2 : 0.11; g.addColorStop(0, `rgba(255, 226, 150, ${k + 0.12})`); g.addColorStop(1, 'rgba(255, 200, 120, 0)'); c.fillStyle = g; c.beginPath(); c.moveTo(sx - 7, 52); c.lineTo(sx + 7, 52); c.lineTo(ex + 80, FLOOR + 60); c.lineTo(ex - 80, FLOOR + 60); c.fill(); }); c.globalCompositeOperation = 'source-over';
     c.fillStyle = 'rgba(30, 6, 20, .26)'; c.beginPath(); c.ellipse(x, depth(0.12), 62, 7, 0, 0, TAU); c.fill();                                                  // board's shadow on the floor

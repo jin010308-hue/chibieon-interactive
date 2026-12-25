@@ -39,7 +39,12 @@ const server = http.createServer((req, res) => {
   check('네 컷 사진관: 단상 없이 바닥에 서고, 나오면 돌아온다', String(booth.a) === 'true,0' && String(booth.b) === 'false,-0.27' && String(booth.c) === 'false,-0.27' && String(booth.d) === 'true,0', JSON.stringify(booth));
   const saved = JSON.stringify({ format: 'chibion-progress', version: 1, level: 12, affection: 40, activeThemeId: 'clover' });
   const live = await open('', saved), normal = await live.evaluate(() => ({ pick: !!document.getElementById('stage-pick'), id: Stages.S.id, classic: topDisc.visible, level: state.level, theme: state.activeThemeId }));
-  check('일반 주소: 고르기 없음, 기본 단상 그대로, 저장 기록 유지', !normal.pick && normal.id === 'classic' && normal.classic && normal.level === 12 && normal.theme === 'clover', JSON.stringify(normal));
+  check('일반 주소: 고르기 있음, 처음은 기본 단상, 저장 기록 유지', normal.pick && normal.id === 'classic' && normal.classic && normal.level === 12 && normal.theme === 'clover', JSON.stringify(normal));
+  await live.evaluate(() => document.querySelector('[data-stage=cake]').click());
+  const kept = await live.evaluate(() => JSON.parse(localStorage.getItem('chibion-progress-v1'))); await live.reload();
+  await live.waitForFunction(() => window.Stages && typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
+  const again = await live.evaluate(() => ({ id: Stages.S.id, on: document.querySelector('#stage-pick .on').dataset.stage, level: state.level, theme: state.activeThemeId }));
+  check('고른 단상은 저장되고 다시 열어도 그대로', kept.stage === 'cake' && kept.level === 12 && again.id === 'cake' && again.on === 'cake' && again.level === 12 && again.theme === 'clover', JSON.stringify(again));
   check('페이지 오류 없음', !errs.length, errs.slice(0, 3).join(' / '));
   await browser.close(); server.close(); console.log(failures.length ? `\n❌ ${failures.length}` : '\n✅ stages'); process.exit(failures.length ? 1 : 0);
 });

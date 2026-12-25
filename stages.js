@@ -219,16 +219,16 @@ window.Stages = (() => {
   FunPlay.hooks.push((dt) => { if (!S.group || !pedestalGroup.visible) return; const d = DESIGNS.find((x) => x.id === S.id); if (d.themed && S.theme !== state.activeThemeId) { set(S.id); return; } if (S.live) S.live.frame(dt); });
   if (document.fonts && document.fonts.load) document.fonts.load('96px "Jua"', '치비언').then(() => { if (S.group) set(S.id); }).catch(() => {}); // texts drawn before the font came
 
-  // Trial picker, test page only until the user chooses (12-26): under the backgrounds, nothing is saved. ?stage=chip opens with one.
-  if (TEST_MODE) {
-    const box = document.createElement('div'); box.id = 'stage-pick'; box.className = 'col-span-2'; box.innerHTML = '<p class="stage-title font-cute text-amber-950">단상 (고르는 중)</p><div class="stage-grid"></div>';
+  // The picker, under the backgrounds (user 12-26: on production too). ?stage=chip opens with one, without saving it.
+  {
+    const box = document.createElement('div'); box.id = 'stage-pick'; box.className = 'col-span-2'; box.innerHTML = '<p class="stage-title font-cute text-amber-950">단상</p><div class="stage-grid"></div>';
     const grid = box.lastElementChild, mark = () => grid.querySelectorAll('button').forEach((b) => { const on = b.dataset.stage === S.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-    DESIGNS.forEach((d) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.stage = d.id; b.innerHTML = `<img alt="" loading="lazy" src="assets/stages/${d.id}.jpg"><span></span>`; b.lastElementChild.textContent = d.name; b.addEventListener('click', () => { set(d.id); mark(); SoundFX.pop(); }); grid.appendChild(b); });
+    DESIGNS.forEach((d) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.stage = d.id; b.innerHTML = `<img alt="" loading="lazy" src="assets/stages/${d.id}.jpg"><span></span>`; b.lastElementChild.textContent = d.name; b.addEventListener('click', () => { stagePicked = set(d.id); mark(); SoundFX.pop(); saveProgress(); }); grid.appendChild(b); });
     const css = document.createElement('style'); css.textContent = `#stage-pick { grid-column: 1 / -1; margin-top: 6px; } #stage-pick .stage-title { display: block !important; font-size: 15px; margin: 2px 2px 6px; } #stage-pick .stage-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
       #stage-pick button { padding: 4px 4px 6px; border-radius: 16px; background: #fff; border: 2px solid #ffe0b0; box-shadow: 0 3px 0 #f0c98f; color: #6b3d18; font: 700 12px/1.2 inherit; font-size: 12px; font-weight: 700; } #stage-pick button.on { border-color: #ff7d4f; box-shadow: 0 3px 0 #e05a2c; } #stage-pick button:active { transform: translateY(2px); box-shadow: 0 1px 0 #f0c98f; }
-      #stage-pick img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 12px; display: block; margin-bottom: 4px; } #bg-panel { max-height: calc(100vh - 120px); overflow-y: auto; }`; document.head.appendChild(css);
+      #stage-pick img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 12px; display: block; margin-bottom: 4px; } body:not(.dress-open) #bg-panel { max-height: calc(100vh - var(--menu-bottom, 80px) - 90px); display: flex; flex-direction: column; } body:not(.dress-open) #bg-panel > div:last-child { overflow-y: auto; min-height: 0; padding-bottom: 4px; }`; document.head.appendChild(css);
     document.querySelector('#bg-panel > div:last-child').appendChild(box);
-    const q = new URLSearchParams(location.search).get('stage'); if (q) set(q); mark();
+    const q = new URLSearchParams(location.search).get('stage'); if (q || stagePicked !== 'classic') set(q || stagePicked); mark();
   }
   return { DESIGNS, S, set };
 })();
