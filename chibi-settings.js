@@ -26,9 +26,6 @@
   const write = (k, v) => { try { root.localStorage.setItem(k, v); } catch (e) { /* private mode: lasts this visit */ } };
   const isLang = (id) => LANGUAGES.some((l) => l.id === id);
   const clampVolume = (v) => Math.max(0, Math.min(100, Math.round(Number(v))));
-  // walk.html has Korean, English, Chinese and Japanese only
-  const walkLang = (id) => (id === 'ru' || id === 'vi' ? 'en' : id);
-
   const state = { lang: 'ko', volume: DEFAULT_VOLUME, lastVolume: DEFAULT_VOLUME };
   // First visit: open in the phone's language, English when it is not one of the six (user 12-24; before, everyone got Korean).
   // Any Chinese gets the Simplified text, the only one there is.
@@ -48,14 +45,16 @@
     }
     // The walk has its own language and sound switches. The latest choice wins on both pages.
     const wl = read(PREFIX + 'slw.lang'), ws = read(PREFIX + 'slw.sound');
-    if (isLang(wl) && wl !== walkLang(state.lang)) state.lang = wl;
+    // Until 12-26 the walk had no Russian or Vietnamese and was given English: such a note is not a choice (settings without walk6)
+    const handedEnglish = !(saved && saved.walk6) && wl === 'en' && (state.lang === 'ru' || state.lang === 'vi');
+    if (isLang(wl) && wl !== state.lang && !handedEnglish) state.lang = wl;
     if (ws === 'off' && state.volume > 0) { state.lastVolume = state.volume; state.volume = 0; }
     if (ws === 'on' && state.volume === 0) state.volume = state.lastVolume;
-    if (!known) save(); // the walk detects on its own but ignores English, so hand it the same language
+    if (!known || handedEnglish) save(); // the walk detects on its own but ignores English, so hand it the same language
   }
   function save() {
-    write(KEY, JSON.stringify(state));
-    write(PREFIX + 'slw.lang', walkLang(state.lang));
+    write(KEY, JSON.stringify({ ...state, walk6: true }));
+    write(PREFIX + 'slw.lang', state.lang);
     write(PREFIX + 'slw.sound', state.volume > 0 ? 'on' : 'off');
   }
 
@@ -131,6 +130,7 @@
       const bits = s.split(' · ').map((b) => (HANGUL.test(b) ? lookup(tb, b) : b));
       if (!bits.includes(null)) return bits.join(' · ');
     }
+    if (/\S·\S/.test(s)) { const bits = s.split('·').map((b) => (HANGUL.test(b) ? lookup(tb, b) : b)); if (!bits.includes(null)) return bits.join('·'); } // "안경·마스크"
     const lead = /^([^\p{L}\p{N}]*(?:Lv\.\d+ )?)(.+)$/u.exec(s); // a heading with an icon or level in front: "🎎 Lv.10 전통·시즌"
     if (lead && lead[1]) { const rest = lookup(tb, lead[2]); return rest === null ? null : lead[1] + rest; }
     return null;

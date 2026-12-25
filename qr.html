@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <script src="move-address.js"></script>
+  <script src="chibi-settings.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>치비언 QR · 칩을 뒤집어 보세요</title>
   <meta name="theme-color" content="#06140d" />
@@ -22,6 +23,7 @@
       background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.62)); }
     #ui { position: fixed; z-index: 1; left: 0; right: 0; bottom: max(22px, env(safe-area-inset-bottom)); display: flex; flex-direction: column;
       align-items: center; gap: 10px; pointer-events: none; text-align: center; padding: 0 16px; }
+    html:not(:lang(ko)):not(:lang(en)) body { font-family: system-ui, -apple-system, sans-serif; } /* Jua has no accented Latin, Cyrillic or kana */
     .hint { white-space: pre-line; line-height: 1.35; font-size: 21px; letter-spacing: .02em; text-shadow: 0 2px 10px rgba(0,0,0,.75); transition: opacity .45s; }
     .hint.pulse { animation: pulse 1.8s ease-in-out infinite; }
     @keyframes pulse { 0%, 100% { opacity: .55; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
