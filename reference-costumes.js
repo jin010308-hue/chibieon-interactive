@@ -1372,7 +1372,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         f.add(plate(pts, red, { depth: 0.010, bevel: 0.006 }), limb([[76, 316], [200, 334], [330, 388], [440, 446], [524, 492]].map(([a, b], i) => [...F(a, b), 0.011, 0.004 + i * 0.0026]), accMat('#a32a25', 0.5), { seg: 30, rad: 8 }));
         { const P = f.children[0].geometry.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, P.getZ(i) - 0.35 * Math.pow(P.getX(i), 2)); f.children[0].geometry.computeVertexNormals(); const Q = f.children[1].geometry.attributes.position; for (let i = 0; i < Q.count; i++) Q.setZ(i, Q.getZ(i) - 0.35 * Math.pow(Q.getX(i), 2)); f.children[1].geometry.computeVertexNormals(); }
         at(f, (520 - 1040) / 880 / 0.95, (1184 - 492) / 880, 0.262, 0, -0.18, 0); f.name = 'pan_feather'; hatG.add(f); c.onUpdate((t) => { f.rotation.x = Math.sin(t * 1.9) * 0.035; }); }
-      c.head(hatG, 'head');
+      hatG.position.set(0, -0.85, 0.02); c.head(seatOnRing(hatG), 'head'); // in the ring's own tilted frame (old: upright, the ring's rear edge came through the brim)
       // ---- tail as in the photo: low curve to the viewer's left, bud-shaped tip ----
       const tail = new THREE.Group(); tail.name = 'pan_tail'; const T = (X, Y, z) => V3((X - 730) * q2 * 1.04, Y2(Y), z).sub(tailPivot.position);
       tail.add(limb([[0, 0, 0.02, 0.040], ...[[560, 640, -0.36], [450, 632, -0.42], [345, 612, -0.42], [275, 545, -0.40]].map(([X, Y, z]) => [...T(X, Y, z).toArray(), 0.040])], matYellow, { seg: 44, rad: 16 }));
@@ -1574,14 +1574,15 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       c.head(nose, 'face');
       // ---- yellow hat with red band and feather ----
       const hat = new THREE.Group(); hat.name = 'pino_hat';
-      { const by = (a, r) => { const sx = Math.sin(a), cz = Math.cos(a); return 0.866 + 0.045 * r * r * sx * sx - (cz < 0 ? 0.120 : 0.035) * r * r * cz * cz; }, bz = (a) => (Math.cos(a) > 0 ? 0.415 + 0.030 * Math.pow(Math.cos(a), 6) : 0.415), rows = [[0.60, 0.012], [0.80, 0.012], [0.93, 0.018], [0.99, 0.030], [1.018, 0.022], [1.012, 0.002], [0.93, -0.012], [0.80, -0.014], [0.60, -0.010]];
+      { // the brim dips only in front of and behind the ring, never through it (old: from the middle on, so the ring's edges came through)
+        const by = (a, r) => { const sx = Math.sin(a), cz = Math.cos(a); return 0.866 + 0.045 * r * r * sx * sx - (cz < 0 ? 0.120 : 0.035) * Math.pow(clamp01((Math.abs(cz) * bz(a) * r - 0.25) / 0.165), 1.4); }, bz = (a) => (Math.cos(a) > 0 ? 0.415 + 0.030 * Math.pow(Math.cos(a), 6) : 0.415), rows = [[0.50, 0.012], [0.80, 0.012], [0.93, 0.018], [0.99, 0.030], [1.018, 0.022], [1.012, 0.002], [0.93, -0.012], [0.80, -0.014], [0.50, -0.010]];
         const m = mesh(gridGeo(110, 8, (u, v) => { const a = u * PI * 2, [r, o] = rows[Math.round(v * 8)], up = 0.045 * sm01((r - 0.8) / 0.2) * sm01((0.1 - Math.cos(a)) / 0.8); return V3(Math.sin(a) * 0.352 * r, by(a, r) + o + up, 0.028 + Math.cos(a) * bz(a) * r); }, (u, v) => [u * 3, v * 0.5]), yellow); hat.add(weldSeam(m, 110));
         const C = (a, h, o = 0) => { const t = clamp01((h - 0.865) / 0.345), k = Math.pow(Math.max(0, 1 - Math.pow(t, 2.0)), 0.74); return V3(Math.sin(a) * (0.258 * k + o), h, 0.005 - 0.085 * t + Math.cos(a) * (0.275 * k + o)); };
         hat.add(uvT(weldSeam(mesh(gridGeo(72, 30, (u, v) => C(u * PI * 2, mix(0.79, 1.21, Math.sin(v * PI / 2)) + 0.075 * sm01((Math.cos(u * PI * 2) + 0.5) / 0.6) * (1 - Math.sin(v * PI / 2)))), yellow), 72), 2, 1));
         const br = [[0, -0.004], [0.0, 0.006], [0.12, 0.011], [0.88, 0.011], [1, 0.006], [1, -0.004]]; hat.add(uvT(weldSeam(mesh(gridGeo(72, 5, (u, v) => { const a = u * PI * 2, [t, o] = br[Math.round(v * 5)]; return C(a, 0.918 + 0.030 * Math.cos(a) + t * 0.056, o); }), red), 72), 3, 0.2));
         const F = [[710, 247], [694, 236], [685, 214], [683, 190], [700, 178], [690, 172], [704, 152], [720, 142], [734, 138], [738, 162], [727, 172], [739, 180], [738, 206], [728, 230], [718, 244]].map(([X, Y]) => [(X - 712) * q1, (246 - Y) * q1]), f = new THREE.Group(); f.add(plate(F, red, { depth: 0.012, bevel: 0.007 }), limb([[0, -0.02, 0.012, 0.007], [0.004, 0.07, 0.013, 0.005], [0.034, 0.18, 0.010, 0.003]], rub('#96191f', '#5c0c10', '#b93a3c', 13), { seg: 14, rad: 8 }));
         at(f, 0.232, 0.972, -0.10, -0.42, 0.25, 0); hat.add(f); }
-      fuse(hat); at(hat, 0, -0.034, -0.045, 0.0); c.head(hat, 'head');
+      fuse(hat); at(hat, 0, -0.846, -0.018); c.head(seatOnRing(hat, { droop: 0.55 }), 'head');
     }
   });
 
@@ -1852,7 +1853,8 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         hat.add(leaf(...A(537, 250), ...A(537, 74), 0.047, 0));
         [[262, 594, 116, 0.030, 0.004], [300, 607, 172, 0.034, 0.008], [326, 604, 240, 0.034, 0.012]].forEach(([y0, X, Q, w, dz]) => [-1, 1].forEach((s) => hat.add(leaf(...A(537 + s * 4, y0), ...A(537 + s * (X - 537), Q), w, dz))));
         hat.add(limb([325, 270, 200, 130, 92].map((Q, i) => { const [x, y] = A(537, Q); return [x, y, Z(y) + 0.019 - i * 0.0005, 0.0066 - i * 0.0010]; }), plume, { seg: 20, rad: 8 })); }
-      fuse(hat); c.head(hat, 'head');
+      // worn over the top of the ring: the sides stand on it, front and back reach 5 cm down its faces (old: on the forehead, half of it inside the chip)
+      fuse(hat); hat.scale.setScalar(0.8); at(hat, 0, -0.045 - 0.8 * 0.50, -0.8 * 0.165); c.head(seatOnRing(hat), 'head');
       // ---- walnuts on the pedestal ----
       { const f = new THREE.Group(), nut = walnutTex('#94643c', '#54321a', '#c08c5c', 21), dark = walnutTex('#7d5438', '#432919', '#a1744f', 22), ker = walnutTex('#a8733f', '#6d431f', '#d3a06a', 23); f.name = 'nut_walnuts';
         [[0.50, 0.52, nut, 1, 0.9, 1.1], [0.64, 0.27, nut, 4, -0.5, 0.2], [-0.50, 0.16, dark, 7, 0.15, 0.1]].forEach(([x, z, m, seed, ry, rz]) => { const w = walnut(m, seed); at(w, x, 0.094, z, 0.3, ry, rz); f.add(w); });

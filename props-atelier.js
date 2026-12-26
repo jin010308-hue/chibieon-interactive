@@ -65,9 +65,10 @@ const PROP_KIT = (() => {
     g.add(lathe([[0.335, 0.0], [0.346, 0.10], [0.337, 0.19], [0.305, 0.26], [0.225, 0.309], [0.12, 0.318], [0.001, 0.308]], 64, mk(t2)));
     const sat = cloth(p.band || '#e8575e', 'satin', { side: THREE.DoubleSide }); g.add(mesh(new THREE.CylinderGeometry(0.3505, 0.3535, 0.085, 64, 1, true), sat, [0, 0.07, 0]));
     [0.112, 0.028].forEach((y) => g.add(mesh(new THREE.TorusGeometry(0.352, 0.0035, 6, 72), accMat('#ffffff', 0.6), [0, y, 0], [PI / 2, 0, 0])));
-    const b = bow(sat, 1.0); b.position.set(0.26, 0.085, 0.25); b.rotation.y = 0.82; g.add(b);
+    const b = bow(sat, 1.0); b.position.set(0.26, 0.085, 0.25); b.rotation.y = 0.82; b.children.slice(2, 4).forEach((t) => { t.rotation.x = -1.2; }); g.add(b); // its tails lie on the brim (old: they hung through it)
     [[0.36, 0.1, 0.105, 0.055, 1.3], [0.115, 0.095, 0.345, 0.05, 0.3]].forEach(([x, y, z, r, a]) => { const d = daisy('#ffffff', r); d.position.set(x, y, z); d.rotation.y = a; g.add(d); });
-    g.position.set(0, 0.86, -0.06); g.rotation.set(0.10, 0, -0.04); return g;
+    // The ring's top goes up inside the crown and the brim bends down along the ring (old: a level brim lying on top, 10 cm of air at both sides).
+    g.position.set(0, -0.022, 0); return seatOnRing(g, { droop: 0.45, roll: -0.05 });
   }
 
   // ---------- 👓 glasses: slim round frames with nose pads and a light streak ----------
