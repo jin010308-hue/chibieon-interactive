@@ -4124,9 +4124,22 @@ function serve() {
         // emote props parked on the head must not blow up the fisher's headband
         bare(); startEmote('flower'); step(20); setCostume('t_fisher'); step(2); const box = new THREE.Box3().setFromObject(COS.active.parts.head), sz = box.getSize(new THREE.Vector3()); o.band = [+sz.x.toFixed(2), +sz.z.toFixed(2)]; stopEmote();
         bare(); const slow = clock.getDelta; clock.getDelta = () => { clock.elapsedTime += 0.1; return 0.1; }; o.emotes = EMOTES.filter((d) => !d.hidden).map((d) => { startEmote(d.id); let bad = ''; for (let k = 0; state.emote && k < 200; k++) { step(1); if (![...characterRoot.position.toArray(), characterRoot.rotation.y, characterRoot.scale.y, leftArmPivot.rotation.x].every(Number.isFinite)) bad = 'NaN'; } if (state.emote) bad += ' 안 끝남'; if (ALL_PROPS.some((m) => m.visible)) bad += ' 소품 남음'; step(25); if (Math.abs(characterRoot.rotation.y) > 0.06 || Math.abs(characterRoot.position.x) > 0.03) bad += ' 제자리 아님'; return bad ? d.id + bad : ''; }).filter(Boolean); clock.getDelta = slow;
+        // every costume, prop and mask has something to do (user 12-27); the masks of one family share one move
+        o.none = [...COSTUMES, ...ACCESSORIES].filter((d) => !PLAY_MOVES[d.id] && !ITEM_ACTIONS[d.id]).map((d) => d.id);
+        o.family = Object.values(MASK_FAMILIES).map((f) => new Set(f.masks.map((m) => (PLAY_MOVES[f.prefix + m.id] || {}).id)).size);
+        o.added = [];
+        const rest = () => !state.emote && !ALL_PROPS.some((m) => m.visible) && Math.abs(characterRoot.rotation.y) < 0.02 && Math.abs(characterRoot.position.x) < 0.02 && Math.abs(characterRoot.scale.x - 1) < 0.05;
+        for (const id of ['n_frost', 'n_star', 'n_dj', 'n_disco', 'ref_pan', 'ref_panda', 'ref_pinocchio', 'ref_mummy', 'ref_nutcracker', 'dracula', 'frankenstein', 'jackolantern', 'zombie', 'witch', 'secret_genie', 'secret_poseidon', 'kf94Mask', ...Object.values(MASK_FAMILIES).map((f) => f.prefix + f.masks[0].id)]) {
+          const on = () => { bare(); if (ACC_BY_ID[id]) equipAccessory(id); else setCostume(id); step(60); };
+          on(); pressItemAction(); const mv = state.emote && state.emote.def; if (!mv) { o.added.push(id + ' 없음'); continue; }
+          step(Math.ceil(mv.duration * 30) + 70); if (!rest()) o.added.push(id + ' 끝'); await new Promise((r) => setTimeout(r));
+          on(); pressItemAction(); step(45); if (ACC_BY_ID[id]) equipAccessory(id); else setCostume(null); step(60); if (!rest()) o.added.push(id + ' 중간'); await new Promise((r) => setTimeout(r));
+        }
         bare(); setCostume('dealer'); pickItemColor(COS_BY_ID.dealer, 2); equipAccessory('wings'); pickItemColor(ACC_BY_ID.wings, 3); saveProgress(); clock.getDelta = d0; renderer.render = real; return o; });
       check('감정표현 23개: 끝까지 재생되고, 소품이 사라지고, 치비언이 제자리로 돌아옴', x.emotes.length === 0, x.emotes.join(' / '));
       check('코스튬 35벌·소품 52개(가면·KF-94 제외) 모두 색 3가지 이상과 상호작용', x.counts.join() === '35,52' && !x.noColor.length && !x.noMove.length, JSON.stringify([x.counts, x.noColor, x.noMove]));
+      check('모든 코스튬·소품·가면에 상호작용, 같은 8종 가면은 같은 동작', !x.none.length && x.family.join() === '1,1,1', JSON.stringify([x.none, x.family]));
+      check('새 상호작용: 끝까지 가거나 중간에 벗어도 제자리, 남는 물건 없음', !x.added.length, x.added.join(' / '));
       check('상호작용이 여러 개면 고르는 메뉴, 하나면 바로 실행', JSON.stringify(x.menu) === '[true,"camera,dealer,scarf",true,"move_scarf","camera",true,true,true,"camera"]', JSON.stringify(x.menu));
       check('저장된 색 복원 · 잘못된 값은 무시', x.restored === '{"hat":2}', x.restored);
       check('색을 바꿔도 같은 자리에 하나만 남음', !x.colour.length, x.colour.join());
