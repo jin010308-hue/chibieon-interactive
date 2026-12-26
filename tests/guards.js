@@ -3728,7 +3728,7 @@ function serve() {
         return { bad, on, strip, t, off: !document.body.classList.contains('menu-open') };
       });
       check('어떤 메뉴에서 어떤 버튼을 눌러도 누른 것만 열림', !r.bad.length, r.bad.slice(0, 4).join(' | '));
-      check('폰: 꾸미기 창이 열리면 도구 7개가 시트의 탭으로 남아 계속 눌림, 닫으면 원래대로', r.on && r.strip === 7 && r.off, JSON.stringify(r));
+      check('폰: 꾸미기 창이 열리면 도구 8개가 시트의 탭으로 남아 계속 눌림, 닫으면 원래대로', r.on && r.strip === 8 && r.off, JSON.stringify(r));
       check('폰 메뉴: 꾸미기·놀기·AR·설정 네 개, 묶음 열기·전환·바깥 눌러 닫기, 잠긴 도구의 레벨 표시, 모든 버튼에 글자',
         r.t.main === 'btn-group-dress,btn-group-play,btn-ar,btn-sound' && r.t.dress === 'dress' && r.t.tools === 12 && r.t.badge === 'dress' && r.t.play === 'play'
         && r.t.games === 'games/play' && r.t.back === '/dress' && r.t.away === '' && !r.t.words && r.t.locks === 'Lv.3', JSON.stringify(r.t));
@@ -4271,6 +4271,11 @@ function serve() {
       await p.evaluate(([k]) => localStorage.setItem(k, JSON.stringify({ format: 'chibion-progress', version: 1, unlockPlan: 2, level: 30, affection: 10, costumeId: 'dealer', accessories: { neck: 'scarf' }, storeStamps: { coex: '2026-12-20' }, snacks: { tasted: { cookie: 3 } } })), [KEY]); await p.close(); p = await visit();
       const old = await p.evaluate(() => { return { now: { ...BOOK }, level: state.level, tasted: SNACK_LOG.tasted.cookie, stamp: STORE_STAMPS.coex }; });
       check('도감이 없던 기록: 입고 있던 것만 날짜 없이 채워지고 레벨·간식·스탬프 그대로', JSON.stringify(old.now) === '{"cos:dealer":"","acc:scarf":""}' && old.level === 30 && old.tasted === 3 && old.stamp === '2026-12-20', JSON.stringify([old.now, old.level, old.tasted, old.stamp]));
+      // the dressing sheet's row holds all eight tools and slides to the last one
+      await p.evaluate(() => toggleCostumePanel(true)); await p.waitForTimeout(700);
+      const row = await p.evaluate(() => { const m = document.getElementById('menu-group-dress'), b = document.getElementById('btn-book'); b.scrollIntoView({ inline: 'nearest', block: 'nearest' }); const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { tools: [...m.querySelectorAll('button')].filter((x) => x.getBoundingClientRect().width >= 44).length, slides: m.scrollWidth > m.clientWidth && m.scrollLeft > 0, hit: !!e && b.contains(e) }; });
+      await p.click('#btn-book'); row.opens = await p.evaluate(() => document.getElementById('book').classList.contains('open'));
+      check('폰 꾸미기 선택 줄: 도구 8개가 제 크기로, 옆으로 밀어 도감까지 눌림', row.tools === 8 && row.slides && row.hit && row.opens, JSON.stringify(row));
       check('도감: 페이지 오류 없음', !errs.length, errs.join(' | '));
       await bctx.close();
     }
