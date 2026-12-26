@@ -5969,7 +5969,7 @@
       saddle.position.copy(S).add(V3(0, 0.03, 0.02));
       g.add(saddle); bikeWheels.saddle = saddle;
       // stem + handlebar
-      const barY = 0.78, barZ = 0.35;
+      const barY = 0.78, barZ = 0.445; // clear of a skirt or coat front (old 0.35 lay inside about half of the costumes)
       g.add(accRod(H, V3(0, barY, barZ + 0.02), 0.02, chrome));
       g.add(accRod(V3(-0.27, barY, barZ), V3(0.27, barY, barZ), 0.016, chrome));
       [-1, 1].forEach((s) => g.add(accRod(V3(s * 0.20, barY, barZ), V3(s * 0.30, barY, barZ), 0.026, tire)));
@@ -6940,7 +6940,7 @@
       const badge = new THREE.Mesh(new THREE.CircleGeometry(0.05, 24), cream);
       badge.position.set(0, 0.5, 0.577); badge.rotation.x = -0.25; g.add(badge);
       // steering column, handlebar, grips, mirrors, headlight, front fork
-      const barY = 0.78, barZ = 0.35;
+      const barY = 0.78, barZ = 0.445; // same as the bicycle: clear of the clothes
       g.add(accRod(V3(0, 0.55, 0.52), V3(0, barY, barZ + 0.06), 0.03, paint, 14));
       g.add(accRod(V3(-0.27, barY, barZ), V3(0.27, barY, barZ), 0.018, chrome));
       [-1, 1].forEach((s) => {
@@ -10368,9 +10368,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const PATTERN_KEY = 'cosPatternV2';
     // withTop: a 4th canvas section holds a top-down (x, z) projection for upward-facing surfaces
     // (hood crowns), so all-over patterns stay even on top instead of stretching front-to-back.
-    function patternMaterial(tex, rough = 0.85, metal = 0, withTop = false, sideV = false) {
+    function patternMaterial(tex, rough = 0.85, metal = 0, withTop = false, sideV = false, wrapped = false) {
       const m = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: rough, metalness: metal, envMapIntensity: 0.25 });
-      const N = withTop ? '4.0' : '3.0';
+      const N = withTop ? '4.0' : wrapped ? '2.0' : '3.0';
       m.onBeforeCompile = (sh) => {
         sh.vertexShader = sh.vertexShader
           .replace('#include <common>', '#include <common>\nattribute float aFront;\nattribute float aSide;\nattribute float aSideU;\nvarying float vFront;\nvarying float vSide;\nvarying float vSideU;' +
@@ -10382,27 +10382,73 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           .replace('#include <map_fragment>', [
             '#ifdef USE_MAP',
             // canvas = [front | back | side (| top)]; flanks use their own (z, y) projection so nothing smears
-            `  vec2 pUv = vec2(clamp(vUv.x, 0.002, 0.998) / ${N} + (vFront > 0.5 ? 0.0 : 1.0 / ${N}), vUv.y);`,
+            // wrapped: vFront is the distance to the seam and vSideU the seam's width, so the lookup runs right up to the seam inside a triangle too
+            wrapped ? '  float wU = abs(vFront) < 0.05 ? 0.5 + (vUv.x < 0.5 ? -1.0 : 1.0) * (vSideU - abs(vFront)) : vUv.x; bool isFront = vFront > 0.0;' : '  float wU = vUv.x; bool isFront = vFront > 0.5;',
+            `  vec2 pUv = vec2(clamp(wU, 0.002, 0.998) / ${N}, vUv.y);`, // both halves are read, then one is picked: a jump in the lookup itself drew a thin line on the seam
             `  vec2 sUv = vec2(clamp(vSideU, 0.002, 0.998) / ${N} + 2.0 / ${N}, ${sideV ? 'clamp(vSideV, 0.002, 0.998)' : 'vUv.y'});`,
-            '  vec4 texelColor = mix(texture2D(map, pUv), texture2D(map, sUv), clamp(vSide, 0.0, 1.0));',
+            `  vec4 pF = texture2D(map, pUv), pB = texture2D(map, pUv + vec2(1.0 / ${N}, 0.0));`,
+            '  vec4 texelColor = mix(isFront ? pF : pB, texture2D(map, sUv), clamp(vSide, 0.0, 1.0));',
             withTop ? `  texelColor = mix(texelColor, texture2D(map, vec2(clamp(vUv.x, 0.002, 0.998) / ${N} + 3.0 / ${N}, clamp(vTopV, 0.002, 0.998))), clamp(vTop, 0.0, 1.0));` : '',
             '  texelColor = mapTexelToLinear(texelColor);',
             '  diffuseColor *= texelColor;',
             '#endif'
           ].join('\n'));
       };
-      m.customProgramCacheKey = () => PATTERN_KEY + (withTop ? 'T' : '') + (sideV ? 'V' : '');
+      m.customProgramCacheKey = () => PATTERN_KEY + (withTop ? 'T' : '') + (sideV ? 'V' : '') + (wrapped ? 'W' : '');
       return m;
     }
     // paint(ctx, side, T): draw in world units (x right, y up) for side 'front' | 'back'
     // polar: { a0, a1 } → 고리(링) 모양 옷감용. 바깥·안쪽 둘레(법선이 링 반지름 방향)는 옆면 투영 대신
     // (각도 atan2(y, x), 깊이 z) 투영을 쓴다. 앞·뒤 투영에서 각도 a로 그린 무늬가 둘레에서도 같은 각도로 이어져
     // 앞→옆→뒤가 끊기지 않는다(호랑이 줄무늬·양털). paint(ctx, 'polar', T)는 x = 각도, y = z로 그린다.
-    function paintedSDF(sdf, bounds, dims, paint, { zc = 0.0, frontFn = null, px = 900, rough = 0.85, shade = null, top = false, polar = null } = {}) {
+    // wrap: all-over patterns run around the body without a break (user report 12-26: motifs were cut at the flanks, where the
+    // separate 'side' picture met the front and back ones). The front picture stays as painted; from the point where the cloth
+    // turns away it is unrolled along the real girth up to the side seam, and the back picture does the same from behind. Both
+    // sides draw the same pattern there, so it meets itself at the seam. wrap = [[y, half width], ...] pins the seam to a width
+    // where the pattern repeats (a motif or a gap exactly on the seam); true = the real girth.
+    function wrapField(sdf, y0, y1, zc, wrap) {
+      const NR = 26, NA = 56, NZ = zc, rows = [];
+      const pin = (y) => { if (wrap === true) return null; if (y <= wrap[0][0]) return wrap[0][1]; for (let i = 1; i < wrap.length; i++) if (y <= wrap[i][0]) { const [a, p] = wrap[i - 1], [b, q] = wrap[i]; return p + (q - p) * (y - a) / (b - a); } return wrap[wrap.length - 1][1]; };
+      for (let j = 0; j <= NR; j++) {
+        const y = y0 + (y1 - y0) * j / NR, both = [];
+        for (const s of [1, -1]) {
+          let R = [], ok = 0;
+          for (let i = 0; i <= NA; i++) {
+            const a = Math.PI * i / NA, sx = s * Math.sin(a), cz = Math.cos(a); let hi = 0.76, lo = 0;
+            for (let q = 0.72; q > 0.04; q -= 0.04) { if (sdf(sx * q, y, NZ + cz * q) < 0) { lo = q; break; } hi = q; }
+            if (lo) { for (let k = 0; k < 9; k++) { const m = (lo + hi) / 2; if (sdf(sx * m, y, NZ + cz * m) < 0) lo = m; else hi = m; } ok++; }
+            R.push(lo);
+          }
+          if (ok < NA * 0.4) { both.push(null); continue; }
+          for (let k = 0; k < 6; k++) R = R.map((v, i) => { const a = R[Math.max(0, i - 1)] || v, b = R[Math.min(NA, i + 1)] || v; return v ? (a + 2 * v + b) / 4 : 0; });
+          const X = R.map((v, i) => v * Math.sin(Math.PI * i / NA)), Z = R.map((v, i) => v * Math.cos(Math.PI * i / NA));
+          let m = 0; X.forEach((x, i) => { if (x > X[m]) m = i; });
+          const E = new Float32Array(NA + 1), run = (from, dir) => { let e = 0; for (let i = from; i !== m; i += dir) { const n = i + dir; if (R[i] && R[n]) { const dx = Math.max(0, X[n] - X[i]), dz = Math.abs(Z[n] - Z[i]), L = Math.hypot(X[n] - X[i], dz) || 1e-6, k = Math.min(1, Math.max(0, (dz / L - 0.62) / 0.26)); e += k * k * (3 - 2 * k) * (L - dx); } E[n] = e; } return e; };
+          const f = run(0, 1), b = run(NA, -1), want = pin(y), C = Math.min((f + b) / 2 * 2, Math.max((f + b) / 2 * 0.4, want ? want - X[m] : (f + b) / 2));
+          for (let i = 0; i <= NA; i++) E[i] *= C / (i < m ? f || 1 : i > m ? b || 1 : 1) ; E[m] = C;
+          both.push({ E, R, X, K: E.map((e) => e / C), m, C: X[m] + C });
+        }
+        rows.push(both);
+      }
+      for (const s of [0, 1]) { for (let j = 1; j <= NR; j++) if (!rows[j][s]) rows[j][s] = rows[j - 1][s]; for (let j = NR - 1; j >= 0; j--) if (!rows[j][s]) rows[j][s] = rows[j + 1][s]; }
+      if (!rows[0][0] || !rows[0][1]) return null;
+      const max = Math.max(...rows.map((q) => Math.max(q[0].C, q[1].C)));
+      // [painting x, front?] of a point on the cloth
+      const at = (x, y, z) => {
+        const s = x < 0 ? 1 : 0, t = Math.min(NR - 1e-6, Math.max(0, (y - y0) / (y1 - y0) * NR)), j = Math.floor(t), v = t - j, u = Math.min(NA - 1e-6, Math.atan2(Math.abs(x), z - NZ) / Math.PI * NA), i = Math.floor(u), w = u - i;
+        const A = rows[j][s], B = rows[j + 1][s], g = (k) => (A[k][i] * (1 - w) + A[k][i + 1] * w) * (1 - v) + (B[k][i] * (1 - w) + B[k][i + 1] * w) * v;
+        const deep = Math.min(1, Math.max(0, (Math.hypot(x, z - NZ) / (g('R') || 1) - 0.55) / 0.2)); // inner legs keep the plain projection
+        const k = g('K') * deep; // near the seam the smoothed outline counts, so that front and back meet at exactly the pinned width
+        return [(x < 0 ? -1 : 1) * (Math.abs(x) * (1 - k) + g('X') * k + g('E') * deep), u < A.m * (1 - v) + B.m * v, A.C * (1 - v) + B.C * v];
+      };
+      return { max, at, rows };
+    }
+    function paintedSDF(sdf, bounds, dims, paint, { zc = 0.0, frontFn = null, px = 900, rough = 0.85, shade = null, top = false, polar = null, wrap = null } = {}) {
       if (CLOTH.kind) px = Math.max(px, 1280);
       const geo = buildSDFMesh(sdf, bounds, dims, '#bcbcbc', '#ffffff',
         shade || ((x, y, z, nx, ny, nz) => 0.46 + ny * 0.26 + nz * 0.2));
-      const [x0, y0, z0] = bounds.min, [x1, y1, z1] = bounds.max;
+      const [bx0, y0, z0] = bounds.min, [bx1, y1, z1] = bounds.max;
+      const W0 = wrap ? wrapField(sdf, y0, y1, 0.04, wrap) : null, x1 = W0 ? Math.max(bx1, W0.max + 0.03) : bx1, x0 = W0 ? -x1 : bx0;
       const pos = geo.attributes.position, nrm = geo.attributes.normal, n = pos.count;
       const uv = new Float32Array(n * 2), fr = new Float32Array(n), sd = new Float32Array(n), su = new Float32Array(n);
       const tp = top ? new Float32Array(n) : null, tv = top ? new Float32Array(n) : null;
@@ -10412,6 +10458,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         uv[i * 2] = (x - x0) / (x1 - x0);
         uv[i * 2 + 1] = (y - y0) / (y1 - y0);
         fr[i] = (frontFn ? frontFn(x, y, z) : z > zc) ? 1 : 0;
+        if (W0) { const [u, f, C] = W0.at(x, y, z), k = 1 / (x1 - x0); uv[i * 2] = 0.5 + u * k; fr[i] = (f ? 1 : -1) * Math.max(1e-5, C - Math.abs(u)) * k; su[i] = C * k; continue; }
         if (polar) {
           // ring weight: surfaces whose normal points along the ring radius switch to the (angle, z) projection
           const r = Math.hypot(x, y) || 1e-6, nr = nrm ? Math.abs((nrm.getX(i) * x + nrm.getY(i) * y) / r) : 0;
@@ -10438,8 +10485,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       geo.setAttribute('aFront', new THREE.BufferAttribute(fr, 1));
       geo.setAttribute('aSide', new THREE.BufferAttribute(sd, 1));
       geo.setAttribute('aSideU', new THREE.BufferAttribute(su, 1));
-      const W = Math.round(px * (x1 - x0) / Math.max(x1 - x0, y1 - y0)), H = Math.round(px * (y1 - y0) / Math.max(x1 - x0, y1 - y0));
-      const c = document.createElement('canvas'); c.width = W * (top ? 4 : 3); c.height = H;
+      const big = Math.max(bx1 - bx0, y1 - y0), W = Math.round(px * (x1 - x0) / big), H = Math.round(px * (y1 - y0) / big);
+      const c = document.createElement('canvas'); c.width = W * (top ? 4 : W0 ? 2 : 3); c.height = H;
       const ctx = c.getContext('2d');
       const sx = W / (x1 - x0), sy = H / (y1 - y0);
       const T = {
@@ -10469,7 +10516,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         ctx.setTransform(sa, 0, 0, -sz, -polar.a0 * sa + 2 * W, H + z0 * sz);
         paint(ctx, 'polar', TP);
         ctx.restore();
-      } else
+      } else if (!W0)
       // 'side': horizontal axis = z. Paint callbacks draw only their all-over pattern here
       // (front/back-only details stay behind `side === 'front'` / `'back'` checks).
       {
@@ -10495,9 +10542,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       tex.encoding = THREE.sRGBEncoding;
       tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
       tex.anisotropy = 4;
-      const mesh = new THREE.Mesh(geo, WARDROBE_KIT.weave(patternMaterial(tex, rough, 0, top, !!polar), CLOTH.kind));
+      const mesh = new THREE.Mesh(geo, WARDROBE_KIT.weave(patternMaterial(tex, rough, 0, top, !!polar, !!W0), CLOTH.kind));
       mesh.castShadow = true;
-      mesh.userData.sdf = sdf;
+      mesh.userData.sdf = sdf; if (W0) mesh.userData.wrap = W0;
       return mesh;
     }
     // small vector-drawing kit for the paint callbacks (world units)
@@ -10536,22 +10583,22 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
     // ---------- body parts (characterRoot space) ----------
     // tops follow the body surface (inflated copy of the torso SDF)
-    function partTop(hex, { yb = 0.34, th = 0.038, flare = null, paint = null, yTop = 0.92 } = {}) {
+    function partTop(hex, { yb = 0.34, th = 0.038, flare = null, paint = null, yTop = 0.92, wrap = null } = {}) {
       const sdf = (x, y, z) => {
         let d = torsoSdf(x, y, z) - th;
         if (flare) {
           const r = flare.r0 + Math.max(0, flare.y0 - y) * flare.k;
           const dc = (Math.hypot(x, (z - 0.04) / 0.92) - r) * 0.9;
-          d = smin(d, Math.max(dc, y - flare.y0), 0.08);
+          d = smin(d, -smin(-dc, flare.y0 - y, 0.05), 0.08); // rounded top: the sharp one left a ragged ledge at the waist
         }
         return Math.max(d, yb - y, y - yTop);
       };
       return paintedSDF(sdf, { min: [-0.62, yb - 0.04, -0.5], max: [0.62, yTop + 0.04, 0.56] }, [60, 56, 50],
-        paint || plainPaint(hex), { zc: 0.045 });
+        paint || plainPaint(hex), { zc: 0.045, wrap });
     }
     // trousers: an offset of the real leg/hip surface, so no yellow ever shows
     // through; optional puff blends in baggy hanbok-style legs (baji).
-    function partPants(hex, { yb = 0.03, puff = 0.0, yt = 0.47, th = 0.024, paint = null, cuff = null } = {}) {
+    function partPants(hex, { yb = 0.03, puff = 0.0, yt = 0.47, th = 0.024, paint = null, cuff = null, wrap = null, under = null } = {}) {
       const sdf = (x, y, z) => {
         let d = torsoSdf(x, y, z) - th;
         if (puff > 0) {
@@ -10559,6 +10606,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           const l1 = sdRoundCone(x, y, z, -0.18, 0.08, 0.04, -0.18, 0.32, 0.04, 0.15 + puff + bulge, 0.17 + puff);
           const l2 = sdRoundCone(x, y, z, 0.18, 0.08, 0.04, 0.18, 0.32, 0.04, 0.15 + puff + bulge, 0.17 + puff);
           d = smin(d, Math.min(l1, l2), 0.06);
+          // under [hem height, room]: baggy legs gather under the hem of the coat (old: they came out over it in an arch at the hips)
+          if (under) d = -smin(-d, -(torsoSdf(x, y, z) - under[1] - Math.max(0, under[0] - y) * 0.9), 0.02);
         }
         return Math.max(d, yb - y, y - yt);
       };
@@ -10566,7 +10615,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         PT.fill(ctx, T, hex);
         if (cuff) PT.hem(ctx, yb - 0.02, 0.045, cuff);
       });
-      return paintedSDF(sdf, { min: [-0.56, yb - 0.04, -0.36], max: [0.56, yt + 0.04, 0.44] }, [54, 36, 40], p, { zc: 0.04 });
+      return paintedSDF(sdf, { min: [-0.56, yb - 0.04, -0.36], max: [0.56, yt + 0.04, 0.44] }, under ? [64, 52, 48] : [54, 36, 40], p, { zc: 0.04, wrap });
     }
     function partSkirt(hex, { top = 0.64, yb = 0.02, r0 = 0.27, k = 0.34, paint = null } = {}) {
       const sdf = (x, y, z) => {
@@ -11668,7 +11717,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const d = smin(cone, torsoSdf(x, y, z) - 0.055, 0.06);
         return Math.max(d, hem(x, z) - y, y - top);
       };
-      return paintedSDF(sdf, { min: [-0.64, 0.08, -0.6], max: [0.64, top + 0.04, 0.64] }, [60, 44, 56], (ctx, side, T) => {
+      return paintedSDF(sdf, { min: [-0.64, 0.08, -0.6], max: [0.64, top + 0.04, 0.64] }, [84, 66, 76], (ctx, side, T) => {
         paintTartan(ctx, T);
         // waistband: tartan with dark edges, black leather belt through the middle
         PT.hem(ctx, 0.43, 0.012, '#1a0709');
@@ -11676,7 +11725,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         PT.hem(ctx, 0.47, 0.004, '#2c2c31');
         PT.hem(ctx, top - 0.006, 0.012, '#1a0709');
         if (side === 'front') PT.line(ctx, [[0.06, 0.43], [0.0, 0.18]], 0.008, '#3a0c12'); // wrap overlap edge
-      }, { zc: 0.04 });
+      }, { zc: 0.04, wrap: [[0, 0.5375]] });
     }
     function chainBracelet(y) {
       const g = new THREE.Group(), m = accMat('#d3d7dc', 0.22, 0.95);
@@ -11757,8 +11806,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       // V: left top → bottom point → right top
       const vPts = along((k) => { const t = k * 2 - 1, y = 0.54 + 0.31 * Math.abs(t); return dealerOnVest((t < 0 ? -1 : 1) * (dealerVW(y) + 0.012), y); }, 40);
       g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(vPts), 80, 0.0065, 6), pipe));
-      const hemPts = along((k) => { const x = -0.36 + 0.72 * k; return dealerOnVest(x, dealerHem(x, 0.3) + 0.008); }, 48);
-      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hemPts), 96, 0.0065, 6), pipe));
+      // hem: all the way round (old: only the front, and its two ends stood out at the sides)
+      const hemPts = []; for (let i = 0; i < 110; i++) {
+        const a = i / 110 * Math.PI * 2, sx = Math.sin(a), cz = Math.cos(a), yAt = (q) => dealerHem(sx * q, 0.04 + cz * q) + 0.008; let hi = 0.7, lo = null;
+        for (let q = 0.7; q > 0.1; q -= 0.01) { if (dealerVestSdf(sx * q, yAt(q), 0.04 + cz * q) < 0) { lo = q; break; } hi = q; } if (lo === null) continue;
+        for (let k = 0; k < 10; k++) { const m = (lo + hi) / 2; if (dealerVestSdf(sx * m, yAt(m), 0.04 + cz * m) < 0) lo = m; else hi = m; } hemPts.push(V3(sx * lo, yAt(lo), 0.04 + cz * lo));
+      }
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hemPts, true), 200, 0.0065, 6, true), pipe));
       const place = (o, q, lift) => { o.position.copy(q.p).addScaledVector(q.n, lift); o.quaternion.setFromUnitVectors(V3(0, 0, 1), q.n); return o; };
       // welt pockets: a thin rounded flap, tilted a little toward the side seam
       [-1, 1].forEach((s) => {
@@ -12923,6 +12977,17 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const TAIL_LOW = new Set(['t_seoul', 't_vlog', 'f_astro', 'f_bee', 'f_chef']);
     // robes to the floor that fall over the bicycle saddle: its tip came through the back of the cloth
     const OVER_SADDLE = new Set(['royal_red', 'royal_blue', 't_seonbi', 't_hanyang']);
+    // the scarf lies on the worn costume: fitted again only when the scarf, the costume or its visibility changes
+    const SCARF_UNDER = new Set(['witch', 'ref_hanfu']); // their cape / shawl falls over it
+    let scarfFit = '';
+    function fitScarf() {
+      if (accEquipped.neck !== 'scarf') { scarfFit = ''; return; }
+      let model = null; ACC_BY_ID.scarf.group.traverse((o) => { if (o.userData.fit) model = o; });
+      if (!model) return;
+      const body = COS.active && cosBody.visible ? COS.active.parts.body : null, key = `${model.uuid}|${body ? body.uuid + body.children.length : ''}|${accessoryWins('neck')}`;
+      if (key === scarfFit) return;
+      scarfFit = key; model.userData.fit(body, !!body && SCARF_UNDER.has(COS.active.id));
+    }
     function applyTailVisibility() {
       syncCostumeLook();
       syncCostumeHair();
@@ -18803,6 +18868,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const low = !!(COS.active && TAIL_LOW.has(COS.active.id) && cosBody.visible);
       tailPivot.position.y = low ? 0.355 : 0.40;
       if (low) tailPivot.rotation.x -= 0.42;
+      fitScarf();
 
       updateFaceSkin(dt);
 

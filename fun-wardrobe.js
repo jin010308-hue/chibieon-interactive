@@ -16,7 +16,7 @@ const FUN_COSTUMES = (() => {
     colors: [{ sw: '#ff8fae', a: '#ff7f9f', b: '#ffe3ea', c: '#ffb7c9' }, { sw: '#6fcbb0', a: '#46b596', b: '#dcf6ee', c: '#9fe3cd' }, { sw: '#8a5a3c', a: '#7a4b2f', b: '#f3e2cf', c: '#b98a62' }],
     build(c) {
       const p = c.pal;
-      trousers('#fbfaf6', 'twill', { art: (g, side, T) => { g.fillStyle = mix(p.a, '#ffffff', 0.25); const s = 0.042; for (let i = -16; i < 17; i++) for (let j = 0; j < 14; j++) if ((i + j) % 2) g.fillRect(i * s, j * s, s, s); } })(c);
+      trousers('#fbfaf6', 'twill', { wrap: [[0, 0.441]], art: (g, side, T) => { g.fillStyle = mix(p.a, '#ffffff', 0.25); const s = 0.042; for (let i = -16; i < 17; i++) for (let j = 0; j < 14; j++) if ((i + j) % 2) g.fillRect(i * s, j * s, s, s); } })(c);
       c.body(shoes({ main: '#fbfaf6', sole: p.a, trim: p.a, kind: 'satin', h: 0.09 }));
       c.cloth('twill');
       c.body(partTop('#ffffff', { yb: 0.35, th: 0.042, flare: { y0: 0.55, r0: 0.33, k: 0.12 }, paint: art('#fffefb', (g, side) => {
@@ -63,12 +63,12 @@ const FUN_COSTUMES = (() => {
   const f_bee = { id: 'f_bee', name: '꿀벌', icon: '🐝', group: 'dream', speech: '붕붕~ 꿀 배달 왔어요! 🍯', arms: { l: null, r: { z: 0.55, x: -0.75 } },
     colors: [{ sw: '#ffc93c', a: '#ffc93c', d: '#4a2d1d', f: '#fff6dd' }, { sw: '#ff9dbb', a: '#ff9dbb', d: '#7a2f4c', f: '#fff0f5' }, { sw: '#8fcdf5', a: '#8fcdf5', d: '#27486e', f: '#f2faff' }],
     build(c) {
-      const p = c.pal, stripes = (g) => { for (const y of [0.13, 0.33, 0.53]) { g.fillStyle = p.d; g.beginPath(); g.moveTo(-1, y); for (let x = -1; x <= 1.001; x += 0.05) g.lineTo(x, y + 0.012 * Math.cos(x * 7)); g.lineTo(1, y + 0.1); for (let x = 1; x >= -1.001; x -= 0.05) g.lineTo(x, y + 0.1 + 0.012 * Math.cos(x * 7)); g.fill(); } };
+      const p = c.pal, stripes = (g) => { for (const y of [0.13, 0.33, 0.53]) { g.fillStyle = p.d; g.beginPath(); g.moveTo(-1, y); for (let x = -1; x <= 1.001; x += 0.05) g.lineTo(x, y + 0.012 * Math.cos(x * 5.6)); g.lineTo(1, y + 0.1); for (let x = 1; x >= -1.001; x -= 0.05) g.lineTo(x, y + 0.1 + 0.012 * Math.cos(x * 5.6)); g.fill(); } };
       c.body(shoes({ main: p.d, sole: mix(p.d, '#000000', 0.3), kind: 'plush', h: 0.1 }));
       c.cloth('plush');
       // plump suit: body and legs in one, a little rounder than the figure
       const sdf = (x, y, z) => { const e = (Math.hypot(x / 0.405, (y - 0.46) / 0.42, (z - 0.03) / 0.35) - 1) * 0.35; return Math.max(smin(torsoSdf(x, y, z) - 0.034, e, 0.1), 0.05 - y, y - 0.92); };
-      c.body(paintedSDF(sdf, { min: [-0.56, 0, -0.48], max: [0.56, 0.96, 0.52] }, [66, 60, 58], art(p.a, (g, side) => { stripes(g); if (side === 'front') { PT.ellipse(g, 0, 0.45, 0.17, 0.2, p.f); } }), { zc: 0.03 }));
+      c.body(paintedSDF(sdf, { min: [-0.56, 0, -0.48], max: [0.56, 0.96, 0.52] }, [66, 60, 58], art(p.a, (g, side) => { stripes(g); if (side === 'front') { PT.ellipse(g, 0, 0.45, 0.17, 0.2, p.f); } }), { zc: 0.03, wrap: [[0, 0.561]] }));
       const S = c.lastSdf();
       c.sleeves(sleeves((g) => { full(g, p.a); band(g, -0.31, 0.06, p.d); band(g, -0.16, 0.07, p.d); }, { flare: 0.05, kind: 'plush', rim: p.f, tube: 0.02 }));
       // fluffy collar, kept under the ring
@@ -148,7 +148,7 @@ const FUN_COSTUMES = (() => {
       const seed = accMat(p.s, 0.35), dent = accMat(mix(p.a, '#8a0a1c', light ? 0.12 : 0.35), 0.8), sg = new THREE.SphereGeometry(1, 14, 10);
       [0.2, 0.31, 0.42, 0.53, 0.64].forEach((y, j) => { const n = [9, 11, 12, 12, 11][j]; for (let i = 0; i < n; i++) { const a = (i + (j % 2) * 0.5) / n * TAU; let lo = 0.05, hi = 0.8; for (let k = 0; k < 22; k++) { const m = (lo + hi) / 2; if (S(Math.sin(a) * m, y, 0.03 + Math.cos(a) * m) < 0) lo = m; else hi = m; }
         const e = 0.004, X = Math.sin(a) * lo, Z = 0.03 + Math.cos(a) * lo, q = { p: V(X, y, Z), n: V(S(X + e, y, Z) - S(X - e, y, Z), S(X, y + e, Z) - S(X, y - e, Z), S(X, y, Z + e) - S(X, y, Z - e)).normalize() }; c.body(place(group(mesh(sg, dent, [0, 0, -0.004], null, [0.0195, 0.0265, 0.007]), mesh(sg, seed, [0, 0.001, 0.0035], null, [0.0115, 0.0185, 0.009])), q, 0.0)); } });
-      c.sleeves(sleeves((g) => { full(g, '#ffffff'); for (let i = -7; i < 8; i++) for (let j = 0; j < 7; j++) PT.circle(g, i * 0.085 + (j % 2) * 0.042, 0.06 - j * 0.058, 0.011, light ? p.s : p.a); band(g, -0.31, 0.045, p.g); }, { flare: 0.08, kind: 'cotton', rim: p.g }));
+      c.sleeves(sleeves((g) => { full(g, '#ffffff'); for (let i = -7; i < 8; i++) for (let j = 0; j < 7; j++) PT.circle(g, (i + (j % 2) * 0.5) / 12, 0.06 - j * 0.058, 0.011, light ? p.s : p.a); band(g, -0.31, 0.045, p.g); }, { flare: 0.08, kind: 'cotton', rim: p.g }));
       c.cloth(null);
       // leaves: a collar on the shoulders and a crown on the ring
       const L = new THREE.Shape(); L.moveTo(0, 0); L.bezierCurveTo(0.075, 0.03, 0.09, 0.14, 0, 0.27); L.bezierCurveTo(-0.09, 0.14, -0.075, 0.03, 0, 0);

@@ -24,9 +24,13 @@ const WARDROBE_KIT = (() => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vClothP;')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
-          vec3 q = vClothP; vec2 c = vec2(q.x + q.z * 0.83, q.y) * ${F(6.28318 / k.p)};
+          // the weave is laid on from the front, the side and the top and blended where the cloth turns
+          // (old: one diagonal x + z projection, which smeared into long streaks on one front and one back corner)
+          vec3 q = vClothP, c = q * ${F(6.28318 / k.p)}, on = normalize(cross(dFdx(q), dFdy(q)) + 1e-9), wt = pow(abs(on), vec3(4.0));
           float near = 1.0 - smoothstep(0.7, 2.4, length(fwidth(c)));
-          float w = mix(sin(c.x) * sin(c.y), sin(c.x + c.y), ${F(k.t)});
+          vec2 sg = vec2(on.x < 0.0 ? 1.0 : -1.0, on.z < 0.0 ? -1.0 : 1.0);
+          vec3 th = mix(vec3(sin(c.z) * sin(c.y), sin(c.x) * sin(c.z), sin(c.x) * sin(c.y)) * vec3(sg.x, 1.0, sg.y), sin(vec3(c.z * sg.x + c.y, c.x + c.z, c.x * sg.y + c.y)), ${F(k.t)});
+          float w = dot(th, wt) / (wt.x + wt.y + wt.z);
           float fold = sin(q.x * 9.0 + sin(q.y * 7.0 + q.z * 5.0) * 1.7) * sin(q.y * 11.0 - q.z * 8.0 + q.x * 4.0);
           float h = w * near * ${F(k.d)} + fold * ${F(k.f)};
           vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition), gx = cross(dpy, normal), gy = cross(normal, dpx);
@@ -183,9 +187,9 @@ const WARDROBE = (() => {
     g.restore();
   }
   // gold-leaf hem band (금박): lotus and dots between two rules
-  function goldBand(g, T, y, h, hex = '#f2c84b') {
+  function goldBand(g, T, y, h, hex = '#f2c84b', n = 0.115) {
     band(g, y, h * 0.07, hex); band(g, y + h * 0.93, h * 0.07, hex);
-    const n = 0.115; for (let i = -9; i < 10; i++) { const x = i * n; petalFlower(g, x, y + h * 0.5, h * 0.3, { n: 8, a: hex, b: mix(hex, '#ffffff', 0.35), core: '#fff2c4', notch: false }); [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([a, b]) => leaf(g, x + a * h * 0.12, y + h * 0.5 + b * h * 0.22, h * 0.24, Math.atan2(b, a), hex)); PT.circle(g, x + n / 2, y + h * 0.5, h * 0.09, hex); PT.circle(g, x + n / 2, y + h * 0.75, h * 0.045, hex); PT.circle(g, x + n / 2, y + h * 0.25, h * 0.045, hex); }
+    for (let i = -9; i < 10; i++) { const x = i * n; petalFlower(g, x, y + h * 0.5, h * 0.3, { n: 8, a: hex, b: mix(hex, '#ffffff', 0.35), core: '#fff2c4', notch: false }); [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([a, b]) => leaf(g, x + a * h * 0.12, y + h * 0.5 + b * h * 0.22, h * 0.24, Math.atan2(b, a), hex)); PT.circle(g, x + n / 2, y + h * 0.5, h * 0.09, hex); PT.circle(g, x + n / 2, y + h * 0.75, h * 0.045, hex); PT.circle(g, x + n / 2, y + h * 0.25, h * 0.045, hex); }
   }
 
   // ---------- shared garments ----------
@@ -207,18 +211,18 @@ const WARDROBE = (() => {
   }
   const trousers = (hex, kind, o = {}) => (c) => { c.cloth(kind); c.body(partPants(hex, Object.assign({}, o, { paint: (g, side, T) => { PT.fill(g, T, hex); if (o.art) o.art(g, side, T); const yb = o.yb === undefined ? 0.03 : o.yb; if (o.cuff) { PT.hem(g, yb - 0.02, 0.052, o.cuff); PT.hem(g, yb + 0.032, 0.005, mix(o.cuff, '#ffffff', 0.4)); } if (side !== 'side' && !o.plain) PT.line(g, [[0, 0.24], [0, 0.5]], 0.004, mix(hex, '#000000', 0.3), 'butt'); } }))); };
   // pleated skirt (치마): more, sharper folds than partSkirt, never narrower than the body
-  function pleated({ top = 0.66, yb = 0.02, r0 = 0.28, k = 0.33, n = 20, amp = 0.013, paint }) {
+  function pleated({ top = 0.66, yb = 0.02, r0 = 0.28, k = 0.33, n = 20, amp = 0.013, paint, wrap = true }) {
     const sdf = (x, y, z) => {
       const down = Math.min(1, Math.max(0, (top - y) / 0.4)), a = Math.atan2(x, z - 0.04), wave = amp * (0.35 + 0.65 * down) * (1 - Math.abs(Math.sin(a * n / 2)) * 2);
       return Math.max(smin((Math.hypot(x, (z - 0.04) / 0.92) - r0 - (top - y) * k - wave) * 0.88, torsoSdf(x, y, z) - 0.03, 0.05), yb - y, y - top);
     };
-    return paintedSDF(sdf, { min: [-0.64, yb - 0.04, -0.6], max: [0.64, top + 0.04, 0.66] }, [80, 44, 78], paint, { zc: 0.04 });
+    return paintedSDF(sdf, { min: [-0.64, yb - 0.04, -0.6], max: [0.64, top + 0.04, 0.66] }, [80, 44, 78], paint, { zc: 0.04, wrap });
   }
   // jeogori: silk top, crossed collar with raised git edge and white dongjeong, artwork sleeves, long goreum bow
   function jeogori(c, o) {
     const under = c.lastSdf(), top = o.top, line = mix(o.git, '#000000', 0.25);
     c.cloth(o.kind || 'silk');
-    const m = partTop(top, { yb: o.yb === undefined ? 0.34 : o.yb, flare: o.flare || null, th: o.th || 0.038, paint: (g, side, T) => {
+    const m = partTop(top, { yb: o.yb === undefined ? 0.34 : o.yb, flare: o.flare || null, th: o.th || 0.038, wrap: o.wrap || null, paint: (g, side, T) => {
       PT.fill(g, T, top); if (o.art) o.art(g, side, T);
       if (o.hem) { PT.hem(g, (o.yb === undefined ? 0.34 : o.yb) - 0.02, 0.05, o.hem); PT.hem(g, (o.yb === undefined ? 0.34 : o.yb) + 0.03, 0.005, o.hemLine || GOLD); }
       PT.jeogoriCollar(g, side, o.git, o.dong || '#ffffff');
