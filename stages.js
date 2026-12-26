@@ -1,7 +1,7 @@
 /* Pedestal designs (user 12-26: "단상도 여러 가지 디자인 시도해볼래?"). Loaded after fun-play.js. Every design is our own drawing and
    modelling, built when it is picked and freed when another one is.
    The rules all of them keep: standing surface at y = 0 and flat out to where pets and friends stand (r 1.3), foot at y = -0.26 on the
-   floor, no wider than r 1.5 so that both ends show on a phone, few draw calls. The first one, `classic`, is the metal stand of index.html. */
+   floor, no wider than r 1.5 so that both ends show on a phone, few draw calls. The first one, `classic`, is the white and violet stand of index.html. */
 window.Stages = (() => {
   'use strict';
   const PI = Math.PI, TAU = PI * 2, FOOT = -0.26, clamp01 = (v) => Math.min(1, Math.max(0, v)), smooth = (a, b, t) => { const x = clamp01((t - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -67,7 +67,7 @@ window.Stages = (() => {
 
   // ---------- the designs ----------
   const DESIGNS = [
-    { id: 'classic', name: '기본 은색' },
+    { id: 'classic', name: '기본 라일락' },
 
     // the app's own thick button, big enough to stand on; it goes down a little when Chibion lands
     { id: 'candy', name: '캔디 버튼', build(g) {
@@ -225,7 +225,7 @@ window.Stages = (() => {
     const grid = box.lastElementChild, mark = () => grid.querySelectorAll('button').forEach((b) => { const on = b.dataset.stage === S.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     DESIGNS.forEach((d) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.stage = d.id; b.innerHTML = `<img alt="" loading="lazy" src="assets/stages/${d.id}.jpg"><span></span>`; b.lastElementChild.textContent = d.name; b.addEventListener('click', () => { stagePicked = set(d.id); mark(); SoundFX.pop(); saveProgress(); }); grid.appendChild(b); });
     const css = document.createElement('style'); css.textContent = `#stage-pick { grid-column: 1 / -1; margin-top: 6px; } #stage-pick .stage-title { display: block !important; font-size: 15px; margin: 2px 2px 6px; } #stage-pick .stage-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-      #stage-pick button { padding: 4px 4px 6px; border-radius: 16px; background: #fff; border: 2px solid #ffe0b0; box-shadow: 0 3px 0 #f0c98f; color: #6b3d18; font: 700 12px/1.2 inherit; font-size: 12px; font-weight: 700; } #stage-pick button.on { border-color: #ff7d4f; box-shadow: 0 3px 0 #e05a2c; } #stage-pick button:active { transform: translateY(2px); box-shadow: 0 1px 0 #f0c98f; }
+      #stage-pick button { padding: 4px 4px 6px; border-radius: 16px; background: #fff; border: 2px solid transparent; background: #f4f2ff; color: #282150; font: 700 12px/1.2 inherit; font-size: 12px; font-weight: 700; } #stage-pick button.on { border-color: #6d4def; background: #fff; } #stage-pick button:active { transform: scale(.95); }
       #stage-pick img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 12px; display: block; margin-bottom: 4px; } body:not(.dress-open) #bg-panel { max-height: calc(100vh - var(--menu-bottom, 80px) - 90px); display: flex; flex-direction: column; } body:not(.dress-open) #bg-panel > div:last-child { overflow-y: auto; min-height: 0; padding-bottom: 4px; }`; document.head.appendChild(css);
     document.querySelector('#bg-panel > div:last-child').appendChild(box);
     const q = new URLSearchParams(location.search).get('stage'); if (q || stagePicked !== 'classic') set(q || stagePicked); mark();
