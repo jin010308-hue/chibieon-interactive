@@ -30,22 +30,22 @@
     front: '<circle class="f" cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1.800V5M12 19v3.200M1.8 12H5M19 12h3.2"/>',
     photo: '<path class="f" d="M4.5 7H8l1.5-2.500h5L16 7h3.500A1.5 1.5 0 0 1 21 8.500v9a1.5 1.5 0 0 1-1.5 1.500h-15A1.5 1.5 0 0 1 3 17.500v-9A1.5 1.5 0 0 1 4.5 7z"/><path d="M4.5 7H8l1.5-2.500h5L16 7h3.500A1.5 1.5 0 0 1 21 8.500v9a1.5 1.5 0 0 1-1.5 1.500h-15A1.5 1.5 0 0 1 3 17.500v-9A1.5 1.5 0 0 1 4.5 7z"/><circle cx="12" cy="12.8" r="3.5"/>'
   };
-  // button id -> icon, colour (face, edge); the white words get a dark rim of the edge colour, so they read on yellow too
+  // button id -> icon
   const BUTTONS = {
-    'btn-group-dress': ['dress', '#ff7a59', '#d1492b'], 'btn-group-play': ['play', '#8b6cf6', '#5d3fd0'], 'btn-ar': ['ar', '#18b7a6', '#0c8478'], 'btn-sound': ['set', '#5d7290', '#3d4f69'],
-    'btn-costume': ['costume', '#f2557f', '#bd2c56'], 'btn-accessory': ['prop', '#f59a23', '#bf6d07'], 'btn-emote': ['emote', '#f0b60a', '#b38200'], 'btn-fur': ['texture', '#c06a3f', '#8d4723'],
-    'btn-color-studio': ['color', '#a45df0', '#7534bd'], 'btn-bg': ['bg', '#33a3ee', '#1671b3'], 'btn-badge': ['badge', '#3f7df0', '#2355b8'],
-    'btn-games': ['games', '#ef476f', '#b72a4d'], 'btn-clay': ['touch', '#e58a3c', '#ae5f1b'], 'btn-snack': ['snack', '#ff7aa2', '#c2416c'], 'btn-fourcut': ['cuts', '#8b6cf0', '#5a3cc0'], 'btn-stamp': ['stamp', '#22ab6b', '#107a48'], 'btn-walk': ['walk', '#33a3ee', '#1671b3'],
-    'btn-aegyo': ['heart', '#ff5c8a', '#c93561'], 'btn-jump': ['hello', '#ff9a2e', '#c96a07'], 'btn-badge-name': ['badge', '#3f8df5', '#2360bd'],
-    'btn-turntable': ['spin', '#8b6cf6', '#5d3fd0'], 'btn-reset-view': ['front', '#18b7a6', '#0c8478'], 'btn-capture': ['photo', '#5d7290', '#3d4f69']
+    'btn-group-dress': 'dress', 'btn-group-play': 'play', 'btn-ar': 'ar', 'btn-sound': 'set',
+    'btn-costume': 'costume', 'btn-accessory': 'prop', 'btn-emote': 'emote', 'btn-fur': 'texture',
+    'btn-color-studio': 'color', 'btn-bg': 'bg', 'btn-badge': 'badge',
+    'btn-games': 'games', 'btn-clay': 'touch', 'btn-snack': 'snack', 'btn-fourcut': 'cuts', 'btn-stamp': 'stamp', 'btn-walk': 'walk',
+    'btn-aegyo': 'heart', 'btn-jump': 'hello', 'btn-badge-name': 'badge',
+    'btn-turntable': 'spin', 'btn-reset-view': 'front', 'btn-capture': 'photo'
   };
-  Object.entries(BUTTONS).forEach(([id, [icon, face, edge]]) => {
+  Object.entries(BUTTONS).forEach(([id, icon]) => {
     const b = $(id); if (!b) return;
     const old = [...b.children].filter((el) => !el.matches('.mg-wide, .mg-phone') || el.textContent.trim() === '⚙️');
     if (old[0]) old[0].classList.add('lk-emoji');
     if (id === 'btn-sound') [...b.children].forEach((el) => { if (!/\p{L}/u.test(el.textContent)) el.classList.add('lk-emoji'); });
     b.insertAdjacentHTML('afterbegin', `<svg class="lk-icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg>`);
-    b.classList.add('lk-btn'); b.style.setProperty('--face', face); b.style.setProperty('--edge', edge);
+    b.classList.add('lk-btn');
   });
   document.querySelectorAll('.menu-group').forEach((g) => [...g.querySelectorAll('button')].forEach((b, i) => b.style.setProperty('--i', i))); // staggered entrance
 })();

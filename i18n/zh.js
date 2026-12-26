@@ -1,7 +1,7 @@
 // UI text: Korean source -> zh. Used by chibi-settings.js; {0} is a value, {0!} a value that is never translated.
 ChibiSettings.addLanguage('zh', {
 "단상": "展台",
-"기본 은색": "经典银色",
+"백자": "白瓷",
 "캔디 버튼": "糖果按钮",
 "카지노 칩": "赌场筹码",
 "룰렛": "轮盘",

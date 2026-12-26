@@ -1,33 +1,34 @@
-/* The status card at the top left (user 12-26: "왼쪽 위 레벨 UI도 분위기 맞춰서 세련되게"): level in a casino chip, one bar with the points inside,
-   and the next goal. index.html only, after candy-ui.css. iPhone margins: device-fit.css. */
-#hud-profile { top: 12px; left: 12px; width: max-content; min-width: 206px; max-width: min(246px, calc(100vw - 96px)); color: var(--ink); }
-#hud-profile-content { border-radius: 24px; padding: 9px; }
-.hc-top { display: flex; align-items: center; gap: 10px; padding-right: 26px; }
-#level-chip { --chip: conic-gradient(#f59c18, #dc2242); position: relative; flex: none; width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle at 34% 22%, rgba(255, 255, 255, .5), transparent 46%), var(--chip);
-  box-shadow: 0 3px 0 var(--chip-edge, #cf6204), 0 8px 14px rgba(58, 42, 128, .24), inset 0 0 0 1.5px rgba(255, 255, 255, .75); }
-#level-label { position: absolute; inset: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(40, 24, 80, .3); line-height: 1; }
-#level-label small { font-size: 9px; font-weight: 800; color: var(--ink-2); } #level-label b { font-size: 19px; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-#level-chip[data-digits="3"] b { font-size: 15px; } #level-chip[data-digits="4"] b { font-size: 12px; }
+/* The status card at the top left (user 12-26: "왼쪽 위 레벨 UI도 분위기 맞춰서 세련되게"): level in a casino chip, a thin bar with the points above it,
+   and the next goal. Phone width about 188 px: first 153, then 230, the user asked for between the two (12-26). index.html only, after candy-ui.css. iPhone margins: device-fit.css. */
+#hud-profile { top: 12px; left: 12px; width: max-content; min-width: 186px; max-width: min(206px, calc(100vw - 96px)); color: var(--ink); }
+#hud-profile-content { border-radius: 18px; padding: 9px; }
+.hc-top { display: flex; align-items: center; gap: 9px; padding-right: 20px; }
+#level-chip { --chip: conic-gradient(#f59c18, #dc2242); position: relative; flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--chip);
+  box-shadow: 0 5px 12px rgba(var(--sh), .2); }
+#level-label { position: absolute; inset: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; background: var(--card); line-height: 1; }
+#level-label small { font-size: 8px; font-weight: 700; letter-spacing: .04em; color: var(--ink-2); } #level-label b { font-size: 16px; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+#level-chip[data-digits="3"] b { font-size: 13px; } #level-chip[data-digits="4"] b { font-size: 10.5px; }
 #level-chip.up { animation: hc-flip .9s cubic-bezier(.3, 1.4, .5, 1); } @keyframes hc-flip { from { transform: rotateY(-360deg) scale(1.3); } }
-.hc-who { flex: 1 1 0; min-width: 116px; }
-.hc-name { display: flex; align-items: center; } .hc-name h1 { margin: 0; font-size: 17px; line-height: 1.1; }
-#job-title { margin: 1px 0 5px; font-size: 10.5px; font-weight: 700; line-height: 1.2; color: var(--ink-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.hc-gauge { position: relative; height: 18px; margin-right: -26px; border-radius: 99px; overflow: hidden; background: #e6e2fb; box-shadow: inset 0 1px 2px rgba(58, 42, 128, .18); }
-#affection-bar { height: 100%; min-width: 9px; border-radius: 99px; background: linear-gradient(rgba(255, 255, 255, .55), transparent 55%), linear-gradient(90deg, #ffc2d6, #ff8fb4); transition: width .3s; }
-.hc-points { position: absolute; inset: 0; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 6px; font-size: 10.5px; font-weight: 800; white-space: nowrap; }
-.hc-points svg { flex: none; width: 11px; height: 11px; fill: #e02462; } #affection-points { margin-left: auto; font-variant-numeric: tabular-nums; }
-#btn-toggle-hud { position: absolute; z-index: 1; top: 2px; right: 2px; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--ink-2); }
-#btn-toggle-hud svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s; }
+.hc-who { flex: 1 1 0; min-width: 104px; }
+.hc-name { display: flex; align-items: center; } .hc-name h1 { margin: 0; font-family: Inter, sans-serif; font-weight: 800; font-size: 14px; line-height: 1.2; }
+#job-title { margin: 0 0 3px; font-size: 10px; font-weight: 600; line-height: 1.2; color: var(--ink-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.hc-gauge { position: relative; height: 4px; margin: 17px -20px 1px 0; border-radius: 99px; background: var(--tile-2); }
+#affection-bar { height: 100%; min-width: 4px; border-radius: 99px; background: var(--accent); transition: width .3s; }
+.hc-points { position: absolute; inset: -16px 0 auto; display: flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; line-height: 14px; color: var(--ink-2); white-space: nowrap; }
+.hc-points svg { flex: none; width: 11px; height: 11px; fill: var(--accent); } #affection-points { margin-left: auto; color: var(--ink); font-variant-numeric: tabular-nums; }
+#btn-toggle-hud { position: absolute; z-index: 1; top: 0; right: 0; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--ink-2); }
+#btn-toggle-hud svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s; }
+html:not([lang="ko"]) #job-title { -webkit-line-clamp: 3; } /* long job titles in Russian were cut */
 /* next goal */
-#btn-journey { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 32px; margin-top: 9px; padding: 3px 9px 3px 11px; border: 0; border-radius: 14px; background: #efecff; color: var(--ink); font-size: 12.5px; font-weight: 800; }
+#btn-journey { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 30px; margin-top: 8px; padding: 2px 8px 2px 10px; border: 0; border-radius: 11px; background: var(--tile); color: var(--ink); font-size: 11.5px; font-weight: 600; }
 #btn-journey b { white-space: nowrap; } #btn-journey i { margin-left: auto; font-style: normal; font-size: 16px; line-height: 1; color: var(--accent); }
-.jn-next { display: flex; gap: 4px; min-width: 0; overflow: hidden; } .jn-next span { flex: none; width: 24px; height: 24px; border-radius: 8px; background: #fff; font-size: 14px; line-height: 24px; text-align: center; }
+.jn-next { display: flex; gap: 4px; min-width: 0; overflow: hidden; } .jn-next span { flex: none; width: 20px; height: 24px; font-size: 14px; line-height: 24px; text-align: center; }
 /* folded: the level stays in sight. Old: only an arrow was left */
 #hud-profile.collapsed { min-width: 0; } #hud-profile.collapsed :is(.hc-who, #btn-journey, #hud-shortcuts) { display: none; }
-#hud-profile.collapsed .hc-top { gap: 0; padding-right: 28px; } #hud-profile.collapsed #hud-profile-content { border-radius: 40px; padding: 6px; } #hud-profile.collapsed #btn-toggle-hud { top: 16px; right: 0; } #hud-profile.collapsed #btn-toggle-hud svg { transform: rotate(180deg); }
+#hud-profile.collapsed .hc-top { gap: 0; padding-right: 28px; } #hud-profile.collapsed #hud-profile-content { border-radius: 40px; padding: 6px; } #hud-profile.collapsed #btn-toggle-hud { top: 11px; right: 0; } #hud-profile.collapsed #btn-toggle-hud svg { transform: rotate(180deg); }
 /* wide screens: the shortcuts */
 #hud-shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 6px; }
-#hud-shortcuts button { display: flex; align-items: center; justify-content: space-between; min-width: 0; min-height: 28px; padding: 2px 9px; border: 0; border-radius: 12px; background: var(--mist); color: var(--ink); font-size: 11px; font-weight: 700; } #hud-shortcuts button:last-child { grid-column: 1 / -1; }
-#hud-shortcuts button:hover { background: #e9e6fc; } .hc-tool { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; } .hc-tool > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #hud-shortcuts button > span:last-child { color: var(--accent); }
+#hud-shortcuts button { display: flex; align-items: center; justify-content: space-between; min-width: 0; min-height: 28px; padding: 2px 9px; border: 0; border-radius: 10px; background: var(--mist); color: var(--ink); font-size: 11px; font-weight: 700; } #hud-shortcuts button:last-child { grid-column: 1 / -1; }
+#hud-shortcuts button:hover { background: var(--tile); } .hc-tool { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; } .hc-tool > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #hud-shortcuts button > span:last-child { color: var(--accent); }
 @media (min-width: 640px) { #hud-profile { top: 20px; left: 20px; } }
-@media (min-width: 768px) and (min-height: 501px) { #hud-profile { width: 246px; } }
+@media (min-width: 768px) and (min-height: 501px) { #hud-profile { width: 224px; max-width: 224px; } }

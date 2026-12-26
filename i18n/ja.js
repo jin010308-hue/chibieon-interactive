@@ -1,7 +1,7 @@
 // UI text: Korean source -> ja. Used by chibi-settings.js; {0} is a value, {0!} a value that is never translated.
 ChibiSettings.addLanguage('ja', {
 "단상": "台座",
-"기본 은색": "シルバー",
+"백자": "白磁",
 "캔디 버튼": "キャンディボタン",
 "카지노 칩": "カジノチップ",
 "룰렛": "ルーレット",
