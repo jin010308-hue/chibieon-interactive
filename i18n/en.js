@@ -1405,5 +1405,18 @@ ChibiSettings.addLanguage('en', {
 "어? 세균들이 몰려와요! 🦠": "Huh? Germs are coming! 🦠",
 "마스크가 전부 막아 줬어요! 💪": "The mask blocked them all! 💪",
 "딩! 딩! 딩~! 부르셨나요? 🛎️": "Ding! Ding! Ding~! You called? 🛎️",
-"객실까지 편하게 모시겠습니다! 🧳": "I'll see you comfortably to your room! 🧳"
+"객실까지 편하게 모시겠습니다! 🧳": "I'll see you comfortably to your room! 🧳",
+"도감": "Collection",
+"도감 닫기": "Close the collection",
+"도감: 모은 코스튬, 소품, 가면, 간식 보기": "Collection: see the costumes, props, masks and snacks you have found",
+"만나 보기": "Meet",
+"써 보기": "Try it",
+"먹여 보기": "Feed",
+"가 보기": "Visit",
+"모든 맛을 찾으면": "Find every flavor",
+"아홉 가지 간식을 모두 맛보면 나타나요!": "Taste all nine snacks and it will appear!",
+"이 쪽 모두 채워 보기": "Fill this page (test)",
+"스탬프 보기": "See stamps",
+"처음 만난 날 {0}": "First met on {0}",
+"{0} 도감을 모두 채웠어요!": "{0}: collection complete!"
 });

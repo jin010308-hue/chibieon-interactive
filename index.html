@@ -627,7 +627,7 @@
     @media (min-width: 640px) and (min-height: 501px), (min-width: 640px) and (orientation: portrait) {
       #btn-toggle-modes { order: -9; } #btn-ar { order: -8; } #btn-clay { order: -7; } #btn-emote { order: -6; } #btn-accessory { order: -5; }
       #btn-costume { order: -4; } #btn-fur { order: -3; } #btn-bg { order: -2; } #btn-color-studio, #btn-badge { order: -1; }
-      #btn-sound { order: 1; } #btn-games { order: 2; } #btn-snack, #btn-fourcut { order: 3; } #btn-stamp { order: 4; } #btn-walk { order: 5; }
+      #btn-sound { order: 1; } #btn-games { order: 2; } #btn-snack, #btn-fourcut { order: 3; } #btn-stamp, #btn-book { order: 4; } #btn-walk { order: 5; }
     }
     /* Phones, upright or sideways: four labelled buttons (user 12-25, "B안"). A group opens as a tray above the bottom bar.
        Old: a 2-column grid of 14 buttons, 12 of them an emoji without a word, over the right side of the chip ring; the same five
@@ -657,7 +657,7 @@
     }
     @media (max-height: 500px) and (orientation: landscape) {
       #top-controls { flex-flow: row wrap !important; width: 131px; }
-      .menu-group.open { grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 640px; margin: 0 auto; }
+      .menu-group.open { grid-template-columns: repeat(8, minmax(0, 1fr)); max-width: 720px; margin: 0 auto; }
       .menu-group .mg-title { display: none; }
       #menu-group-play.open { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 420px; }
     }
@@ -1482,6 +1482,7 @@
   <link rel="stylesheet" href="candy-ui.css" />
   <link rel="stylesheet" href="play-time.css" />
   <link rel="stylesheet" href="hud-card.css" />
+  <link rel="stylesheet" href="collection-book.css" />
 <style>/* test servers: no Vercel preview toolbar over the game (user 12-26) */ vercel-live-feedback{display:none!important}</style>
 </head>
 <body class="look">
@@ -1944,6 +1945,13 @@
             title="GKL 사원증 착용/해제">
       <span>🪪</span>
       <span class="hidden sm:inline">사원증</span>
+    </button>
+    <button id="btn-book"
+            type="button"
+            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
+            title="도감" aria-label="도감: 모은 코스튬, 소품, 가면, 간식 보기" aria-haspopup="dialog">
+      <span>📖</span>
+      <span class="hidden sm:inline">도감</span>
     </button>
     </div>
     <div id="menu-group-play" class="menu-group">
@@ -7209,6 +7217,7 @@
       fitEyewearOverMask();
       renderAccessoryGrid();
       updateItemActionButton();
+      if (accEquipped[def.slot] === id) bookMeet(`acc:${id}`);
       saveProgress();
     }
 
@@ -7405,6 +7414,7 @@
     }
 
     const ACC_UI = { maskMenu: null };
+    const ACC_SECTIONS = { zodiac: { title: '🐯 십이지 수호단 모자' } };
     // picker tile icon: a render of the mask's 3D model
     function maskIcon(src) {
       return `<img src="${src}" alt="" width="34" height="34" style="width:34px;height:34px;object-fit:contain" loading="lazy" decoding="async">`;
@@ -7435,7 +7445,6 @@
       accGridEl.innerHTML = '';
       accGridEl.style.gridTemplateColumns = ACC_UI.maskMenu ? 'repeat(5, minmax(0, 1fr))' : ''; // 랜덤 + 8 masks + 해제 = 5 × 2
       accPanelEl.classList.toggle('mask-mini', !!ACC_UI.maskMenu);
-      const ACC_SECTIONS = { zodiac: { title: '🐯 십이지 수호단 모자' } };
       const addHeader = (text) => {
         const head = document.createElement('div');
         head.className = 'text-[10px] font-bold text-amber-800/80 pt-0.5';
@@ -10323,6 +10332,14 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       { id: 'lotte', name: '부산 롯데점', costume: 'secret_poseidon', world: 'palace', lat: 35.156763, lng: 129.055672 }
     ];
     const SNACK_LOG = { tasted: {}, fortune: null }; // 간식 시간 (snack-time.js): times each snack was eaten, today's fortune slip { day, line, item }
+    // 도감 (collection-book.js): 'cos:<id>' or 'acc:<id>' (masks too) -> 'YYYY-MM-DD' it was first worn; '' = before the book existed
+    const BOOK = {};
+    const bookDay = () => { const d = new Date(), two = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
+    function bookMeet(key, quiet) {
+      if (key in BOOK) return;
+      BOOK[key] = quiet ? '' : bookDay();
+      if (!quiet && window.CollectionBook) CollectionBook.got(key);
+    }
     const STORE_STAMPS = {}; // store id → 'YYYY-MM-DD' of the first arrival
     const cosHead = new THREE.Group(); headModelGroup.add(cosHead);
     const cosBody = new THREE.Group(); characterRoot.add(cosBody);
@@ -12882,6 +12899,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       def.equips.forEach((fn) => fn());
       renderCostumeGrid();
       renderAccessoryGrid(); // also updates the item action button
+      bookMeet(`cos:${id}`);
       saveProgress();
     }
     // the worn costume again, in the colour just picked
@@ -13718,7 +13736,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     let progressStorageReady = false;
     // Two tabs share one save. progressSeen = the stored text this tab last read or wrote, progressLook = its own look at that time.
     let progressSeen = null, progressLook = '';
-    const PROGRESS_EARNED = ['savedAt', 'level', 'affection', 'unlockPlan', 'legacyLevel', 'keptOpen', 'unlockedStudio', 'unlockedEmotes', 'unlockedAccessories', 'unlockedFur', /* the four flags: older saves */ 'luckyPopBest', 'storeStamps', 'worldsSeen', 'snacks'];
+    const PROGRESS_EARNED = ['savedAt', 'level', 'affection', 'unlockPlan', 'legacyLevel', 'keptOpen', 'unlockedStudio', 'unlockedEmotes', 'unlockedAccessories', 'unlockedFur', /* the four flags: older saves */ 'luckyPopBest', 'storeStamps', 'worldsSeen', 'snacks', 'book'];
     const lookOf = (data) => { const look = { ...data }; PROGRESS_EARNED.forEach((key) => delete look[key]); return look; };
 
     function progressSnapshot() {
@@ -13749,6 +13767,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           backgroundPicked: BG.picked,             // (added field) false = only the default, so a later default may replace it
           luckyPopBest: state.luckyPopBest || 0,   // mini-game best score (added field)
           snacks: { tasted: { ...SNACK_LOG.tasted }, fortune: SNACK_LOG.fortune }, // snack collection (added field)
+          book: { ...BOOK },                       // 도감 (added field): what was worn, with the day of the first time
           storeStamps: { ...STORE_STAMPS },        // store visits (added field): dates only, never a position
           worldsSeen: !!state.worldsSeen,          // (added field) the holder of older stamps was told once about the secret backgrounds
           itemColors: { ...ITEM_COLORS },          // chosen colour of props and costumes (added field), only the ones changed
@@ -13782,7 +13801,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       Object.entries(LevelPlan.keptOf(other)).forEach(([key, kept]) => { if (kept) state.keptOpen[key] = true; });
       const ahead = level * 100 + affection > state.level * 100 + state.affection;
       state.luckyPopBest = Math.max(state.luckyPopBest || 0, Math.floor(Number(other.luckyPopBest) || 0));
-      readSnacks(other);
+      readSnacks(other); readBook(other);
       const stamps = readStamps(other), fresh = Object.keys(stamps).filter((id) => !STORE_STAMPS[id]);
       fresh.forEach((id) => { STORE_STAMPS[id] = stamps[id]; });
       if (ahead) {
@@ -13901,6 +13920,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       Object.keys(eaten).forEach((id) => { const n = Math.floor(Number(eaten[id])); if (/^[a-z]{1,12}$/.test(id) && n > 0) SNACK_LOG.tasted[id] = Math.max(SNACK_LOG.tasted[id] || 0, Math.min(n, 1e6)); });
       if (f && typeof f.day === 'string' && Number.isInteger(f.line) && f.line >= 0 && f.line < 14 && (!SNACK_LOG.fortune || f.day > SNACK_LOG.fortune.day)) SNACK_LOG.fortune = { day: f.day.slice(0, 10), line: f.line, item: typeof f.item === 'string' ? f.item : null };
     }
+    // Merges a save's 도감 into this page's: the earlier day wins. Keys of items this version does not know are kept, never dropped.
+    function readBook(saved) {
+      Object.entries(saved.book && typeof saved.book === 'object' ? saved.book : {}).forEach(([key, day]) => {
+        if (!/^(cos|acc):\w{1,40}$/.test(key) || !/^(\d{4}-\d\d-\d\d)?$/.test(day)) return;
+        if (!(key in BOOK) || day < BOOK[key]) BOOK[key] = day;
+      });
+    }
     function readStamps(saved) {
       const from = saved.storeStamps && typeof saved.storeStamps === 'object' ? saved.storeStamps : {}, stamps = {};
       SECRET_STORES.forEach((s) => { if (typeof from[s.id] === 'string' && from[s.id]) stamps[s.id] = from[s.id].slice(0, 10); });
@@ -13935,7 +13961,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           // before the 'costume' section: a saved secret outfit is only worn again when its stamp is there
           Object.assign(STORE_STAMPS, readStamps(saved));
           state.worldsSeen = saved.worldsSeen === true;
-          readSnacks(saved);
+          readSnacks(saved); readBook(saved);
           state.legacyLevel = LevelPlan.legacyOf(saved);
           state.keptOpen = LevelPlan.keptOf(saved);
           showLevel();
@@ -15093,7 +15119,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     document.getElementById('top-controls').addEventListener('click', (e) => {
       const button = e.target.closest('button');
-      if (button && ['btn-ar', 'btn-sound', 'btn-clay', 'btn-snack', 'btn-fourcut', 'btn-stamp', 'btn-walk'].includes(button.id) && !button.dataset.lock) setMenuTray(null);
+      if (button && ['btn-ar', 'btn-sound', 'btn-clay', 'btn-snack', 'btn-fourcut', 'btn-stamp', 'btn-walk', 'btn-book'].includes(button.id) && !button.dataset.lock) setMenuTray(null);
     });
     document.addEventListener('pointerdown', (e) => {
       if (document.body.classList.contains('tray-open') && !e.target.closest('#top-controls')) setMenuTray(null);
@@ -18984,6 +19010,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
   <script src="snack-time.js"></script>
   <script src="four-cut.js"></script>
   <script src="level-journey.js"></script>
+  <script src="collection-book.js"></script>
   <script src="effects-core.js"></script>
   <script src="game-effects.js"></script>
   <script src="bubble-party.js"></script>

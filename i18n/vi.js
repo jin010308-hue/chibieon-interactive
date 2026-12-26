@@ -1405,5 +1405,18 @@ ChibiSettings.addLanguage('vi', {
 "어? 세균들이 몰려와요! 🦠": "Ơ? Vi khuẩn đang kéo đến! 🦠",
 "마스크가 전부 막아 줬어요! 💪": "Khẩu trang chặn hết rồi! 💪",
 "딩! 딩! 딩~! 부르셨나요? 🛎️": "Ting! Ting! Ting~! Quý khách gọi ạ? 🛎️",
-"객실까지 편하게 모시겠습니다! 🧳": "Tôi xin đưa quý khách về phòng thật thoải mái! 🧳"
+"객실까지 편하게 모시겠습니다! 🧳": "Tôi xin đưa quý khách về phòng thật thoải mái! 🧳",
+"도감": "Bộ sưu tập",
+"도감 닫기": "Đóng bộ sưu tập",
+"도감: 모은 코스튬, 소품, 가면, 간식 보기": "Bộ sưu tập: xem trang phục, phụ kiện, mặt nạ và món ăn đã sưu tầm",
+"만나 보기": "Gặp thử",
+"써 보기": "Dùng thử",
+"먹여 보기": "Cho ăn",
+"가 보기": "Ghé thăm",
+"모든 맛을 찾으면": "Tìm đủ mọi vị",
+"아홉 가지 간식을 모두 맛보면 나타나요!": "Nếm đủ chín món ăn vặt thì nó sẽ xuất hiện!",
+"이 쪽 모두 채워 보기": "Lấp đầy trang này (thử nghiệm)",
+"스탬프 보기": "Xem tem",
+"처음 만난 날 {0}": "Ngày gặp đầu tiên {0}",
+"{0} 도감을 모두 채웠어요!": "{0}: đã sưu tập đủ!"
 });

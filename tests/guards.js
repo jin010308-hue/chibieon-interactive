@@ -3722,7 +3722,7 @@ function serve() {
       check('어떤 메뉴에서 어떤 버튼을 눌러도 누른 것만 열림', !r.bad.length, r.bad.slice(0, 4).join(' | '));
       check('폰: 꾸미기 창이 열리면 도구 7개가 시트의 탭으로 남아 계속 눌림, 닫으면 원래대로', r.on && r.strip === 7 && r.off, JSON.stringify(r));
       check('폰 메뉴: 꾸미기·놀기·AR·설정 네 개, 묶음 열기·전환·바깥 눌러 닫기, 잠긴 도구의 레벨 표시, 모든 버튼에 글자',
-        r.t.main === 'btn-group-dress,btn-group-play,btn-ar,btn-sound' && r.t.dress === 'dress' && r.t.tools === 11 && r.t.badge === 'dress' && r.t.play === 'play'
+        r.t.main === 'btn-group-dress,btn-group-play,btn-ar,btn-sound' && r.t.dress === 'dress' && r.t.tools === 12 && r.t.badge === 'dress' && r.t.play === 'play'
         && r.t.games === 'games/play' && r.t.back === '/dress' && r.t.away === '' && !r.t.words && r.t.locks === 'Lv.3', JSON.stringify(r.t));
       // Dressing on a phone (user 12-25): the sheet leaves room, and Chibion from the hat to the feet stands inside that room.
       for (const [w, h] of [[390, 844], [390, 664], [360, 640], [844, 390]]) {
@@ -3794,8 +3794,8 @@ function serve() {
         cfExit(); return out;
       });
       await lp.waitForTimeout(100);
-      check('캔디 화면: 아이콘 21개, 게임 무대와 효과가 켜지고 점수는 그대로, 나가면 무대가 꺼짐, 오류 없음',
-        lk.stage && lk.score === 120 && lk.flying && lk.icons === 23 && /촉감$/.test(lk.touch) && !lerr.length && !(await lp.evaluate(() => GameEffects.stage.visible)), JSON.stringify([lk, lerr]));
+      check('캔디 화면: 아이콘 24개, 게임 무대와 효과가 켜지고 점수는 그대로, 나가면 무대가 꺼짐, 오류 없음',
+        lk.stage && lk.score === 120 && lk.flying && lk.icons === 24 && /촉감$/.test(lk.touch) && !lerr.length && !(await lp.evaluate(() => GameEffects.stage.visible)), JSON.stringify([lk, lerr]));
       await lp.close();
       // Sideways phones: the prop and costume lists were 0 px high (found 2026-12-25). This page has no Tailwind (CDN blocked),
       // so the utility classes that matter for the panel height are given here.
@@ -4236,6 +4236,43 @@ function serve() {
       check('간식·네 컷에서 오류 없음', !errs.length, errs.slice(0, 3).join(' | '));
       await fctx.close();
     }
+    console.log('\n[실행 가드] 도감 — 사진 빠짐없음 · 처음 입으면 기록 · 잠긴 것은 안 열림 · 옛 기록 보존 (사용자 요청 2026-12-27)');
+    {
+      const KEY = 'chibion-progress-v1', bctx = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), errs = [];
+      await bctx.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      const visit = async () => { const p = await bctx.newPage(); p.on('pageerror', (e) => errs.push(e.message)); await p.goto(url); await p.waitForFunction(() => typeof CollectionBook !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 60000 }); return p; };
+      let p = await visit();
+      const a = await p.evaluate(async () => {
+        const o = {}, all = () => CollectionBook.TABS.flatMap((t) => CollectionBook.itemsOf(t)), tick = () => new Promise((r) => setTimeout(r, 60));
+        o.ids = [...COSTUMES, ...ACCESSORIES, ...SnackTime.SNACKS].map((d) => d.id);
+        const keys = all().map((x) => x.key), want = [...COSTUMES.filter((d) => d.group !== 'secret').map((d) => 'cos:' + d.id), ...ACCESSORIES.map((d) => 'acc:' + d.id), ...SnackTime.SNACKS.map((s) => 'snack:' + s.id), ...SECRET_STORES.map((s) => 'stamp:' + s.id)];
+        o.missing = want.filter((k) => !keys.includes(k)); o.extra = keys.filter((k) => !want.includes(k)); o.twice = keys.length - new Set(keys).size; o.start = all().filter((x) => x.has()).length;
+        CollectionBook.show(); document.querySelector('#book [data-key="cos:dealer"]').click(); await tick(); o.shut = !COS.active && document.getElementById('book').classList.contains('open') && !('cos:dealer' in BOOK);
+        document.querySelector('#book [data-tab="acc"]').click(); document.querySelector('#book [data-key="acc:glasses"]').click(); await tick();
+        o.worn = accEquipped.eyes === 'glasses' && BOOK['acc:glasses'] === bookDay() && !document.getElementById('book').classList.contains('open');
+        equipAccessory('glasses'); o.off = !accEquipped.eyes && 'acc:glasses' in BOOK;
+        dressMiniDealer(); await tick(); undressMiniDealer(); o.game = 'cos:dealer' in BOOK;
+        SNACK_LOG.tasted.melon = 1; STORE_STAMPS.coex = '2026-12-20'; o.other = all().filter((x) => x.has()).map((x) => x.key).join(); o.secret = all().some((x) => x.key === 'cos:ref_lion') && !all().some((x) => x.key === 'cos:secret_genie');
+        saveProgress(); return o;
+      });
+      const files = fs.readdirSync(path.join(ROOT, 'assets/book')).map((f) => f.replace(/\.webp$/, ''));
+      check('모든 코스튬·소품·가면·간식에 사진이 있고 남는 사진이 없음 (없으면 node tests/visual/book-pictures.js)', !a.ids.some((id) => !files.includes(id)) && !files.some((f) => !a.ids.includes(f)), a.ids.filter((id) => !files.includes(id)).concat(files.filter((f) => !a.ids.includes(f))).join());
+      check('도감에 전부 한 번씩 있음 · 못 받은 시크릿 코스튬은 말하지 않음 · 스탬프를 받은 매장의 것만 나옴', !a.missing.length && !a.extra.length && !a.twice && a.secret, JSON.stringify([a.missing, a.extra, a.twice, a.secret]));
+      check('첫 방문은 0개 · 잠긴 칸은 눌러도 입지 않음 · 열린 칸은 입고 날짜 기록 · 벗어도 남음', a.start === 0 && a.shut && a.worn && a.off, JSON.stringify(a));
+      check('게임이 입힌 딜러 옷은 세지 않음 · 간식과 스탬프는 그 기록에서 읽음', !a.game && a.other === 'acc:glasses,snack:melon,stamp:coex', JSON.stringify([a.game, a.other]));
+      // another tab, an unknown item of a later version, and an earlier day
+      const b = await visit(), kept = await b.evaluate(([k]) => { const d = JSON.parse(localStorage.getItem(k)); d.book['cos:later_item'] = '2026-01-01'; d.book['acc:glasses'] = '2026-02-02'; d.book['<b>'] = 'x'; localStorage.setItem(k, JSON.stringify(d)); return true; }, [KEY]);
+      const c = await p.evaluate(([k]) => { setCostume(null); equipAccessory('clover'); return JSON.parse(localStorage.getItem(k)).book; }, [KEY]);
+      check('두 탭의 기록이 합쳐짐: 이른 날짜 유지, 모르는 항목도 지우지 않음, 잘못된 값은 버림', kept && c['cos:later_item'] === '2026-01-01' && c['acc:glasses'] === '2026-02-02' && !!c['acc:clover'] && !('<b>' in c), JSON.stringify(c));
+      // a save from before the book: what is worn counts (a full book in the cookie backup: tests/backup-smoke.js)
+      await b.close(); await p.close(); p = await bctx.newPage(); p.on('pageerror', (e) => errs.push(e.message)); await p.route('**/blank', (r) => r.fulfill({ body: '<title>b</title>', contentType: 'text/html' })); await p.goto(url + 'blank');
+      await p.evaluate(([k]) => localStorage.setItem(k, JSON.stringify({ format: 'chibion-progress', version: 1, unlockPlan: 2, level: 30, affection: 10, costumeId: 'dealer', accessories: { neck: 'scarf' }, storeStamps: { coex: '2026-12-20' }, snacks: { tasted: { cookie: 3 } } })), [KEY]); await p.close(); p = await visit();
+      const old = await p.evaluate(() => { return { now: { ...BOOK }, level: state.level, tasted: SNACK_LOG.tasted.cookie, stamp: STORE_STAMPS.coex }; });
+      check('도감이 없던 기록: 입고 있던 것만 날짜 없이 채워지고 레벨·간식·스탬프 그대로', JSON.stringify(old.now) === '{"cos:dealer":"","acc:scarf":""}' && old.level === 30 && old.tasted === 3 && old.stamp === '2026-12-20', JSON.stringify([old.now, old.level, old.tasted, old.stamp]));
+      check('도감: 페이지 오류 없음', !errs.length, errs.join(' | '));
+      await bctx.close();
+    }
+
     console.log('\n[실행 가드] 해금표 — 빠진 항목 없음 · 옛 기록은 그대로 열림 · 다음 목표 · 레벨 여정 · 레벨업 카드 (사용자 요청 2026-12-26)');
     {
       const KEY = 'chibion-progress-v1', visit = async (save) => {
@@ -4248,7 +4285,7 @@ function serve() {
       const p = await visit(null), a = await p.evaluate(() => {
         const o = {}, all = [...ACCESSORIES.filter((d) => !d.mask).map((d) => 'acc:' + d.id), ...Object.keys(MASK_FAMILIES).map((k) => 'mask:' + k), ...COSTUMES.filter((d) => d.group !== 'secret').map((d) => 'cos:' + d.id),
           ...EMOTES.filter((d) => !d.hidden).map((d) => 'emote:' + d.id), ...Object.keys(TEX_MODES).map((k) => 'tex:' + k), ...COLOR_THEMES.map((d) => 'color:' + d.id), ...SnackTime.SNACKS.filter((d) => d.id !== 'gold').map((d) => 'snack:' + d.id),
-          ...FourCut.FRAMES.map((d) => 'frame:' + d.id), ...[...document.querySelectorAll('#game-picker .gp-item')].map((b) => 'game:' + b.dataset.game), 'place:fourcut'], plan = LevelPlan.items.map((x) => `${x.kind}:${x.id}`);
+          ...FourCut.FRAMES.map((d) => 'frame:' + d.id), ...[...document.querySelectorAll('#game-picker .gp-item')].map((b) => 'game:' + b.dataset.game), 'place:fourcut', 'place:book'], plan = LevelPlan.items.map((x) => `${x.kind}:${x.id}`);
         o.unlisted = all.filter((k) => !plan.includes(k)); o.unknown = plan.filter((k) => !all.includes(k)); o.twice = plan.length - new Set(plan).size;
         o.empty = []; for (let lv = 1; lv <= LevelPlan.TOP; lv++) if (!LevelPlan.items.some((x) => x.level === lv)) o.empty.push(lv);
         o.fresh = [state.legacyLevel, LevelPlan.items.filter((x) => isOpen(x.kind, x.id)).every((x) => x.level === 1), COSTUMES.some(costumeUnlocked)];
