@@ -282,7 +282,7 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
       });
       out.score = BC.score; out.wins = BC.wins; out.hits = BC.hits; out.maxStreak = BC.maxStreak; out.phase = BC.phase; out.aff = BC.affection; out.payload = payload;
       out.modal = document.getElementById('bc-result').classList.contains('open'); out.final = document.getElementById('bc-final').textContent;
-      document.getElementById('bc-replay').click(); document.getElementById('mini-start-begin').click(); out.replay = BC.phase === 'ready' && BC.round === 1 && BC.score === 0;
+      document.getElementById('bc-replay').click(); document.getElementById('mini-start-begin').click(); out.replay = BC.phase === 'ready' && BC.round === 1 && BC.score === 500;
       bcExit(); out.closed = !BC.on && !BC.table && !document.querySelector('#bc-view canvas') && getComputedStyle(document.getElementById('top-controls')).visibility === 'visible';
       return out;
     });
@@ -290,13 +290,13 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     check('포인트 배틀: 세 장은 딜러가, 건 쪽의 마지막 장은 내가 연다 · 그때까지의 점수만 보임', JSON.stringify(bc.held) === '["squeeze",true,[true,false],[true,true],"플레이어 7점","뱅커 4점"]' && bc.waits === 'squeeze', [bc.held, bc.waits]);
     check('포인트 배틀: 살짝 밀면 다시 덮이고, 끝까지 밀면 열림', bc.peek === 'squeeze' && bc.pushed === 'open', [bc.peek, bc.pushed]);
     check('포인트 배틀: 🎮에서 열림 · 카드 점수(A=1, 10/J/Q/K=0, 합의 일의 자리)', bc.on && bc.overlay && JSON.stringify(bc.points) === '[5,5,0,0,5,5]', bc);
-    check('포인트 배틀: 베팅 전·뽑는 동안 잠금 · 승리 +120+연승×25, 타이 +180 연승 유지, 패배 +20 연승 0',
+    check('포인트 배틀: 베팅 전·뽑는 동안 잠금 · 500점으로 시작',
       bc.noPick === null && bc.drawLockedNoPick && bc.lockedDuring === null && bc.drawDisabled, bc);
-    check('포인트 배틀: 베팅 적중 플레이어 +100 · 뱅커 +95 · 타이 +400, 빗나감 0, 타이면 플레이어·뱅커 베팅 무승부',
-      JSON.stringify(bc.rows) === '[[5,4,"win",100,245,1],[9,7,"win",0,170,2],[8,8,"tie",400,580,2],[4,8,"lose",95,115,0],[4,4,"tie",0,180,0]]' && bc.hits === 3, bc.rows);
-    check('포인트 배틀: 5라운드 후 정산(친밀도 = 50점당 1% + 3승 이상 +5%) · onBattleComplete · 다시 하기 · 나가기',
-      bc.score === 1290 && bc.wins === 2 && bc.phase === 'summary' && bc.aff === 129 && bc.modal && bc.payload && bc.payload.score === 1290
-      && bc.payload.maxCombo === 2 && bc.payload.affectionGain === 129 && bc.payload.coinGain === 51 && bc.replay && bc.closed, bc);
+    check('포인트 배틀: 베팅 적중 +100·+95·+400(연속 적중 ×25), 빗나가면 -100, 타이면 플레이어·뱅커 베팅 무승부',
+      JSON.stringify(bc.rows) === '[[5,4,"win",100,125,1],[9,7,"win",0,-100,0],[8,8,"tie",400,425,1],[4,8,"lose",95,145,2],[4,4,"tie",0,0,2]]' && bc.hits === 3, bc.rows);
+    check('포인트 배틀: 5라운드 후 정산(3번 이상 적중하면 친밀도 +25) · onBattleComplete · 다시 하기 · 나가기',
+      bc.score === 1095 && bc.wins === 2 && bc.phase === 'summary' && bc.aff === 134 && bc.modal && bc.payload && bc.payload.score === 1095
+      && bc.payload.maxCombo === 2 && bc.payload.affectionGain === 134 && bc.payload.coinGain === 43 && bc.replay && bc.closed, bc);
     const bcb = await page.evaluate(() => {            // bonus rounds (user 12-16)
       const run = () => { for (let i = 0; i < 80 && BC.phase !== 'ready' && BC.phase !== 'summary'; i++) { if (BC.phase === 'squeeze') bcOpenLast(); bcFrame(0.25); } };
       const win = { p: ['9', 'K'], b: ['2', '2'] }, o = { rounds: [] };

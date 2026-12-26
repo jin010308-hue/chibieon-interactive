@@ -1653,7 +1653,7 @@
       <div class="rbj-subbar"><b id="bc-phase">PLACE YOUR BET</b><span id="bc-say"></span></div>
       <main id="bc-table" class="rbj-table">
         <div id="bc-view" aria-hidden="true"></div>
-        <div id="bc-line"><span><small>연승</small> <b id="bc-streak">0</b><i>|</i><small>친밀도</small> <b id="bc-aff">+0</b></span><div id="bc-road" aria-hidden="true"></div></div>
+        <div id="bc-line"><span><small>연속 적중</small> <b id="bc-streak">0</b><i>|</i><small>친밀도</small> <b id="bc-aff">+0</b></span><div id="bc-road" aria-hidden="true"></div></div>
         <div id="bc-free"><span id="bc-hint">👆 카드를 위로 밀어 살짝 들춰 보세요</span></div>
         <span class="bc-pt" id="bc-ppt"></span><span class="bc-pt" id="bc-bpt"></span>
         <div id="bc-panel">
@@ -1676,7 +1676,7 @@
         <div class="rbj-result-mark">🎴</div>
         <h2>포인트 배틀 완료!</h2>
         <div id="bc-final">0</div>
-        <div class="rbj-reward"><div><span>승리</span><b id="bc-wins">0/5</b></div><div><span>베팅 적중</span><b id="bc-hits">0/5</b></div><div><span>최대 연승</span><b id="bc-maxstreak">0</b></div><div><span>친밀도</span><b id="bc-resaff">+0</b></div></div>
+        <div class="rbj-reward"><div><span>승리</span><b id="bc-wins">0/5</b></div><div><span>베팅 적중</span><b id="bc-hits">0/5</b></div><div><span>최다 연속 적중</span><b id="bc-maxstreak">0</b></div><div><span>친밀도</span><b id="bc-resaff">+0</b></div></div>
         <div class="cf-acts"><button id="bc-aegyo" type="button">💖 애교</button><button id="bc-greet" type="button">👋 인사</button><button id="bc-dress" type="button">👗 꾸미기</button></div>
         <div class="rk rbj-series-rank" data-rk="duel"></div>
         <button id="bc-replay" type="button" class="rbj-dialog-primary">다시 하기</button><button id="bc-close" type="button">나가기</button>
@@ -17322,27 +17322,29 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // ===== Mini-game: Chibion Point Duel (simplified baccarat, test page only, user spec 12-16) =====
     // Chibion team vs dealer team, 2 cards each, point = last digit of the sum (A=1, 2-9 face value, 10/J/Q/K=0).
     // 5 rounds. Win: +120 + streak x 25 (streak counts this win; first win = +145). Tie: +180, streak kept.
-    // Loss: streak 0, +20 consolation. End: gameReward('duel') + 25 when 3+ rounds were won, coins = floor(score/25).
+    // Scoring is a real bet (user 12-26: a missed bet must lose points). Start with 500. Hit: the bet's payout + 25 x hits in a
+    // row. Miss: -100. A tie pushes Player/Banker bets (0, the run is kept). Who won pays nothing by itself: the old team points
+    // (+145 for a Player win even on a Banker bet) made Player always the better pick. End: gameReward('duel') + 25 after 3+ hits.
     // The coin has no currency in the app yet, so it only goes into the onBattleComplete payload (parent app hook).
     // Bonus rounds (user 12-16): hitting the bet in all of rounds 1-5 unlocks round 6, and each further hit unlocks the
     // next (no end). "Hit" = the bet won; a tie that pushes a Player/Banker bet is not a hit, so it ends the run.
-    const BC_ROUNDS = 5, BC_WIN = 120, BC_STREAK = 25, BC_TIE = 180, BC_LOSE = 20;
+    const BC_ROUNDS = 5, BC_START = 500, BC_STREAK = 25, BC_MISS = 100;
     // Bet before every draw, like real baccarat (user 12-16): Player = Chibion team, Banker = dealer team. Bonus on a hit uses
     // the real payout ratios on a 100-point stake: Player 1:1 +100, Banker 0.95:1 +95, Tie 8:1 +800. A tie pushes Player and
-    // Banker bets (0). A missed bet costs nothing (the spec keeps the game stress-free).
+    // Banker bets (0). A missed bet loses the 100-point stake.
     const BC_BETS = { player: { name: '플레이어', pay: 100 }, banker: { name: '뱅커', pay: 95 }, tie: { name: '타이', pay: 400 } };
     const BC_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-    // How a round plays out (user 12-26: like Russian Blackjack, but told apart). Rules and points did not change with it.
+    // How a round plays out (user 12-26: like Russian Blackjack, but told apart).
     // The dealer deals P, B, P, B from the shoe and turns three cards; the last one, on the side you bet on, is yours to squeeze:
     // push it up to peek, let go and it closes, push it far and it opens. No clock runs, as with the bet. A tie bet squeezes Banker.
     // Phases: wait (start card) > ready (bet) > reveal (dealing) > squeeze > open > result > ready ... summary.
     const BC_DEAL = 0.36, BC_TURN = 0.55, BC_OPEN = 0.95, BC_SHOW = 2.7, BC_SWEEP = 1.95;   // seconds
     const BC = { on: false, phase: 'off', round: 1, score: 0, streak: 0, maxStreak: 0, wins: 0, hits: 0, pick: null, cur: null, steps: [], up: null, road: [], t: 0, saved: null, affection: 0, table: null, drag: null };
     const BC_RULES = [
-      ['👆', '플레이어, 뱅커, 타이(무승부) 중\n하나에 베팅하세요.'],
+      ['👆', '500점으로 시작해요.\n플레이어·뱅커·타이에 베팅하세요.'],
       ['🎴', '두 장을 더한 끝자리가\n9에 가까운 쪽이 이겨요.'],
       ['🫣', '마지막 카드는 직접 열어요.\n위로 밀어 살짝 들춰 보세요.'],
-      ['🪙', '맞히면 플레이어 100점,\n뱅커 95점, 타이 400점이에요.'],
+      ['🪙', '맞히면 +100·+95·+400,\n빗나가면 100점을 잃어요.'],
       ['🌟', '모두 5판이고, 다 맞히면\n보너스 판이 이어져요.']
     ];
     const bcEl = (id) => document.getElementById(id);
@@ -17402,7 +17404,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       state.turntableActive = false; turntableGroup.rotation.y = 0;
       dressMiniDealer();   // first: the dealer at the table is a copy of the live Chibion
       try { stopEmote(); } catch (e) { /* none */ }
-      Object.assign(BC, { on: true, round: 1, score: 0, streak: 0, maxStreak: 0, wins: 0, hits: 0, cur: null, steps: [], up: null, road: [], t: 0, affection: 0, drag: null });
+      Object.assign(BC, { on: true, round: 1, score: BC_START, streak: 0, maxStreak: 0, wins: 0, hits: 0, cur: null, steps: [], up: null, road: [], t: 0, affection: 0, drag: null });
       document.body.classList.add('lp-on');
       bcEl('bc-banner').classList.remove('show');
       bcEl('baccarat').classList.add('open'); ['bc-result', 'bc-rules'].forEach((id) => bcEl(id).classList.remove('open'));
@@ -17471,35 +17473,26 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     function bcResolve() {
       const c = BC.cur, res = bcOutcome(c.pp, c.bp);
       BC.up = { p: [true, true], b: [true, true] }; bcPoints();
-      let gain;
-      if (res === 'win') {
-        BC.streak++; BC.maxStreak = Math.max(BC.maxStreak, BC.streak); BC.wins++;
-        gain = BC_WIN + BC.streak * BC_STREAK;
-        bcEl('bc-outcome').textContent = `플레이어 승리! (+${gain}점)`;
-        bcSay(BC.streak >= 2 ? `플레이어 ${BC.streak}연승! 이 기세 그대로 가자!` : `${c.pp}점 대 ${c.bp}점, 플레이어 승리!`);
-      } else if (res === 'tie') {
-        gain = BC_TIE;
-        bcEl('bc-outcome').textContent = `타이(TIE) 보너스! (+${gain}점 · 연승 유지)`;
-        bcSay(`똑같은 ${c.pp}점이네! 타이 보너스 챙겼어!`);
-      } else {
-        BC.streak = 0; gain = BC_LOSE;
-        bcEl('bc-outcome').textContent = `뱅커 승리 (+${gain}점)`;
-        bcSay(`${c.pp}점 대 ${c.bp}점, 뱅커 승리!`);
-      }
       // Bet: Player = Chibion team wins, Banker = dealer team wins, Tie = equal points; a tie pushes Player/Banker bets.
       const pick = c.pick, hit = (pick === 'player' && res === 'win') || (pick === 'banker' && res === 'lose') || (pick === 'tie' && res === 'tie');
-      const bet = hit ? BC_BETS[pick].pay : 0;
+      const push = !hit && res === 'tie', bet = hit ? BC_BETS[pick].pay : 0;
+      if (hit) { BC.streak++; BC.maxStreak = Math.max(BC.maxStreak, BC.streak); BC.hits++; } else if (!push) BC.streak = 0;
+      if (res === 'win') BC.wins++;
+      const gain = hit ? bet + BC.streak * BC_STREAK : push ? 0 : -BC_MISS;
+      bcEl('bc-outcome').textContent = res === 'win' ? '플레이어 승리!' : res === 'tie' ? '타이(TIE)!' : '뱅커 승리';
+      if (hit && BC.streak >= 2) bcSay(`${BC.streak}연속 적중! 이 기세 그대로 가자!`);
+      else if (res === 'tie') bcSay(push ? `똑같은 ${c.pp}점이네! 베팅은 돌려받았어.` : `똑같은 ${c.pp}점이네! 타이 적중!`);
+      else bcSay(res === 'win' ? `${c.pp}점 대 ${c.bp}점, 플레이어 승리!` : `${c.pp}점 대 ${c.bp}점, 뱅커 승리!`);
       Haptic.play(hit ? 'good' : 'bad');   // judged by the bet (a push is not a hit: it also ends the bonus run)
-      if (hit) { BC.hits++; lpChime(); } else if (res === 'tie') SoundFX.pop(); else SoundFX.sad();
+      if (hit) lpChime(); else if (push) SoundFX.pop(); else SoundFX.sad();
       const b = bcEl('bc-banner'); b.textContent = res === 'tie' ? (hit ? 'TIE 4:1 !!' : 'TIE') : `${res === 'win' ? 'PLAYER' : 'BANKER'} WIN`;
       b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
-      if (BC.table) BC.table.settle(res, pick, hit ? 'hit' : res === 'tie' ? 'push' : 'miss');
+      if (BC.table) BC.table.settle(res, pick, hit ? 'hit' : push ? 'push' : 'miss');
       BC.road.push(res);
-      bcEl('bc-outcome').textContent += hit ? ` · 베팅 적중 +${bet}` : res === 'tie' && pick !== 'tie' ? ' · 타이라 베팅은 무승부' : ' · 베팅 빗나감';
-      gain += bet;
+      bcEl('bc-outcome').textContent += hit ? ` · 베팅 적중 +${gain}` : push ? ' · 타이라 베팅은 무승부' : ` · 베팅 빗나감 -${BC_MISS}`;
       BC.score += gain; BC.cur.result = res; BC.cur.gain = gain; BC.cur.bet = bet;
       bcPhase('result'); BC.t = 0; BC.steps = [[BC_SWEEP, () => { BC.up = null; bcPoints(); if (BC.table) BC.table.clear(true); }]]; bcHud(); bcEl('bc-draw').textContent = '라운드 정산 완료';
-      const r = bcEl('bc-outcome').getBoundingClientRect(); lpFloat(`+${gain}`, r.left + r.width / 2, r.top, hit ? 'lp-gold' : 'lp-good');
+      const r = bcEl('bc-outcome').getBoundingClientRect(); lpFloat(gain < 0 ? `${gain}` : `+${gain}`, r.left + r.width / 2, r.top, hit ? 'lp-gold' : 'lp-good');
     }
     function bcHasNext() { return BC.round < BC_ROUNDS || BC.hits === BC.round; }   // every bet so far hit
     function bcNext() {
@@ -17511,7 +17504,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function bcEnd() {
       BC.steps = []; bcPhase('summary');
-      BC.affection = gameReward('duel', BC.score, (BC.wins >= 3 ? 25 : 0));
+      BC.affection = gameReward('duel', BC.score, (BC.hits >= 3 ? 25 : 0));
       const coins = Math.floor(BC.score / 25);
       const paid = payGameReward(BC.affection);
       bcHud();
