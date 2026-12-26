@@ -73,7 +73,7 @@ const FUN_COSTUMES = (() => {
       c.sleeves(sleeves((g) => { full(g, p.a); band(g, -0.31, 0.06, p.d); band(g, -0.16, 0.07, p.d); }, { flare: 0.05, kind: 'plush', rim: p.f, tube: 0.02 }));
       // fluffy collar, kept under the ring
       const fl = clothMat(p.f, 'plush'); for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, r = 0.225 + (i % 2) * 0.02; c.body(mesh(new THREE.SphereGeometry(0.056, 16, 12), fl, [Math.sin(a) * r * 1.13, 0.795 + (i % 2) * 0.018, 0.03 + Math.cos(a) * r], [i, i * 2, 0], [1, 0.92, 1])); }
-      c.body(place(PROP_KIT.bow(clothMat(p.d, 'cotton'), 0.95, false), on(S, 0, 0.715), 0.035));
+      c.body(place(PROP_KIT.bow(clothMat(p.d, 'cotton'), 0.95, false), on(S, 0, 0.715), 0.035), 'neck'); // gives way to a scarf
       c.cloth(null);
       // glassy wings, two pairs, that hum
       const wing = (w, h) => { const s = new THREE.Shape(); s.moveTo(0, 0); s.bezierCurveTo(w * 0.1, h * 0.75, w * 0.75, h * 1.15, w, h * 0.55); s.bezierCurveTo(w * 1.12, h * 0.1, w * 0.45, -h * 0.12, 0, 0); return s; };
@@ -122,6 +122,7 @@ const FUN_COSTUMES = (() => {
       const pack = group(mesh(rounded(0.4, 0.4, 0.17, 0.07, 0.03), accMat(white, 0.45), [0, 0.61, -0.4]), mesh(rounded(0.24, 0.1, 0.03, 0.03, 0.01), accMat(p.a, 0.45), [0, 0.7, -0.49])), fires = [];
       [-1, 1].forEach((s) => { pack.add(mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.3, 28), accMat('#e6eaf1', 0.3, 0.4), [s * 0.235, 0.61, -0.4]), mesh(new THREE.SphereGeometry(0.062, 24, 14, 0, TAU, 0, PI / 2), accMat(p.a, 0.4), [s * 0.235, 0.76, -0.4]), mesh(new THREE.CylinderGeometry(0.036, 0.055, 0.06, 24, 1, true), accMat('#7d8594', 0.35, 0.6, { side: THREE.DoubleSide }), [s * 0.235, 0.43, -0.4]));
         const f = group(mesh(new THREE.ConeGeometry(0.042, 0.22, 20), new THREE.MeshBasicMaterial({ color: srgbColor('#ff9a2e'), transparent: true, opacity: 0.85, toneMapped: false }), [0, -0.11, 0], [PI, 0, 0]), mesh(new THREE.ConeGeometry(0.023, 0.13, 16), new THREE.MeshBasicMaterial({ color: srgbColor('#fff2a8'), toneMapped: false }), [0, -0.066, 0], [PI, 0, 0])); f.position.set(s * 0.235, 0.4, -0.4); f.scale.setScalar(0.001); fires.push(f); pack.add(f); });
+      pack.position.set(0, 0.03, 0.045); // close to the suit: the tail passes under and behind it
       c.body(pack, 'back');
       // antenna on the ring, and a small moon with a chip moonlet that circles the head
       const ant = group(mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.03, 26), accMat(p.a, 0.4)), accRod(V(0, 0, 0), V(0, 0.2, 0), 0.0095, m, 10)), tip = mesh(new THREE.SphereGeometry(0.036, 20, 14), lit('#ff5d5d'), [0, 0.225, 0]); ant.add(tip); c.head(perch(ant, 0.2, 0.1), 'head');
