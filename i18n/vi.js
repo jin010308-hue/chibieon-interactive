@@ -1,7 +1,7 @@
 // UI text: Korean source -> vi. Used by chibi-settings.js; {0} is a value, {0!} a value that is never translated.
 ChibiSettings.addLanguage('vi', {
 "단상": "Bục đứng",
-"백자": "Sứ trắng",
+"기본 은색": "Bạc cổ điển",
 "캔디 버튼": "Nút kẹo",
 "카지노 칩": "Chip casino",
 "룰렛": "Roulette",

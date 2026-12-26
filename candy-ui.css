@@ -1,4 +1,4 @@
-/* The look of the app: drawn icons, lively panels and the mini-game effects (user 12-25), calm light green-white since 12-26.
+/* The look of the app: drawn icons, lively panels and the mini-game effects (user 12-25), in white and violet since 12-26.
    Loaded after Tailwind's own sheet, body.look raises every rule above the utility classes. Icons: candy-ui.js, effects: game-effects.js. */
 .lk-emoji { display: none !important; }
 .lk-icon { display: block; flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
@@ -6,66 +6,69 @@
 .look #action-dock .lk-icon { width: 21px; height: 21px; }
 .look .action-btn, .look .emote-card, .look .gp-item { transition: transform .28s cubic-bezier(.3, 1.9, .5, 1), box-shadow .16s, filter .16s; -webkit-tap-highlight-color: transparent; }
 .look .action-btn:active, .look .emote-card:active:not(.locked), .look .gp-item:active { transform: scale(.9, .86); transition-duration: .07s; }
-.look .lk-icon { transition: transform .3s cubic-bezier(.3, 2, .5, 1); }
+.look .lk-btn:active .lk-icon { transform: scale(1.15) rotate(-6deg); } .look .lk-icon { transition: transform .3s cubic-bezier(.3, 2, .5, 1); }
 .look .menu-group.open button, .look .sheet-in { animation: lk-rise .42s cubic-bezier(.2, 1.35, .4, 1) backwards; animation-delay: calc(var(--i, 0) * 32ms); }
 .look .menu-group.open { animation: lk-sheet .3s cubic-bezier(.2, 1, .3, 1); }
 .look.dress-open #top-controls .menu-current .lk-icon { animation: lk-hop .5s cubic-bezier(.3, 1.7, .5, 1); }
 @keyframes lk-rise { from { opacity: 0; transform: translateY(26px) scale(.8); } }
 @keyframes lk-sheet { from { opacity: 0; transform: translateY(40px); } }
 @keyframes lk-hop { 40% { transform: translateY(-7px) scale(1.18) rotate(-8deg); } }
+@keyframes lk-shine { 0%, 62% { transform: translateX(-130%) skewX(-20deg); } 100% { transform: translateX(330%) skewX(-20deg); } }
+.look #mini-start-begin, .look #btn-group-dress, .look #btn-aegyo { position: relative; overflow: hidden; }
+.look #mini-start-begin::after, .look #btn-group-dress::after, .look #btn-aegyo::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 34%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .5), transparent); animation: lk-shine 4.2s ease-in-out infinite; pointer-events: none; }
 .look #mini-start-gate.open .msg-card, .look .lp-card { animation: lk-card .5s cubic-bezier(.2, 1.4, .4, 1); }
 .look #mini-start-gate.open .rule-list li { animation: lk-rise .45s cubic-bezier(.2, 1.3, .4, 1) backwards; }
 .look #mini-start-gate .rule-list li:nth-child(1) { animation-delay: .1s; } .look #mini-start-gate .rule-list li:nth-child(2) { animation-delay: .17s; } .look #mini-start-gate .rule-list li:nth-child(3) { animation-delay: .24s; } .look #mini-start-gate .rule-list li:nth-child(4) { animation-delay: .31s; }
 @keyframes lk-card { from { opacity: 0; transform: translateY(40px) scale(.86) rotate(-1.500deg); } }
 
-/* ---------- 2. Calm light: white cards, line icons, one deep green ----------
-   User 12-26: the violet look with its rainbow icons and round letters was "유아틱", then "밝은 색 ... 마음이 편안해지는 색". So no gems, no shine,
-   no pastel rainbow: thin one-colour icons, smaller corners, and colour only where something is chosen or filled. Every colour of the interface is one of
-   these variables, index.html, pang.html, play-time.css, hud-card.css and stages.js included. */
-:root { --ink: #1c2c2b; --ink-2: #566968; --card: #ffffff; --tile: #f1f6f4; --tile-2: #dfe9e6; --mist: var(--tile); --line: #dae5e2; --edge-2: #c2d2ce; --accent: #2d6862; --sel: #2d6862; --hi: #2d6862; --sh: 24, 52, 50;
-  --cta: #2d6862; --cta-glow: 0 8px 20px rgba(24, 52, 50, .2); --card-shadow: 0 1px 2px rgba(24, 52, 50, .06), 0 10px 28px rgba(24, 52, 50, .13); }
-.look .glass-panel { background: var(--card); border: 1px solid #fff; box-shadow: var(--card-shadow); backdrop-filter: none; }
-.look :is(#top-controls, #action-dock) .lk-btn { color: var(--ink) !important; background: var(--card) !important; border: 1px solid #fff !important; box-shadow: var(--card-shadow); border-radius: 16px; font-weight: 600; }
+/* ---------- 2. White cards, violet ink and one glossy icon per tool ----------
+   User 12-26: "캔디 버튼을 너머 각 UI들도 한 번 더 세련되고 예쁘게 ... 베이지색 기본 UI 너무 지겨워". Old: thick candy buttons, each a full block
+   of colour, on beige panels. Now the colour sits only in the icon; one button per screen is filled (.fill). */
+:root { --ink: #282150; --ink-2: #635991; --mist: #f4f2ff; --line: #e2defa; --edge-2: #cdc5f1; --accent: #6d4def; --cta: linear-gradient(#8f7bff, #6a4cf0); --cta-glow: 0 8px 18px rgba(106, 76, 240, .34), inset 0 1px 0 rgba(255, 255, 255, .5);
+  --card-shadow: 0 1px 2px rgba(58, 42, 128, .08), 0 10px 26px rgba(58, 42, 128, .16); }
+.look .glass-panel { background: rgba(255, 255, 255, .985); border: 1px solid #fff; box-shadow: var(--card-shadow); backdrop-filter: none; }
+.look :is(#top-controls, #action-dock) .lk-btn { color: var(--ink) !important; background: #fff !important; border: 1px solid #fff !important; box-shadow: var(--card-shadow); border-radius: 20px; }
 .look #action-dock .lk-btn { background: none !important; border-color: transparent !important; box-shadow: none; }
-.look :is(#top-controls, #action-dock) .lk-btn .lk-icon { width: 24px; height: 24px; stroke-width: 1.6; } .look :is(#top-controls, #action-dock) .lk-btn .lk-icon .f { opacity: .12; }
-.look #action-dock .action-btn.lk-btn { flex-direction: column; gap: 5px; padding: 8px 2px 6px; height: auto; font-size: 12px; line-height: 1.2; }
-.look #action-dock { padding: 6px; border-radius: 22px; gap: 2px; }
-@media (max-height: 500px) and (orientation: landscape) { .look #action-dock .action-btn.lk-btn { flex-direction: row; gap: 7px; padding: 8px 6px; font-size: 14px; } } /* the dock hid the feet */
+.look :is(#top-controls, #action-dock) .lk-btn .lk-icon { box-sizing: border-box; width: 34px; height: 34px; padding: 6px; border-radius: 12px; color: #fff; stroke-width: 2.1;
+  background: radial-gradient(90% 60% at 50% 0, rgba(255, 255, 255, .5), transparent), linear-gradient(160deg, color-mix(in srgb, var(--face) 78%, #fff), var(--face) 60%, color-mix(in srgb, var(--face) 82%, var(--edge)));
+  box-shadow: 0 4px 9px color-mix(in srgb, var(--face) 42%, transparent), inset 0 1px 0 rgba(255, 255, 255, .55); }
+.look :is(#top-controls, #action-dock) .lk-btn .lk-icon .f { opacity: .34; }
+.look #action-dock .action-btn.lk-btn { flex-direction: column; gap: 3px; padding: 5px 2px 4px; height: auto; font-size: 12px; line-height: 1.2; }
+.look #action-dock { padding: 7px; border-radius: 26px; gap: 2px; }
+@media (max-height: 500px) and (orientation: landscape) { .look #action-dock .action-btn.lk-btn { flex-direction: row; gap: 7px; padding: 4px 6px; font-size: 14px; } } /* the dock hid the feet */
 /* the one filled button of the first screen */
-.look #action-dock #btn-aegyo { color: #fff !important; background: var(--cta) !important; }
-.look :is(#top-controls, #action-dock) .lk-btn:active { transform: scale(.95); }
+.look #action-dock #btn-aegyo { color: #fff !important; background: linear-gradient(160deg, #ff8fb1, #ff4f86) !important; box-shadow: 0 7px 16px rgba(255, 79, 134, .36), inset 0 1px 0 rgba(255, 255, 255, .55); text-shadow: 0 1px 2px rgba(160, 20, 70, .5); }
+.look #action-dock #btn-aegyo .lk-icon { background: rgba(255, 255, 255, .24); box-shadow: none; }
+.look :is(#top-controls, #action-dock) .lk-btn:active { transform: scale(.93); }
 .look #top-controls { gap: 8px !important; }
 html:not([lang="ko"]) .look:not(.menu-open) #top-controls > .lk-btn { font-size: 10px; letter-spacing: -.04em; }
-.look .menu-group.open { background: var(--card); border: 0; border-radius: 24px; box-shadow: 0 22px 54px rgba(var(--sh), .24); padding: 16px 12px 14px; }
-.look #top-controls .menu-group.open .lk-btn { background: var(--tile) !important; border-color: transparent !important; box-shadow: none; }
-.look #top-controls .menu-group button[data-lock] .lk-icon { opacity: .4; }
-.look #top-controls .menu-current, .look #top-controls [aria-expanded="true"].mg-main { outline: 1.5px solid var(--sel); outline-offset: -1.5px; background: var(--tile-2) !important; }
+.look .menu-group.open { background: #fff; border: 0; border-radius: 28px; box-shadow: 0 2px 6px rgba(58, 42, 128, .08), 0 22px 54px rgba(58, 42, 128, .28); padding: 16px 12px 14px; }
+.look #top-controls .menu-group.open .lk-btn { background: var(--mist) !important; border-color: transparent !important; box-shadow: none; }
+.look #top-controls .menu-group button[data-lock] .lk-icon { filter: grayscale(.85) opacity(.55); }
+.look #top-controls .menu-current, .look #top-controls [aria-expanded="true"].mg-main { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--mist) !important; }
 @media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
-.look:not(.menu-open) #top-controls > .lk-btn { width: 58px; height: 60px; gap: 4px; font-size: 11.5px; font-weight: 600; }
-.look #top-controls .menu-group.open .lk-btn { height: 70px !important; }
-.look.menu-open #top-controls .lk-btn { border-radius: 13px; } .look.menu-open #top-controls .lk-btn .lk-icon { width: 20px; height: 20px; }
+.look:not(.menu-open) #top-controls > .lk-btn { width: 60px; height: 62px; gap: 3px; font-size: 11.5px; font-weight: 800; }
+.look #top-controls .menu-group.open .lk-btn { height: 72px !important; }
+.look.menu-open #top-controls .lk-btn { border-radius: 14px; } .look.menu-open #top-controls .lk-btn .lk-icon { width: 24px; height: 24px; padding: 4px; border-radius: 8px; }
 .look.menu-open:not(.dress-open) #top-controls { gap: 6px !important; }
 .look.menu-open #top-controls .menu-group.current .lk-btn { height: 48px !important; }
-.look.menu-open #top-controls .menu-group.current .lk-btn:not(.menu-current) { background: var(--card) !important; }
+.look.menu-open #top-controls .menu-group.current .lk-btn:not(.menu-current) { background: #fff !important; }
 }
 @media (min-width: 640px) and (min-height: 501px), (min-width: 640px) and (orientation: portrait) {
 .look #top-controls { max-width: calc(100vw - 300px); } /* the row lay over the status card and hid the name */
-.look #top-controls .lk-btn { padding: 9px 13px 9px 10px; border-radius: 13px; } .look #top-controls .lk-btn .lk-icon { width: 20px; height: 20px; } .look #top-controls #btn-sound { padding-right: 10px; }
-.look #action-dock .action-btn.lk-btn { flex-direction: row; gap: 7px; padding: 10px 14px 10px 11px; font-size: 14px; } .look #action-dock :is(#btn-reset-view, #btn-capture).lk-btn { padding: 10px; }
+.look #top-controls .lk-btn { padding: 6px 12px 6px 7px; border-radius: 16px; } .look #top-controls .lk-btn .lk-icon { width: 30px; height: 30px; padding: 5px; border-radius: 10px; } .look #top-controls #btn-sound { padding-right: 7px; }
+.look #action-dock .action-btn.lk-btn { flex-direction: row; gap: 7px; padding: 6px 12px 6px 7px; font-size: 14px; } .look #action-dock :is(#btn-reset-view, #btn-capture).lk-btn { padding: 6px; }
 }
-.look :is(.emote-card, .tex-opt, .bg-opt, .touch-opt), .look #color-studio-grid > * { background: var(--tile) !important; border: 1.5px solid transparent !important; box-shadow: none !important; border-radius: 14px; }
-.look #emote-panel .emote-card { border: 1.5px solid transparent !important; } .look #emote-panel .emote-card.active { border-color: var(--sel) !important; }
+.look :is(.emote-card, .tex-opt, .bg-opt), .look #color-studio-grid > * { background: var(--mist) !important; border: 2px solid transparent !important; box-shadow: none !important; border-radius: 18px; }
+.look #emote-panel .emote-card { border: 2px solid transparent !important; } .look #emote-panel .emote-card.active { border-color: var(--accent) !important; }
 .look #color-studio-panel .theme-card.active { min-height: 70px; }
 .look #emote-grid, .look .studio-scroll { row-gap: 8px; padding-bottom: 8px; }
-.look :is(.emote-card.active, .tex-opt.active, .bg-opt.ring-2, #color-studio-grid > .active) { background: var(--card) !important; border-color: var(--sel) !important; } .look .tex-opt.active * { color: var(--ink) !important; }
-.look .sheet-chips button { background: var(--tile); border: 0; } .look .sheet-chips button.on { background: var(--accent); }
-.look :is(.msg-card, .lp-card, .gp-card) { background: var(--card) !important; border: 0 !important; border-radius: 24px !important; box-shadow: 0 30px 70px rgba(12, 30, 29, .4) !important; }
-.look #mini-start-begin { color: #fff !important; background: var(--cta) !important; box-shadow: none !important; } .look #mini-start-cancel { color: var(--ink) !important; background: var(--tile-2) !important; box-shadow: none !important; margin-top: 10px; }
-.look .rule-list { background: var(--tile); }
-.look .gp-card .gp-item { background: var(--tile); border: 0; box-shadow: none; border-radius: 16px; }
-
-/* no emoji in front of the panel titles and shortcuts: the tabs already carry a line icon */
-.look aside h2.font-cute > span:first-child:not(:only-child), .look .hc-tool > span:first-child { display: none; }
+.look :is(.emote-card.active, .tex-opt.active, .bg-opt.ring-2, #color-studio-grid > .active) { background: #fff !important; border-color: var(--accent) !important; box-shadow: 0 6px 16px rgba(109, 77, 239, .22) !important; } .look .tex-opt.active * { color: var(--ink) !important; }
+.look .sheet-chips button { background: var(--mist); border: 0; } .look .sheet-chips button.on { background: var(--accent); }
+.look :is(.msg-card, .lp-card, .gp-card) { background: #fff !important; border: 0 !important; border-radius: 30px !important; box-shadow: 0 30px 70px rgba(30, 18, 90, .42) !important; }
+.look #mini-start-begin { color: #fff !important; background: var(--cta) !important; box-shadow: var(--cta-glow) !important; } .look #mini-start-cancel { color: var(--ink) !important; background: #e9e6fc !important; box-shadow: none !important; margin-top: 12px; }
+.look .rule-list { background: var(--mist); }
+.look .gp-card .gp-item { background: var(--mist); border: 0; box-shadow: none; border-radius: 20px; }
 
 /* ---------- 3. Mini-games ---------- */
 #gfx { position: fixed; inset: 0; z-index: 64; width: 100%; height: 100%; pointer-events: none; }
@@ -103,22 +106,22 @@ html:not([lang="ko"]) .look:not(.menu-open) #top-controls > .lk-btn { font-size:
   background: radial-gradient(circle, var(--face) 0 47%, rgba(255, 240, 205, .9) 48% 51%, var(--face) 52% 56%, transparent 57%), repeating-conic-gradient(from -10deg, var(--spot) 0 20deg, var(--face) 20deg 60deg); transition: transform .26s cubic-bezier(.3, 1.9, .5, 1), box-shadow .14s; }
 .look :is(#rbj-game, #baccarat) .rbj-bet-preset[data-rbj-bet="100"] { --face: #22252b; --edge: #07080a; } .look :is(#rbj-game, #baccarat) .rbj-bet-preset[data-rbj-bet="200"] { --face: #1f6fb0; --edge: #0c3557; } .look :is(#rbj-game, #baccarat) .rbj-bet-preset[data-rbj-bet="500"] { --face: #5b2f86; --edge: #2b1145; } .look :is(#rbj-game, #baccarat) .rbj-bet-preset[data-rbj-bet="1000"] { --face: #2a2622; --edge: #0d0b09; --spot: #e2b757; } .look :is(#rbj-game, #baccarat) .rbj-bet-preset.rbj-bet-max { --face: #c98a1c; --edge: #6d4507; font-size: clamp(9px, 2.5vw, 11px); line-height: 1; }
 .look :is(#rbj-game, #baccarat) .rbj-bet-preset.active { transform: translateY(-5px); color: #fff; box-shadow: 0 9px 0 var(--edge), 0 15px 14px rgba(0, 0, 0, .42), 0 0 0 3px #ffdf7e, 0 0 20px rgba(255, 205, 92, .75); }
-.look :is(#rbj-game, #baccarat) .rbj-bet-adjust > strong b { font-size: 22px; } .look :is(#rbj-game, #baccarat) .rbj-dialog { background: var(--card); border: 1px solid var(--line); border-radius: 30px; box-shadow: 0 30px 60px rgba(0, 0, 0, .5); } .look :is(#rbj-game, #baccarat) .rbj-dialog > button { min-height: 48px; margin-top: 12px; border-radius: 16px; }
+.look :is(#rbj-game, #baccarat) .rbj-bet-adjust > strong b { font-size: 22px; } .look :is(#rbj-game, #baccarat) .rbj-dialog { background: #f5f3fe; border: 4px solid #fff; border-radius: 30px; box-shadow: 0 9px 0 #6d4def, 0 30px 60px rgba(0, 0, 0, .5); } .look :is(#rbj-game, #baccarat) .rbj-dialog > button { min-height: 48px; margin-top: 12px; border-radius: 16px; }
 .look :is(#rbj-game, #baccarat) :is(#rbj-result, #rbj-rules-modal, #bc-result, #bc-rules).open .rbj-dialog { animation: lk-card .5s cubic-bezier(.2, 1.4, .4, 1); }
 @media (max-height: 700px) { .look :is(#rbj-game, #baccarat) .rbj-bet-preset { flex-basis: 44px; width: 44px; } .look :is(#rbj-game, #baccarat) #rbj-actions { gap: 7px; padding: 5px 6px 9px; } }
 
 /* a floating "+145" shows over both casino tables */ :is(#rbj-game, #baccarat).open ~ .lp-float { z-index: 73; }
 
 /* ---------- 5. Chibion Pang (pang.html) ---------- */
-.pang :is(#soundToggleBtn, #hapticToggleBtn, #hintBtn, #restartBtn, #startBtn, #playAgainBtn, #pang-home-link, [data-pang-exit]) { border: 0 !important; color: var(--ink) !important; background: var(--card) !important; box-shadow: var(--card-shadow) !important; transition: transform .2s !important; }
-.pang :is(#soundToggleBtn, #hapticToggleBtn, #hintBtn, #restartBtn, #startBtn, #playAgainBtn, #pang-home-link, [data-pang-exit]):active { transform: scale(.95) !important; }
-.pang [data-pang-exit]:not(#pang-home-link) { background: var(--tile-2) !important; box-shadow: none !important; } .pang :is(#startBtn, #playAgainBtn) { color: #fff !important; background: var(--cta) !important; box-shadow: none !important; }
-.pang section > div { border: 1px solid var(--line) !important; border-radius: 16px !important; box-shadow: 0 8px 20px rgba(var(--sh), .18) !important; }
-.pang .board-frame { border: 1px solid var(--line); box-shadow: 0 8px 20px rgba(var(--sh), .18), inset 0 2px 4px rgba(255, 255, 255, .7); } .pang .cell { border-radius: 28%; background: linear-gradient(var(--tile-2), var(--tile-2)); box-shadow: inset 0 2px 4px rgba(var(--sh), .36), inset 0 -1px 0 rgba(255, 255, 255, .7); }
+.pang :is(#soundToggleBtn, #hapticToggleBtn, #hintBtn, #restartBtn, #startBtn, #playAgainBtn, #pang-home-link, [data-pang-exit]) { border: 0 !important; color: #fff !important; background: linear-gradient(180deg, color-mix(in srgb, var(--face) 80%, #fff), var(--face) 46%) !important; box-shadow: 0 8px 20px rgba(58, 42, 128, .18), inset 0 2px 0 rgba(255, 255, 255, .55) !important; text-shadow: 0 1.500px 0 rgba(58, 42, 128, .3); transition: transform .26s cubic-bezier(.3, 1.9, .5, 1), box-shadow .14s !important; }
+.pang :is(#soundToggleBtn, #hapticToggleBtn, #hintBtn, #restartBtn, #startBtn, #playAgainBtn, #pang-home-link, [data-pang-exit]):active { transform: translateY(4px) scale(1.02, .94) !important; box-shadow: 0 0 0 var(--edge), inset 0 2px 0 rgba(255, 255, 255, .4) !important; transition-duration: .06s !important; }
+.pang :is(#pang-home-link, [data-pang-exit]) { color: var(--ink) !important; background: #ebe8fd !important; box-shadow: none !important; } .pang #soundToggleBtn { --face: #4fb3e8; --edge: #1f77a8; } .pang #hapticToggleBtn { --face: #a884ea; --edge: #6a47ae; } .pang #hintBtn { --face: #6d4def; --edge: #4e31c4; } .pang :is(#restartBtn, #startBtn, #playAgainBtn) { --face: #6d4def; --edge: #4e31c4; }
+.pang section > div { border: 2.500px solid #fff !important; border-radius: 20px !important; box-shadow: 0 8px 20px rgba(58, 42, 128, .18) !important; }
+.pang .board-frame { border: 4px solid #fff; box-shadow: 0 8px 20px rgba(58, 42, 128, .18), inset 0 2px 4px rgba(255, 255, 255, .8); } .pang .cell { border-radius: 28%; background: linear-gradient(#c7c0e7, #c7c0e7); box-shadow: inset 0 2px 4px rgba(58, 42, 128, .36), inset 0 -1px 0 rgba(255, 255, 255, .5); }
 .pang .tile { transition: transform .22s cubic-bezier(.3, 1.8, .5, 1), opacity .16s; } .pang .tile.anim-drop { animation: pang-drop .4s cubic-bezier(.3, 1.3, .5, 1); }
 @keyframes pang-drop { 0% { transform: translateY(-70%) scale(.94, 1.08); } 55% { transform: translateY(5%) scale(1.1, .88); } 78% { transform: translateY(-3%) scale(.97, 1.04); } }
 .pang .tile.anim-pop { animation: pang-pop .24s ease-in forwards; } @keyframes pang-pop { 40% { transform: scale(1.3) rotate(9deg); filter: brightness(1.7); opacity: 1; } 100% { transform: scale(0) rotate(-30deg); filter: brightness(2.2); opacity: 0; } }
-.pang .float-popup { font-size: 1.300em; -webkit-text-stroke: 0; } .pang :is(#readyModal, #gameOverModal) > div { border: 1px solid var(--line); border-radius: 30px; box-shadow: 0 8px 20px rgba(var(--sh), .18); animation: lk-card .5s cubic-bezier(.2, 1.4, .4, 1); }
+.pang .float-popup { font-size: 1.300em; -webkit-text-stroke: 0; } .pang :is(#readyModal, #gameOverModal) > div { border: 4px solid #fff; border-radius: 30px; box-shadow: 0 8px 20px rgba(58, 42, 128, .18); animation: lk-card .5s cubic-bezier(.2, 1.4, .4, 1); }
 .pang #scoreDisplay.gfx-pop { animation: gfx-pop .38s cubic-bezier(.2, 1.6, .4, 1); }
 
 /* ---------- 6. Golden Ball Hoop (hoop-court.js draws the full-screen court) ---------- */

@@ -1,7 +1,7 @@
 // UI text: Korean source -> ru. Used by chibi-settings.js; {0} is a value, {0!} a value that is never translated.
 ChibiSettings.addLanguage('ru', {
 "단상": "Подставка",
-"백자": "Белый фарфор",
+"기본 은색": "Серебро",
 "캔디 버튼": "Кнопка-леденец",
 "카지노 칩": "Фишка казино",
 "룰렛": "Рулетка",

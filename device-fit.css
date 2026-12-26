@@ -1,7 +1,7 @@
 /* iPhone-only fit (html.ios is set by device-fit.js). Android and desktop never match a rule in this file. Loaded last. */
 html.ios {
   --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px);
-  background-color: #c8dad6; /* Safari 26 tints its bars with it; a gradient alone gives white bars */
+  background-color: #cdd3fb; /* Safari 26 tints its bars with it; a gradient alone gives white bars */
   overscroll-behavior: none; -webkit-text-size-adjust: 100%;
 }
 html.ios:has(body.lp-on), html.ios:has(#rbj-game.open) { background-color: #1c0820; }
@@ -56,7 +56,7 @@ html.ios .rbj-shell { padding-left: calc(10px + var(--sl)); padding-right: calc(
 }
 
 /* ---------- Pang ---------- */
-html.ios:has(body.pang) { background-color: #e6efec; }
+html.ios:has(body.pang) { background-color: #f1eefe; }
 html.ios body.pang { min-height: 100dvh; padding: calc(12px + var(--st)) calc(8px + var(--sr)) calc(12px + var(--sb)) calc(8px + var(--sl)); }
 html.ios .pang :is(#readyModal, #gameOverModal) { box-sizing: border-box; padding: calc(12px + var(--st)) calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl)); }
 
