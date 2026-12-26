@@ -12973,6 +12973,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const body = COS.active && cosBody.visible ? COS.active.parts.body : null, key = `${model.uuid}|${body ? body.uuid + body.children.length : ''}|${accessoryWins('neck')}`;
       if (key === scarfFit) return;
       scarfFit = key; model.userData.fit(body, !!body && SCARF_UNDER.has(COS.active.id));
+      badgeLift.sig = null; // the badge hangs in front of the scarf: measure it again
     }
     function applyTailVisibility() {
       syncCostumeLook();
