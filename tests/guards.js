@@ -1814,13 +1814,26 @@ function serve() {
         applyTailVisibility(); out.tailBack = tailStem.visible;
         // a wide outfit widens the swim ring, the garland lies on top of thick clothes, both come back on the bare body
         const ring = () => +(ACC_BY_ID.p_duck.group.children[0].scale.x).toFixed(3), lei = () => ACC_BY_ID.p_lei.group.children[0].userData.push;
-        equipAccessory('p_duck'); equipAccessory('p_lei'); await wait(400); out.fit = [ring(), lei()]; setCostume('n_sandwich'); await wait(700); out.fit.push(ring()); setCostume('n_star'); await wait(700); out.fit.push(lei()); setCostume(null); await wait(500); out.fit.push(ring(), lei()); equipAccessory('p_duck'); equipAccessory('p_lei');
+        equipAccessory('p_duck'); equipAccessory('p_lei'); await wait(400); out.fit = [ring(), lei()]; setCostume('n_sandwich'); await wait(700); out.fit.push(ring()); setCostume('n_star'); await wait(700); out.fit.push(lei()); setCostume(null); await wait(500); out.fit.push(ring(), lei()); equipAccessory('p_lei');
+        // a colour picked while the prop is worn (user 12-26: "컬러 변경이 안 먹혀"): every lazy prop gets a new model, and the swim ring keeps its width
+        setCostume('n_sandwich'); await wait(500); pickItemColor(ACC_BY_ID.p_duck, 1); await wait(200); out.duckKeeps = ring(); pickItemColor(ACC_BY_ID.p_duck, 0); setCostume(null); equipAccessory('p_duck');
+        out.colors = 0; out.stuck = [];
+        for (const d of ACCESSORIES.filter((q) => q.lazy && q.colors)) { equipAccessory(d.id); const seen = new Set([d.group.children[0]]); for (let i = 1; i < d.colors.length; i++) { pickItemColor(d, i); seen.add(d.group.children[0]); } out.colors++; if (seen.size !== d.colors.length || d.group.children.length !== 1) out.stuck.push(d.id); pickItemColor(d, 0); equipAccessory(d.id); await wait(10); }
+        // the new hats: how deep in the chip ring, and the widest gap under the edge, looked at from 16 sides
+        out.hats = {};
+        for (const id of ['p_propeller', 'p_nest', 'p_tiara']) {
+          equipAccessory(id); scene.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(maneRing.matrixWorld).invert(), pts = []; ACC_BY_ID[id].group.traverse((m) => { if (!m.isMesh) return; const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv); pts.push([v.x, v.z, chipRingSdf(v.x, v.y, v.z)]); } });
+          const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, S = Array(16).fill(9); let deep = 0; pts.forEach(([x, z, d]) => { deep = Math.max(deep, -d); if (Math.hypot(x - cx, z) > 0.12) { const k = Math.floor((Math.atan2(x - cx, z) / (2 * Math.PI) + 1) * 16) % 16; S[k] = Math.min(S[k], d); } });
+          out.hats[id] = [+deep.toFixed(3), +Math.max(...S.filter((q) => q < 9)).toFixed(3)]; equipAccessory(id);
+        }
         return out;
       });
       check('고른 25개만 들어 있고 전부 만들어짐', r.ids.length === 25 && r.built === 25 && !r.dropped.length, `${r.ids.length} / ${r.built} / ${r.dropped}`);
       check('25개 모두 해금표에 있고 옛 기록으로 저절로 열리지 않음', !r.levels.length, r.levels.join());
       check('칩 링과 갈기를 뚫지 않음', !r.bad.length, r.bad.join(' | '));
       check('꼬리가 오리 튜브를 뚫지 않음 · 태엽을 달면 꼬리 숨김, 떼면 다시 보임', r.tail === 0 && r.keyTail === false && r.tailBack === true, JSON.stringify([r.tail, r.keyTail, r.tailBack]));
+      check('착용한 채 색을 고르면 모델이 새 색으로 바뀜(12간지 모자 포함) · 오리 튜브 너비 유지', !r.stuck.length && r.colors >= 26 && r.duckKeeps > 1.2, `${r.colors} / ${r.stuck} / ${r.duckKeeps}`);
+      check('새 모자 3종: 링에 0.03 넘게 파묻히지 않고 0.015 넘게 뜨지 않음', Object.values(r.hats).every(([deep, gap]) => deep <= 0.03 && gap <= 0.015), JSON.stringify(r.hats));
       check('오리 튜브는 넓은 옷에 맞게 넓어지고 꽃목걸이는 옷 위에 얹힘, 벗으면 원래대로', r.fit[0] === 1 && r.fit[1] === 0 && r.fit[2] > 1.2 && r.fit[3] > 0.01 && r.fit[4] === 1 && r.fit[5] === 0, JSON.stringify(r.fit));
     }
 
@@ -4087,9 +4100,9 @@ function serve() {
         for (const d of cos) { bare(); setCostume(d.id); d.colors.forEach((c, i) => pickItemColor(d, i)); pickItemColor(d, 0); if (cosBody.children.filter((g) => g.visible).length !== 1 || COS.active !== d) o.colour.push(d.id); await new Promise((r) => setTimeout(r)); }
         // moves: run to the end, then everything rests again; and cut short in the middle by taking the item off
         o.move = []; o.cut = [];
-        const pose = (d) => { const g = d.slot ? d.group : d.parts.body, all = []; [g, ...(d.parts ? [d.parts.armL, d.parts.armR, d.parts.floor] : [])].forEach((q) => q.children.forEach((c) => { all.push(...c.position.toArray()); (c.children[0] ? [c, c.children[0]] : [c]).forEach((k) => { if (d.parts && k.isGroup) all.push(...k.quaternion.toArray()); }); })); if (d.slot) all.push(...(d.slot === 'ride' ? [] : g.position.toArray()), ...(['fan', 'hat', 'tumbler2_3'].includes(d.id) ? g.quaternion.toArray() : [])); return all.map((v) => Math.round(v * 100)).join(); };
+        const pose = (d) => { const g = d.slot ? d.group : d.parts.body, all = []; [g, ...(d.parts ? [d.parts.armL, d.parts.armR, d.parts.floor] : [])].forEach((q) => q.children.forEach((c) => { all.push(...c.position.toArray()); (c.children[0] ? [c, c.children[0]] : [c]).forEach((k) => { if (d.parts && k.isGroup && k.name !== 'snailShell' && k.name !== 'selfTurning') all.push(...k.quaternion.toArray()); /* the snail's shell and the slot reels move by themselves, too slowly for the two looks below to notice */ }); })); if (d.slot) all.push(...(d.slot === 'ride' ? [] : g.position.toArray()), ...(['fan', 'hat', 'tumbler2_3'].includes(d.id) ? g.quaternion.toArray() : [])); return all.map((v) => Math.round(v * 100)).join(); };
         for (const d of [...cos, ...props].filter((q) => PLAY_MOVES[q.id] && !['t_seonbi', 't_busan', 't_fisher', 't_runner', 't_blossom'].includes(q.id))) {
-          bare(); if (d.group && d.slot) equipAccessory(d.id); else setCostume(d.id); step(40); const p0 = pose(d); step(9); const idle = pose(d) !== p0 || (step(14), pose(d) !== p0); /* parts that sway by themselves cannot be compared; two looks, or a sway at its turning point seems still */ pressItemAction(); const mv = state.emote && state.emote.def; if (!mv || !mv.keep) { o.move.push(d.id + ':no start'); continue; }
+          bare(); if (d.group && d.slot) equipAccessory(d.id); else setCostume(d.id); step(40); const p0 = pose(d); step(9); const idle = pose(d) !== p0 || (step(14), pose(d) !== p0); /* parts that sway by themselves cannot be compared; two looks, or a sway at its turning point seems still */ pressItemAction(); const mv = state.emote && state.emote.def; if (!mv || !mv.keep) { o.move.push(d.id + ':no start ' + JSON.stringify([playableMoves().map((m) => m.key), state.emote && state.emote.def.id, COS.active && COS.active.id, cosBody.visible])); continue; }
           step(Math.ceil(mv.duration * 30) + 70); if (state.emote || ALL_PROPS.some((m) => m.visible) || Math.abs(characterRoot.rotation.y) > 0.02 || Math.abs(characterRoot.position.x) > 0.02 || (!idle && pose(d) !== p0)) o.move.push(d.id);
         }
         for (const id of ['hat', 'fan', 'sunglasses', 'scarf', 'clover']) { const d = ACC_BY_ID[id]; bare(); equipAccessory(id); step(30); const p0 = pose(d); pressItemAction(); step(35); equipAccessory(id); equipAccessory(id); step(40); if (state.emote || pose(d) !== p0) o.cut.push(id); }
@@ -4100,7 +4113,7 @@ function serve() {
         bare(); const slow = clock.getDelta; clock.getDelta = () => { clock.elapsedTime += 0.1; return 0.1; }; o.emotes = EMOTES.filter((d) => !d.hidden).map((d) => { startEmote(d.id); let bad = ''; for (let k = 0; state.emote && k < 200; k++) { step(1); if (![...characterRoot.position.toArray(), characterRoot.rotation.y, characterRoot.scale.y, leftArmPivot.rotation.x].every(Number.isFinite)) bad = 'NaN'; } if (state.emote) bad += ' 안 끝남'; if (ALL_PROPS.some((m) => m.visible)) bad += ' 소품 남음'; step(25); if (Math.abs(characterRoot.rotation.y) > 0.06 || Math.abs(characterRoot.position.x) > 0.03) bad += ' 제자리 아님'; return bad ? d.id + bad : ''; }).filter(Boolean); clock.getDelta = slow;
         bare(); setCostume('dealer'); pickItemColor(COS_BY_ID.dealer, 2); equipAccessory('wings'); pickItemColor(ACC_BY_ID.wings, 3); saveProgress(); clock.getDelta = d0; renderer.render = real; return o; });
       check('감정표현 23개: 끝까지 재생되고, 소품이 사라지고, 치비언이 제자리로 돌아옴', x.emotes.length === 0, x.emotes.join(' / '));
-      check('코스튬 28벌·소품 38개(가면·KF-94 제외) 모두 색 3가지 이상과 상호작용', x.counts.join() === '28,38' && !x.noColor.length && !x.noMove.length, JSON.stringify([x.counts, x.noColor, x.noMove]));
+      check('코스튬 35벌·소품 52개(가면·KF-94 제외) 모두 색 3가지 이상과 상호작용', x.counts.join() === '35,52' && !x.noColor.length && !x.noMove.length, JSON.stringify([x.counts, x.noColor, x.noMove]));
       check('저장된 색 복원 · 잘못된 값은 무시', x.restored === '{"hat":2}', x.restored);
       check('색을 바꿔도 같은 자리에 하나만 남음', !x.colour.length, x.colour.join());
       // backpack harness (user 12-25: "배낭의 끈이 다 연결이 안 되어 있는 거 같은데"): no strap end hangs in the air

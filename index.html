@@ -7025,8 +7025,8 @@
       def.built = true;
     }
     // Only the three new detailed props release their private GPU resources on unmount; they rebuild lazily on the next equip.
-    function disposeAccessoryModel(def) {
-      if (!def || !def.disposeOnUnequip || !def.built) return;
+    function disposeAccessoryModel(def, force) {
+      if (!def || !(def.disposeOnUnequip || force) || !def.built) return;
       const resources = new Set();
       def.group.traverse((o) => {
         // Wings also own LineSegments for shafts/barbs; release their buffers with Mesh resources.
@@ -7045,7 +7045,7 @@
     }
     // Rebuilds a prop in its chosen colour, in the same place and as visible as before.
     function rebuildAccessory(def) {
-      if (def.lazy) { if (def.built) { disposeAccessoryModel(def); ensureAccessoryBuilt(def); } return; }
+      if (def.lazy) { if (def.built) { disposeAccessoryModel(def, true); ensureAccessoryBuilt(def); } return; } // force: a lazy prop without disposeOnUnequip kept its old model, so the picked colour did nothing (user 12-26)
       const old = def.group, parent = old.parent, g = buildAccessoryModel(def);
       g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       if (def.slot === 'hand' || def.slot === 'ride') g.userData.noBadgeLift = true;
@@ -7650,7 +7650,7 @@
       const hand = accEquipped.hand && accessoryWins('hand') && accEquipped.hand;
       if (hand && ITEM_ACTIONS[hand]) list.push({ key: hand, icon: ITEM_ACTIONS[hand].icon, act: true }); else if (hand) add(hand);
       if (COS.active && cosBody.visible) add(COS.active.id);
-      ['ride', 'back', 'head', 'eyes', 'neck', 'pal'].forEach((slot) => { if (accEquipped[slot] && accessoryWins(slot)) add(accEquipped[slot]); });
+      ['ride', 'back', 'head', 'eyes', 'face', 'neck', 'pal'].forEach((slot) => { if (accEquipped[slot] && accessoryWins(slot)) add(accEquipped[slot]); }); // face: the rose in the mouth (user 12-26 showtime set) was never listed
       const key = list.map((m) => m.key).join();
       if (key !== PLAY_TURN.key) { PLAY_TURN.key = key; PLAY_TURN.n = 0; }
       return list;
