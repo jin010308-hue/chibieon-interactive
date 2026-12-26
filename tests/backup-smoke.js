@@ -51,10 +51,20 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     console.log(`   기록 ${size}자 → 쿠키 ${bytes}바이트`);
     check('쿠키: HttpOnly · 백업 주소 전용 · 400일 안팎 · 4KB 한 장 안', jar.length === 1 && jar[0].httpOnly && jar[0].path === '/api/backup' && jar[0].expires - Date.now() / 1000 > 390 * 86400 && bytes < 3800, jar.map((c) => [c.name, c.value.length, c.httpOnly]));
 
+    // The collection book filled to the last place, a different day each: the most this record can grow today (three cookies hold 11,400)
+    const places = await page.evaluate(async () => {
+      [...COSTUMES.map((d) => 'cos:' + d.id), ...ACCESSORIES.map((d) => 'acc:' + d.id)].forEach((k, i) => { BOOK[k] = new Date(Date.UTC(2026, 11, 27) + i * 2.7 * 86400000).toISOString().slice(0, 10); });
+      saveProgress(); await ChibiBackup.backUp(); return Object.keys(BOOK).length;
+    });
+    const full = await cookies(), fullBytes = full.reduce((n, c) => n + c.value.length, 0);
+    console.log(`   도감 ${places}칸을 다 채우면 쿠키 ${full.length}장 ${fullBytes}바이트`);
+    check('도감을 다 채워도 백업 한도의 절반 아래', full.length <= 2 && fullBytes < 5700, [full.length, fullBytes]);
+
     // Safari's clean-up takes what scripts stored, not the server's cookies
     await page.goto(at + 'none'); await page.evaluate(() => localStorage.clear());
     await page.goto(at); await ready();
     check('지워진 뒤 다시 열면 레벨·스탬프가 돌아옴', String(await level()) === '30,42,3', await level());
+    check('도감도 돌아옴', (await page.evaluate(() => Object.keys(BOOK).length)) === places, places);
     check('팡 최고 기록과 워크 스탬프도 돌아옴', await page.evaluate(() => localStorage.getItem('chibion_pang_best_v2') === '12345' && JSON.parse(localStorage.getItem('slw.stamps')).length === 12));
 
     // Restore failed while offline: the new start must not replace the longer history

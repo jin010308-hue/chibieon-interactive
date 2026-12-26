@@ -1,0 +1,53 @@
+/* 도감 (collection-book.js): photo places in the white and violet look. Shares .jn-bar and .jn-close with the level journey (play-time.css). */
+#book { position: fixed; inset: 0; z-index: 72; display: none; align-items: center; justify-content: center; padding: max(14px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) max(14px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); background: rgba(58, 42, 128, .5); color: #282150; }
+#book.open { display: flex; }
+#book, #book-snap { --shade: brightness(0) invert(.56) sepia(1) hue-rotate(205deg) saturate(1.7); } /* any picture -> its violet silhouette */
+.bk-box { display: flex; flex-direction: column; width: min(720px, 100%); height: min(820px, 100%); border-radius: 28px; background: #f1eefe; border: 4px solid #fff; box-shadow: 0 8px 22px rgba(58, 42, 128, .18); overflow: hidden; }
+.bk-head { position: relative; flex: none; display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 9px; padding: 14px 0 0 18px; background: #f5f3fe; }
+.bk-head h2 { margin: 0; font-size: 21px; } .bk-total { margin: 0; font-size: 15px; font-weight: 900; color: #6d4def; font-variant-numeric: tabular-nums; }
+.bk-head .jn-bar { grid-column: 1 / -1; margin: 8px 70px 0 0; }
+.bk-tabs { grid-column: 1 / -1; display: flex; gap: 6px; padding: 12px 14px 12px 0; overflow-x: auto; scrollbar-width: none; } .bk-tabs::-webkit-scrollbar { display: none; }
+.bk-tabs button { flex: 1 0 auto; min-height: 44px; padding: 5px 11px; border: 0; border-radius: 15px; background: #fff; color: #4a3e84; font-size: 13.5px; font-weight: 800; line-height: 1.2; white-space: nowrap; }
+.bk-tabs button small { display: block; font-size: 11.5px; font-weight: 800; color: #635991; font-variant-numeric: tabular-nums; } .bk-tabs button.full small::before { content: '✓ '; }
+.bk-tabs [aria-selected="true"] { background: #6243e0; color: #fff; } .bk-tabs [aria-selected="true"] small { color: #fff; }
+.bk-list { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 22px; overscroll-behavior: contain; outline: none; }
+.bk-list h3 { display: flex; align-items: baseline; gap: 7px; margin: 14px 4px 8px; font-size: 15px; font-weight: 900; } .bk-list h3:first-child { margin-top: 2px; } .bk-list h3 small { font-size: 12.5px; font-weight: 800; color: #635991; font-variant-numeric: tabular-nums; }
+.bk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 9px; }
+.bk-item { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 6px 6px 8px; border: 0; border-radius: 16px; background: #fff; box-shadow: 0 3px 10px rgba(58, 42, 128, .13); color: #282150; text-align: center; cursor: pointer; transition: transform .18s; } .bk-item:active { transform: scale(.95); }
+.bk-pic { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1; border-radius: 11px; background: linear-gradient(#e9e4fd, #d9d2fa); overflow: hidden; }
+.bk-pic img { width: 92%; height: 92%; object-fit: contain; -webkit-user-drag: none; } .bk-pic b { font-size: 34px; font-weight: 900; color: #a89bdf; }
+.bk-name { max-width: 100%; margin-top: 6px; font-size: 12.5px; font-weight: 800; line-height: 1.2; word-break: keep-all; overflow-wrap: anywhere; hyphens: auto; } .bk-item small { margin-top: 3px; font-size: 11.5px; font-weight: 800; line-height: 1.2; color: #635991; }
+/* not met yet: the same frame without its photo */
+.bk-item.open, .bk-item.shut { box-shadow: none; background: rgba(255, 255, 255, .55); } .bk-item.open .bk-pic, .bk-item.shut .bk-pic { background: #e6e1fa; }
+.bk-item.open img, #book-snap img { filter: var(--shade); } .bk-item.shut img { filter: var(--shade) opacity(.42); } .bk-item.shut .bk-name { color: #635991; }
+.bk-item.open { outline: 2px dashed #a797f7; outline-offset: -2px; } .bk-item.open small { padding: 3px 9px 4px; border-radius: 99px; background: #6243e0; color: #fff; }
+.bk-item.photo.has img { width: 100%; height: 100%; object-fit: cover; }
+.bk-item:focus-visible, .bk-tabs button:focus-visible { outline: 3px solid var(--edge-2, #4a3e84); outline-offset: 1px; }
+.bk-item.nudge { animation: bk-nudge .3s; } @keyframes bk-nudge { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.bk-item.fresh { animation: bk-in .55s .15s cubic-bezier(.2, 1.4, .4, 1) backwards; } @keyframes bk-in { from { transform: translateY(-26px) scale(1.25) rotate(5deg); opacity: 0; } }
+.bk-fill { display: block; margin: 18px auto 0; min-height: 44px; padding: 0 18px; border: 0; border-radius: 14px; background: #e2defa; color: #4a3e84; font-size: 13px; font-weight: 800; }
+.bk-detail { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(58, 42, 128, .5); overflow-y: auto; } .bk-detail.open { display: flex; }
+.bk-photo { width: min(320px, 100%); margin: auto; padding: 12px 14px 16px; border-radius: 26px; background: #fff; box-shadow: 0 14px 40px rgba(40, 33, 80, .35); text-align: center; animation: lk-card .4s cubic-bezier(.2, 1.4, .4, 1); word-break: keep-all; }
+.bk-photo > img { width: 100%; aspect-ratio: 1; object-fit: contain; padding: 10px; border-radius: 18px; background: linear-gradient(#e9e4fd, #d9d2fa); } .bk-photo > img.wide { padding: 0; aspect-ratio: 4 / 3; object-fit: cover; }
+.bk-photo h3 { margin: 12px 0 3px; font-size: 20px; } .bk-photo p { margin: 0 4px 7px; font-size: 14px; font-weight: 700; line-height: 1.4; color: #4a3e84; } .bk-photo > small { font-size: 12.5px; font-weight: 800; color: #635991; font-variant-numeric: tabular-nums; }
+.bk-keys { display: flex; justify-content: center; gap: 9px; margin-top: 13px; }
+
+/* the first meeting: photo card beside Chibion */
+#book-snap { position: fixed; z-index: 60; right: max(14px, env(safe-area-inset-right, 0px)); top: 40%; width: 104px; padding: 7px 7px 6px; border: 0; border-radius: 15px; background: #fff; color: #6243e0; box-shadow: 0 10px 26px rgba(40, 33, 80, .3); visibility: hidden; pointer-events: none; }
+#book-snap.on { visibility: visible; pointer-events: auto; animation: bk-snap .42s cubic-bezier(.2, 1.5, .4, 1); } @keyframes bk-snap { from { transform: translateX(var(--from, 130px)) rotate(14deg); } }
+#book-snap b { display: block; margin-top: 4px; font-size: 14px; font-weight: 900; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
+#book-snap.lit img { filter: none; animation: bk-lit .45s cubic-bezier(.2, 1.6, .4, 1); } @keyframes bk-lit { from { transform: scale(.8); filter: brightness(3); } }
+/* the book the card flies into while the dressing sheet hides its button; in the sheet's own row eight tools would cut 감정표현 */
+#book-goal { position: fixed; z-index: 59; right: max(20px, env(safe-area-inset-right, 0px)); top: calc(18px + env(safe-area-inset-top, 0px)); width: 46px; height: 46px; padding: 9px; border-radius: 15px; background: linear-gradient(#8b6cf0, #6243e0); color: #fff; box-shadow: 0 6px 16px rgba(40, 33, 80, .3); visibility: hidden; opacity: 0; transform: scale(.4); transition: transform .25s cubic-bezier(.2, 1.6, .4, 1), opacity .2s, visibility .2s; pointer-events: none; }
+#book-goal.on { visibility: visible; opacity: 1; transform: none; } #book-goal.hit { transform: scale(1.2); } #book-goal svg { display: block; width: 100%; height: 100%; margin: 0; padding: 0; background: none; box-shadow: none; }
+body.dress-open #btn-book { display: none !important; }
+@media (min-width: 640px) { #book-snap { right: auto; left: max(20px, env(safe-area-inset-left, 0px)); top: 52%; --from: -160px; } } /* the panels stand on the right here */
+@media (min-width: 900px) and (min-height: 501px) { #book-snap { left: 30px; width: 132px; } .bk-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); } }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .bk-head { grid-template-columns: auto auto 1fr; align-items: center; padding: 7px 62px 0 14px; } .bk-head h2 { font-size: 18px; } .bk-head .jn-bar { display: none; } .bk-tabs { grid-column: 3; padding: 0 0 7px 6px; } .bk-head h2, .bk-total { padding-bottom: 7px; } .bk-head .jn-close { top: 7px; }
+  .bk-tabs button { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 9px; }
+  .bk-photo { display: grid; grid-template-columns: 150px 1fr; column-gap: 16px; align-content: center; width: min(470px, 100%); text-align: left; } .bk-photo > img { grid-row: 1 / span 5; } .bk-photo h3 { margin-top: 4px; } .bk-photo p { margin-left: 0; } .bk-keys { justify-content: flex-start; margin-top: 8px; }
+  #book-snap { right: auto; left: max(14px, env(safe-area-inset-left, 0px)); top: 44%; --from: -150px; } #book-goal { right: auto; left: max(14px, env(safe-area-inset-left, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { #book-snap.on, #book-snap.lit img, .bk-item.fresh, .bk-item.nudge, .bk-photo { animation: none; } }

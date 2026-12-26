@@ -17,12 +17,12 @@ window.LevelJourney = (() => {
     color: { look: (id) => [theme(id).emoji, theme(id).name], go(id) { toggleColorStudio(true); applyColorTheme(id); } },
     snack: { look: (id) => [{ bungeo: '🐟', samgak: '🍙', melon: '🍉', cookie: '🥠', cone: '🍦', daifuku: '🍓', lemon: '🍋', goguma: '🍠', chili: '🌶️' }[id], SnackTime.SNACKS.find((s) => s.id === id).name], go: () => $('btn-snack').click() },
     frame: { look: (id) => ['🖼️', `${FourCut.FRAMES.find((f) => f.id === id).name} 프레임`], go: () => FourCut.open() },
-    place: { look: () => ['🎞️', '네 컷 사진관'], go: () => FourCut.open() }
+    place: { look: (id) => (id === 'book' ? ['📖', '도감'] : ['🎞️', '네 컷 사진관']), go: (id) => (id === 'book' ? CollectionBook.show() : FourCut.open()) }
   };
   const itemsAt = (level) => P.items.filter((x) => x.level === level);
   // The twelve hats would fill a level by themselves: one tile for the set. Same for the frames that come with the photo studio.
   function grouped(items) {
-    const hats = items.filter((x) => x.id.startsWith('zh_')), studio = items.some((x) => x.kind === 'place');
+    const hats = items.filter((x) => x.id.startsWith('zh_')), studio = items.some((x) => x.id === 'fourcut');
     const rest = items.filter((x) => !hats.includes(x) && !(studio && x.kind === 'frame'));
     return hats.length > 1 ? [{ kind: 'acc', id: hats[0].id, level: hats[0].level, look: ['🐯', '십이지 모자 12종'], go() { toggleAccessoryPanel(true); const at = accGridEl.querySelector('[data-acc^="zh_"]'); if (at) at.scrollIntoView({ block: 'center' }); } }, ...rest] : rest;
   }

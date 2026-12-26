@@ -161,7 +161,7 @@ window.SnackTime = (() => {
     const gain = want ? 25 : 10; addAffection(gain / AFFECTION_RATE, h.x, h.y); showSpeech(def.line, 2600);
     if (want) { showToast('💛', `딱 먹고 싶던 거예요! 친밀도 +${gain}`, 2600); spawnParticles(['💛', '💗', '✨'], h.x, h.y, 9); nextCraving(); } else showToast('😋', first ? `새로운 맛 발견: ${def.name}! 친밀도 +${gain}` : `냠냠! 친밀도 +${gain}`, 2200);
     if (!before && goldOpen()) setTimeout(() => { if (S.on) { SoundFX.fanfare(); showToast('🌟', '모든 맛을 찾았어요! 황금 붕어빵이 나타났어요', 3600); } }, 2700);
-    renderTray(); saveProgress();
+    renderTray(); saveProgress(); if (first && window.CollectionBook) CollectionBook.got('snack:' + S.id);
   }
 
   // ---------- reactions ----------
