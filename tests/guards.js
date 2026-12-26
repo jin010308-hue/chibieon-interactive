@@ -54,7 +54,7 @@ check("아이템 동작 버튼 이름은 '상호작용'", /const ITEM_ACTION_LAB
 check('상호작용: 카메라·선물·잠자리채·돋보기·뿅망치·광선검',
   ['camera', 'gift', 'net', 'magnifier', 'hammer', 'sword'].every((id) => new RegExp(`\\b${id}: \\{[^\\n]*dur:`).test(src.slice(src.indexOf('const ITEM_ACTIONS'), src.indexOf('const ITEM_ACTIONS') + 3000))));
 check("광선검 상호작용 대사 \"I'm your father\"", /showSpeech\("I'm your father"/.test(src));
-check("딜러 코스튬 = '세븐럭 크루' 그룹", /\{ key: 'crew'/.test(src) && /id: 'dealer', name: '딜러'[^\n]*group: 'crew'/.test(src));
+check("딜러 코스튬 = '쇼타임 크루' 그룹", /\{ key: 'crew'/.test(src) && /id: 'dealer', name: '딜러'[^\n]*group: 'crew'/.test(src));
 check("질감 기본 6칸 이름: 기본 · 털 · 레고 · 유리 · 코바늘 · 테라조 (나머지 추가 질감은 스크립트가 덧붙임)",
   ['clay"[^\\n]*>기본<', 'fur"[^\\n]*>털<', 'brick"[^\\n]*>레고<', 'glass"[^\\n]*>유리<',
     'crochet"[^\\n]*>코바늘 니트<', 'terrazzo"[^\\n]*>테라조 스톤<'].every((r) => new RegExp('data-tex="' + r).test(src)));
@@ -4121,7 +4121,7 @@ function serve() {
         o.family = Object.values(MASK_FAMILIES).map((f) => new Set(f.masks.map((m) => (PLAY_MOVES[f.prefix + m.id] || {}).id)).size);
         o.added = [];
         const rest = () => !state.emote && !ALL_PROPS.some((m) => m.visible) && Math.abs(characterRoot.rotation.y) < 0.02 && Math.abs(characterRoot.position.x) < 0.02 && Math.abs(characterRoot.scale.x - 1) < 0.05;
-        for (const id of ['n_frost', 'n_star', 'n_dj', 'n_disco', 'ref_pan', 'ref_panda', 'ref_pinocchio', 'ref_mummy', 'ref_nutcracker', 'dracula', 'frankenstein', 'jackolantern', 'zombie', 'witch', 'secret_genie', 'secret_poseidon', 'kf94Mask', ...Object.values(MASK_FAMILIES).map((f) => f.prefix + f.masks[0].id)]) {
+        for (const id of ['n_bell', 'n_frost', 'n_star', 'n_dj', 'n_disco', 'ref_pan', 'ref_panda', 'ref_pinocchio', 'ref_mummy', 'ref_nutcracker', 'dracula', 'frankenstein', 'jackolantern', 'zombie', 'witch', 'secret_genie', 'secret_poseidon', 'kf94Mask', ...Object.values(MASK_FAMILIES).map((f) => f.prefix + f.masks[0].id)]) {
           const on = () => { bare(); if (ACC_BY_ID[id]) equipAccessory(id); else setCostume(id); step(60); };
           on(); pressItemAction(); const mv = state.emote && state.emote.def; if (!mv) { o.added.push(id + ' 없음'); continue; }
           step(Math.ceil(mv.duration * 30) + 70); if (!rest()) o.added.push(id + ' 끝'); await new Promise((r) => setTimeout(r));
@@ -4130,6 +4130,18 @@ function serve() {
         bare(); setCostume('dealer'); pickItemColor(COS_BY_ID.dealer, 2); equipAccessory('wings'); pickItemColor(ACC_BY_ID.wings, 3); saveProgress(); clock.getDelta = d0; renderer.render = real; return o; });
       check('감정표현 23개: 끝까지 재생되고, 소품이 사라지고, 치비언이 제자리로 돌아옴', x.emotes.length === 0, x.emotes.join(' / '));
       check('코스튬 35벌·소품 52개(가면·KF-94 제외) 모두 색 3가지 이상과 상호작용', x.counts.join() === '35,52' && !x.noColor.length && !x.noMove.length, JSON.stringify([x.counts, x.noColor, x.noMove]));
+      const tryIt = await w.evaluate(async () => {
+        const out = [], wait = () => new Promise((r) => setTimeout(r, 450)), btn = document.getElementById('btn-item-action');
+        const free = (el) => { const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 40 && r.left >= 0 && r.right <= innerWidth && !!hit && el.contains(hit); };
+        stopEmote(); setCostume(null); clearAccessories();
+        for (const [name, toggle] of [['costume', toggleCostumePanel], ['accessory', toggleAccessoryPanel]]) {
+          toggle(true); await wait(); if (free(btn)) out.push(name + ' 빈 버튼'); setCostume('dealer'); await wait(); if (!free(btn)) out.push(name + ' 버튼');
+          equipAccessory('scarf'); await wait(); btn.click(); await wait(); const tiles = [...document.querySelectorAll('#item-menu button')]; if (tiles.length !== 2 || !tiles.every(free)) out.push(name + ' 메뉴');
+          tiles[0].click(); if (!state.emote || !state.emote.def.keep || !document.body.classList.contains('dress-open')) out.push(name + ' 실행'); stopEmote(); clearAccessories(); setCostume(null); toggle(false); await wait();
+        }
+        return out;
+      });
+      check('폰 선택창을 연 채로 상호작용을 눌러볼 수 있음', !tryIt.length, tryIt.join(' / '));
       check('모든 코스튬·소품·가면에 상호작용, 같은 8종 가면은 같은 동작', !x.none.length && x.family.join() === '1,1,1', JSON.stringify([x.none, x.family]));
       check('새 상호작용: 끝까지 가거나 중간에 벗어도 제자리, 남는 물건 없음', !x.added.length, x.added.join(' / '));
       check('상호작용이 여러 개면 고르는 메뉴, 하나면 바로 실행', JSON.stringify(x.menu) === '[true,"camera,dealer,scarf",true,"move_scarf","camera",true,true,true,"camera"]', JSON.stringify(x.menu));

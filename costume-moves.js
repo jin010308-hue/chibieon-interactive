@@ -203,6 +203,21 @@
       once(t, 0.5, 'r', () => { if (COS.active && COS.active.rise) COS.active.rise(); tone([[90, 0, 0.5, 'sine', 0.17, 45], [200, 0.1, 1.0, 'sawtooth', 0.022, 720]]); puff(['🌊', '💦'], 8, 0, 250); }); once(t, 1.35, 'h', () => setFace(happy, 3.2)); once(t, 3.9, 'z', () => { showSpeech('훌륭하구나! 오늘 바다는 맑음~ 🌊', 1500); puff(['🐬', '🐚', '✨'], 8); });
     } });
 
+  // 🛎️ three rings; the luggage hops along, then a salute
+  const RING = [0.55, 1.15, 1.75];
+  move('n_bell', { icon: '🛎️', duration: 4.2, face: wink, speech: '딩! 딩! 딩~! 부르셨나요? 🛎️',
+    pose(p, t) {
+      const tap = RING.reduce((q, b) => Math.max(q, hill(b - 0.2, b, b + 0.03, b + 0.25, t)), 0), io = hill(0.1, 0.35, 2.0, 2.3, t), sal = hill(2.35, 2.65, 3.6, 4.0, t);
+      p.arms = { rz: 0.66 - 0.75 * io + 0.6 * sal, rx: 0.02 - (1.55 - 0.4 * tap) * io - 0.35 * sal }; p.headX = 0.1 * tap; p.headZ = 0.07 * io - 0.1 * sal; p.rootY = 0.05 * (1 - tap) * io + 0.07 * hill(2.3, 2.5, 2.52, 2.7, t); p.squashY = 1 - 0.03 * tap;
+      RING.forEach((b, i) => once(t, b, 'r' + i, () => { tone([[2093, 0, 0.7, 'sine', 0.07], [4186, 0, 0.35, 'sine', 0.025], [6270, 0, 0.12, 'triangle', 0.012]]); puff(['🎵', '✨'], 3, -90, 60); }));
+      once(t, 2.4, 's', () => { setFace(happy, 1.7); tone([[784, 0], [988, 0.1], [1175, 0.2, 0.3]]); showSpeech('객실까지 편하게 모시겠습니다! 🧳', 1600); puff(['🧳', '⭐', '✨'], 8); });
+    },
+    body(r, t) {
+      const last = RING.reduce((q, b) => (t >= b ? b : q), -9), q = t - last, hit = hill(-0.05, 0.02, 0.05, 0.16, q), knob = part('bell_knob'), dome = part('bell_dome'), pile = part('bell_pile');
+      if (knob) knob.position.y = -0.014 * hit; if (dome) dome.rotation.z = Math.sin(q * 42) * 0.07 * Math.max(0, 1 - q * 1.8);
+      if (pile) { undo(() => { pile.position.y = 0; pile.scale.set(1, 1, 1); pile.children[1].rotation.z = 0; }); const h = q > 0 && q < 0.45 ? Math.sin(q / 0.45 * PI) : 0; pile.position.y = 0.11 * h; pile.scale.y = 1 + 0.06 * h - 0.07 * hill(0.42, 0.47, 0.5, 0.62, q); pile.children[1].rotation.z = 0.12 * h * (last === RING[1] ? -1 : 1); }
+    } });
+
   // ================= masks (user 12-27: "모든 소품에도 상호작용", one shared move for the 8 masks of a family) =================
   const familyMove = (key, def) => { const f = MASK_FAMILIES[key]; move(f.masks.map((m) => f.prefix + m.id), Object.assign(def, { family: key })); };
   // a cloth ribbon: set(at(u) → centre point, half width vector) every frame
