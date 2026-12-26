@@ -4107,13 +4107,19 @@ function serve() {
         }
         for (const id of ['hat', 'fan', 'sunglasses', 'scarf', 'clover']) { const d = ACC_BY_ID[id]; bare(); equipAccessory(id); step(30); const p0 = pose(d); pressItemAction(); step(35); equipAccessory(id); equipAccessory(id); step(40); if (state.emote || pose(d) !== p0) o.cut.push(id); }
         // the hand that holds something else does not swing
-        bare(); equipAccessory('scarf'); equipAccessory('fan'); step(60); const a0 = rightArmPivot.rotation.x; pressItemAction(); step(130); pressItemAction(); step(40); o.hand = [state.emote && state.emote.def.id, +(rightArmPivot.rotation.x - a0).toFixed(3)]; stopEmote();
+        bare(); equipAccessory('scarf'); equipAccessory('fan'); step(60); const a0 = rightArmPivot.rotation.x; playMove(playableMoves()[0]); step(130); playMove(playableMoves()[1]); step(40); o.hand = [state.emote && state.emote.def.id, +(rightArmPivot.rotation.x - a0).toFixed(3)]; stopEmote();
+        // several moves: the button opens a choice and plays only the picked one; a single move plays at once
+        const menu = document.getElementById('item-menu'), press = () => document.getElementById('btn-item-action').click(), tiles = () => [...menu.querySelectorAll('button')].map((b) => b.dataset.move).join();
+        bare(); setCostume('dealer'); equipAccessory('camera'); equipAccessory('scarf'); step(5); press(); o.menu = [!menu.hidden && !state.emote && !ITEM_ACT.id, tiles()];
+        menu.querySelector('[data-move="scarf"]').click(); o.menu.push(menu.hidden, state.emote && state.emote.def.id); press(); menu.querySelector('[data-move="camera"]').click(); o.menu.push(ITEM_ACT.id, !state.emote);
+        press(); equipAccessory('scarf'); o.menu.push(menu.hidden); setCostume(null); step(2); press(); o.menu.push(menu.hidden, ITEM_ACT.id); resetItemAction();
         // emote props parked on the head must not blow up the fisher's headband
         bare(); startEmote('flower'); step(20); setCostume('t_fisher'); step(2); const box = new THREE.Box3().setFromObject(COS.active.parts.head), sz = box.getSize(new THREE.Vector3()); o.band = [+sz.x.toFixed(2), +sz.z.toFixed(2)]; stopEmote();
         bare(); const slow = clock.getDelta; clock.getDelta = () => { clock.elapsedTime += 0.1; return 0.1; }; o.emotes = EMOTES.filter((d) => !d.hidden).map((d) => { startEmote(d.id); let bad = ''; for (let k = 0; state.emote && k < 200; k++) { step(1); if (![...characterRoot.position.toArray(), characterRoot.rotation.y, characterRoot.scale.y, leftArmPivot.rotation.x].every(Number.isFinite)) bad = 'NaN'; } if (state.emote) bad += ' 안 끝남'; if (ALL_PROPS.some((m) => m.visible)) bad += ' 소품 남음'; step(25); if (Math.abs(characterRoot.rotation.y) > 0.06 || Math.abs(characterRoot.position.x) > 0.03) bad += ' 제자리 아님'; return bad ? d.id + bad : ''; }).filter(Boolean); clock.getDelta = slow;
         bare(); setCostume('dealer'); pickItemColor(COS_BY_ID.dealer, 2); equipAccessory('wings'); pickItemColor(ACC_BY_ID.wings, 3); saveProgress(); clock.getDelta = d0; renderer.render = real; return o; });
       check('감정표현 23개: 끝까지 재생되고, 소품이 사라지고, 치비언이 제자리로 돌아옴', x.emotes.length === 0, x.emotes.join(' / '));
       check('코스튬 35벌·소품 52개(가면·KF-94 제외) 모두 색 3가지 이상과 상호작용', x.counts.join() === '35,52' && !x.noColor.length && !x.noMove.length, JSON.stringify([x.counts, x.noColor, x.noMove]));
+      check('상호작용이 여러 개면 고르는 메뉴, 하나면 바로 실행', JSON.stringify(x.menu) === '[true,"camera,dealer,scarf",true,"move_scarf","camera",true,true,true,"camera"]', JSON.stringify(x.menu));
       check('저장된 색 복원 · 잘못된 값은 무시', x.restored === '{"hat":2}', x.restored);
       check('색을 바꿔도 같은 자리에 하나만 남음', !x.colour.length, x.colour.join());
       // backpack harness (user 12-25: "배낭의 끈이 다 연결이 안 되어 있는 거 같은데"): no strap end hangs in the air

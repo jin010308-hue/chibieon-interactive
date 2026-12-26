@@ -161,6 +161,19 @@
     .color-dot:focus-visible { outline: 3px solid #1d4ed8; outline-offset: -1px; border-radius: 50%; }
     #item-action-label .ia-line { display: block; font-size: 9.5px; line-height: 1.05; letter-spacing: -0.03em; white-space: normal; }
     html:lang(ko) #item-action-label .ia-line { width: 2em; margin: 0 auto; word-break: break-all; }
+    /* Several moves at once (item in the hand, costume, props): the button opens this small choice above itself (user 12-26). */
+    #item-menu { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 2; box-sizing: border-box; width: max-content; max-width: min(100%, 492px); border-radius: 22px; }
+    #item-menu[hidden], html.clay-mode #item-menu, html.bubble-mode #item-menu { display: none; }
+    #item-menu::after { content: ''; position: absolute; left: var(--tail, 50%); bottom: -6px; width: 14px; height: 14px; margin-left: -7px; background: #fff; border-radius: 0 0 4px 0; transform: rotate(45deg); }
+    #item-menu-list { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px; max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); overflow-y: auto; }
+    #item-menu-list button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; box-sizing: border-box; width: 74px; min-height: 64px; padding: 6px 2px; letter-spacing: -0.03em;
+      border: 0; border-radius: 16px; background: #f4f2ff; color: #282150; font-size: 11px; font-weight: 700; line-height: 1.15; cursor: pointer; touch-action: manipulation; transition: transform .16s; }
+    html:not([lang="ko"]) #item-menu-list button { font-size: 10px; } /* longer words */
+    #item-menu-list button:active { transform: scale(.93); background: #e2defa; }
+    #item-menu-list button:focus-visible { outline: 2px solid #6d4def; outline-offset: -2px; }
+    #item-menu-list button > span:first-child { font-size: 24px; line-height: 1.1; }
+    #item-menu-list button > span + span { max-width: 100%; word-break: keep-all; overflow-wrap: anywhere; }
+    #btn-item-action[aria-expanded="true"] { outline: 2px solid #6d4def; outline-offset: -2px; }
     @media (min-width: 640px) {
       #action-dock .action-btn { height: 46px; padding: 0 12px; gap: 6px; flex-direction: row; font-size: 14px; letter-spacing: 0; }
       #action-dock .action-btn > span:first-child { font-size: 16px; }
@@ -2293,6 +2306,9 @@
       </div>
     </div>
 
+    <!-- Choice of moves, opened by 상호작용 when there is more than one (openItemMenu) -->
+    <div id="item-menu" class="glass-panel" role="group" aria-labelledby="item-action-label" hidden><div id="item-menu-list"></div></div>
+
     <!-- Action Buttons Row -->
     <div id="action-dock" class="glass-panel rounded-3xl p-1.5 sm:p-2 flex items-center justify-center gap-1.5 sm:gap-2 w-full">
       <button id="btn-aegyo"
@@ -2319,6 +2335,7 @@
 
       <button id="btn-item-action"
               type="button"
+              aria-controls="item-menu" aria-expanded="false"
               style="display:none; background: linear-gradient(180deg, #38bdf8, #3b82f6);"
               class="action-btn flex-1 rounded-2xl py-2.5 px-2 sm:px-3 text-white font-bold text-xs sm:text-sm shadow-md items-center justify-center gap-1.5">
         <span id="item-action-icon">📸</span>
@@ -7641,8 +7658,8 @@
     const itemActionLabelEl = document.getElementById('item-action-label');
 
     // What the button can do now, in this order: the held item, the costume, then the worn props (play-moves.js). With more than one,
-    // every press plays the next. Hidden or covered things are left out.
-    const PLAY_TURN = { key: '', n: 0 };
+    // the button opens a small choice (user 12-26; old: every press played the next one in turn). Hidden or covered things are left out.
+    const ITEM_MENU = { el: document.getElementById('item-menu'), list: document.getElementById('item-menu-list'), key: '' };
     function playableMoves() {
       if (typeof PLAY_MOVES === 'undefined') return []; // the prop list is drawn once before the costumes exist; play-moves.js asks again
       const list = [], moves = PLAY_MOVES;
@@ -7651,22 +7668,56 @@
       if (hand && ITEM_ACTIONS[hand]) list.push({ key: hand, icon: ITEM_ACTIONS[hand].icon, act: true }); else if (hand) add(hand);
       if (COS.active && cosBody.visible) add(COS.active.id);
       ['ride', 'back', 'head', 'eyes', 'face', 'neck', 'pal'].forEach((slot) => { if (accEquipped[slot] && accessoryWins(slot)) add(accEquipped[slot]); }); // face: the rose in the mouth (user 12-26 showtime set) was never listed
-      const key = list.map((m) => m.key).join();
-      if (key !== PLAY_TURN.key) { PLAY_TURN.key = key; PLAY_TURN.n = 0; }
       return list;
     }
+    const movesKey = (list) => list.map((m) => m.key).join();
     function updateItemActionButton() {
-      const list = playableMoves(), a = list[PLAY_TURN.n % list.length];
-      itemActionBtnEl.style.display = a ? 'flex' : 'none';
-      if (a) { itemActionIconEl.textContent = a.icon; setItemActionLabel(ITEM_ACTION_LABEL); }
+      const list = playableMoves();
+      if (movesKey(list) !== ITEM_MENU.key) closeItemMenu(); // something was put on or taken off meanwhile
+      itemActionBtnEl.style.display = list.length ? 'flex' : 'none';
+      if (list.length) { itemActionIconEl.textContent = list.length > 1 ? '✨' : list[0].icon; setItemActionLabel(ITEM_ACTION_LABEL); }
     }
-    function pressItemAction() {
-      const list = playableMoves(), a = list[PLAY_TURN.n % list.length];
-      if (!a) return;
-      PLAY_TURN.n++;
+    function playMove(a) {
       if (a.act) startItemAction(); else { if (ITEM_ACT.id) resetItemAction(); startEmote(a.move); }
       updateItemActionButton();
     }
+    function pressItemAction() {
+      const list = playableMoves();
+      if (!ITEM_MENU.el.hidden) closeItemMenu(); else if (list.length > 1) openItemMenu(list); else if (list.length) playMove(list[0]);
+    }
+    function closeItemMenu() {
+      if (ITEM_MENU.el.hidden) return;
+      ITEM_MENU.el.hidden = true;
+      itemActionBtnEl.setAttribute('aria-expanded', 'false');
+    }
+    function openItemMenu(list) {
+      const { el } = ITEM_MENU;
+      ITEM_MENU.key = movesKey(list);
+      ITEM_MENU.list.replaceChildren(...list.map((m) => {
+        const b = document.createElement('button'), icon = document.createElement('span'), name = document.createElement('span');
+        b.type = 'button'; b.dataset.move = m.key;
+        icon.textContent = m.icon; name.textContent = (ACC_BY_ID[m.key] || COS_BY_ID[m.key]).name;
+        b.append(icon, name);
+        b.addEventListener('click', () => { closeItemMenu(); playMove(m); });
+        return b;
+      }));
+      el.hidden = false;
+      itemActionBtnEl.setAttribute('aria-expanded', 'true');
+      placeItemMenu();
+    }
+    // over its button, but never past the ends of the bottom bar
+    function placeItemMenu() {
+      const { el } = ITEM_MENU;
+      if (el.hidden) return;
+      const bar = el.parentElement.getBoundingClientRect(), r = itemActionBtnEl.getBoundingClientRect(), mid = r.left + r.width / 2 - bar.left;
+      el.style.left = '0px'; // measured at full room
+      const left = Math.max(0, Math.min(bar.width - el.offsetWidth, mid - el.offsetWidth / 2));
+      el.style.left = `${left}px`;
+      el.style.setProperty('--tail', `${mid - left}px`);
+    }
+    document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#item-menu, #btn-item-action')) closeItemMenu(); }, true);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeItemMenu(); });
+    window.addEventListener('resize', placeItemMenu);
 
     const smooth = (x) => x * x * (3 - 2 * x);
     const lerpN = (a, b, k) => a + (b - a) * k;
