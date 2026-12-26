@@ -103,7 +103,11 @@ const SECRET_COSTUMES = (() => {
       look: { hides: () => [...(legsShown() ? [] : [torsoMesh]), ...(bentOk() ? armMeshes() : [])] }, // see c.wear below for the other textures
       // entrance: rises out of the spout, scale 0.2 → 1.06 → 1.0
       rootFx(root, t) {
-        const k = (t - fx.at) / ENTER; if (k >= 1 || k < 0 || legsShown()) return;
+        const k = (t - fx.at) / ENTER; if (k < 1 && k >= 0) this.dive(root, k);
+      },
+      rise() { fx.at = COS.t; }, // the entrance again, for the 상호작용 button (costume-moves.js); dive(root, 1 → 0) plays it backwards into the lamp
+      dive(root, k) {
+        if (legsShown()) return;
         const s = k < 0.68 ? mix(0.2, 1.06, sm01(k / 0.68)) : mix(1.06, 1, sm01((k - 0.68) / 0.32)), p = sm01(k / 0.75);
         root.scale.multiplyScalar(s); root.position.x += (SPOUT[0] - TIP[0] * s) * (1 - p); root.position.y = mix(SPOUT[1] - TIP[1] * s, root.position.y, p); root.position.z += (SPOUT[2] - TIP[2] * s) * (1 - p) * 0.6;
       },
@@ -296,6 +300,7 @@ vec3 sfx(vec3 p, vec3 n) { float s = sin(uT * 2.0 + p.x * 5.0 + p.z * 3.0), h = 
     LIST.push({
       id: 'secret_poseidon', name: '바다의 신 포세이돈', icon: '🔱', group: 'secret', speech: '파도야, 솟아라! 바다의 신 포세이돈이 왔노라~ 🌊',
       // the trident arm stays put (the trident is planted on the pedestal); greetings use the other arm
+      rise() { fx.at = COS.t; }, // the sea shoots up again (costume-moves.js)
       disposeOnUnequip: true, armMax: 1.22, hold: { l: POSE }, arms: () => ({ l: POSE, r: busy() ? null : { z: 0.98, x: -0.10 } }),
       build(c) {
         c.onEquip(() => { fx.at = COS.t; });

@@ -7667,7 +7667,7 @@
       const hand = accEquipped.hand && accessoryWins('hand') && accEquipped.hand;
       if (hand && ITEM_ACTIONS[hand]) list.push({ key: hand, icon: ITEM_ACTIONS[hand].icon, act: true }); else if (hand) add(hand);
       if (COS.active && cosBody.visible) add(COS.active.id);
-      ['ride', 'back', 'head', 'eyes', 'face', 'neck', 'pal'].forEach((slot) => { if (accEquipped[slot] && accessoryWins(slot)) add(accEquipped[slot]); }); // face: the rose in the mouth (user 12-26 showtime set) was never listed
+      ['ride', 'back', 'mask', 'head', 'eyes', 'face', 'neck', 'pal'].forEach((slot) => { if (accEquipped[slot] && accessoryWins(slot)) add(accEquipped[slot]); }); // face: the rose in the mouth (user 12-26 showtime set) was never listed
       return list;
     }
     const movesKey = (list) => list.map((m) => m.key).join();
@@ -18770,10 +18770,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       updateStyle(dt);
       characterRoot.position.set(emoteBlend.offX, jumpY + emoteBlend.offY + getAccessoryLift(), emoteBlend.offZ);
       characterRoot.rotation.set(emoteBlend.rotX, emoteBlend.rotY, emoteBlend.rotZ);
-      if (ep && state.emote && state.emote.def.body) state.emote.def.body(characterRoot, state.emote.t); // whole-body turns of new-emotes.js
       const actBody = itemActionBody();
       if (actBody) { characterRoot.rotation.y += actBody.rotY; characterRoot.rotation.x += actBody.rotX; }
       characterRoot.scale.set(squashXZ, squashY, squashXZ);
+      if (ep && state.emote && state.emote.def.body) state.emote.def.body(characterRoot, state.emote.t); // whole-body turns of new-emotes.js; after the squash, so that costume-moves.js can shrink the body too
       if (COS.active && COS.active.rootFx && cosBody.visible) COS.active.rootFx(characterRoot, COS.t); // costume entrance (genie rises out of the lamp)
 
       // 7. Head Sway, Petting Nuzzle & Aegyo Tilt (pivoting naturally at neck joint)
@@ -18959,6 +18959,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
   <script src="new-emotes.js"></script>
   <script src="classic-emotes.js"></script>
   <script src="play-moves.js"></script>
+  <script src="costume-moves.js"></script>
   <script src="fun-play.js"></script>
   <script src="stages.js"></script>
   <script src="pet-play.js"></script>
