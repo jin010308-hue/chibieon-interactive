@@ -286,7 +286,7 @@ const PLAY_MOVES = {}, PLAY_KIT = {}; // PLAY_KIT: the helpers below, for costum
   // around its own place) and a ride or swim ring bobs with the body. Every move fades out at its end and undo() puts the prop back
   // where it was, so an interrupted move leaves nothing behind.
   const SHOW = {
-    n_magic: ['🎩', 'body'], n_bell: ['🛎️', 'body'], n_slot: ['🎰', 'body'], n_cloud: ['🌈', 'body'], n_snail: ['🐌', 'body'],
+    n_magic: ['🎩', 'body'], n_slot: ['🎰', 'body'], n_cloud: ['🌈', 'body'], n_snail: ['🐌', 'body'],
     n_cactus: ['🌵', 'body'], n_sandwich: ['🥪', 'body'], p_key: ['🗝️', 'turn'], p_glasswing: ['🦋', 'sway'], p_lei: ['🌺', 'sway'],
     p_propeller: ['🚁', 'turn'], p_nest: ['🐣', 'bob'], p_tiara: ['👑', 'turn'], p_heartglass: ['😍', 'bob'], p_starglass: ['🤩', 'sway'],
     p_rose: ['🌹', 'sway'], p_umbrella: ['☔', 'bob'], p_candy: ['🍭', 'sway'], p_cloudride: ['☁️', 'ride'], p_duck: ['🦆', 'ride'],

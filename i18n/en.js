@@ -606,7 +606,7 @@ ChibiSettings.addLanguage('en', {
 "세븐럭 카지노 홀로 이동했어요": "Moved to the Seven Luck Casino hall",
 "카지노에 오신 걸 환영해요! 🎰": "Welcome to the casino! 🎰",
 "스튜디오 배경으로 바꿨어요": "Changed to the studio background",
-"세븐럭 크루": "Seven Luck crew",
+"쇼타임 크루": "Showtime crew",
 "전통·시즌": "Traditional · Seasonal",
 "한국여행": "Korea trip",
 "할로윈": "Halloween",
@@ -1420,5 +1420,7 @@ ChibiSettings.addLanguage('en', {
 "자아~ 자아~ 자아~! 다들 주목! 🎏": "Now~ now~ now~! All eyes here! 🎏",
 "자, 이것이 멋진 한 장면! 🌸": "Behold, a splendid pose! 🌸",
 "어? 세균들이 몰려와요! 🦠": "Huh? Germs are coming! 🦠",
-"마스크가 전부 막아 줬어요! 💪": "The mask blocked them all! 💪"
+"마스크가 전부 막아 줬어요! 💪": "The mask blocked them all! 💪",
+"딩! 딩! 딩~! 부르셨나요? 🛎️": "Ding! Ding! Ding~! You called? 🛎️",
+"객실까지 편하게 모시겠습니다! 🧳": "I'll see you comfortably to your room! 🧳"
 });

@@ -164,6 +164,7 @@
     html:lang(ko) #item-action-label .ia-line { width: 2em; margin: 0 auto; word-break: break-all; }
     /* Several moves at once (item in the hand, costume, props): the button opens this small choice above itself (user 12-26). */
     #item-menu { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 2; box-sizing: border-box; width: max-content; max-width: min(100%, 492px); border-radius: 22px; }
+    footer:has(> #item-menu:not([hidden])) { z-index: 41; } /* over an open costume or prop list, which hid the last choices on wide screens */
     #item-menu[hidden], html.clay-mode #item-menu, html.bubble-mode #item-menu { display: none; }
     #item-menu::after { content: ''; position: absolute; left: var(--tail, 50%); bottom: -6px; width: 14px; height: 14px; margin-left: -7px; background: #fff; border-radius: 0 0 4px 0; transform: rotate(45deg); }
     #item-menu-list { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px; max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); overflow-y: auto; }
@@ -721,6 +722,21 @@
        (user 12-25: "꾸미기를 할 때 치비언의 모습을 실시간으로 보지 못한다"). The tools of 꾸미기 are the tabs of the sheet; dressFrame() moves the picture.
        Old: the list hung from the top and covered Chibion from the crown to the pedestal. */
     .sheet-chips { display: none; }
+    /* 상호작용 while choosing: of the hidden bottom bar only this button stays, floating over the picture next to the list (user 12-27) */
+    @media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
+      body.dress-open.dress-try > footer { position: fixed; display: flex !important; flex-direction: column; align-items: flex-end; left: 0; right: 0; bottom: calc(var(--sheet) + 10px); width: auto; max-width: none; padding: 0 12px; transform: none; pointer-events: none; z-index: 41; }
+      body.dress-open.dress-try > footer > :not(#item-menu, #action-dock), body.dress-open.dress-try #action-dock > :not(#btn-item-action) { display: none !important; }
+      body.dress-open.dress-try #action-dock { width: auto; padding: 0; background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+      body.dress-open.dress-try :is(#item-menu, #btn-item-action) { pointer-events: auto; }
+      body.dress-open.dress-try #item-menu { max-width: calc(100% - 24px); }
+      body.dress-open.dress-try #item-menu-list { max-height: calc(100vh - var(--sheet) - 80px); max-height: calc(100dvh - var(--sheet) - 80px); }
+      body.dress-open.dress-try #btn-item-action { flex: none; flex-direction: row !important; gap: 6px; height: 44px !important; padding: 0 16px 0 12px !important; border-radius: 22px; color: #fff !important; background: linear-gradient(160deg, #8a6bff, #4e31c4) !important; box-shadow: 0 6px 16px rgba(78, 49, 196, .38); overflow: visible; }
+      body.dress-open.dress-try #item-action-label .ia-line { width: auto !important; font-size: 13px !important; letter-spacing: 0; white-space: nowrap; word-break: keep-all; }
+    }
+    @media (max-height: 500px) and (orientation: landscape) {
+      body.dress-open.dress-try > footer { right: calc(100% - var(--sheet-left)); bottom: 10px; }
+      body.dress-open.dress-try #item-menu-list { max-height: calc(100vh - 90px); max-height: calc(100dvh - 90px); }
+    }
     @media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
       body.dress-open { --sheet: clamp(270px, 43vh, 400px); --sheet: clamp(270px, 43dvh, 400px); }
       body.dress-open > footer, body.dress-open #speech-bubble, body.dress-open #zoom-indicator, body.dress-open #top-controls > button { display: none !important; }
@@ -7728,7 +7744,8 @@
       if (el.hidden) return;
       const bar = el.parentElement.getBoundingClientRect(), r = itemActionBtnEl.getBoundingClientRect(), mid = r.left + r.width / 2 - bar.left;
       el.style.left = '0px'; // measured at full room
-      const left = Math.max(0, Math.min(bar.width - el.offsetWidth, mid - el.offsetWidth / 2));
+      const pad = parseFloat(getComputedStyle(el.parentElement).paddingLeft) || 0; // the bar spans the whole picture while a list is open
+      const left = Math.max(pad, Math.min(bar.width - pad - el.offsetWidth, mid - el.offsetWidth / 2));
       el.style.left = `${left}px`;
       el.style.setProperty('--tail', `${mid - left}px`);
     }
@@ -10311,7 +10328,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     //      body slots with the accessories and the most recent choice wins.
     // ==========================================================================
     const COS_GROUPS = [
-      { key: 'crew', title: '세븐럭 크루', icon: '🎰' },
+      { key: 'crew', title: '쇼타임 크루', icon: '🎰' }, // renamed 12-27: Seven Luck has no bellhop or magician; never a rival venue's name
       { key: 'dream', title: '꿈꾸는 하루', icon: '🌈' }, // baker, bee, astronaut, strawberry: fun-wardrobe.js
       { key: 'season', title: '전통·시즌', icon: '🎎' },
       { key: 'travel', title: '한국여행', icon: '🧳' },
@@ -11742,7 +11759,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       } }
     });
 
-    // ---------- 🎰 세븐럭 크루: casino dealer uniform ----------
+    // ---------- 🎰 쇼타임 크루: casino dealer uniform ----------
     // white shirt + collar, red V-neck vest with gold buttons and the Seven Luck mark on the chest
     // red tartan: dark wide bands + thin black / white lines over red, both ways
     function paintTartan(ctx, T, base = '#bf1e2c') {
@@ -15212,6 +15229,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         if (current) g.button.classList.add('menu-current');
       });
       dressSync(!!DRESS.host || phoneLayout.matches && open.some((id) => DRESS_PANELS.includes(id)) && !accPanelEl.classList.contains('mask-mini')); // the mask pickers have their own small popup
+      document.body.classList.toggle('dress-try', open.some((id) => id === 'costume' || id === 'accessory'));
       if (open.length) setMenuTray(null); // a panel opened from the tray, a status shortcut or a level-up
       const bottom = document.getElementById('top-controls').getBoundingClientRect().bottom;
       document.body.style.setProperty('--menu-bottom', `${Math.round(bottom + 8)}px`);
