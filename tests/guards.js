@@ -4147,6 +4147,10 @@ function serve() {
           equipAccessory('scarf'); await wait(); btn.click(); await wait(); const tiles = [...document.querySelectorAll('#item-menu button')]; if (tiles.length !== 2 || !tiles.every(free)) out.push(name + ' 메뉴');
           tiles[0].click(); if (!state.emote || !state.emote.def.keep || !document.body.classList.contains('dress-open')) out.push(name + ' 실행'); stopEmote(); clearAccessories(); setCostume(null); toggle(false); await wait();
         }
+        // one row of small tiles: four fit, from five on it slides sideways (user 12-27)
+        setCostume('dealer'); for (const id of ['camera', 'wings', 'hat', 'glasses', 'scarf']) { equipAccessory(id); await wait(); btn.click(); const l = document.getElementById('item-menu-list'), t = [...l.children];
+          if (new Set(t.map((b) => b.offsetTop)).size !== 1 || (l.scrollWidth > l.clientWidth + 1) !== (t.length >= 5) || t.some((b) => b.offsetWidth > 60 || b.offsetHeight > 56)) out.push('한 줄 ' + t.length + ':' + l.scrollWidth + '/' + l.clientWidth); btn.click(); }
+        clearAccessories(); setCostume(null);
         return out;
       });
       check('폰 선택창을 연 채로 상호작용을 눌러볼 수 있음', !tryIt.length, tryIt.join(' / '));
