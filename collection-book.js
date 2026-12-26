@@ -118,7 +118,8 @@ window.CollectionBook = (() => {
     const start = () => {
       snap.className = 'on'; void snap.offsetWidth;
       later(420, () => { snap.classList.add('lit'); SoundFX.playTone(880, 1175, 0.12, 'sine', 0.05); SoundFX.playTone(1319, 1568, 0.2, 'sine', 0.05, 0.09); });
-      const button = () => [$('btn-book'), $('btn-group-dress')].map((b) => b.getBoundingClientRect()).find((r) => r.width);
+      const button = () => [$('btn-book'), $('btn-group-dress')].map((b) => { // on screen and not slid out of a scrolling row
+        const r = b.getBoundingClientRect(), row = b.parentElement.getBoundingClientRect(); return r.width && (!row.width || (r.left >= row.left - 2 && r.right <= row.right + 2)) ? r : null; }).find(Boolean);
       later(1500, () => { if (!button()) goal.className = 'on'; });
       later(1900, () => {
         const to = button() || goal.getBoundingClientRect(), me = snap.getBoundingClientRect(), x1 = to.left + to.width / 2 - me.left - me.width / 2, y1 = to.top + to.height / 2 - me.top - me.height / 2;

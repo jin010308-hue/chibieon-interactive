@@ -682,6 +682,11 @@
       body.menu-open #top-controls > button > span:not(:last-child) { flex: none; font-size: 16px; }
       body.menu-open .menu-group.current { display: flex; gap: 5px; grid-column: 1 / -1; order: 9; min-width: 0; }
       body.menu-open .menu-group.current .mg-title { display: none; }
+      /* 꾸미기 has eight tools: they keep their size and the row slides sideways, the last ones peeking in (user 12-27).
+         Old: the 도감 was hidden in the sheet, because eight squeezed tabs cut "감정표현". */
+      body.menu-open #menu-group-dress.current { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
+      body.menu-open #menu-group-dress.current::-webkit-scrollbar { display: none; }
+      body.menu-open #top-controls #menu-group-dress.current button { flex: 0 0 calc((100% - 30px) / 6.5); min-width: 48px; touch-action: pan-x; }
       body.menu-open #top-controls .menu-group.current button { flex: 1 1 0; height: 44px; padding: 0 1px; border-radius: 13px; font-size: 11px; }
       body.menu-open .menu-group.current button > span:first-child { font-size: 17px; }
       /* longer words in the other languages */
