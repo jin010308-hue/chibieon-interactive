@@ -2650,16 +2650,16 @@ function serve() {
         o.raw = localStorage.getItem(k);
         return o;
       }, KEY);
-      check('?test=1 → 친밀도 Lv.40 표시', t.level === 40 && t.label === 'Lv. 40', `${t.level} '${t.label}'`);
+      check('?test=1 → 친밀도 Lv.40 표시', t.level === 40 && t.label === '40', `${t.level} '${t.label}'`);
       check('?test=1 → 감정·소품·질감·컬러·코스튬 전부 해금', t.unlocks && t.costumesOpen && !t.lockTags, String(t.lockTags));
       check("?test=1 → '테스트' 표시", t.tag);
       check('?test=1 → 저장된 진행을 읽지 않음 (저장 컬러 snow 안 씀)', t.theme === 'original', t.theme);
-      check('?test=1 → 친밀도를 아무리 올려도 Lv.40 그대로', t.afterGain === 40 && t.afterLabel === 'Lv. 40', `${t.afterGain}`);
+      check('?test=1 → 친밀도를 아무리 올려도 Lv.40 그대로', t.afterGain === 40 && t.afterLabel === '40', `${t.afterGain}`);
       check('?test=1 → 진행 저장(chibion-progress-v1) 한 글자도 안 바뀜', t.raw === SAVED);
       // 나가기: 일반 주소 → 원래 레벨·설정
       await pg.goto(url); await ready();
       const n = await pg.evaluate(() => ({ level: state.level, label: levelLabelEl.textContent.trim(), tag: !!document.getElementById('test-mode-tag'), theme: state.activeThemeId, tex: TEXTURE.mode }));
-      check('일반 주소로 다시 열면 원래 Lv.7·컬러·질감 그대로', n.level === 7 && n.label === 'Lv. 7' && n.theme === 'snow' && n.tex === 'clay', JSON.stringify(n));
+      check('일반 주소로 다시 열면 원래 Lv.7·컬러·질감 그대로', n.level === 7 && n.label === '7' && n.theme === 'snow' && n.tex === 'clay', JSON.stringify(n));
       check("일반 주소엔 '테스트' 표시 없음", !n.tag);
       // 다시 테스트 모드 + 새로고침
       await pg.goto(url + '?test=1'); await ready(); await pg.reload(); await ready();
@@ -4142,6 +4142,9 @@ function serve() {
       const kept = await p.evaluate(async (k) => { setCostume('dealer'); saveProgress(); return JSON.parse(localStorage.getItem(k)); }, KEY);
       check('모든 게임·코스튬·소품·펫·가면·감정·질감·컬러·간식·프레임이 해금표에 한 번씩 있고, Lv.1~30 빈 레벨 없음', !a.unlisted.length && !a.unknown.length && !a.twice && !a.empty.length, JSON.stringify(a));
       check('첫 방문: Lv.1 항목만 열림 · 상태창에 다음 목표와 점수', a.fresh.join() === '0,true,false' && a.goal.includes('다음 Lv.2') && a.points === '20/100', JSON.stringify([a.fresh, a.goal, a.points]));
+      const hud = await p.evaluate(() => { const box = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.width * r.height > 0; }, btn = document.getElementById('btn-toggle-hud');
+        const open = [box('#level-chip'), box('#btn-journey')]; btn.click(); const shut = [box('#level-chip'), box('#btn-journey')]; btn.click(); return [open, shut, document.querySelector('#level-label b').textContent === String(state.level)].join(); });
+      check('상태창: 접어도 레벨 칩은 남고 다음 목표만 숨음', hud === 'true,true,true,false,true', hud);
       check('블라썸 핑크: Lv.19까지 잠김, Lv.20에 열림, 레벨 여정도 Lv.20 칸', a.rose.join() === 'false,false,true,20', JSON.stringify(a.rose));
       check('감정표현·간식 버튼은 어느 레벨에서나 해금 순서대로, 황금 간식은 맨 뒤', a.sorted.every((x) => x === '23,9,gold,true,true'), JSON.stringify(a.sorted));
       check('레벨 여정: 30레벨 + 승진 2단계, 다음 목표 표시, 잠긴 칸은 눌러도 입지 않음', a.page.join() === 'true,32,2' && a.shut.join() === 'true,true', JSON.stringify([a.page, a.shut]));

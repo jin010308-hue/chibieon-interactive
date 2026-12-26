@@ -1,4 +1,4 @@
-/* The look of the app: thick toy buttons, drawn icons and lively panels (user 12-25: "캔디로 바꿔줘"), and the mini-game effects.
+/* The look of the app: drawn icons, lively panels and the mini-game effects (user 12-25), in white and violet since 12-26.
    Loaded after Tailwind's own sheet, body.look raises every rule above the utility classes. Icons: candy-ui.js, effects: game-effects.js. */
 .lk-emoji { display: none !important; }
 .lk-icon { display: block; flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
@@ -21,28 +21,54 @@
 .look #mini-start-gate .rule-list li:nth-child(1) { animation-delay: .1s; } .look #mini-start-gate .rule-list li:nth-child(2) { animation-delay: .17s; } .look #mini-start-gate .rule-list li:nth-child(3) { animation-delay: .24s; } .look #mini-start-gate .rule-list li:nth-child(4) { animation-delay: .31s; }
 @keyframes lk-card { from { opacity: 0; transform: translateY(40px) scale(.86) rotate(-1.500deg); } }
 
-/* ---------- 2. Thick toy buttons that go down when pressed ---------- */
-.look .glass-panel { background: rgba(255, 252, 245, .97); border: 2.500px solid #fff; box-shadow: 0 6px 0 rgba(150, 96, 52, .22), 0 16px 34px rgba(96, 54, 24, .2); backdrop-filter: none; }
-.look #top-controls .lk-btn, .look #action-dock .lk-btn { color: #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--face) 82%, #fff), var(--face) 45%) !important; border: 0; box-shadow: 0 5px 0 var(--edge), 0 9px 14px rgba(80, 40, 20, .22), inset 0 2px 0 rgba(255, 255, 255, .55) !important; text-shadow: 0 1px 1px var(--edge), 0 0 2px var(--edge), 0 0 4px var(--edge), 0 0 5px var(--edge); }
-.look #top-controls .lk-btn:active, .look #action-dock .lk-btn:active { transform: translateY(5px) scale(1.03, .95); box-shadow: 0 0 0 var(--edge), inset 0 2px 0 rgba(255, 255, 255, .4) !important; }
-.look .lk-icon { stroke-width: 2.2; filter: drop-shadow(0 1.500px 0 rgba(60, 20, 0, .28)); } .look .lk-icon .f { opacity: .38; }
-.look #top-controls { gap: 12px 7px !important; } .look.menu-open:not(.dress-open) #top-controls { gap: 9px 6px !important; }
-.look .menu-group.open { background: #fff9ee; border: 3px solid #fff; border-radius: 30px; box-shadow: 0 8px 0 rgba(150, 96, 52, .25), 0 20px 50px rgba(96, 54, 24, .3); row-gap: 14px; padding-bottom: 18px; }
-.look #top-controls .menu-group button[data-lock] { filter: saturate(.25) brightness(1.080); } .look .menu-group.open button[data-lock]::after { color: #fff; }
-.look #top-controls .menu-current { outline: 3px solid #fff; outline-offset: 0; filter: brightness(1.060); }
+/* ---------- 2. White cards, violet ink and one glossy icon per tool ----------
+   User 12-26: "캔디 버튼을 너머 각 UI들도 한 번 더 세련되고 예쁘게 ... 베이지색 기본 UI 너무 지겨워". Old: thick candy buttons, each a full block
+   of colour, on beige panels. Now the colour sits only in the icon; one button per screen is filled (.fill). */
+:root { --ink: #282150; --ink-2: #635991; --mist: #f4f2ff; --line: #e2defa; --edge-2: #cdc5f1; --accent: #6d4def; --cta: linear-gradient(#8f7bff, #6a4cf0); --cta-glow: 0 8px 18px rgba(106, 76, 240, .34), inset 0 1px 0 rgba(255, 255, 255, .5);
+  --card-shadow: 0 1px 2px rgba(58, 42, 128, .08), 0 10px 26px rgba(58, 42, 128, .16); }
+.look .glass-panel { background: rgba(255, 255, 255, .985); border: 1px solid #fff; box-shadow: var(--card-shadow); backdrop-filter: none; }
+.look :is(#top-controls, #action-dock) .lk-btn { color: var(--ink) !important; background: #fff !important; border: 1px solid #fff !important; box-shadow: var(--card-shadow); border-radius: 20px; }
+.look #action-dock .lk-btn { background: none !important; border-color: transparent !important; box-shadow: none; }
+.look :is(#top-controls, #action-dock) .lk-btn .lk-icon { box-sizing: border-box; width: 34px; height: 34px; padding: 6px; border-radius: 12px; color: #fff; stroke-width: 2.1;
+  background: radial-gradient(90% 60% at 50% 0, rgba(255, 255, 255, .5), transparent), linear-gradient(160deg, color-mix(in srgb, var(--face) 78%, #fff), var(--face) 60%, color-mix(in srgb, var(--face) 82%, var(--edge)));
+  box-shadow: 0 4px 9px color-mix(in srgb, var(--face) 42%, transparent), inset 0 1px 0 rgba(255, 255, 255, .55); }
+.look :is(#top-controls, #action-dock) .lk-btn .lk-icon .f { opacity: .34; }
+.look #action-dock .action-btn.lk-btn { flex-direction: column; gap: 3px; padding: 5px 2px 4px; height: auto; font-size: 12px; line-height: 1.2; }
+.look #action-dock { padding: 7px; border-radius: 26px; gap: 2px; }
+@media (max-height: 500px) and (orientation: landscape) { .look #action-dock .action-btn.lk-btn { flex-direction: row; gap: 7px; padding: 4px 6px; font-size: 14px; } } /* the dock hid the feet */
+/* the one filled button of the first screen */
+.look #action-dock #btn-aegyo { color: #fff !important; background: linear-gradient(160deg, #ff8fb1, #ff4f86) !important; box-shadow: 0 7px 16px rgba(255, 79, 134, .36), inset 0 1px 0 rgba(255, 255, 255, .55); text-shadow: 0 1px 2px rgba(160, 20, 70, .5); }
+.look #action-dock #btn-aegyo .lk-icon { background: rgba(255, 255, 255, .24); box-shadow: none; }
+.look :is(#top-controls, #action-dock) .lk-btn:active { transform: scale(.93); }
+.look #top-controls { gap: 8px !important; }
+html:not([lang="ko"]) .look:not(.menu-open) #top-controls > .lk-btn { font-size: 10px; letter-spacing: -.04em; }
+.look .menu-group.open { background: #fff; border: 0; border-radius: 28px; box-shadow: 0 2px 6px rgba(58, 42, 128, .08), 0 22px 54px rgba(58, 42, 128, .28); padding: 16px 12px 14px; }
+.look #top-controls .menu-group.open .lk-btn { background: var(--mist) !important; border-color: transparent !important; box-shadow: none; }
+.look #top-controls .menu-group button[data-lock] .lk-icon { filter: grayscale(.85) opacity(.55); }
+.look #top-controls .menu-current, .look #top-controls [aria-expanded="true"].mg-main { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--mist) !important; }
 @media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
-/* tabs: only the open tool is coloured; the others are white with a coloured icon, so every word stays readable */
-.look.menu-open #top-controls .menu-group.current .lk-btn:not(.menu-current) { color: #5a3010; background: #fff !important; box-shadow: 0 4px 0 #ecd6b6, inset 0 0 0 2px #f6e8d2 !important; text-shadow: none; }
-.look.menu-open #top-controls .menu-group.current .lk-btn:not(.menu-current) .lk-icon { color: var(--face); filter: none; }
+.look:not(.menu-open) #top-controls > .lk-btn { width: 60px; height: 62px; gap: 3px; font-size: 11.5px; font-weight: 800; }
+.look #top-controls .menu-group.open .lk-btn { height: 72px !important; }
+.look.menu-open #top-controls .lk-btn { border-radius: 14px; } .look.menu-open #top-controls .lk-btn .lk-icon { width: 24px; height: 24px; padding: 4px; border-radius: 8px; }
+.look.menu-open:not(.dress-open) #top-controls { gap: 6px !important; }
+.look.menu-open #top-controls .menu-group.current .lk-btn { height: 48px !important; }
+.look.menu-open #top-controls .menu-group.current .lk-btn:not(.menu-current) { background: #fff !important; }
 }
-.look #action-dock { padding-bottom: 11px; } .look #level-label { color: #fff; background: #ff7a59; }
-.look :is(.emote-card, .tex-opt, .bg-opt), .look #color-studio-grid > * { background: #fff !important; border: 2px solid #f3e2c8 !important; box-shadow: 0 4px 0 #ecd6b6 !important; }
-.look #emote-grid, .look .studio-scroll { row-gap: 12px; padding-bottom: 8px; }
-.look :is(.emote-card.active, .tex-opt.active, .bg-opt.ring-2, #color-studio-grid > .active) { background: #fff0c4 !important; border-color: #ffb52e !important; box-shadow: 0 4px 0 #e39412 !important; } .look .tex-opt.active * { color: #5a3010 !important; }
-.look .sheet-chips button { background: #fff; border: 2px solid #f3e2c8; } .look .sheet-chips button.on { background: #ff7a59; border-color: #ff7a59; }
-.look :is(.msg-card, .lp-card, .gp-card) { background: #fffaf0 !important; border: 4px solid #fff !important; border-radius: 32px !important; box-shadow: 0 10px 0 #e8b730, 0 30px 60px rgba(0, 0, 0, .4) !important; }
-.look #mini-start-begin { color: #fff !important; background: linear-gradient(#ffb04d, #ff7a2e) !important; box-shadow: 0 6px 0 #c9520d, inset 0 2px 0 rgba(255, 255, 255, .6) !important; } .look #mini-start-cancel { box-shadow: 0 5px 0 #291236 !important; margin-top: 16px; }
-.look .gp-card .gp-item { background: #fff; border: 2.500px solid #ffe0a8; box-shadow: 0 5px 0 #f0c069; }
+@media (min-width: 640px) and (min-height: 501px), (min-width: 640px) and (orientation: portrait) {
+.look #top-controls { max-width: calc(100vw - 300px); } /* the row lay over the status card and hid the name */
+.look #top-controls .lk-btn { padding: 6px 12px 6px 7px; border-radius: 16px; } .look #top-controls .lk-btn .lk-icon { width: 30px; height: 30px; padding: 5px; border-radius: 10px; } .look #top-controls #btn-sound { padding-right: 7px; }
+.look #action-dock .action-btn.lk-btn { flex-direction: row; gap: 7px; padding: 6px 12px 6px 7px; font-size: 14px; } .look #action-dock :is(#btn-reset-view, #btn-capture).lk-btn { padding: 6px; }
+}
+.look :is(.emote-card, .tex-opt, .bg-opt), .look #color-studio-grid > * { background: var(--mist) !important; border: 2px solid transparent !important; box-shadow: none !important; border-radius: 18px; }
+.look #emote-panel .emote-card { border: 2px solid transparent !important; } .look #emote-panel .emote-card.active { border-color: var(--accent) !important; }
+.look #color-studio-panel .theme-card.active { min-height: 70px; }
+.look #emote-grid, .look .studio-scroll { row-gap: 8px; padding-bottom: 8px; }
+.look :is(.emote-card.active, .tex-opt.active, .bg-opt.ring-2, #color-studio-grid > .active) { background: #fff !important; border-color: var(--accent) !important; box-shadow: 0 6px 16px rgba(109, 77, 239, .22) !important; } .look .tex-opt.active * { color: var(--ink) !important; }
+.look .sheet-chips button { background: var(--mist); border: 0; } .look .sheet-chips button.on { background: var(--accent); }
+.look :is(.msg-card, .lp-card, .gp-card) { background: #fff !important; border: 0 !important; border-radius: 30px !important; box-shadow: 0 30px 70px rgba(30, 18, 90, .42) !important; }
+.look #mini-start-begin { color: #fff !important; background: var(--cta) !important; box-shadow: var(--cta-glow) !important; } .look #mini-start-cancel { color: var(--ink) !important; background: #e9e6fc !important; box-shadow: none !important; margin-top: 12px; }
+.look .rule-list { background: var(--mist); }
+.look .gp-card .gp-item { background: var(--mist); border: 0; box-shadow: none; border-radius: 20px; }
 
 /* ---------- 3. Mini-games ---------- */
 #gfx { position: fixed; inset: 0; z-index: 64; width: 100%; height: 100%; pointer-events: none; }
@@ -80,23 +106,23 @@
   background: radial-gradient(circle, var(--face) 0 47%, rgba(255, 240, 205, .9) 48% 51%, var(--face) 52% 56%, transparent 57%), repeating-conic-gradient(from -10deg, var(--spot) 0 20deg, var(--face) 20deg 60deg); transition: transform .26s cubic-bezier(.3, 1.9, .5, 1), box-shadow .14s; }
 .look :is(#rbj-game, #baccarat) .rbj-bet-preset[data-rbj-bet="100"] { --face: #22252b; --edge: #07080a; } .look :is(#rbj-game, #baccarat) .rbj-bet-preset[data-rbj-bet="200"] { --face: #1f6fb0; --edge: #0c3557; } .look :is(#rbj-game, #baccarat) .rbj-bet-preset[data-rbj-bet="500"] { --face: #5b2f86; --edge: #2b1145; } .look :is(#rbj-game, #baccarat) .rbj-bet-preset[data-rbj-bet="1000"] { --face: #2a2622; --edge: #0d0b09; --spot: #e2b757; } .look :is(#rbj-game, #baccarat) .rbj-bet-preset.rbj-bet-max { --face: #c98a1c; --edge: #6d4507; font-size: clamp(9px, 2.5vw, 11px); line-height: 1; }
 .look :is(#rbj-game, #baccarat) .rbj-bet-preset.active { transform: translateY(-5px); color: #fff; box-shadow: 0 9px 0 var(--edge), 0 15px 14px rgba(0, 0, 0, .42), 0 0 0 3px #ffdf7e, 0 0 20px rgba(255, 205, 92, .75); }
-.look :is(#rbj-game, #baccarat) .rbj-bet-adjust > strong b { font-size: 22px; } .look :is(#rbj-game, #baccarat) .rbj-dialog { background: #fffaf0; border: 4px solid #fff; border-radius: 30px; box-shadow: 0 9px 0 #e8b730, 0 30px 60px rgba(0, 0, 0, .5); } .look :is(#rbj-game, #baccarat) .rbj-dialog > button { min-height: 48px; margin-top: 12px; border-radius: 16px; }
+.look :is(#rbj-game, #baccarat) .rbj-bet-adjust > strong b { font-size: 22px; } .look :is(#rbj-game, #baccarat) .rbj-dialog { background: #f5f3fe; border: 4px solid #fff; border-radius: 30px; box-shadow: 0 9px 0 #6d4def, 0 30px 60px rgba(0, 0, 0, .5); } .look :is(#rbj-game, #baccarat) .rbj-dialog > button { min-height: 48px; margin-top: 12px; border-radius: 16px; }
 .look :is(#rbj-game, #baccarat) :is(#rbj-result, #rbj-rules-modal, #bc-result, #bc-rules).open .rbj-dialog { animation: lk-card .5s cubic-bezier(.2, 1.4, .4, 1); }
 @media (max-height: 700px) { .look :is(#rbj-game, #baccarat) .rbj-bet-preset { flex-basis: 44px; width: 44px; } .look :is(#rbj-game, #baccarat) #rbj-actions { gap: 7px; padding: 5px 6px 9px; } }
 
 /* a floating "+145" shows over both casino tables */ :is(#rbj-game, #baccarat).open ~ .lp-float { z-index: 73; }
 
 /* ---------- 5. Chibion Pang (pang.html) ---------- */
-.pang :is(#soundToggleBtn, #hapticToggleBtn, #hintBtn, #restartBtn, #startBtn, #playAgainBtn, #pang-home-link, [data-pang-exit]) { border: 0 !important; color: #fff !important; background: linear-gradient(180deg, color-mix(in srgb, var(--face) 80%, #fff), var(--face) 46%) !important; box-shadow: 0 5px 0 var(--edge), 0 9px 13px rgba(96, 54, 24, .22), inset 0 2px 0 rgba(255, 255, 255, .55) !important; text-shadow: 0 1.500px 0 rgba(60, 20, 0, .3); transition: transform .26s cubic-bezier(.3, 1.9, .5, 1), box-shadow .14s !important; }
+.pang :is(#soundToggleBtn, #hapticToggleBtn, #hintBtn, #restartBtn, #startBtn, #playAgainBtn, #pang-home-link, [data-pang-exit]) { border: 0 !important; color: #fff !important; background: linear-gradient(180deg, color-mix(in srgb, var(--face) 80%, #fff), var(--face) 46%) !important; box-shadow: 0 8px 20px rgba(58, 42, 128, .18), inset 0 2px 0 rgba(255, 255, 255, .55) !important; text-shadow: 0 1.500px 0 rgba(58, 42, 128, .3); transition: transform .26s cubic-bezier(.3, 1.9, .5, 1), box-shadow .14s !important; }
 .pang :is(#soundToggleBtn, #hapticToggleBtn, #hintBtn, #restartBtn, #startBtn, #playAgainBtn, #pang-home-link, [data-pang-exit]):active { transform: translateY(4px) scale(1.02, .94) !important; box-shadow: 0 0 0 var(--edge), inset 0 2px 0 rgba(255, 255, 255, .4) !important; transition-duration: .06s !important; }
-.pang :is(#pang-home-link, [data-pang-exit]) { --face: #a97a55; --edge: #6d4528; } .pang #soundToggleBtn { --face: #4fb3e8; --edge: #1f77a8; } .pang #hapticToggleBtn { --face: #a884ea; --edge: #6a47ae; } .pang #hintBtn { --face: #ffb52e; --edge: #c07a08; } .pang :is(#restartBtn, #startBtn, #playAgainBtn) { --face: #ff7a3d; --edge: #c2480f; }
-.pang section > div { border: 2.500px solid #fff !important; border-radius: 20px !important; box-shadow: 0 5px 0 #ecd0a6, 0 10px 18px rgba(96, 54, 24, .12) !important; }
-.pang .board-frame { border: 4px solid #fff; box-shadow: 0 8px 0 #e0b87c, 0 20px 36px rgba(96, 56, 22, .22), inset 0 2px 4px rgba(255, 255, 255, .8); } .pang .cell { border-radius: 28%; background: linear-gradient(#cfa97a, #dfc29a); box-shadow: inset 0 2px 4px rgba(96, 56, 22, .36), inset 0 -1px 0 rgba(255, 255, 255, .5); }
+.pang :is(#pang-home-link, [data-pang-exit]) { color: var(--ink) !important; background: #ebe8fd !important; box-shadow: none !important; } .pang #soundToggleBtn { --face: #4fb3e8; --edge: #1f77a8; } .pang #hapticToggleBtn { --face: #a884ea; --edge: #6a47ae; } .pang #hintBtn { --face: #6d4def; --edge: #4e31c4; } .pang :is(#restartBtn, #startBtn, #playAgainBtn) { --face: #6d4def; --edge: #4e31c4; }
+.pang section > div { border: 2.500px solid #fff !important; border-radius: 20px !important; box-shadow: 0 8px 20px rgba(58, 42, 128, .18) !important; }
+.pang .board-frame { border: 4px solid #fff; box-shadow: 0 8px 20px rgba(58, 42, 128, .18), inset 0 2px 4px rgba(255, 255, 255, .8); } .pang .cell { border-radius: 28%; background: linear-gradient(#c7c0e7, #c7c0e7); box-shadow: inset 0 2px 4px rgba(58, 42, 128, .36), inset 0 -1px 0 rgba(255, 255, 255, .5); }
 .pang .tile { transition: transform .22s cubic-bezier(.3, 1.8, .5, 1), opacity .16s; } .pang .tile.anim-drop { animation: pang-drop .4s cubic-bezier(.3, 1.3, .5, 1); }
 @keyframes pang-drop { 0% { transform: translateY(-70%) scale(.94, 1.08); } 55% { transform: translateY(5%) scale(1.1, .88); } 78% { transform: translateY(-3%) scale(.97, 1.04); } }
 .pang .tile.anim-pop { animation: pang-pop .24s ease-in forwards; } @keyframes pang-pop { 40% { transform: scale(1.3) rotate(9deg); filter: brightness(1.7); opacity: 1; } 100% { transform: scale(0) rotate(-30deg); filter: brightness(2.2); opacity: 0; } }
-.pang .float-popup { font-size: 1.300em; -webkit-text-stroke: 0; } .pang :is(#readyModal, #gameOverModal) > div { border: 4px solid #fff; border-radius: 30px; box-shadow: 0 9px 0 #e8b730, 0 30px 60px rgba(0, 0, 0, .35); animation: lk-card .5s cubic-bezier(.2, 1.4, .4, 1); }
+.pang .float-popup { font-size: 1.300em; -webkit-text-stroke: 0; } .pang :is(#readyModal, #gameOverModal) > div { border: 4px solid #fff; border-radius: 30px; box-shadow: 0 8px 20px rgba(58, 42, 128, .18); animation: lk-card .5s cubic-bezier(.2, 1.4, .4, 1); }
 .pang #scoreDisplay.gfx-pop { animation: gfx-pop .38s cubic-bezier(.2, 1.6, .4, 1); }
 
 /* ---------- 6. Golden Ball Hoop (hoop-court.js draws the full-screen court) ---------- */
-.look #hp-say { border: 2px solid #fff; border-radius: 14px; box-shadow: 0 4px 0 #ecd6b6; } .look #hp-zone { box-shadow: 0 4px 0 rgba(20, 6, 30, .55); }
+.look #hp-say { border: 2px solid #fff; border-radius: 14px; box-shadow: 0 4px 0 #e2defa; } .look #hp-zone { box-shadow: 0 4px 0 rgba(20, 6, 30, .55); }
