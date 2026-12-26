@@ -279,6 +279,32 @@ const PLAY_MOVES = {};
     pig: ['💰', '꿀꿀~ 복 들어와요! 💰', [[180, 0, 0.14, 'sawtooth', 0.06, 130], [190, 0.2, 0.14, 'sawtooth', 0.06, 130], [180, 0.9, 0.14, 'sawtooth', 0.06, 130], [200, 1.1, 0.2, 'sawtooth', 0.06, 130]], (p, t) => { const s = Math.sin(t * 5); p.rotZ = s * 0.12; p.offX = s * 0.07; p.squashXZ = 1.03; p.headX = 0.05; p.arms = { lz: -0.8 - s * 0.2, rz: 0.8 - s * 0.2, lx: -0.2, rx: -0.2 }; }]
   };
   Object.entries(CALLS).forEach(([k, [icon, speech, notes, pose]]) => move('zh_' + k, { icon, duration: 2.8, face: happy, speech, symbols: { emojis: [icon, '✨'], every: 0.45, count: 1 }, pose(p, t) { const out = 1 - smooth(2.3, 2.75, t), q = { ...p }; pose(p, t); Object.keys(p).forEach((n) => { if (typeof p[n] === 'number' && typeof q[n] === 'number') p[n] = q[n] + (p[n] - q[n]) * out; }); if (p.rootY !== null) p.rootY *= out; once(t, 0.05, 'c', () => tone(notes)); } }));
+  // ================= 쇼타임 set (2026-12-26): one move for each new costume or prop =================
+  // A costume moves its body and head only, so its arms and what it wears stay as they are. A prop moves itself (turns, sways or bobs
+  // around its own place) and a ride or swim ring bobs with the body. Every move fades out at its end and undo() puts the prop back
+  // where it was, so an interrupted move leaves nothing behind.
+  const SHOW = {
+    n_magic: ['🎩', 'body'], n_bell: ['🛎️', 'body'], n_slot: ['🎰', 'body'], n_cloud: ['🌈', 'body'], n_snail: ['🐌', 'body'],
+    n_cactus: ['🌵', 'body'], n_sandwich: ['🥪', 'body'], p_key: ['🗝️', 'turn'], p_glasswing: ['🦋', 'sway'], p_lei: ['🌺', 'sway'],
+    p_propeller: ['🚁', 'turn'], p_nest: ['🐣', 'bob'], p_tiara: ['👑', 'turn'], p_heartglass: ['😍', 'bob'], p_starglass: ['🤩', 'sway'],
+    p_rose: ['🌹', 'sway'], p_umbrella: ['☔', 'bob'], p_candy: ['🍭', 'sway'], p_cloudride: ['☁️', 'ride'], p_duck: ['🦆', 'ride'],
+    p_ufo: ['🛸', 'ride']
+  };
+  Object.entries(SHOW).forEach(([id, [icon, kind]], i) => {
+    const D = 2.8, notes = [[660 + 37 * i, 0, 0.1], [880 + 37 * i, 0.15, 0.1], [1320 + 37 * i, 0.3, 0.22, 'triangle', 0.05, 1100 + 37 * i]];
+    move(id, { icon, duration: D, face: happy, speech: () => (COS_BY_ID[id] || ACC_BY_ID[id]).speech, /* the item's own line, already translated */ symbols: { emojis: [icon, '✨'], every: 0.45, count: 1 }, pose(p, t) {
+      const out = 1 - smooth(D - 0.5, D - 0.15, t), k = smooth(0.1, 0.5, t) * out, w = Math.sin(t * 4 + i);
+      once(t, 0.05, 'c', () => tone(notes)); once(t, 0.6, 'p', () => puff([icon, '✨'], 6));
+      if (kind === 'body') { p.headZ = w * 0.07 * k; p.rootY = Math.abs(Math.sin(t * 5)) * 0.03 * k; p.squashY = 1 + 0.02 * Math.sin(t * 8) * k; return; }
+      if (kind === 'ride') { p.rootY = Math.abs(Math.sin(t * 4)) * 0.035 * k; p.headZ = w * 0.05 * k; return; }
+      const g = acc(id), r0 = state.emote.rest || (state.emote.rest = { p: g.position.clone(), r: g.rotation.clone() });
+      undo(() => { g.position.copy(r0.p); g.rotation.copy(r0.r); });
+      if (kind === 'turn') g.rotation.y = r0.r.y + w * 0.5 * k;
+      if (kind === 'sway') g.rotation.z = r0.r.z + w * 0.12 * k;
+      if (kind === 'bob') g.position.y = r0.p.y + Math.abs(Math.sin(t * 5)) * 0.015 * k;
+      p.headZ = w * 0.05 * k;
+    } });
+  });
   void mix;
   updateItemActionButton();
 })();
