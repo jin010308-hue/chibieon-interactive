@@ -1314,9 +1314,5 @@ ChibiSettings.addLanguage('en', {
 "입고 배경으로 떠나기": "Wear it and go there",
 "코스튬만 입어보기": "Just wear the costume",
 "코스튬과 배경을 함께 드려요!": "You get a costume and a background!",
-"모아 둔 스탬프로 시크릿 배경이 열렸어요! 배경 메뉴에서 골라 보세요": "Your stamps opened secret backgrounds!\nPick one in the background menu",
-"전부 터뜨렸다!": "All popped!",
-"뽁뽁이 {0}개 완벽 클리어 🏆": "{0} bubbles, a perfect clear 🏆",
-"'원래대로'를 누르면 새 뽁뽁이로 다시 포장해 줘요! 🫧": "Press 'Reset' and I'll get wrapped in fresh bubbles! 🫧",
-"🧪 5개만 남기기": "🧪 Leave 5"
+"모아 둔 스탬프로 시크릿 배경이 열렸어요! 배경 메뉴에서 골라 보세요": "Your stamps opened secret backgrounds!\nPick one in the background menu"
 });

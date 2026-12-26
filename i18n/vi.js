@@ -1314,9 +1314,5 @@ ChibiSettings.addLanguage('vi', {
 "입고 배경으로 떠나기": "Mặc và đến đó ngay",
 "코스튬만 입어보기": "Chỉ mặc thử trang phục",
 "코스튬과 배경을 함께 드려요!": "Tặng bạn cả trang phục và phông nền!",
-"모아 둔 스탬프로 시크릿 배경이 열렸어요! 배경 메뉴에서 골라 보세요": "Các con dấu đã mở phông nền bí mật!\nHãy chọn trong menu phông nền",
-"전부 터뜨렸다!": "Nổ hết rồi!",
-"뽁뽁이 {0}개 완벽 클리어 🏆": "{0} bong bóng, hoàn hảo tuyệt đối 🏆",
-"'원래대로'를 누르면 새 뽁뽁이로 다시 포장해 줘요! 🫧": "Nhấn \"Đặt lại\" để bọc lại bằng bong bóng mới! 🫧",
-"🧪 5개만 남기기": "🧪 Chừa lại 5"
+"모아 둔 스탬프로 시크릿 배경이 열렸어요! 배경 메뉴에서 골라 보세요": "Các con dấu đã mở phông nền bí mật!\nHãy chọn trong menu phông nền"
 });
