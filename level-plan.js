@@ -10,34 +10,34 @@ window.LevelPlan = (() => {
   const LEVELS = {
     1: { game: 'pop cup', emote: 'hello bow cheer love excited curious', acc: 'glasses clover', color: 'original clover', tex: 'clay', snack: 'bungeo samgak melon cookie' },
     2: { game: 'card', acc: 'hat scarf' },
-    3: { cos: 'dealer', place: 'fourcut', frame: 'cream chip sky', emote: 'flower kiss shock', acc: 'magnifier' },
+    3: { cos: 'dealer', place: 'fourcut', frame: 'cream chip sky', emote: 'flower kiss shock', acc: 'magnifier p_heartglass' },
     4: { game: 'link', color: 'sky', snack: 'cone daifuku', acc: 'gift kf94Mask' },
-    5: { acc: 'duckling bubbles sunglasses', tex: 'fur' },
+    5: { acc: 'duckling bubbles sunglasses p_lei', tex: 'fur', cos: 'n_cactus' },
     6: { game: 'hoop', cos: 't_runner', emote: 'cry angry sleep', snack: 'lemon', acc: 'camera tumbler2_3' },
-    7: { tex: 'brick', color: 'snow', acc: 'fan' },
+    7: { tex: 'brick', color: 'snow', acc: 'fan p_rose', cos: 'n_sandwich' },
     8: { game: 'pang', acc: 'kitten', cos: 'hanbok_boy hanbok_girl', snack: 'goguma' },
-    9: { cos: 'f_chef', emote: 'sneeze party peek', frame: 'berry', acc: 'hammer balloons' },
+    9: { cos: 'f_chef', emote: 'sneeze party peek', frame: 'berry', acc: 'hammer balloons p_propeller' },
     10: { game: 'duel', acc: 'zh_rat zh_ox zh_tiger zh_rabbit zh_dragon zh_snake zh_horse zh_sheep zh_monkey zh_rooster zh_dog zh_pig net', cos: 't_seoul', snack: 'chili' },
-    11: { acc: 'puppy bike', tex: 'crochet' },
+    11: { acc: 'puppy bike p_candy', tex: 'crochet', cos: 'n_snail' },
     12: { game: 'russian-blackjack', cos: 't_vlog t_soccer', color: 'cobalt' },
-    13: { mask: 'bongsan', cos: 'f_bee', emote: 'dizzy gum hurry' },
-    14: { tex: 'glass', cos: 'chuseok songpyeon', acc: 'xylophone', frame: 'check' },
+    13: { mask: 'bongsan', cos: 'f_bee', emote: 'dizzy gum hurry', acc: 'p_starglass' },
+    14: { tex: 'glass', cos: 'chuseok songpyeon', acc: 'xylophone p_nest', frame: 'check' },
     15: { acc: 'bunny', cos: 't_taekwondo t_seonbi t_hanyang' },
-    16: { tex: 'terrazzo', cos: 'f_berry', acc: 'moto' },
-    17: { cos: 'liberation t_busan t_fisher', color: 'lavender', emote: 'roll melt' },
-    18: { mask: 'peking', acc: 'hedgehog' },
-    19: { tex: 'jelly', cos: 'ref_qipao ref_hanfu', frame: 'night' },
+    16: { tex: 'terrazzo', cos: 'f_berry n_bell', acc: 'moto' },
+    17: { cos: 'liberation t_busan t_fisher', color: 'lavender', emote: 'roll melt', acc: 'p_duck' },
+    18: { mask: 'peking', acc: 'hedgehog', cos: 'n_cloud' },
+    19: { tex: 'jelly', cos: 'ref_qipao ref_hanfu', frame: 'night', acc: 'p_key' },
     20: { color: 'blossom', cos: 'jackolantern dracula frankenstein witch zombie ref_mummy', acc: 'wings' },
     21: { tex: 'holo', cos: 't_suit', emote: 'surprisebox raincloud' },
-    22: { acc: 'penguin', cos: 'ref_pinocchio' },
-    23: { mask: 'kabuki', cos: 't_kpop' },
-    24: { tex: 'chrome', cos: 'ref_nutcracker' },
-    25: { cos: 'royal_red royal_blue', emote: 'soul' },
+    22: { acc: 'penguin p_umbrella', cos: 'ref_pinocchio n_magic' },
+    23: { mask: 'kabuki', cos: 't_kpop n_slot' },
+    24: { tex: 'chrome', cos: 'ref_nutcracker', acc: 'p_tiara' },
+    25: { cos: 'royal_red royal_blue n_dj', emote: 'soul', acc: 'p_cloudride' },
     26: { cos: 'ref_panda', acc: 'sword' },
     27: { cos: 'furisode_kimono mens_yukata t_blossom' },
-    28: { tex: 'galaxy' },
-    29: { cos: 'ref_pan f_astro' },
-    30: { acc: 'dragon', color: 'vip' }
+    28: { tex: 'galaxy', acc: 'p_glasswing', cos: 'n_disco' },
+    29: { cos: 'ref_pan f_astro n_star' },
+    30: { acc: 'dragon p_ufo', color: 'vip', cos: 'n_frost' }
   };
   const TOP = 30, need0 = (n) => Math.round((100 + 30 * (n - 1) + 3 * (n - 1) * (n - 1)) / 10) * 10;
   // Affection points from level n to n + 1: 100 at Lv.1, 610 at Lv.10, 1,750 at Lv.20, level from Lv.30 on.
@@ -60,7 +60,9 @@ window.LevelPlan = (() => {
   // nobody loses a game or an outfit to the new table.
   const OLD_GAMES = { duel: 6, hoop: 6, link: 6, pang: 10, 'russian-blackjack': 10 };
   const OLD_COSTUMES = [[4, 'dealer'], [8, 'f_'], [12, 't_'], [14, 'dracula|frankenstein|jackolantern|zombie|witch|ref_mummy'], [15, 'ref_pan|ref_panda|ref_pinocchio|ref_nutcracker']];
+  const LATER = /^[np]_/; // the 쇼타임 set came after this plan: an old save opens it by level like everyone else
   function oldLevel(kind, id) {
+    if (LATER.test(id)) return Infinity;
     switch (kind) {
       case 'game': return OLD_GAMES[id] || 1;
       case 'cos': { const hit = OLD_COSTUMES.find(([, names]) => names.split('|').some((n) => (n.endsWith('_') ? id.startsWith(n) : id === n))); return hit ? hit[0] : 10; }
