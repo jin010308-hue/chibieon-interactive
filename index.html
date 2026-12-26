@@ -162,18 +162,20 @@
     #item-action-label .ia-line { display: block; font-size: 9.5px; line-height: 1.05; letter-spacing: -0.03em; white-space: normal; }
     html:lang(ko) #item-action-label .ia-line { width: 2em; margin: 0 auto; word-break: break-all; }
     /* Several moves at once (item in the hand, costume, props): the button opens this small choice above itself (user 12-26). */
-    #item-menu { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 2; box-sizing: border-box; width: max-content; max-width: min(100%, 492px); border-radius: 22px; }
+    /* One row of small tiles; four fit, from five on the row slides sideways and a cut-off tile shows there is more (user 12-27; old: 74 px tiles wrapping into rows) */
+    #item-menu { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 2; box-sizing: border-box; width: max-content; max-width: min(100%, 272px); border-radius: 18px; }
     footer:has(> #item-menu:not([hidden])) { z-index: 41; } /* over an open costume or prop list, which hid the last choices on wide screens */
     #item-menu[hidden], html.clay-mode #item-menu, html.bubble-mode #item-menu { display: none; }
     #item-menu::after { content: ''; position: absolute; left: var(--tail, 50%); bottom: -6px; width: 14px; height: 14px; margin-left: -7px; background: #fff; border-radius: 0 0 4px 0; transform: rotate(45deg); }
-    #item-menu-list { position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px; max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); overflow-y: auto; }
-    #item-menu-list button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; box-sizing: border-box; width: 74px; min-height: 64px; padding: 6px 2px; letter-spacing: -0.03em;
-      border: 0; border-radius: 16px; background: #f4f2ff; color: #282150; font-size: 11px; font-weight: 700; line-height: 1.15; cursor: pointer; touch-action: manipulation; transition: transform .16s; }
-    html:not([lang="ko"]) #item-menu-list button { font-size: 10px; } /* longer words */
+    #item-menu-list { position: relative; z-index: 1; display: flex; flex-wrap: nowrap; gap: 4px; padding: 6px; overflow: auto hidden; border-radius: inherit; touch-action: pan-x; overscroll-behavior: contain; scrollbar-width: none; }
+    #item-menu-list::-webkit-scrollbar { display: none; }
+    #item-menu-list button { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-sizing: border-box; width: 56px; height: 52px; padding: 3px 1px; letter-spacing: -0.05em;
+      border: 0; border-radius: 13px; background: #f4f2ff; color: #282150; font-size: 9.5px; font-weight: 700; line-height: 1.1; cursor: pointer; touch-action: manipulation; transition: transform .16s; }
+    html:not([lang="ko"]) #item-menu-list button { font-size: 8.5px; } /* longer words */
     #item-menu-list button:active { transform: scale(.93); background: #e2defa; }
     #item-menu-list button:focus-visible { outline: 2px solid #6d4def; outline-offset: -2px; }
-    #item-menu-list button > span:first-child { font-size: 24px; line-height: 1.1; }
-    #item-menu-list button > span + span { max-width: 100%; word-break: keep-all; overflow-wrap: anywhere; }
+    #item-menu-list button > span:first-child { font-size: 19px; line-height: 1.1; }
+    #item-menu-list button > span + span { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; text-align: center; }
     #btn-item-action[aria-expanded="true"] { outline: 2px solid #6d4def; outline-offset: -2px; }
     @media (min-width: 640px) {
       #action-dock .action-btn { height: 46px; padding: 0 12px; gap: 6px; flex-direction: row; font-size: 14px; letter-spacing: 0; }
@@ -727,14 +729,12 @@
       body.dress-open.dress-try > footer > :not(#item-menu, #action-dock), body.dress-open.dress-try #action-dock > :not(#btn-item-action) { display: none !important; }
       body.dress-open.dress-try #action-dock { width: auto; padding: 0; background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
       body.dress-open.dress-try :is(#item-menu, #btn-item-action) { pointer-events: auto; }
-      body.dress-open.dress-try #item-menu { max-width: calc(100% - 24px); }
-      body.dress-open.dress-try #item-menu-list { max-height: calc(100vh - var(--sheet) - 80px); max-height: calc(100dvh - var(--sheet) - 80px); }
+      body.dress-open.dress-try #item-menu { max-width: min(calc(100% - 24px), 272px); }
       body.dress-open.dress-try #btn-item-action { flex: none; flex-direction: row !important; gap: 6px; height: 44px !important; padding: 0 16px 0 12px !important; border-radius: 22px; color: #fff !important; background: linear-gradient(160deg, #8a6bff, #4e31c4) !important; box-shadow: 0 6px 16px rgba(78, 49, 196, .38); overflow: visible; }
       body.dress-open.dress-try #item-action-label .ia-line { width: auto !important; font-size: 13px !important; letter-spacing: 0; white-space: nowrap; word-break: keep-all; }
     }
     @media (max-height: 500px) and (orientation: landscape) {
       body.dress-open.dress-try > footer { right: calc(100% - var(--sheet-left)); bottom: 10px; }
-      body.dress-open.dress-try #item-menu-list { max-height: calc(100vh - 90px); max-height: calc(100dvh - 90px); }
     }
     @media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
       body.dress-open { --sheet: clamp(270px, 43vh, 400px); --sheet: clamp(270px, 43dvh, 400px); }
@@ -7718,6 +7718,7 @@
         return b;
       }));
       el.hidden = false;
+      ITEM_MENU.list.scrollLeft = 0;
       itemActionBtnEl.setAttribute('aria-expanded', 'true');
       placeItemMenu();
     }
@@ -7732,6 +7733,8 @@
       el.style.left = `${left}px`;
       el.style.setProperty('--tail', `${mid - left}px`);
     }
+    // a mouse wheel only turns up and down: it slides the row too
+    ITEM_MENU.list.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); ITEM_MENU.list.scrollLeft += e.deltaX || e.deltaY; }, { passive: false });
     document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#item-menu, #btn-item-action')) closeItemMenu(); }, true);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeItemMenu(); });
     window.addEventListener('resize', placeItemMenu);
