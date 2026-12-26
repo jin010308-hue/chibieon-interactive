@@ -3027,18 +3027,18 @@
       const ctx = canvas.getContext('2d');
 
       const bgGrad = ctx.createLinearGradient(0, 0, 1024, 0);
-      bgGrad.addColorStop(0, '#c8c3ba');
-      bgGrad.addColorStop(0.5, '#eae5dc');
-      bgGrad.addColorStop(1, '#c8c3ba');
+      bgGrad.addColorStop(0, '#e4e8fb');
+      bgGrad.addColorStop(0.5, '#f8f9ff');
+      bgGrad.addColorStop(1, '#e4e8fb');
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, 1024, 192);
 
       // Subtle inner metallic border
-      ctx.strokeStyle = 'rgba(85, 72, 58, 0.35)';
-      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(106, 80, 238, 0.55)';
+      ctx.lineWidth = 4;
       ctx.strokeRect(18, 18, 988, 156);
 
-      ctx.fillStyle = '#332419';
+      ctx.fillStyle = '#33277a';
       ctx.font = 'bold 74px "Jua", "Inter", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -3659,7 +3659,12 @@
     const turntableGroup = new THREE.Group();
     scene.add(turntableGroup);
 
-    // Metallic pedestal stand with the PEDESTAL_NAME plate
+    // Default pedestal with the PEDESTAL_NAME plate, in the white and violet of the interface (user 12-26: "기본 단상만 지금 UI에 어울리게").
+    // Old: silver metal, it mirrored the warm lamps and looked beige. Enamel colours are cooler than they look, the lamps warm them.
+    const pedestalEnamel = (hex, o) => new THREE.MeshPhysicalMaterial(Object.assign({ color: srgbColor(hex), roughness: 0.42, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.18, envMapIntensity: 0.55 }, o));
+    const pedestalTopMat = pedestalEnamel('#d3dfff', { roughness: 0.6, clearcoat: 0.15 });
+    const pedestalBandMat = pedestalEnamel('#9a96ff', { roughness: 0.3, clearcoat: 1 });
+    const pedestalTrimMat = pedestalEnamel('#6a50ee', { roughness: 0.3, clearcoat: 1 });
     const pedestalGroup = new THREE.Group();
     turntableGroup.add(pedestalGroup);
 
@@ -3667,19 +3672,26 @@
     // floor props stay where they were. The nameplate keeps its letter size: only its arc gets narrower.
     const STAGE = 1.5;
     let stagePicked = 'classic'; // chosen pedestal design (stages.js), saved as `stage`
-    const topDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.92 * STAGE, 0.96 * STAGE, 0.08, 96), silverMat);
+    const topDisc = new THREE.Mesh(new THREE.LatheGeometry([[0.96, -0.04], [0.952, 0.002], [0.946, 0.018], [0.936, 0.03], [0.922, 0.0375], [0.905, 0.04], [0, 0.04]].map(([x, y]) => new THREE.Vector2(x * STAGE, y)), 96), pedestalTopMat); // soft lip
     topDisc.position.y = -0.04;
     topDisc.receiveShadow = true;
     topDisc.castShadow = true;
     pedestalGroup.add(topDisc);
 
-    const midRing = new THREE.Mesh(new THREE.CylinderGeometry(0.98 * STAGE, 1.03 * STAGE, 0.14, 96), silverMat);
+    // A thin violet line set into the top
+    const topLine = new THREE.Mesh(new THREE.RingGeometry(0.835 * STAGE, 0.848 * STAGE, 128), pedestalTrimMat);
+    topLine.rotation.x = -Math.PI / 2;
+    topLine.position.y = 0.0015;
+    topLine.receiveShadow = true;
+    pedestalGroup.add(topLine);
+
+    const midRing = new THREE.Mesh(new THREE.CylinderGeometry(0.98 * STAGE, 1.03 * STAGE, 0.14, 96), pedestalBandMat);
     midRing.position.y = -0.15;
     midRing.receiveShadow = true;
     midRing.castShadow = true;
     pedestalGroup.add(midRing);
 
-    const baseFoot = new THREE.Mesh(new THREE.CylinderGeometry(1.06 * STAGE, 1.08 * STAGE, 0.05, 96), silverDarkMat);
+    const baseFoot = new THREE.Mesh(new THREE.CylinderGeometry(1.06 * STAGE, 1.08 * STAGE, 0.05, 96), pedestalTrimMat);
     baseFoot.position.y = -0.235;
     baseFoot.receiveShadow = true;
     pedestalGroup.add(baseFoot);

@@ -1,5 +1,5 @@
 /* The status card at the top left (user 12-26: "왼쪽 위 레벨 UI도 분위기 맞춰서 세련되게"): level in a casino chip, one bar with the points inside,
-   and the next goal. Phone width about 199 px: first 153, then 230, the user asked for between the two (12-26). index.html only, after candy-ui.css. iPhone margins: device-fit.css. */
+   and the next goal. Phone width about 199 px: first 153, then 230, the user asked for between the two (12-26). index.html only, after candy-ui.css. */
 #hud-profile { top: 12px; left: 12px; width: max-content; min-width: 186px; max-width: min(206px, calc(100vw - 96px)); color: var(--ink); }
 #hud-profile-content { border-radius: 20px; padding: 8px; }
 .hc-top { display: flex; align-items: center; gap: 9px; padding-right: 20px; }

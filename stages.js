@@ -1,7 +1,7 @@
 /* Pedestal designs (user 12-26: "단상도 여러 가지 디자인 시도해볼래?"). Loaded after fun-play.js. Every design is our own drawing and
    modelling, built when it is picked and freed when another one is.
    The rules all of them keep: standing surface at y = 0 and flat out to where pets and friends stand (r 1.3), foot at y = -0.26 on the
-   floor, no wider than r 1.5 so that both ends show on a phone, few draw calls. The first one, `classic`, is the metal stand of index.html. */
+   floor, no wider than r 1.5 so that both ends show on a phone, few draw calls. The first one, `classic`, is the white and violet stand of index.html. */
 window.Stages = (() => {
   'use strict';
   const PI = Math.PI, TAU = PI * 2, FOOT = -0.26, clamp01 = (v) => Math.min(1, Math.max(0, v)), smooth = (a, b, t) => { const x = clamp01((t - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -67,7 +67,7 @@ window.Stages = (() => {
 
   // ---------- the designs ----------
   const DESIGNS = [
-    { id: 'classic', name: '기본 은색' },
+    { id: 'classic', name: '기본 라일락' },
 
     // the app's own thick button, big enough to stand on; it goes down a little when Chibion lands
     { id: 'candy', name: '캔디 버튼', build(g) {
