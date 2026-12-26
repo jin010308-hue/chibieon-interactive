@@ -10825,6 +10825,31 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const R = CHIP_RING.outer, a = s / R, r = R + rho;
       return out.set(r * Math.sin(a), r * Math.cos(a), z);
     };
+    // Seats a finished hat on the chip ring (user 12-26: "모자가 너무 붕 떠있거나 칩을 뚫는"). `o` is placed in ring space: y 0 = the top
+    // of the ring, z 0 = its middle. droop bends the hat down to both sides like the ring's own curve (0.6 = exactly the ring), so a
+    // flat rim or brim no longer touches at one point only; the top of the hat (from `stiff` up) keeps its shape.
+    // roll turns the hat round the ring's axis, which never changes the fit. Old: each hat had its own height and tilt by eye.
+    function seatOnRing(o, { droop = 0, roll = 0, stiff = 0.3 } = {}) {
+      const g = new THREE.Group(), turn = new THREE.Group(); // the same frame as maneRing
+      g.position.set(0, 0, -0.02); g.rotation.x = -0.05; turn.rotation.z = roll; g.add(turn);
+      const seat = new THREE.Group(); seat.position.y = CHIP_RING.outer; turn.add(seat); seat.add(o);
+      if (!droop) return g;
+      seat.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(seat.matrixWorld).invert(), M = new THREE.Matrix4(), back = new THREE.Matrix4(), N = new THREE.Matrix3(), NB = new THREE.Matrix3(), p = new THREE.Vector3(), n = new THREE.Vector3();
+      o.traverse((m) => {
+        if (!m.isMesh || m.isInstancedMesh) return;
+        const geo = m.geometry = m.geometry.clone(), P = geo.attributes.position, Q = geo.attributes.normal;
+        M.multiplyMatrices(inv, m.matrixWorld); back.copy(M).invert(); N.getNormalMatrix(M); NB.getNormalMatrix(back);
+        for (let i = 0; i < P.count; i++) {
+          p.fromBufferAttribute(P, i).applyMatrix4(M);
+          const k = droop * (1 - 0.6 * Math.min(1, Math.max(0, p.y / stiff))), x = p.x;
+          if (Q) { n.fromBufferAttribute(Q, i).applyMatrix3(N); n.x += 2 * k * x * n.y; n.normalize().applyMatrix3(NB).normalize(); Q.setXYZ(i, n.x, n.y, n.z); }
+          p.y -= k * x * x; p.applyMatrix4(back); P.setXYZ(i, p.x, p.y, p.z);
+        }
+        P.needsUpdate = true; if (Q) Q.needsUpdate = true; geo.computeBoundingBox(); geo.computeBoundingSphere();
+      });
+      return g;
+    }
     function seoulCapSdf(x, y, z, cfg = SEOUL_CAP) { // 크라운 안(−)/밖(+) 근사 거리 — 레고 옷 판정용(아랫단 아래는 항상 밖)
       const { A, C, n, m, rim, D, p, top } = cfg, R = CHIP_RING.outer;
       const s = R * Math.atan2(x, y), rho = Math.hypot(x, y) - R;
@@ -10847,7 +10872,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const vl = Math.max(0, v - e), vh = Math.min(Math.PI / 2, v + e);
         b.subVectors(at(u, vh, b), at(u, vl, N));
         N.crossVectors(a, b);
-        if (N.lengthSq() < 1e-16) N.set(P.x, P.y, 0); // 꼭대기(극점): 링 바깥 방향
+        if (N.lengthSq() < 1e-22) N.set(P.x, P.y, 0); // 꼭대기(극점): 링 바깥 방향 (old limit 1e-16 also caught the front of the royal cap: a black hole-like patch)
         N.normalize();
         if (ref) { if (N.dot(ref(P, Q)) < 0) N.negate(); }
         else if (N.dot(Q.set(P.x, P.y - CHIP_RING.outer, P.z)) < 0 && v < Math.PI / 2 - 1e-6) N.negate();
@@ -10973,8 +10998,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // wrap-around sport sunglasses pushed up onto the front of the running cap
     // closed flat ribbon around the head (squircle path in xz), textured along its length
     // wrap: [x, z] 점들(머리 뒤 갈기 등)을 주면 고리가 그 점들까지 팽팽하게 감싼다(볼록 껍질).
-    function ribbonLoop({ y = 0.46, h = 0.1, t = 0.024, a = 0.78, b = 0.32, cz = 0.0, n = 5, tex = null, hex = '#ffffff', wrap = null } = {}) {
+    function ribbonLoop({ y = 0.46, h = 0.1, t = 0.024, a = 0.78, b = 0.32, cz = 0.0, n = 5, tex = null, hex = '#ffffff', wrap = null, upper = null } = {}) {
       const N = 180;
+      const path = (a, b, wrap) => {
       let P = [];
       for (let i = 0; i <= N; i++) {
         const th = (i / N) * Math.PI * 2;
@@ -11011,6 +11037,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           P.push([Math.cos(th) * r, cz + Math.sin(th) * r]);
         }
       }
+      return P; };
+      // upper: the same for the top edge. The head is round, so a level strip stood 14 cm off the ring at its top edge.
+      const P = path(a, b, wrap), U = upper ? path(upper.a, upper.b, upper.wrap) : P;
       // texture u by arc length (not by angle): the squircle's flat front would otherwise stretch the print
       const cum = [0];
       for (let i = 1; i <= N; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
@@ -11018,11 +11047,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const strip = (fn) => {
         const base = pos.length / 3;
         for (let i = 0; i <= N; i++) {
-          const p = P[i], q = P[(i + 1) % N], o = P[(i - 1 + N) % N];
+          const p = P[i], w = U[i], q = P[(i + 1) % N], o = P[(i - 1 + N) % N];
           let tx = q[0] - o[0], tz = q[1] - o[1];
           const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
           const nx = tz, nz = -tx;
-          const [A, B] = fn(p, nx, nz);
+          const [A, B] = fn(p, nx, nz, w);
           pos.push(...A, ...B);
           const u = 1 - cum[i] / cum[N];
           uv.push(u, 1, u, 0);
@@ -11033,10 +11062,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         }
       };
       const ht = t / 2, hh = h / 2;
-      strip((p, nx, nz) => [[p[0] + nx * ht, y + hh, p[1] + nz * ht], [p[0] + nx * ht, y - hh, p[1] + nz * ht]]); // outer
-      strip((p, nx, nz) => [[p[0] - nx * ht, y - hh, p[1] - nz * ht], [p[0] - nx * ht, y + hh, p[1] - nz * ht]]); // inner
-      strip((p, nx, nz) => [[p[0] - nx * ht, y + hh, p[1] - nz * ht], [p[0] + nx * ht, y + hh, p[1] + nz * ht]]); // top edge
-      strip((p, nx, nz) => [[p[0] + nx * ht, y - hh, p[1] + nz * ht], [p[0] - nx * ht, y - hh, p[1] - nz * ht]]); // bottom edge
+      strip((p, nx, nz, w) => [[w[0] + nx * ht, y + hh, w[1] + nz * ht], [p[0] + nx * ht, y - hh, p[1] + nz * ht]]); // outer
+      strip((p, nx, nz, w) => [[p[0] - nx * ht, y - hh, p[1] - nz * ht], [w[0] - nx * ht, y + hh, w[1] - nz * ht]]); // inner
+      strip((p, nx, nz, w) => [[w[0] - nx * ht, y + hh, w[1] - nz * ht], [w[0] + nx * ht, y + hh, w[1] + nz * ht]]); // top edge
+      strip((p, nx, nz, w) => [[p[0] + nx * ht, y - hh, p[1] + nz * ht], [p[0] - nx * ht, y - hh, p[1] - nz * ht]]); // bottom edge
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -11053,7 +11082,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const Y = 0.46, HB = 0.17;
       // 뒤통수 갈기까지 감싼다: 예전 고리는 칩 링만 둘러(뒤 깊이 0.325) 뒤쪽 갈기(깊이 약 0.82)를 뚫고 지나가고,
       // 옆에서는 링 모서리와 갈기 사이 허공에 떠 보였다. 머리띠 높이의 머리 뒤쪽 정점으로 볼록 껍질을 만든다.
-      const wrap = [];
+      const wrap = [], high = []; // high: the points the top edge goes round
       if (typeof headModelGroup !== 'undefined') {
         headModelGroup.updateMatrixWorld(true);
         const inv = new THREE.Matrix4().copy(headModelGroup.matrixWorld).invert(), v = new THREE.Vector3(), m = new THREE.Matrix4();
@@ -11064,14 +11093,15 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           const p = o.geometry.attributes.position;
           for (let i = 0; i < p.count; i += 2) {
             v.fromBufferAttribute(p, i).applyMatrix4(m);
-            if (v.z < 0 && Math.abs(v.y - Y) < HB / 2) wrap.push([v.x * 1.02, v.z * 1.02 - 0.006]);
+            if (v.z < 0 && Math.abs(v.y - Y) < HB / 2) { const q = [v.x * 1.03, v.z * 1.03 - 0.008]; wrap.push(q); if (v.y > Y - HB * 0.15) high.push(q); }
           }
         });
       }
       const W0 = 3840, H = 160; // 3840 px ≈ 4.1 길이 기준(글자 비율 유지)
       const c = document.createElement('canvas'); c.height = H; c.width = W0;
       const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
-      const loop = ribbonLoop({ y: Y, h: HB, t: 0.026, a: 0.79, b: 0.325, cz: 0.0, tex, wrap });
+      // b 0.388 at the lower edge: the brow (depth 0.36 there) came through the print (old: 0.325 all the way up)
+      const loop = ribbonLoop({ y: Y, h: HB, t: 0.026, a: 0.79, b: 0.388, cz: 0.0, tex, wrap, upper: { a: 0.70, b: 0.325, wrap: high } });
       g.add(loop);
       const W = Math.round(W0 * Math.min(1.6, Math.max(1, loop.userData.loopLength / 4.1)));
       c.width = W;

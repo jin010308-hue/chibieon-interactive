@@ -335,14 +335,16 @@ const WARDROBE = (() => {
     for (let i = 0; i < P.count; i++) uv.setXY(i, 0.5 + P.getX(i) / 1.34, 0.5 + P.getZ(i) / 1.34);
     const solid = accMat(hex, 0.4, 0.12);
     g.name = 'gat'; g.userData.brim = prof.map((q) => [q.x, q.y]); // the guard checks that no part of the head comes through this line
-    g.add(mesh(brim, m), mesh(new THREE.TorusGeometry(0.66, 0.0085, 8, 90), solid, [0, -0.036, 0], [PI / 2, 0, 0]));
+    const disc = mesh(brim, m); disc.name = 'gat_brim';
+    g.add(disc, mesh(new THREE.TorusGeometry(0.66, 0.0085, 8, 90), solid, [0, -0.036, 0], [PI / 2, 0, 0]));
     g.add(mesh(new THREE.LatheGeometry([[0.186, 0], [0.178, 0.1], [0.166, 0.24], [0.16, 0.315], [0.15, 0.332], [0.001, 0.338]].map((p) => new THREE.Vector2(...p)), 48), accMat(mix(hex, '#ffffff', 0.06), 0.35, 0.12, { transparent: true, opacity: Math.min(1, opacity + 0.08), side: THREE.DoubleSide })));
     g.add(mesh(new THREE.CylinderGeometry(0.187, 0.191, 0.062, 48, 1, true), WARDROBE_KIT.weave(accMat('#2b2b33', 0.4, 0.05, { side: THREE.DoubleSide }), 'satin'), [0, 0.042, 0]), mesh(new THREE.TorusGeometry(0.19, 0.0045, 6, 48), gold(), [0, 0.074, 0], [PI / 2, 0, 0]));
     const strings = [];
     [-1, 1].forEach((s) => { const h = new THREE.Group(); h.position.set(s * 0.545, -0.035, 0.31); for (let i = 0; i < 7; i++) h.add(mesh(new THREE.SphereGeometry(i % 3 === 1 ? 0.0125 : 0.0165, 14, 10), i % 3 === 1 ? gold() : accMat(i % 2 ? bead2 : bead, 0.16, 0.05), [0, -0.018 - i * 0.03, 0])); h.add(mesh(new THREE.CylinderGeometry(0.006, 0.02, 0.075, 12), accMat('#b3342f', 0.7), [0, -0.262, 0])); g.add(h); strings.push(h); });
     if (feather) { const f = new THREE.Shape(); f.moveTo(0, 0); f.bezierCurveTo(-0.07, 0.12, -0.06, 0.32, 0.05, 0.44); f.bezierCurveTo(0.09, 0.3, 0.07, 0.12, 0, 0); g.add(mesh(new THREE.ExtrudeGeometry(f, { depth: 0.005, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2 }), clothMat(feather, 'satin', { side: THREE.DoubleSide }), [0.17, 0.05, 0.05], [0.1, 0.5, -0.45])); }
-    g.position.set(0, 0.9, -0.06); g.rotation.set(0.12, 0, -0.06); g.userData.strings = strings;
-    return g;
+    g.userData.strings = strings;
+    // seated on the ring, brim bent along it (old: y 0.9 and tilted forward, it hovered 5 cm over the ring)
+    g.position.y = 0.012; g.userData.droop = 0.36; return seatOnRing(g, { droop: g.userData.droop, roll: -0.05 });
   }
   // hair ornament: layered silk flower, leaves, pearl drops
   // wraparound sports glasses pushed up on the running cap: one mirrored shield, dark frame, nose notch
