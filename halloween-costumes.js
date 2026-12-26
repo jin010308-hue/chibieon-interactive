@@ -306,7 +306,7 @@ vec3 sfx(vec3 p, vec3 n) {
         const wing = (x, y, z) => { const X = Math.abs(x), Y = y - 0.004 * Math.cos(X * 16), a = hy(X), b = hz(X), e = (Math.pow(Math.pow(Math.abs(Y / a), 2.7) + Math.pow(Math.abs(z / b), 2.3), 1 / 2.5) - 1) * Math.min(a, b) * 0.86, cr = z > 0 ? 0.007 * sm01((0.12 - X) / 0.09) * (Math.exp(-(((Y - 0.012) / 0.007) ** 2)) + Math.exp(-(((Y + 0.016) / 0.007) ** 2))) : 0; return smax(e + cr, X - 0.197 + 0.05 * (1 - Math.abs(Y) / 0.09) * 0.18, 0.030); };
         bow.add(solid(wing, [-0.22, -0.11, -0.07], [0.22, 0.11, 0.075], 0.0072, silk));
         bow.add(blob((x, y, z) => (Math.pow(Math.pow(Math.abs(x / 0.044), 3) + Math.pow(Math.abs(y / 0.052), 3.2) + Math.pow(Math.abs((z - 0.012) / 0.058), 2.6), 1 / 3) - 1) * 0.04 + (z > 0 ? 0.004 * (Math.exp(-(((x - 0.014) / 0.005) ** 2)) + Math.exp(-(((x + 0.016) / 0.005) ** 2))) : 0), [0, 0, 0.01], silk, { nu: 40, nv: 26, max: 0.12 }));
-        bow.position.set(-0.002, 0.744, 0.268); bow.rotation.x = -0.10; bow.name = 'dracula_bow'; body.add(bow);
+        bow.position.set(-0.002, 0.744, 0.268); bow.rotation.x = -0.10; bow.name = 'dracula_bow'; c.body(bow, 'neck'); // gives way to a scarf
         fuse(body); c.body(body);
         // cape and standing collar
         const keys = [[0, 0.20, 0.15, 0.775], [0.12, 0.345, 0.20, 0.805], [0.22, 0.462, 0.245, 0.785], [0.34, 0.562, 0.285, 0.705], [0.52, 0.632, 0.335, 0.525], [0.7, 0.676, 0.385, 0.370], [0.86, 0.707, 0.420, 0.245], [1, 0.728, 0.450, 0.140]];

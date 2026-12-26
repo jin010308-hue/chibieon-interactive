@@ -1706,6 +1706,39 @@ function serve() {
       check('한양 여행객 · 선비: 머리가 갓을 뚫지 않음', res.every((r) => !r), res.filter(Boolean).join(' | '));
     }
 
+    // ---- user report 12-26: parts of the costumes cut through each other ----
+    console.log('\n[실행 가드] 코스튬끼리 겹침: 꼬리가 등에 멘 것을 뚫지 않음 · 선비 바지가 도포를 뚫지 않음 · 안장이 긴 옷을 뚫지 않음');
+    {
+      const r = await page.evaluate(async () => {
+        const wait = (ms) => new Promise((res) => setTimeout(res, ms)), v = new THREE.Vector3(), out = { tail: {} };
+        stopEmote();
+        for (const id of ['t_seoul', 't_vlog', 'f_astro']) {
+          setCostume(id); await wait(400);
+          const y = tailPivot.position.y, rot = tailPivot.rotation.clone(), packs = [];
+          COS.active.parts.body.traverse((o) => { if (!o.isMesh) return; const b = new THREE.Box3().setFromObject(o), c = characterRoot.worldToLocal(b.getCenter(new THREE.Vector3())), s = b.getSize(new THREE.Vector3()); if (c.z < -0.25 && s.x > 0.3 && s.y > 0.3) packs.push(o); });
+          let hit = 0;
+          for (const rx of [-0.5, -0.42, -0.34]) for (const ry of [-0.5, 0, 0.5]) { // the whole wag
+            tailPivot.rotation.set(y < 0.4 ? rx : rx + 0.42, ry, 0); characterRoot.updateMatrixWorld(true);
+            packs.forEach((p) => {
+              const g = p.geometry; if (!g.boundingBox) g.computeBoundingBox(); const box = g.boundingBox.clone().expandByScalar(-0.02), inv = new THREE.Matrix4().copy(p.matrixWorld).invert();
+              [tailStem, tailTip].forEach((m) => { const q = m.geometry.attributes.position; for (let i = 0; i < q.count; i++) if (box.containsPoint(v.fromBufferAttribute(q, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv))) hit++; });
+            });
+          }
+          tailPivot.rotation.copy(rot); out.tail[id] = [packs.length, hit];
+        }
+        // widest point of trousers and robe at each height and direction
+        setCostume('t_seonbi'); await wait(400); characterRoot.updateMatrixWorld(true);
+        const big = COS.active.parts.body.children.map((c) => { let m = null; c.traverse((o) => { if (o.isMesh && (!m || o.geometry.attributes.position.count > m.geometry.attributes.position.count)) m = o; }); return m; }).filter((m) => m && m.geometry.attributes.position.count > 3000);
+        const reach = (m) => { const R = {}, q = m.geometry.attributes.position; for (let i = 0; i < q.count; i++) { characterRoot.worldToLocal(v.fromBufferAttribute(q, i).applyMatrix4(m.matrixWorld)); if (v.y < 0.16 || v.y > 0.42) continue; const k = Math.floor(v.y / 0.04) + '|' + Math.floor(Math.atan2(v.x, v.z - 0.04) / 0.3); R[k] = Math.max(R[k] || 0, Math.hypot(v.x, v.z - 0.04)); } return R; };
+        const [pants, robe] = big.map(reach); out.meshes = big.length; out.legs = Object.keys(pants).filter((k) => robe[k] && pants[k] > robe[k] + 0.003).length; out.compared = Object.keys(pants).filter((k) => robe[k]).length;
+        equipAccessory('bike'); await wait(400); out.saddle = [bikeWheels.saddle.visible]; setCostume(null); await wait(200); out.saddle.push(bikeWheels.saddle.visible); equipAccessory('bike');
+        return out;
+      });
+      check('꼬리가 배낭·생명유지장치를 뚫지 않음 (꼬리 흔드는 범위 전체)', Object.values(r.tail).every(([n, hit]) => n >= 1 && hit === 0), JSON.stringify(r.tail));
+      check('선비 바지가 도포 밖으로 나오지 않음', r.compared > 40 && r.legs === 0, `${r.legs} / ${r.compared}`);
+      check('긴 도포로 자전거를 타면 안장 숨김, 벗으면 다시 보임', r.saddle[0] === false && r.saddle[1] === true, JSON.stringify(r.saddle));
+    }
+
     // ---- 카지노 배경 ----
     console.log('\n[실행 가드] 배경: 카지노 홀 → 선택창에서 스튜디오 · 저장 유지');
     {

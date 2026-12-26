@@ -200,9 +200,9 @@ const WARDROBE_LOOKS = (() => {
     colors: [{ sw: '#bcd9d6', robe: '#d3e8e4', edge: '#26375f', fan: '#ffffff' }, { sw: '#26375f', robe: '#2b4175', edge: '#f1e7d0', fan: '#fff6e2' }, { sw: '#efe3c8', robe: '#f6eedb', edge: '#5b3a2c', fan: '#ffffff' }],
     build(c) {
       const p = c.pal, tone = mix(p.robe, p.edge, 0.14);
-      trousers('#f6f0e2', 'ramie', { puff: 0.05, cuff: '#d6c9ab', plain: true })(c);
+      trousers('#f6f0e2', 'ramie', { puff: 0, cuff: '#d6c9ab', plain: true })(c); // slim: puffed legs came through both sides of the robe
       c.body(shoes({ main: '#1d1b20', sole: '#ffffff', kind: 'satin', h: 0.085, toe: '#2c2a31' }));
-      jeogori(c, { kind: 'ramie', top: p.robe, git: p.edge, yb: 0.12, flare: { y0: 0.46, r0: 0.34, k: 0.15 }, bow: p.edge, bowLen: 0.3, hem: p.edge,
+      jeogori(c, { kind: 'ramie', top: p.robe, git: p.edge, yb: 0.12, flare: { y0: 0.5, r0: 0.34, k: 0.2 }, bow: p.edge, bowLen: 0.3, hem: p.edge,
         art: (g, side, T) => { allOver(T, 0.17, 0.115, (x, y, i, j) => cloud(g, x, y, 0.045, tone, 0.004, (i + j) % 2 ? 1 : -1)); if (side === 'front') PT.line(g, [[0.075, 0.6], [0.1, 0.12]], 0.024, p.edge, 'butt'); if (side === 'back') { PT.line(g, [[0, 0.12], [0, 0.45]], 0.006, tone, 'butt'); } },
         sleeve: (g) => { full(g, p.robe); for (let i = -3; i < 4; i++) for (let j = 0; j < 4; j++) cloud(g, (i + (j % 2) * 0.5) * 0.17, 0.03 - j * 0.075, 0.04, tone, 0.004, i % 2 ? 1 : -1); band(g, -0.31, 0.046, p.edge); }, sleeveFlare: 0.52 });
       const S = c.lastSdf(); // 세조대: a slim silk cord belt with two tassels

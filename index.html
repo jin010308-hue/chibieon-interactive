@@ -5967,7 +5967,7 @@
       const saddle = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), leather);
       saddle.scale.set(0.11, 0.035, 0.16);
       saddle.position.copy(S).add(V3(0, 0.03, 0.02));
-      g.add(saddle);
+      g.add(saddle); bikeWheels.saddle = saddle;
       // stem + handlebar
       const barY = 0.78, barZ = 0.35;
       g.add(accRod(H, V3(0, barY, barZ + 0.02), 0.02, chrome));
@@ -7335,6 +7335,7 @@
       PEDAL.phase += dt * cadence;
       if (bikeCrank) bikeCrank.rotation.x = PEDAL.phase;
       bikeWheels.forEach((w) => { w.rotation.x += dt * cadence * 1.7; });
+      if (bikeWheels.saddle) bikeWheels.saddle.visible = !(COS.active && OVER_SADDLE.has(COS.active.id) && cosBody.visible);
       const bike = ACC_BY_ID.bike.group;
       bike.position.y = -BIKE_LIFT - pedalBob();
       if (!riding || state.emote) return;
@@ -12919,6 +12920,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         });
       });
     }
+    const TAIL_LOW = new Set(['t_seoul', 't_vlog', 'f_astro', 'f_bee', 'f_chef']);
+    // robes to the floor that fall over the bicycle saddle: its tip came through the back of the cloth
+    const OVER_SADDLE = new Set(['royal_red', 'royal_blue', 't_seonbi', 't_hanyang']);
     function applyTailVisibility() {
       syncCostumeLook();
       syncCostumeHair();
@@ -18794,6 +18798,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const tailAmp = 0.14 + state.tailWagBoost * 0.36 + state.pettingStrength * 0.26;
       tailPivot.rotation.y = Math.sin(t * tailSpeed) * tailAmp;
       tailPivot.rotation.x = Math.cos(t * tailSpeed * 0.5) * 0.08;
+      // Something worn on the back (backpack, wings, apron bow): the tail leaves lower, passes under it and comes up behind it
+      // (old: straight through the middle of it, user report 12-26)
+      const low = !!(COS.active && TAIL_LOW.has(COS.active.id) && cosBody.visible);
+      tailPivot.position.y = low ? 0.355 : 0.40;
+      if (low) tailPivot.rotation.x -= 0.42;
 
       updateFaceSkin(dt);
 
