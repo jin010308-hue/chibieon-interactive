@@ -741,7 +741,7 @@ function serve() {
         const body = () => JSON.stringify([Array.from(faceGeo.attributes.color.array.slice(0, 600)), Array.from(torsoGeo.attributes.color.array.slice(0, 600)), hex(matEarOuter.color), hex(matYellow.color), hex(matCheek.color), parts.map((o) => o.visible)]);
         const out = { stuck: [], lost: [], same: [] };
         setCostume(null); tick(); enterClayMode(); tick(); const plain = body(); exitClayMode(); tick();
-        COSTUMES.filter((d) => { buildCostume(d); return d.look; }).map((d) => d.id).forEach((id) => {
+        COSTUMES.filter((d) => { buildCostume(d); const look = d.look; if (COS.active !== d) disposeCostumeDefinition(d, true); return look; }).map((d) => d.id).forEach((id) => {
           setCostume(id); tick(); const worn = body(); if (worn === plain) out.same.push(id);
           enterClayMode(); tick(); if (body() !== plain) out.stuck.push(id);
           exitClayMode(); tick(); if (!COS.active || COS.active.id !== id || body() !== worn) out.lost.push(id);
@@ -1232,7 +1232,7 @@ function serve() {
     {
       const cases = await page.evaluate(() => [
         ...ACCESSORIES.filter((d) => d.slot === 'hand').map((d) => 'acc:' + d.id),
-        ...COSTUMES.filter((d) => { buildCostume(d); return d.slotGroups.some((g) => g.slot === 'hand'); }).map((d) => 'cos:' + d.id)
+        ...COSTUMES.filter((d) => { buildCostume(d); const hand = d.slotGroups.some((g) => g.slot === 'hand'); if (COS.active !== d) disposeCostumeDefinition(d, true); return hand; }).map((d) => 'cos:' + d.id)
       ]);
       const fails = [];
       for (const cs of cases) {
@@ -1335,7 +1335,7 @@ function serve() {
       // 코스튬 손 소품 전부: 움직이는(깃발 펄럭임 등) 한 주기 내내 칩 링·얼굴을 뚫지 않음
       // (사용자 보고 2026-12-14: 광복절 태극기 16%, 같은 점검에서 부산 바캉스·여행 브이로거 셀카봉 11%·7%)
       const libAll = {};
-      const cosHandIds = await page.evaluate(() => COSTUMES.filter((d) => { buildCostume(d); return d.slotGroups.some((g) => g.slot === 'hand'); }).map((d) => d.id));
+      const cosHandIds = await page.evaluate(() => COSTUMES.filter((d) => { buildCostume(d); const hand = d.slotGroups.some((g) => g.slot === 'hand'); if (COS.active !== d) disposeCostumeDefinition(d, true); return hand; }).map((d) => d.id));
       const cosPen = async (cid, slot) => page.evaluate(async ([cid, slot]) => {
         stopEmote(); if (accEquipped.hand) equipAccessory(accEquipped.hand); setCostume(cid);
         await new Promise((res) => setTimeout(res, 300));
@@ -1784,6 +1784,44 @@ function serve() {
       check('무늬 옷의 앞·뒤 그림이 옆선에서 같은 색으로 만남', Object.values(r.seam).every(([n, d]) => n >= 1 && d < 0.12), JSON.stringify(r.seam));
       check('목도리: 맨몸에서는 그대로, 두꺼운 옷에서는 바깥으로', r.scarf.bare === 0 && r.scarf.again === 0 && ['f_astro', 'jackolantern', 'hanbok_girl'].every((k) => r.scarf[k] > 0.02), JSON.stringify(r.scarf));
       check('자전거·스쿠터 손잡이가 옷보다 앞에 있음', Object.values(r.bar).every((d) => d > -0.005 && d < 0.5), JSON.stringify(r.bar));
+    }
+
+    // ---- 쇼타임 set (user 12-26: 25 of 30 designs approved, "모델링 제대로, 겹치는 일 없게") ----
+    console.log('\n[실행 가드] 쇼타임 코스튬·소품: 고른 25개만 · 전부 만들어짐 · 칩 링·갈기·꼬리를 뚫지 않음 · 옛 기록도 레벨로 열림');
+    {
+      const r = await page.evaluate(async () => {
+        const wait = (ms) => new Promise((res) => setTimeout(res, ms)), v = new THREE.Vector3(), w = new THREE.Vector3(), out = { bad: [], built: 0, tail: 0, ids: [...SHOWTIME.costumes, ...SHOWTIME.props].map((d) => d.id) };
+        stopEmote(); setCostume(null); Object.keys(accEquipped).forEach((k) => { if (accEquipped[k]) equipAccessory(accEquipped[k]); });
+        out.dropped = ['n_firebird', 'n_paper', 'n_octo', 'n_noodle', 'p_bellbow'].filter((id) => COS_BY_ID[id] || ACC_BY_ID[id]);
+        out.levels = out.ids.filter((id) => { const k = COS_BY_ID[id] ? 'cos' : 'acc'; return !LevelPlan.items.some((x) => x.kind === k && x.id === id) || LevelPlan.isOpen(k, id, 1, 9999); });
+        // points of a model inside the chip ring (its bottom hides every collar, so only from y 1.0 up) or inside the mane behind it
+        const scan = (id, roots) => {
+          scene.updateMatrixWorld(true); const ring = new THREE.Matrix4().copy(maneRing.matrixWorld).invert(), head = new THREE.Matrix4().copy(headModelGroup.matrixWorld).invert(), root = new THREE.Matrix4().copy(characterRoot.matrixWorld).invert(); let n = 0;
+          roots.forEach((o) => o.traverse((m) => { if (!m.isMesh || m.isInstancedMesh || !m.visible) return; const P = m.geometry.attributes.position, st = Math.max(1, Math.floor(P.count / 1500)); for (let i = 0; i < P.count; i += st) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); w.copy(v).applyMatrix4(root); const y = w.y; w.copy(v).applyMatrix4(ring); const q = Math.hypot(w.x, w.y); if (y > 1 && Math.min(0.85 - q, q - 0.51, 0.22 - Math.abs(w.z)) > 0.02) n++; w.copy(v).applyMatrix4(head); if (w.z < -0.23 && Math.hypot(w.x / 0.6, (w.y - 0.01) / 0.59, (w.z + 0.22) / 0.42) < 0.96) n++; } }));
+          if (n) out.bad.push(id + ':' + n);
+        };
+        for (const d of SHOWTIME.costumes) { setCostume(d.id); await wait(350); if (d.parts) out.built++; scan(d.id, [d.parts.body, d.parts.armL, d.parts.armR]); }
+        setCostume(null);
+        for (const d of SHOWTIME.props) {
+          equipAccessory(d.id); await wait(350); if (d.built) out.built++; if (d.slot !== 'head') scan(d.id, [d.group]);
+          if (d.id === 'p_duck') { // the tail comes out over the swim ring, over its whole wag
+            const tube = []; d.group.traverse((m) => { if (m.isMesh && m.geometry.type === 'TorusGeometry' && m.geometry.parameters.tube > 0.1) tube.push(m); }); const { radius, tube: tr } = tube[0].geometry.parameters, inv = new THREE.Matrix4().copy(tube[0].matrixWorld).invert(), keep = tailPivot.rotation.clone();
+            for (const ry of [-0.4, 0, 0.4]) { tailPivot.rotation.y = ry; tailPivot.updateMatrixWorld(true); [tailStem, tailTip].forEach((m) => { const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv); if (Math.hypot(Math.hypot(v.x, v.y) - radius, v.z) < tr - 0.005) out.tail++; } }); } tailPivot.rotation.copy(keep);
+          }
+          if (d.id === 'p_key') out.keyTail = tailStem.visible;
+          equipAccessory(d.id);
+        }
+        applyTailVisibility(); out.tailBack = tailStem.visible;
+        // a wide outfit widens the swim ring, the garland lies on top of thick clothes, both come back on the bare body
+        const ring = () => +(ACC_BY_ID.p_duck.group.children[0].scale.x).toFixed(3), lei = () => ACC_BY_ID.p_lei.group.children[0].userData.push;
+        equipAccessory('p_duck'); equipAccessory('p_lei'); await wait(400); out.fit = [ring(), lei()]; setCostume('n_sandwich'); await wait(700); out.fit.push(ring()); setCostume('n_star'); await wait(700); out.fit.push(lei()); setCostume(null); await wait(500); out.fit.push(ring(), lei()); equipAccessory('p_duck'); equipAccessory('p_lei');
+        return out;
+      });
+      check('고른 25개만 들어 있고 전부 만들어짐', r.ids.length === 25 && r.built === 25 && !r.dropped.length, `${r.ids.length} / ${r.built} / ${r.dropped}`);
+      check('25개 모두 해금표에 있고 옛 기록으로 저절로 열리지 않음', !r.levels.length, r.levels.join());
+      check('칩 링과 갈기를 뚫지 않음', !r.bad.length, r.bad.join(' | '));
+      check('꼬리가 오리 튜브를 뚫지 않음 · 태엽을 달면 꼬리 숨김, 떼면 다시 보임', r.tail === 0 && r.keyTail === false && r.tailBack === true, JSON.stringify([r.tail, r.keyTail, r.tailBack]));
+      check('오리 튜브는 넓은 옷에 맞게 넓어지고 꽃목걸이는 옷 위에 얹힘, 벗으면 원래대로', r.fit[0] === 1 && r.fit[1] === 0 && r.fit[2] > 1.2 && r.fit[3] > 0.01 && r.fit[4] === 1 && r.fit[5] === 0, JSON.stringify(r.fit));
     }
 
     // ---- 카지노 배경 ----

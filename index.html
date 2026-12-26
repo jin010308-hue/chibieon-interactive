@@ -2365,6 +2365,7 @@
   <script src="fun-wardrobe.js"></script>
   <script src="pet-sculpt.js"></script>
   <script src="pets.js"></script>
+  <script src="showtime-wardrobe.js"></script>
   <script src="reference-costumes.js"></script>
   <script src="halloween-costumes.js"></script>
   <script src="secret-costumes.js"></script>
@@ -6945,6 +6946,7 @@
     const PROP_FX = { t: 0 };
     function updatePropFx(dt) {
       if (window.FunPlay) FunPlay.frame(dt);
+      SHOWTIME.frame(dt);
       PROP_FX.t += dt;
       const t = PROP_FX.t;
       const fan = ACC_BY_ID.fan;
@@ -6999,7 +7001,7 @@
       { id: 'moto', name: '오토바이', icon: '🏍️', slot: 'ride', build: buildMotorcycle, rideLift: BIKE_LIFT, speech: '부릉부릉~ 출발합니다! 🏍️',
         arms: { l: { z: -0.08, x: -0.68 }, r: { z: 0.08, x: -0.68 } } }
     ];
-    ACCESSORIES.push(...FUN_PROPS.list, ...PET_PROPS.list); // fun-wardrobe.js, pets.js
+    ACCESSORIES.push(...FUN_PROPS.list, ...PET_PROPS.list, ...SHOWTIME.props); // fun-wardrobe.js, pets.js, showtime-wardrobe.js
     const ACC_BY_ID = {};
     // Independent prop toggles saved in addition to the legacy slot map for robust v1 save migration.
     const CHIBION_PROP_IDS = ['wings', 'kf94Mask', 'tumbler2_3'];
@@ -11968,7 +11970,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const BLOSSOM_ARMS = { l: null, r: { z: 1.6, x: -0.3 } };
     // The crew, season and travel costumes themselves live in wardrobe-looks.js (redesigned 12-25), their tools in wardrobe.js
     COSTUMES.push(...WARDROBE_LOOKS);
-    COSTUMES.push(...FUN_COSTUMES);
+    COSTUMES.push(...FUN_COSTUMES, ...SHOWTIME.costumes);
 
     // ---------- Wafuku kit: shared by the men's yukata and the furisode kimono ----------
     // Everything is measured from the user's 3-view reference sheets (ring radius 0.85 = 237 px there), so
@@ -12737,7 +12739,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const textures = new Set();
       Object.values(def.parts).forEach((group) => {
         group.traverse((obj) => {
-          if (!obj.isMesh) return;
+          if (!obj.isMesh && !obj.isPoints) return;
           if (obj.geometry && !geometries.has(obj.geometry)) {
             geometries.add(obj.geometry);
             obj.geometry.dispose();
@@ -12962,23 +12964,24 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     const TAIL_LOW = new Set(['t_seoul', 't_vlog', 'f_astro', 'f_bee', 'f_chef']);
     // robes to the floor that fall over the bicycle saddle: its tip came through the back of the cloth
-    const OVER_SADDLE = new Set(['royal_red', 'royal_blue', 't_seonbi', 't_hanyang']);
     // the scarf lies on the worn costume: fitted again only when the scarf, the costume or its visibility changes
     const SCARF_UNDER = new Set(['witch', 'ref_hanfu']); // their cape / shawl falls over it
     let scarfFit = '';
     function fitScarf() {
-      if (accEquipped.neck !== 'scarf') { scarfFit = ''; return; }
-      let model = null; ACC_BY_ID.scarf.group.traverse((o) => { if (o.userData.fit) model = o; });
+      if (accEquipped.neck !== 'scarf' && accEquipped.neck !== 'p_lei') { scarfFit = ''; return; }
+      let model = null; ACC_BY_ID[accEquipped.neck].group.traverse((o) => { if (o.userData.fit) model = o; });
       if (!model) return;
       const body = COS.active && cosBody.visible ? COS.active.parts.body : null, key = `${model.uuid}|${body ? body.uuid + body.children.length : ''}|${accessoryWins('neck')}`;
       if (key === scarfFit) return;
       scarfFit = key; model.userData.fit(body, !!body && SCARF_UNDER.has(COS.active.id));
       badgeLift.sig = null; // the badge hangs in front of the scarf: measure it again
     }
+    const OVER_SADDLE = new Set(['royal_red', 'royal_blue', 't_seonbi', 't_hanyang', 'n_star', 'n_snail', 'n_cactus', 'n_sandwich', 'n_disco', 'n_slot', 'n_magic']);
     function applyTailVisibility() {
       syncCostumeLook();
       syncCostumeHair();
-      const hide = !!(COS.active && COS.active.hasTail) && cosBody.visible;
+      const pack = accEquipped.back && accBackGroup.visible && ACC_BY_ID[accEquipped.back];
+      const hide = (!!(COS.active && COS.active.hasTail) && cosBody.visible) || !!(pack && pack.hideTail) || (accEquipped.ride === 'p_duck' && !!COS.active && COS.active.id === 'n_slot'); // hideTail: the wind-up key sits where the tail starts; the raised tail of the swim ring misses the slot machine's tail hole
       tailStem.visible = !hide;
       tailTip.visible = !hide;
       const hat = accEquipped.head && accessoryWins('head') && accHeadGroup.visible && ACC_BY_ID[accEquipped.head];
@@ -18877,6 +18880,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       tailPivot.position.y = low ? 0.355 : 0.40;
       if (low) tailPivot.rotation.x -= 0.42;
       fitScarf();
+      // a swim ring round the hips: the tail comes out over it (raised), not through it
+      const ring = accEquipped.ride && ACC_BY_ID[accEquipped.ride]; if (ring && ring.tailUp && ring.group.visible) { tailPivot.position.y = 0.46; tailPivot.rotation.x += 0.42; }
 
       updateFaceSkin(dt);
 
