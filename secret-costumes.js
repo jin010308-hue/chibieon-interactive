@@ -254,7 +254,7 @@ vec3 sfx(vec3 p, vec3 n) { float s = sin(uT * 2.0 + p.x * 5.0 + p.z * 3.0), h = 
         const surf = (d, o) => { const p = 2.15, v = d.y > 0 ? RY : DN, k = Math.pow(Math.pow(Math.abs(d.x / RX), p) + Math.pow(Math.abs(d.y / v), p) + Math.pow(Math.abs(d.z / RZ), p), -1 / p) + o; return V3(O[0] + d.x * k, O[1] + d.y * k, O[2] + d.z * k); };
         // cream bulk: folds fan out from the crossing point under the brooch
         const fold = (d) => { const L = d.x < 0 ? -1 : 1, w = Math.atan2(d.y + (L < 0 ? 0.02 : -0.05), Math.abs(d.x) + 0.16), f = w * 2.1 + (L < 0 ? 0.25 : 0.05) + 0.35 * d.x * L, q = Math.abs(Math.sin(f * PI)); return (-0.030 * (1 - Math.pow(q, 0.5)) + 0.0035 * Math.sin(f * 14)) * sm01((Math.abs(d.x) - 0.10) / 0.5); };
-        const bulk = gridGeo(120, 50, (u, v) => { const a = -u * PI * 2, b = v * PI, d = V3(Math.sin(b) * Math.sin(a), -Math.cos(b), Math.sin(b) * Math.cos(a)); return surf(d, d.z > -0.2 ? fold(d) : fold(V3(d.x, d.y, 0)) * 0.9); });
+        const bulk = gridGeo(120, 50, (u, v) => { const a = -u * PI * 2, b = v * PI, d = V3(Math.sin(b) * Math.sin(a), -Math.cos(b), Math.sin(b) * Math.cos(a)); return surf(d, (d.z > -0.2 ? fold(d) : fold(V3(d.x, d.y, 0)) * 0.9) * (0.15 + 0.85 * sm01((d.y + 0.75) / 0.6))); }); // the folds calm down towards the ring, else the edge on the chip looks torn
         { const I = bulk.index.array; for (let k = 0; k < I.length; k += 3) { const a = I[k]; I[k] = I[k + 1]; I[k + 1] = a; } bulk.computeVertexNormals(); hat.add(weldSeam(mesh(posUV(bulk), cream), 120)); }
         // green wraps: closed bands through directions on the turban; `w` = half width, pleats run along the band
         const wrapBand = (keys, lift, pleats, seed) => { const C = new THREE.CatmullRomCurve3(keys.map(([x, y, z]) => V3(x, y, z)), false, 'centripetal'), W = lerpSm(keys.map((k, i) => [i / (keys.length - 1), k[3]])), g = sheet((u, v) => { const p = C.getPoint(u).normalize(), t = C.getTangent(u), n = V3().crossVectors(p, t).normalize(), e = v * 2 - 1, d = p.clone().addScaledVector(n, e * W(u)).normalize(), pl = Math.abs(Math.sin((v * pleats + 0.22 * Math.sin(u * 9 + seed)) * PI)); return surf(d, lift + 0.020 * Math.sqrt(Math.max(0, 1 - e * e * 0.98)) - 0.011 * (1 - Math.pow(pl, 0.6))); }, 72, 18, 0.014, teal); return g; };
@@ -281,7 +281,8 @@ vec3 sfx(vec3 p, vec3 n) { float s = sin(uT * 2.0 + p.x * 5.0 + p.z * 3.0), h = 
         F.add(limb(rach.map(([x, y], i) => [x, y, 0.0175, mix(0.0085, 0.0022, i / (rach.length - 1))]), white, { seg: 50, rad: 9 }), limb(rach.map(([x, y], i) => [x, y, -0.0175, mix(0.0085, 0.0022, i / (rach.length - 1))]), white, { seg: 50, rad: 9 }));
         F.children.forEach((m) => { m.updateMatrix(); m.geometry.applyMatrix4(m.matrix); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); const A = m.geometry.attributes.position; for (let i = 0; i < A.count; i++) A.setZ(i, A.getZ(i) + lean(A.getY(i))); m.geometry.computeVertexNormals(); });
         fuse(F); F.position.copy(face).add(V3(-0.002, 0.075, 0.018)); F.name = 'genie_feather';
-        fuse(hat); hat.add(F); c.head(hat, 'head');
+        fuse(hat); hat.add(F); hat.position.set(0, 0.18 - 0.85, -0.095);
+        c.head(seatOnRing(hat), 'head'); // wound round the top of the ring (old: on the forehead, its back half inside the chip)
         c.onUpdate((t) => { F.rotation.z = Math.sin(t * 2.1) * 0.022; F.rotation.x = Math.sin(t * 1.7 + 1) * 0.02; });
       }
     });
@@ -376,7 +377,8 @@ vec3 sfx(vec3 p, vec3 n) { float s = sin(uT * 2.0 + p.x * 5.0 + p.z * 3.0), h = 
         const jewel = (a, y, r) => { const s = shell(r, G2, { ribs: 8, h: 0.36 }); s.position.copy(on(a, y, 0.016)); s.rotation.set(-0.20, a, 0, 'YXZ'); cr.add(s); };
         jewel(0, cb + 0.108, 0.068); [1, 2].forEach((i) => [-1, 1].forEach((s) => jewel(s * i * PI / 5, cb + 0.098, 0.044)));
         [-1, 1].forEach((s) => [[0.20, 0.50], [0.76, 1.13], [1.39, 1.70]].forEach(([a, b], k) => { const w = b - a, pts = k ? [[1, 0.060], [0.80, 0.078], [0.55, 0.066], [0.34, 0.058], [0.16, 0.074], [0.12, 0.096], [0.26, 0.106], [0.34, 0.092], [0.26, 0.084]] : [[1, 0.092], [0.80, 0.092], [0.58, 0.068], [0.34, 0.060], [0.12, 0.076], [0.08, 0.102], [0.24, 0.114], [0.36, 0.100], [0.28, 0.090]]; cr.add(limb(pts.map(([u, y], i) => [...on(s * (a + u * w), cb + y, 0.012).toArray(), 0.0062 * (i > 5 ? 0.85 : 1)]), G2, { seg: 34, rad: 6 })); }));
-        fuse(cr); { const g = new THREE.Group(); g.add(cr); cr.position.set(0, -cb, -Cz); g.position.set(0, cb, Cz); g.rotation.x = -0.20; c.head(g, 'head'); } // tipped back like the photo: the front rim clears the forelock
+        fuse(cr); { const g = new THREE.Group(); g.add(cr); g.scale.setScalar(0.92); cr.position.set(0, -cb, -Cz); g.position.y = -0.045;
+          c.head(seatOnRing(g), 'head'); } // round the top of the ring (old: on the forehead, the rear half of the crown inside the chip)
 
         // ---- sea around the pedestal ----
         const sea = new THREE.Group(); sea.name = 'poseidon_sea'; c.floor(sea);

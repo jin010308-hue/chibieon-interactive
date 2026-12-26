@@ -1687,7 +1687,8 @@ function serve() {
           if (!gat) return `${id}: 갓 없음`;
           const inv = new THREE.Matrix4().copy(gat.matrixWorld).invert(), v = new THREE.Vector3();
           // the brim slopes down toward its edge (12-25 redesign), so the limit follows its real profile, a little below it
-          const B = gat.userData.brim, brimY = (r) => { let i = 1; while (i < B.length - 1 && r > B[i][0]) i++; const [a, b] = [B[i - 1], B[i]]; return r <= a[0] ? a[1] : a[1] + (b[1] - a[1]) * (r - a[0]) / (b[0] - a[0]); };
+          // seatOnRing also bends the brim down along the ring: y - droop * x²
+          const D = gat.userData.droop || 0, B = gat.userData.brim, brimY = (r) => { let i = 1; while (i < B.length - 1 && r > B[i][0]) i++; const [a, b] = [B[i - 1], B[i]]; return r <= a[0] ? a[1] : a[1] + (b[1] - a[1]) * (r - a[0]) / (b[0] - a[0]); };
           let n = 0;
           headModelGroup.traverse((o) => {
             if (!o.isMesh) return; for (let q = o; q; q = q.parent) if (q === cosHead || q === accHeadGroup || !q.visible) return;
@@ -1695,7 +1696,7 @@ function serve() {
             for (let i = 0; i < pos.count; i++) {
               v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
               const r = Math.hypot(v.x, v.z);
-              if (r < 0.66 && v.y > brimY(r) - 0.004) n++;
+              if (r < 0.66 && v.y > brimY(r) - D * v.x * v.x - 0.004) n++;
             }
           });
           setCostume(null);
@@ -3199,7 +3200,7 @@ function serve() {
           // 챙 = 가장 넓은 원판(원기둥·회전체) — 그 부모 그룹의 위쪽 방향
           let brim = null, bw = 0;
           hat.forEach((o) => { const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, w = Math.min(b.max.x - b.min.x, b.max.z - b.min.z), h = b.max.y - b.min.y;
-            if (o.name === 'witch_brim' || o.name === 'straw_brim' || ((g.type === 'CylinderGeometry' || g.type === 'LatheGeometry') && h < 0.08 && w > bw)) { bw = w; brim = o; } });
+            if (o.name === 'witch_brim' || o.name === 'straw_brim' || o.name === 'gat_brim' || ((g.type === 'CylinderGeometry' || g.type === 'LatheGeometry') && h < 0.08 && w > bw)) { bw = w; brim = o; } });
           if (!brim) { out[id] = 'no-brim'; continue; }
           const sides = hat.map((o) => { const m = Array.isArray(o.material) ? o.material : [o.material]; const sd = m.map((x) => x.side); m.forEach((x) => { x.side = THREE.DoubleSide; }); return [m, sd]; });
           const up = new THREE.Vector3(0, 1, 0).transformDirection(brim.matrixWorld), down = up.clone().negate();
@@ -3217,6 +3218,47 @@ function serve() {
         return out;
       }, brimItems);
       check('챙 모자 5종(마녀·여행 모자·부산 여행·한양·선비): 챙 위로 뚫고 나온 칩 링 정점 0', Object.values(bp).every((n) => n === 0), JSON.stringify(bp));
+
+      // Every hat that sits on top of the chip ring (user report 12-26: some float, the ring comes through others).
+      // In the ring's own frame a point's height is its distance from the axis minus the ring radius, so one number works along the whole arc.
+      // touch: lowest point on each side of the hat. brim: highest underside from 0.3 to 0.5 rad either side (floats when it is far above the ring).
+      // poke: ring vertices with the hat 2 cm or more below them and nothing of it above.
+      const seat = await pg.evaluate(async (ids) => {
+        const out = {}, v = new THREE.Vector3(), q = new THREE.Vector3(), up = new THREE.Vector3(), rc = new THREE.Raycaster();
+        let ring = null; headModelGroup.traverse((o) => { if (o.isMesh && o.material === matManeRing && !o.userData.isFurShell) ring = o; });
+        for (const id of ids) {
+          setCostume(null); if (accEquipped.head) equipAccessory(accEquipped.head);
+          const cos = COSTUMES.some((d) => d.id === id); if (cos) setCostume(id); else equipAccessory(id);
+          await new Promise((r) => setTimeout(r, 400)); scene.updateMatrixWorld(true);
+          const inv = new THREE.Matrix4().copy(maneRing.matrixWorld).invert(), pts = [], hat = [];
+          (cos ? cosHead : accHeadGroup).traverse((o) => {
+            if (!o.isMesh || !shownInChain(o)) return;
+            hat.push(o); const p = o.geometry.attributes.position;
+            for (let i = 0; i < p.count; i++) {
+              v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv);
+              if (Math.abs(v.z) < 0.2) pts.push([Math.atan2(v.x, v.y), Math.hypot(v.x, v.y) - CHIP_RING.outer]);
+            }
+          });
+          const near = pts.filter((p) => Math.abs(p[1]) < 0.12).map((p) => p[0]).sort((a, b) => a - b), mid = near.length ? (near[Math.floor(near.length * 0.02)] + near[Math.floor(near.length * 0.98)]) / 2 : 0;
+          const low = (a, b) => Math.min(9, ...pts.filter((p) => p[0] - mid >= a && p[0] - mid < b && p[1] > -0.12).map((p) => p[1]));
+          const brim = [-0.5, -0.4, -0.3, 0.3, 0.4, 0.5].map((d) => low(d - 0.05, d + 0.05)).filter((h) => h < 0.18); // more = the inside of the crown, 9 = no hat there
+          const mats = [...new Set(hat.flatMap((o) => [].concat(o.material)))], sides = mats.map((m) => m.side); mats.forEach((m) => { m.side = THREE.DoubleSide; });
+          let poke = 0; const pos = ring.geometry.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            q.fromBufferAttribute(pos, i).applyMatrix4(ring.matrixWorld); v.copy(q).applyMatrix4(inv);
+            if (Math.hypot(v.x, v.y) < CHIP_RING.outer - 0.02 || v.y < 0.55) continue;
+            up.set(v.x, v.y, 0).normalize().transformDirection(maneRing.matrixWorld);
+            rc.near = 0.02; rc.far = 0.15; rc.set(q, up.clone().negate()); if (!rc.intersectObjects(hat, false).length) continue;
+            rc.near = 0; rc.far = 3; rc.set(q, up); if (!rc.intersectObjects(hat, false).length) poke++;
+          }
+          mats.forEach((m, i) => { m.side = sides[i]; });
+          out[id] = { touch: +Math.max(low(-0.45, -0.05), low(0.05, 0.45)).toFixed(3), brim: +Math.max(-1, ...brim).toFixed(3), poke };
+        }
+        setCostume(null); if (accEquipped.head) equipAccessory(accEquipped.head);
+        return out;
+      }, ['hat', 'witch', 't_busan', 't_hanyang', 't_seonbi', 'f_chef', 'f_berry', 'ref_pan', 'ref_pinocchio', 'ref_nutcracker', 'secret_genie', 'secret_poseidon']);
+      const loose = Object.entries(seat).filter(([, s]) => !(s.touch <= 0.03 && s.brim <= 0.06 && s.poke === 0));
+      check('칩 링에 얹는 모자 12종: 링에 닿고(3 cm 안) 챙이 뜨지 않고(6 cm 안) 링이 뚫고 나오지 않음', !loose.length, JSON.stringify(loose.length ? Object.fromEntries(loose) : seat));
       await c.close();
     }
 

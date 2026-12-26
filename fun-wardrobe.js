@@ -9,7 +9,7 @@ const FUN_COSTUMES = (() => {
   const lathe = (pts, n, mat) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n), mat);
   const lit = (hex, k = 0.8) => accMat(hex, 0.35, 0, { emissive: srgbColor(hex), emissiveIntensity: k });
   // a hat that sits on the crown of the chip ring and leaves the ring itself in view
-  const perch = (o, x = 0, tilt = 0) => { const g = group(o); g.position.set(x, 0.845 - x * x * 0.6, -0.02); g.rotation.set(0.02, 0, tilt - x * 1.15); return g; };
+  const perch = (o, roll = 0, stiff = 0.3) => seatOnRing(o, { droop: 0.6, roll, stiff }); // the rim follows the ring (old: a level rim on the round ring, one side in the air)
 
   // ---------- 🧁 pastry chef ----------
   const f_chef = { id: 'f_chef', name: '파티시에', icon: '🧁', group: 'dream', speech: '갓 구운 행복 나왔습니다~ 🧁', arms: { l: { z: -0.35, x: -1.15 }, r: null },
@@ -49,7 +49,7 @@ const FUN_COSTUMES = (() => {
       for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), low = Math.max(0, 0.35 - y), k = 1 + 0.045 * Math.sin(a * 11) * Math.min(1, low * 1.6) + 0.03 * Math.sin(a * 3 + 1); P.setXYZ(i, x * k, y, z * k); }
       puff.computeVertexNormals();
       const hat = group(lathe([[0.215, -0.03], [0.222, 0.0], [0.222, 0.13], [0.215, 0.145]], 48, cloth), mesh(puff, cloth, [0, 0.24, 0], [0, 0, -0.09], [0.31, 0.175, 0.29]), mesh(new THREE.CylinderGeometry(0.2245, 0.2245, 0.034, 48, 1, true), clothMat(p.a, 'satin', { side: THREE.DoubleSide }), [0, 0.018, 0]));
-      c.head(perch(hat, 0.06, 0.02), 'head');
+      c.head(perch(hat, -0.07), 'head');
       // cupcake on the left hand
       const cup = group(lathe([[0.001, 0], [0.07, 0], [0.098, 0.1], [0.093, 0.1], [0.066, 0.006]], 40, accMat(p.a, 0.7, 0, { side: THREE.DoubleSide, flatShading: true })), mesh(new THREE.SphereGeometry(0.095, 28, 14, 0, TAU, 0, PI / 2), accMat('#d99a57', 0.8), [0, 0.09, 0], null, [1, 0.5, 1]));
       const cream = accMat('#fffaf2', 0.45); for (let i = 0; i < 46; i++) { const k = i / 45, a = k * TAU * 3.1, r = 0.075 * (1 - k * 0.92); cup.add(mesh(new THREE.SphereGeometry(0.031 * (1 - k * 0.35), 12, 9), cream, [Math.cos(a) * r, 0.128 + k * 0.1, Math.sin(a) * r])); }
@@ -157,10 +157,10 @@ const FUN_COSTUMES = (() => {
         const r = lo + 0.014 + Math.sin(f) * 0.011 + 0.05 * t * t * t - Math.exp(-x * x / 0.0002) * 0.006 * (Math.sin(f) > 0 ? 1 : 0); pos.push(Math.sin(b) * r, y, 0.03 + Math.cos(b) * r); if (j < NT && i < NF) { const q = j * (NF + 1) + i; idx.push(q, q + NF + 1, q + 1, q + 1, q + NF + 1, q + NF + 2); } } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
       for (let i = 0; i < 9; i++) if (i !== 2 && i !== 7) c.body(new THREE.Mesh(collar(i / 9 * TAU), G)); // none under the sleeves
       const lb = lg(0.4);
-      const top = new THREE.Group(); for (let i = 0; i < 6; i++) { const h = group(mesh(lb, G, [0, 0, 0.03], [PI / 2 - 0.78, 0, 0], [1.12, 0.95, 1])); h.rotation.y = i / 6 * TAU + 0.3; h.position.y = 0.045; top.add(h); }
+      const top = new THREE.Group(); for (let i = 0; i < 6; i++) { const h = group(mesh(lb, G, [0, 0, 0.03], [PI / 2 - 0.42, 0, 0], [1.12, 0.95, 1])); h.rotation.y = i / 6 * TAU + 0.3; h.position.y = 0.012; top.add(h); }
       top.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0.02, 0), V(0.0, 0.14, 0), V(0.05, 0.24, 0)]), 20, 0.021, 10), clothMat(mix(p.g, '#ffffff', 0.12), 'plush')), mesh(new THREE.SphereGeometry(0.023, 14, 10), clothMat(mix(p.g, '#ffffff', 0.12), 'plush'), [0.052, 0.242, 0]));
-      const fl = new THREE.Group(), pm = clothMat('#ffffff', 'satin', { side: THREE.DoubleSide }); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; fl.add(mesh(sg, pm, [Math.cos(a) * 0.048, Math.sin(a) * 0.048, 0], [0, 0, a], [0.042, 0.036, 0.013])); } fl.add(mesh(sg, accMat('#ffc93c', 0.6), [0, 0, 0.012], null, [0.027, 0.027, 0.018])); fl.position.set(-0.15, 0.1, 0.13); fl.rotation.set(-0.35, -0.4, 0); top.add(fl);
-      c.head(perch(top), 'head'); c.onUpdate((t) => { top.rotation.z = Math.sin(t * 1.8) * 0.05; });
+      const fl = new THREE.Group(), pm = clothMat('#ffffff', 'satin', { side: THREE.DoubleSide }); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; fl.add(mesh(sg, pm, [Math.cos(a) * 0.048, Math.sin(a) * 0.048, 0], [0, 0, a], [0.042, 0.036, 0.013])); } fl.add(mesh(sg, accMat('#ffc93c', 0.6), [0, 0, 0.012], null, [0.027, 0.027, 0.018])); fl.position.set(-0.13, 0.075, 0.13); fl.rotation.set(-0.65, -0.4, 0); top.add(fl);
+      c.head(perch(top, 0, 0.6), 'head'); c.onUpdate((t) => { top.rotation.z = Math.sin(t * 1.8) * 0.05; });
     } };
 
   void cord; void petalFlower; void leaf; void gold; void silver; void INK;
