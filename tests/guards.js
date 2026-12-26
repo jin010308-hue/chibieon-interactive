@@ -1739,6 +1739,53 @@ function serve() {
       check('긴 도포로 자전거를 타면 안장 숨김, 벗으면 다시 보임', r.saddle[0] === false && r.saddle[1] === true, JSON.stringify(r.saddle));
     }
 
+    // ---- 이어지는 무늬 · 목도리 · 손잡이 ----
+    console.log('\n[실행 가드] 옷 무늬가 옆선에서 이어짐 · 목도리가 옷 위에 얹힘 · 자전거·스쿠터 손잡이가 옷에 박히지 않음 (사용자 요청 2026-12-26)');
+    {
+      const r = await page.evaluate(async () => {
+        const wait = (ms) => new Promise((res) => setTimeout(res, ms)), v = new THREE.Vector3(), out = { seam: {}, plain: [], scarf: {}, bar: {} };
+        stopEmote(); setCostume(null);
+        // the front and back pictures show the same colours at the side seam
+        for (const id of ['royal_red', 'hanbok_girl', 't_hanyang', 't_busan', 't_kpop', 'f_chef', 'f_bee']) {
+          setCostume(id); await wait(300);
+          let worst = 0, n = 0;
+          COS.active.parts.body.traverse((o) => {
+            if (!o.isMesh || !o.userData.wrap) return;
+            n++; const c = o.material.map.image, q = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, W = c.width / 2, A = o.geometry.attributes, sum = [0, 0];
+            for (let i = 0; i < A.position.count; i++) { // C = seam width, in picture units
+              const C = A.aSideU.getX(i), y = Math.min(c.height - 1, Math.floor((1 - A.uv.getY(i)) * c.height)), left = A.uv.getX(i) < 0.5;
+              if (Math.abs(A.aFront.getX(i)) > 0.03 || A.position.getY(i) > 0.7) continue; // higher up the sleeve covers it
+              const x = Math.min(W - 1, Math.max(0, Math.floor((0.5 + (left ? -C : C)) * W))), f = (y * c.width + x) * 4, b = f + W * 4;
+              sum[0] += (Math.abs(q[f] - q[b]) + Math.abs(q[f + 1] - q[b + 1]) + Math.abs(q[f + 2] - q[b + 2])) > 90 ? 1 : 0; sum[1]++;
+            }
+            if (sum[1]) worst = Math.max(worst, sum[0] / sum[1]);
+          });
+          out.seam[id] = [n, +worst.toFixed(3)];
+        }
+        // the scarf moves outward on thick clothes and comes back on the bare body
+        setCostume(null); equipAccessory('scarf'); await wait(300);
+        const most = () => { let m = null; ACC_BY_ID.scarf.group.traverse((o) => { if (o.userData.push) m = o.userData.push; }); return m ? +Math.max(...m).toFixed(3) : -1; };
+        for (const id of [null, 'f_astro', 'jackolantern', 'hanbok_girl']) { if (id) setCostume(id); await wait(700); out.scarf[id || 'bare'] = most(); }
+        setCostume(null); await wait(400); out.scarf.again = most(); equipAccessory('scarf');
+        // handlebar: no cloth reaches it
+        for (const ride of ['bike', 'moto']) {
+          equipAccessory(ride);
+          for (const id of ['f_berry', 'hanbok_girl', 'ref_hanfu', 'royal_red']) {
+            setCostume(id); await wait(500); scene.updateMatrixWorld(true);
+            let root = ACC_BY_ID[ride].group; while (root.children.length === 1) root = root.children[0]; const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), m = new THREE.Matrix4(); let front = -9;
+            let bar = -9; root.traverse((o) => { if (!o.isMesh) return; const q = o.geometry.attributes.position; m.multiplyMatrices(inv, o.matrixWorld); const b = new THREE.Box3(); for (let i = 0; i < q.count; i++) b.expandByPoint(v.fromBufferAttribute(q, i).applyMatrix4(m)); const s = b.getSize(new THREE.Vector3()); if (s.x > 0.5 && s.y < 0.06) bar = b.min.z; });
+            cosBody.traverseVisible((o) => { if (!o.isMesh) return; const q = o.geometry.attributes.position; m.multiplyMatrices(inv, o.matrixWorld); for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i).applyMatrix4(m); if (Math.abs(v.x) < 0.3 && Math.abs(v.y - 0.78) < 0.02) front = Math.max(front, v.z); } });
+            out.bar[ride + '+' + id] = +(bar - front).toFixed(3);
+          }
+          setCostume(null); equipAccessory(ride);
+        }
+        return out;
+      });
+      check('무늬 옷의 앞·뒤 그림이 옆선에서 같은 색으로 만남', Object.values(r.seam).every(([n, d]) => n >= 1 && d < 0.12), JSON.stringify(r.seam));
+      check('목도리: 맨몸에서는 그대로, 두꺼운 옷에서는 바깥으로', r.scarf.bare === 0 && r.scarf.again === 0 && ['f_astro', 'jackolantern', 'hanbok_girl'].every((k) => r.scarf[k] > 0.02), JSON.stringify(r.scarf));
+      check('자전거·스쿠터 손잡이가 옷보다 앞에 있음', Object.values(r.bar).every((d) => d > -0.005 && d < 0.5), JSON.stringify(r.bar));
+    }
+
     // ---- 카지노 배경 ----
     console.log('\n[실행 가드] 배경: 카지노 홀 → 선택창에서 스튜디오 · 저장 유지');
     {

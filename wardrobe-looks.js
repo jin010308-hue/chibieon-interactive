@@ -8,8 +8,19 @@ const WARDROBE_LOOKS = (() => {
   // knit cuffs and waist bands: fine vertical ribs
   const ribs = (g, y, h, a, b, n = 0.022) => { band(g, y, h, a); g.fillStyle = b; for (let x = -1; x < 1; x += n) g.fillRect(x, y, n * 0.42, h); };
   const seam = (g, pts, hex, w = 0.0035) => { g.save(); g.setLineDash([0.012, 0.008]); PT.line(g, pts, w, hex, 'butt'); g.restore(); };
-  // hem line of a garment as raised cord, front and back
-  const hemCord = (c, y, r, mat, x = 0.4) => [1, -1].forEach((d) => c.body(cord(c.lastSdf(), [[-x, y], [-x / 2, y], [0, y], [x / 2, y], [x, y]], r, mat, d)));
+  // a print that runs all the way round: draw() covers one girth (x from -2c to 2c, c = the pinned seam of `wrap`), and the back
+  // picture takes up exactly where the front one ends (without it both halves mirror each other at the side seam)
+  const around = (g, side, c, draw) => [-1, 0, 1].forEach((k) => { g.save(); if (side === 'back') { g.translate(2 * c, 0); g.scale(-1, 1); } g.translate(k * 4 * c, 0); draw(); g.restore(); });
+  // hem of an open vest as one raised cord from edge to edge (old: a front and a back piece that both stopped short of the sides)
+  const hemCord = (c, y, r, mat, open) => {
+    const sdf = c.lastSdf(), pts = [];
+    for (let i = 0; i <= 120; i++) {
+      const a = i / 120 * TAU, sx = Math.sin(a), cz = Math.cos(a); if (cz > 0 && Math.abs(sx) * 0.3 < open) continue;
+      let lo = null, hi = 0.75; for (let q = 0.75; q > 0.1; q -= 0.01) { if (sdf(sx * q, y, 0.04 + cz * q) < 0) { lo = q; break; } hi = q; } if (lo === null) continue;
+      for (let k = 0; k < 10; k++) { const m = (lo + hi) / 2; if (sdf(sx * m, y, 0.04 + cz * m) < 0) lo = m; else hi = m; } pts.push(V(sx * lo, y, 0.04 + cz * lo));
+    }
+    if (pts.length > 3) c.body(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, r, 8), mat));
+  };
   const pocketSquare = (sdf, x, y, hex) => { const g = new THREE.Group(), m = clothMat(hex, 'satin', { side: THREE.DoubleSide }); [-0.35, 0, 0.35].forEach((r, i) => { const s = mesh(new THREE.ConeGeometry(0.017, 0.045, 4), m, [(i - 1) * 0.013, 0.014, 0], [0, PI / 4, -r], [1, 1, 0.3]); g.add(s); }); return place(g, on(sdf, x, y), 0.005); };
 
   // ---------- crew ----------
@@ -46,7 +57,7 @@ const WARDROBE_LOOKS = (() => {
       const { col, tone } = c.pal, dark = mix(col, '#000000', 0.38);
       c.body(shoes({ main: '#1d1a1c', sole: '#ffffff', kind: 'satin', h: 0.1, trim: '#3a3438' }));
       c.cloth('silk');
-      c.body(partTop(col, { yb: 0.06, flare: { y0: 0.5, r0: 0.34, k: 0.2 }, paint: art(col, (g, side, T) => {
+      c.body(partTop(col, { wrap: [[0, 0.51]], yb: 0.06, flare: { y0: 0.5, r0: 0.34, k: 0.2 }, paint: art(col, (g, side, T) => {
         allOver(T, 0.17, 0.115, (x, y, i, j) => cloud(g, x, y, 0.062, tone, 0.0052, (i + j) % 2 ? 1 : -1));
         PT.hem(g, 0.03, 0.085, dark); if (side !== 'side') { g.save(); for (let i = -8; i < 9; i++) for (let k = 3; k > 0; k--) PT.circle(g, i * 0.085, 0.055, 0.0145 * k, [null, dark, GOLD, '#5fb7a6'][k]); g.restore(); }
         PT.hem(g, 0.112, 0.007, GOLD);
@@ -57,11 +68,11 @@ const WARDROBE_LOOKS = (() => {
       c.body(cord(S, [[-0.13, 0.86], [-0.075, 0.803], [0.06, 0.723], [0.13, 0.702]], 0.004, gold()));
       const badge = (x, y, r, dir = 1) => c.body(patch(S, x - r, x + r, y - r, y + r, (g) => dragonBadge(g, x, y, r, dark), { dir, px: 640, metal: 0.42, rough: 0.42, bump: 0.008 }));
       badge(0, 0.335, 0.15); badge(0, 0.68, 0.15, -1); [-1, 1].forEach((s) => badge(s * 0.27, 0.69, 0.078));
-      c.sleeves(sleeves((g) => { full(g, col); for (let j = 0; j < 5; j++) for (let i = -3; i < 4; i++) cloud(g, (i + (j % 2) * 0.5) * 0.17, 0.05 - j * 0.085, 0.05, tone, 0.005, i % 2 ? 1 : -1); band(g, -0.31, 0.055, dark); band(g, -0.257, 0.006, GOLD); }, { flare: 0.42, kind: 'silk', rim: GOLD }));
+      c.sleeves(sleeves((g) => { full(g, col); for (let j = 0; j < 5; j++) for (let i = -3; i < 4; i++) cloud(g, (i + (j % 2) * 0.5) / 6, 0.05 - j * 0.085, 0.05, tone, 0.005, i % 2 ? 1 : -1); band(g, -0.31, 0.055, dark); band(g, -0.257, 0.006, GOLD); }, { flare: 0.42, kind: 'silk', rim: GOLD }));
       // jade belt: red leather, gold frames, polished jade plaques
       const y = 0.525; c.body(partBelt('#7c1a20', y, { rx: 0.42, rz: 0.32, tube: 0.03, fit: S }));
       const J = accMat('#8fd3b6', 0.12, 0.05, { envMapIntensity: 0.9 }), G = gold();
-      [1, -1].forEach((d) => [-0.27, -0.14, 0, 0.14, 0.27].forEach((x, i) => { const w = i === 2 ? 0.043 : 0.03, q = on((a, b, z) => S(a, b, z) - 0.034, x, y, d); c.body(place(group(mesh(new THREE.BoxGeometry(w * 2, 0.054, 0.018), G), mesh(new THREE.BoxGeometry(w * 2 - 0.018, 0.037, 0.026), J)), q, 0.006)); }));
+      [1, -1].forEach((d) => [-0.27, -0.14, 0, 0.14, 0.27].forEach((x, i) => { const w = i === 2 ? 0.043 : 0.03, q = on((a, b, z) => S(a, b, z) - 0.034, x, y, d); if (q) { q.n.y = 0; q.n.normalize(); } c.body(place(group(mesh(new THREE.BoxGeometry(w * 2, 0.054, 0.018), G), mesh(new THREE.BoxGeometry(w * 2 - 0.018, 0.037, 0.026), J)), q, 0.006)); }));
       c.head(W.royalCap('#0a090c', red ? '#c9343a' : '#2f7fd0'), 'head');
     } });
 
@@ -70,7 +81,7 @@ const WARDROBE_LOOKS = (() => {
     colors: [{ sw: '#24407c', vest: '#24407c', pants: '#7fa8dc', trim: '#f2c84b' }, { sw: '#c03a4a', vest: '#c03a4a', pants: '#5f7fc0', trim: '#f2c84b' }, { sw: '#2d7d5c', vest: '#2d7d5c', pants: '#e8b7c4', trim: '#f2c84b' }],
     build(c) {
       const p = c.pal, dk = mix(p.vest, '#000000', 0.3);
-      trousers(p.pants, 'silk', { puff: 0.045, cuff: mix(p.pants, '#1d3a78', 0.5), plain: true, art: (g, s, T) => allOver(T, 0.13, 0.1, (x, y) => PT.circle(g, x, y, 0.008, mix(p.pants, '#ffffff', 0.4))) })(c);
+      trousers(p.pants, 'silk', { wrap: [[0, 0.52]], puff: 0.045, cuff: mix(p.pants, '#1d3a78', 0.5), plain: true, art: (g, s, T) => allOver(T, 0.13, 0.1, (x, y) => PT.circle(g, x, y, 0.008, mix(p.pants, '#ffffff', 0.4))) })(c);
       c.body(shoes({ main: '#2a2d3d', sole: '#ffffff', toe: '#c9343a', kind: 'silk', h: 0.08 }));
       jeogori(c, { top: IVORY, git: '#c9343a', rim: '#ffffff', bow: null, art: (g, s, T) => allOver(T, 0.12, 0.1, (x, y) => petalFlower(g, x, y, 0.014, { a: '#f3e6c8', b: '#efdcb4', core: '#f3e6c8' })),
         sleeve: (g) => { full(g, IVORY); saek.forEach((h, i) => { const y = -0.02 - i * 0.045; band(g, y - 0.045, 0.045, h); band(g, y - 0.0022, 0.0044, i === 5 ? '#e4d9c4' : mix(h, '#ffffff', 0.45)); }); for (let i = -4; i < 5; i++) petalFlower(g, i * 0.125, -0.268, 0.016, { a: '#e4574f', b: '#f28cb5' }); }, sleeveFlare: 0.2 });
@@ -78,10 +89,10 @@ const WARDROBE_LOOKS = (() => {
       c.cloth('silk');
       const inner = c.lastSdf(), vw = (y) => 0.055 + Math.max(0, y - 0.42) * 0.42;
       const sdf = (x, y, z) => { let d = Math.max(inner(x, y, z) - 0.028, torsoSdf(x, y, z) - 0.075, 0.31 - y, y - 0.86); if (z > 0.02) d = Math.max(d, (vw(y) - Math.abs(x)) * Math.min(1, (z - 0.02) / 0.05)); return d; };
-      c.body(paintedSDF(sdf, { min: [-0.62, 0.27, -0.5], max: [0.62, 0.9, 0.56] }, [84, 58, 72], art(p.vest, (g, side, T) => { allOver(T, 0.16, 0.13, (x, y) => { petalFlower(g, x, y, 0.028, { a: mix(p.vest, '#ffffff', 0.26), b: mix(p.vest, '#ffffff', 0.12), core: p.trim }); }); goldBand(g, T, 0.32, 0.075, p.trim); }), { zc: 0.05 }));
+      c.body(paintedSDF(sdf, { min: [-0.62, 0.27, -0.5], max: [0.62, 0.9, 0.56] }, [84, 58, 72], art(p.vest, (g, side, T) => { allOver(T, 0.17, 0.13, (x, y) => { petalFlower(g, x, y, 0.028, { a: mix(p.vest, '#ffffff', 0.26), b: mix(p.vest, '#ffffff', 0.12), core: p.trim }); }); goldBand(g, T, 0.32, 0.075, p.trim, 0.102); }), { zc: 0.05, wrap: [[0, 0.51]] }));
       const fur = accMat('#fffdf6', 0.95), pts = (s) => { const o = []; for (let i = 0; i <= 8; i++) { const y = 0.33 + i / 8 * 0.5; o.push([s * (vw(y) + 0.014), y]); } return o; };
       [-1, 1].forEach((s) => { c.body(cord(sdf, pts(s), 0.015, fur)); [0.62, 0.52].forEach((y) => c.body(place(button('#7fc9a8', 0.017, 0.1), on(sdf, s * (vw(y) + 0.045), y), 0.005))); });
-      hemCord(c, 0.322, 0.013, fur, 0.3);
+      hemCord(c, 0.322, 0.013, fur, 0.06);
       const q = V(0.0, 0.5, 0); void q; void dk;
     } };
 
@@ -91,10 +102,10 @@ const WARDROBE_LOOKS = (() => {
     build(c) {
       const p = c.pal, dk = mix(p.skirt, '#000000', 0.2);
       c.cloth('silk'); c.body(shoes({ main: p.sl, sole: '#ffffff', toe: p.skirt, kind: 'silk', h: 0.08, curl: p.skirt }));
-      c.body(pleated({ k: 0.335, paint: art(p.skirt, (g, side, T) => { g.fillStyle = soft(g, 0, 0.02, 0, 0.66, [[0, dk], [0.35, p.skirt], [1, mix(p.skirt, '#ffffff', 0.3)]]); g.fillRect(T.x0, 0, T.x1 - T.x0, 0.7); goldBand(g, T, 0.052, 0.1); allOver(T, 0.24, 0.15, (x, y) => { if (y > 0.2 && y < 0.52) petalFlower(g, x, y, 0.026, { a: mix(p.skirt, '#ffffff', 0.62), b: mix(p.skirt, '#ffffff', 0.3) }); }); }) }));
+      c.body(pleated({ k: 0.335, wrap: [[0.155, 0.66], [0.24, 0.6], [0.36, 0.6], [0.42, 0.48]], paint: art(p.skirt, (g, side, T) => { g.fillStyle = soft(g, 0, 0.02, 0, 0.66, [[0, dk], [0.35, p.skirt], [1, mix(p.skirt, '#ffffff', 0.3)]]); g.fillRect(T.x0, 0, T.x1 - T.x0, 0.7); goldBand(g, T, 0.052, 0.1, undefined, 0.12); allOver(T, 0.24, 0.15, (x, y) => { if (y > 0.2 && y < 0.52) petalFlower(g, x, y, 0.026, { a: mix(p.skirt, '#ffffff', 0.62), b: mix(p.skirt, '#ffffff', 0.3) }); }); }) }));
       const skirt = c.lastSdf(), fl = flowerJeogori(p.git, mix(p.git, '#ffffff', 0.6));
-      jeogori(c, { top: p.top, git: p.git, yb: 0.56, flare: JEOGORI_OVER_CHIMA, bow: p.tail, bowLen: 0.36, art: (g, side, T) => { allOver(T, 0.1, 0.085, (x, y) => petalFlower(g, x, y, 0.012, { a: mix(p.top, p.skirt, 0.18), b: mix(p.top, p.skirt, 0.1), core: mix(p.top, p.skirt, 0.18) })); if (side === 'front') { fl(g, -0.22, 0.66, 0.036); fl(g, 0.24, 0.72, 0.03); } if (side === 'back') fl(g, 0, 0.7, 0.05); PT.hem(g, 0.55, 0.02, p.git); PT.hem(g, 0.573, 0.004, GOLD); },
-        sleeve: (g) => { full(g, p.sl); for (let i = -3; i < 4; i++) for (let j = 0; j < 4; j++) petalFlower(g, (i + (j % 2) * 0.5) * 0.15, 0.03 - j * 0.07, 0.016, { a: '#ffffff', b: mix(p.sl, '#ffffff', 0.5) }); band(g, -0.31, 0.075, p.git); band(g, -0.235, 0.0055, GOLD); for (let i = -4; i < 5; i++) petalFlower(g, i * 0.125, -0.272, 0.02, { a: '#ffd9a0', b: GOLD }); }, sleeveFlare: 0.3 });
+      jeogori(c, { wrap: [[0, 0.45]], top: p.top, git: p.git, yb: 0.56, flare: JEOGORI_OVER_CHIMA, bow: p.tail, bowLen: 0.36, art: (g, side, T) => { allOver(T, 0.1, 0.085, (x, y) => petalFlower(g, x, y, 0.012, { a: mix(p.top, p.skirt, 0.18), b: mix(p.top, p.skirt, 0.1), core: mix(p.top, p.skirt, 0.18) })); if (side === 'front') { fl(g, -0.22, 0.66, 0.036); fl(g, 0.24, 0.72, 0.03); } if (side === 'back') fl(g, 0, 0.7, 0.05); PT.hem(g, 0.55, 0.02, p.git); PT.hem(g, 0.573, 0.004, GOLD); },
+        sleeve: (g) => { full(g, p.sl); for (let i = -3; i < 4; i++) for (let j = 0; j < 4; j++) petalFlower(g, (i + (j % 2) * 0.5) / 6, 0.03 - j * 0.07, 0.016, { a: '#ffffff', b: mix(p.sl, '#ffffff', 0.5) }); band(g, -0.31, 0.075, p.git); band(g, -0.235, 0.0055, GOLD); for (let i = -4; i < 5; i++) petalFlower(g, i * 0.125, -0.272, 0.02, { a: '#ffd9a0', b: GOLD }); }, sleeveFlare: 0.3 });
       const n = norigae(skirt, -0.13, 0.5, p.skirt); c.body(n); if (n.userData.hang) sway(c, n.userData.hang, n.userData.hang.rotation.x);
       const h = W.hairpin(mix(p.skirt, '#ffffff', 0.25), '#fff0ee', p.git); c.head(h); sway(c, h.userData.drop, 0, 0.12, 2.6);
     } };
@@ -103,19 +114,19 @@ const WARDROBE_LOOKS = (() => {
     colors: [{ sw: '#27376e', coat: '#27376e', pants: '#c9cede', sl: IVORY, pouch: '#b3342f' }, { sw: '#7a3b2a', coat: '#7a3b2a', pants: '#e8dcc2', sl: '#fff6e2', pouch: '#2d7d5c' }, { sw: '#3c5a48', coat: '#3c5a48', pants: '#ded5c0', sl: IVORY, pouch: '#7a5ac0' }],
     build(c) {
       const p = c.pal, tone = mix(p.coat, '#ffffff', 0.16), dk = mix(p.coat, '#000000', 0.3);
-      trousers(p.pants, 'silk', { puff: 0.045, cuff: mix(p.pants, p.coat, 0.6), plain: true })(c);
+      trousers(p.pants, 'silk', { puff: 0.045, under: [0.3, 0.036], cuff: mix(p.pants, p.coat, 0.6), plain: true })(c);
       c.body(shoes({ main: p.coat, sole: '#ffffff', toe: '#f2c84b', kind: 'silk', h: 0.08 }));
       c.cloth('silk');
       const harvest = (g, side, T) => { // harvest-moon night: tone clouds above, silver grass and gold moons at the hem
         allOver(T, 0.2, 0.12, (x, y, i, j) => cloud(g, x, y, 0.05, tone, 0.005, (i + j) % 2 ? 1 : -1)); PT.hem(g, 0.28, 0.04, dk); PT.hem(g, 0.319, 0.005, GOLD);
         for (let i = -9; i < 10; i++) { const x = i * 0.072 + 0.02; PT.curve(g, [[x, 0.32], [x + 0.008, 0.37], [x + 0.034, 0.405 + (i % 3) * 0.012]], 0.004, '#d9c48c'); for (let k = 0; k < 4; k++) PT.circle(g, x + 0.02 + k * 0.005, 0.384 + k * 0.009 + (i % 3) * 0.012, 0.005, '#f2dfa6'); }
       };
-      c.body(partTop(p.coat, { yb: 0.3, th: 0.05, paint: art(p.coat, (g, side, T) => { harvest(g, side, T); if (side === 'front') { PT.poly(g, [[-0.15, 0.95], [0.15, 0.95], [0.004, 0.64], [-0.004, 0.64]], IVORY); PT.line(g, [[-0.155, 0.95], [0, 0.64], [0, 0.3]], 0.02, dk, 'butt'); PT.line(g, [[0.155, 0.95], [0, 0.64]], 0.02, dk, 'butt'); PT.line(g, [[-0.06, 0.95], [0.012, 0.72]], 0.02, '#ffffff', 'butt'); PT.line(g, [[0.06, 0.95], [0.01, 0.8]], 0.02, '#ffffff', 'butt'); } }) }));
+      c.body(partTop(p.coat, { wrap: [[0, 0.5]], yb: 0.3, th: 0.05, paint: art(p.coat, (g, side, T) => { harvest(g, side, T); if (side === 'front') { PT.poly(g, [[-0.15, 0.95], [0.15, 0.95], [0.004, 0.64], [-0.004, 0.64]], IVORY); PT.line(g, [[-0.155, 0.95], [0, 0.64], [0, 0.3]], 0.02, dk, 'butt'); PT.line(g, [[0.155, 0.95], [0, 0.64]], 0.02, dk, 'butt'); PT.line(g, [[-0.06, 0.95], [0.012, 0.72]], 0.02, '#ffffff', 'butt'); PT.line(g, [[0.06, 0.95], [0.01, 0.8]], 0.02, '#ffffff', 'butt'); } }) }));
       const S = c.lastSdf(), G = gold(); c.body(cord(S, [[-0.13, 0.9], [-0.065, 0.775], [0, 0.64], [0.0, 0.5], [0.0, 0.33]], 0.0045, G)); c.body(cord(S, [[0.13, 0.9], [0.065, 0.775], [0.006, 0.65]], 0.0045, G));
       [0.57, 0.47].forEach((y) => { const b = group(mesh(new THREE.SphereGeometry(0.026, 22, 14), accMat('#e8932c', 0.12, 0.05, { envMapIntensity: 0.9 }), null, null, [1, 1, 0.55]), mesh(new THREE.TorusGeometry(0.027, 0.006, 8, 28), G)); c.body(place(b, on(S, 0.0, y), 0.008)); });
       // full moon with the rice-pounding rabbit on the back
       c.body(patch(S, -0.17, 0.17, 0.42, 0.76, (g) => { const y = 0.59; PT.circle(g, 0, y, 0.158, '#d9a93f'); PT.circle(g, 0, y, 0.15, '#ffe9ac'); PT.circle(g, -0.05, y + 0.06, 0.028, '#f7d98a'); PT.circle(g, 0.075, y + 0.075, 0.018, '#f7d98a'); const r = '#ffffff', o = '#c98f33'; [[0.008, o], [0, r]].forEach(([e, h]) => { PT.ellipse(g, -0.045, y - 0.035, 0.04 + e, 0.055 + e, h, -0.15); PT.circle(g, -0.025, y + 0.035, 0.034 + e, h); PT.ellipse(g, -0.047, y + 0.09, 0.012 + e, 0.036 + e, h, 0.25); PT.ellipse(g, -0.018, y + 0.095, 0.012 + e, 0.036 + e, h, -0.05); PT.line(g, [[-0.02, y - 0.02], [0.035, y + 0.015]], 0.022 + e * 2, h); }); PT.circle(g, -0.012, y + 0.04, 0.006, '#3b2418'); PT.circle(g, -0.03, y + 0.024, 0.008, '#ffb9c4'); PT.line(g, [[0.045, y + 0.06], [0.045, y - 0.03]], 0.018, '#9a5f33'); PT.line(g, [[0.045, y - 0.03], [0.045, y - 0.055]], 0.03, '#7a4522'); PT.poly(g, [[0.0, y - 0.05], [0.09, y - 0.05], [0.075, y - 0.105], [0.015, y - 0.105]], '#9a5f33'); PT.ellipse(g, 0.045, y - 0.05, 0.045, 0.012, '#fff7ea'); }, { dir: -1, px: 560, metal: 0.15, rough: 0.5 }));
-      c.sleeves(sleeves((g) => { full(g, p.sl); for (let i = -3; i < 4; i++) for (let j = 0; j < 4; j++) cloud(g, (i + (j % 2) * 0.5) * 0.2, 0.03 - j * 0.075, 0.042, mix(p.sl, '#d9b56a', 0.4), 0.004, i % 2 ? 1 : -1); band(g, -0.31, 0.06, p.coat); band(g, -0.25, 0.0055, GOLD); }, { flare: 0.24, kind: 'silk', rim: p.coat }));
+      c.sleeves(sleeves((g) => { full(g, p.sl); for (let i = -3; i < 4; i++) for (let j = 0; j < 4; j++) cloud(g, (i + (j % 2) * 0.5) / 6, 0.03 - j * 0.075, 0.042, mix(p.sl, '#d9b56a', 0.4), 0.004, i % 2 ? 1 : -1); band(g, -0.31, 0.06, p.coat); band(g, -0.25, 0.0055, GOLD); }, { flare: 0.24, kind: 'silk', rim: p.coat }));
       c.hand('L', { z: -0.48, x: 0.06 }, W.pouch(p.pouch, '#f7c7a0'), V(0, 1, 0), V(0, 0, 1), false);
     } };
 
@@ -125,11 +136,11 @@ const WARDROBE_LOOKS = (() => {
       const p = c.pal, cakes = ['#ffffff', '#f7b3c9', '#b5d79a', '#f7e08e'];
       const cake = (g, x, y, r, hex, a = 0) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(r, r); [[1.12, mix(p.git, '#ffffff', 0.25)], [1, hex]].forEach(([k, h]) => { g.fillStyle = h; g.beginPath(); g.moveTo(-k, -0.3); g.bezierCurveTo(-k, 0.95 * k, k, 0.95 * k, k, -0.3); g.bezierCurveTo(0.5, -0.62 * k, -0.5, -0.62 * k, -k, -0.3); g.fill(); }); PT.curve(g, [[-0.62, 0.12], [0, 0.5], [0.62, 0.12]], 0.09, mix(p.git, '#ffffff', 0.55)); g.restore(); };
       const pine = (g, x, y, s, a) => { for (let i = -3; i < 4; i++) PT.line(g, [[x, y], [x + Math.cos(a + i * 0.2) * s, y + Math.sin(a + i * 0.2) * s]], 0.0035, '#5c9b63'); };
-      trousers(p.pants, 'silk', { puff: 0.045, cuff: mix(p.pants, '#26306a', 0.45), plain: true })(c);
+      trousers(p.pants, 'silk', { puff: 0.045, under: [0.34, 0.026], cuff: mix(p.pants, '#26306a', 0.45), plain: true })(c);
       c.body(shoes({ main: '#fbf7ff', sole: '#ffffff', toe: p.git, kind: 'silk', h: 0.08 }));
-      jeogori(c, { top: p.top, git: p.git, hem: mix(p.top, p.git, 0.45), bow: p.git, round: true, pose: SONGPYEON_ARMS, sleeveFlare: 0.25,
+      jeogori(c, { wrap: [[0, 0.475]], top: p.top, git: p.git, hem: mix(p.top, p.git, 0.45), bow: p.git, round: true, pose: SONGPYEON_ARMS, sleeveFlare: 0.25,
         art: (g, side, T) => allOver(T, 0.19, 0.12, (x, y, i, j) => { pine(g, x + 0.075, y + 0.02, 0.035, 0.9 + i); cake(g, x, y, 0.026, cakes[(((i + j * 2) % 4) + 4) % 4], 0.3 * Math.sin(i * 7 + j)); }),
-        sleeve: (g) => { full(g, p.top); for (let i = -3; i < 4; i++) for (let j = 0; j < 4; j++) cake(g, (i + (j % 2) * 0.5) * 0.18, 0.03 - j * 0.075, 0.02, cakes[(i + j + 8) % 4], i); band(g, -0.31, 0.062, '#ffffff'); band(g, -0.248, 0.005, GOLD); }, rim: '#ffffff' });
+        sleeve: (g) => { full(g, p.top); for (let i = -3; i < 4; i++) for (let j = 0; j < 4; j++) cake(g, (i + (j % 2) * 0.5) / 6, 0.03 - j * 0.075, 0.02, cakes[((i + 6) % 6 + j) % 4], (i + 6) % 6); band(g, -0.31, 0.062, '#ffffff'); band(g, -0.248, 0.005, GOLD); }, rim: '#ffffff' });
       c.hand('R', SONGPYEON_ARMS.r, W.songpyeon(p.cake), V(0, 1, 0), V(0, 0, 1));
       const table = propSongpyeonTable(); table.scale.setScalar(1.35); table.position.set(0.46, 0, 0.44); table.rotation.y = -0.5; c.floor(table);
     } };
@@ -138,13 +149,14 @@ const WARDROBE_LOOKS = (() => {
     colors: [{ sw: '#2a2b33', vest: '#2a2b33' }, { sw: '#8b8f98', vest: '#8b8f98' }, { sw: '#25407a', vest: '#25407a' }],
     build(c) {
       const p = c.pal, lt = '#fbfaf5';
-      trousers('#f7f5ee', 'ramie', { puff: 0.045, cuff: '#dcd9cd', plain: true })(c);
+      trousers('#f7f5ee', 'ramie', { puff: 0.045, under: [0.32, 0.05], cuff: '#dcd9cd', plain: true })(c);
       c.body(shoes({ main: '#fdfcf8', sole: '#d8d4c6', toe: p.vest, kind: 'ramie', h: 0.08 }));
       jeogori(c, { kind: 'ramie', top: lt, git: '#ece8da', bow: null, sleeve: (g) => { full(g, lt); band(g, -0.31, 0.05, '#ece8da'); }, rim: '#e2ddcc', sleeveFlare: 0.28 });
       // 조끼: a dark waistcoat over white ramie, and the rose of Sharon on the chest
       c.cloth('twill'); const inner = c.lastSdf(), vw = (y) => Math.max(0, y - 0.52) * 0.5;
       const sdf = (x, y, z) => { let d = Math.max(inner(x, y, z) - 0.022, torsoSdf(x, y, z) - 0.068, 0.32 - y, y - 0.86); if (z > 0.02) d = Math.max(d, ((y > 0.52 ? vw(y) : -1) - Math.abs(x)) * Math.min(1, (z - 0.02) / 0.05)); return d; };
       c.body(paintedSDF(sdf, { min: [-0.62, 0.28, -0.5], max: [0.62, 0.9, 0.56] }, [84, 58, 72], art(p.vest, (g, side) => { if (side === 'front') { PT.line(g, [[0, 0.3], [0, 0.52]], 0.005, mix(p.vest, '#000000', 0.5), 'butt'); [-1, 1].forEach((s) => { PT.line(g, [[s * 0.13, 0.42], [s * 0.26, 0.425]], 0.02, mix(p.vest, '#ffffff', 0.12), 'butt'); }); } PT.hem(g, 0.32, 0.012, mix(p.vest, '#ffffff', 0.15)); }), { zc: 0.05 }));
+      { const e = accMat(mix(p.vest, '#ffffff', 0.12), 0.7), q = []; for (let i = 0; i <= 14; i++) { const t = i / 7 - 1, y = 0.525 + 0.32 * Math.abs(t); q.push([Math.sign(t || 1) * (vw(y) + 0.008), y]); } c.body(cord(sdf, q, 0.0055, e, 1, 0.4, 60)); } // bound neckline
       c.body(buttons(sdf, [[0, 0.49], [0, 0.42], [0, 0.355]], '#d5dae0', 0.015, 0.85));
       c.body(patch(sdf, -0.285, -0.135, 0.565, 0.715, (g) => { leaf(g, -0.18, 0.61, 0.045, -0.9, '#3f8a55'); leaf(g, -0.24, 0.61, 0.045, PI + 0.9, '#3f8a55'); petalFlower(g, -0.21, 0.645, 0.056, { a: '#ffd3e2', b: '#c2185b', core: '#ffe27a', notch: false }); }, { px: 256, bump: 0.006 }));
       const flag = propFlagPole();
@@ -160,7 +172,7 @@ const WARDROBE_LOOKS = (() => {
       trousers('#5d7fae', 'denim', { cuff: '#89a6cc', art: (g, side) => { if (side === 'front') [-1, 1].forEach((s) => { g.fillStyle = soft(g, 0, 0.08, 0, 0.42, [[0, 'rgba(255,255,255,0)'], [0.5, 'rgba(255,255,255,.22)'], [1, 'rgba(255,255,255,0)']]); g.fillRect(s * 0.18 - 0.05, 0.08, 0.1, 0.34); }); if (side === 'side') seam(g, [[0.04, 0], [0.04, 0.6]], '#e8b060'); } })(c);
       c.body(shoes({ main: '#ffffff', sole: '#ffffff', toe: '#f1efe8', lace: '#ffffff', line: p.body, h: 0.092 }));
       c.cloth('knit');
-      c.body(partTop(p.body, { yb: 0.31, th: 0.046, paint: art(p.body, (g, side) => {
+      c.body(partTop(p.body, { wrap: true, yb: 0.31, th: 0.046, paint: art(p.body, (g, side) => {
         ribs(g, 0.29, 0.07, p.sl, mix(p.sl, '#000000', 0.12)); band(g, 0.318, 0.012, p.body);
         if (side === 'front') { PT.line(g, [[0, 0.36], [0, 0.95]], 0.02, dk, 'butt'); [-1, 1].forEach((s) => PT.line(g, [[s * 0.16, 0.5], [s * 0.22, 0.41]], 0.016, p.sl, 'round')); PT.line(g, [[-0.15, 0.93], [0, 0.835], [0.15, 0.93]], 0.055, p.sl); PT.line(g, [[-0.15, 0.93], [0, 0.835], [0.15, 0.93]], 0.012, p.body); }
         if (side === 'back') PT.line(g, [[-0.16, 0.9], [0, 0.91], [0.16, 0.9]], 0.05, p.sl);
@@ -183,12 +195,12 @@ const WARDROBE_LOOKS = (() => {
       c.body(pleated({ k: 0.345, n: 22, paint: (g, side, T) => {
         g.fillStyle = soft(g, 0, 0.02, 0, 0.66, [[0, p.a], [0.45, mix(p.a, p.b, 0.6)], [1, p.b]]); g.fillRect(T.x0 - 1, T.y0 - 1, 4, 3);
         const bough = (x, s) => { PT.curve(g, [[x, 0.02], [x + s * 0.05, 0.15], [x + s * 0.02, 0.27], [x + s * 0.14, 0.4]], 0.012, '#9a6a58'); PT.curve(g, [[x + s * 0.04, 0.17], [x + s * 0.12, 0.22], [x + s * 0.18, 0.21]], 0.007, '#9a6a58'); [[0.05, 0.14, 0.04], [0.02, 0.27, 0.045], [0.14, 0.4, 0.04], [0.17, 0.21, 0.036], [0.09, 0.33, 0.03], [-0.03, 0.2, 0.026]].forEach(([a, b, r], i) => blossom(g, x + s * a, b, r, i)); };
-        [-0.42, -0.02, 0.3].forEach((x, i) => bough(x, i % 2 ? -1 : 1)); for (let i = 0; i < 26; i++) { const x = ((i * 0.618) % 1 - 0.5) * 1.2, y = 0.06 + ((i * 0.37) % 1) * 0.52; PT.ellipse(g, x, y, 0.011, 0.007, p.petal, i); } PT.hem(g, 0.0, 0.034, mix(p.a, '#c2395e', 0.35)); PT.hem(g, 0.034, 0.005, GOLD);
+        [-0.42, -0.02, 0.3, 0.62, -0.64].forEach((x, i) => bough(x, i % 2 ? -1 : 1)); for (let i = 0; i < 26; i++) { const x = ((i * 0.618) % 1 - 0.5) * 1.2, y = 0.06 + ((i * 0.37) % 1) * 0.52; PT.ellipse(g, x, y, 0.011, 0.007, p.petal, i); } PT.hem(g, 0.0, 0.034, mix(p.a, '#c2395e', 0.35)); PT.hem(g, 0.034, 0.005, GOLD);
       } }));
       const skirt = c.lastSdf();
-      jeogori(c, { top: p.top, git: p.git, yb: 0.56, flare: JEOGORI_OVER_CHIMA, bow: p.git, bowLen: 0.36, round: true, pose: BLOSSOM_ARMS, sleeveFlare: 0.25,
+      jeogori(c, { wrap: true, top: p.top, git: p.git, yb: 0.56, flare: JEOGORI_OVER_CHIMA, bow: p.git, bowLen: 0.36, round: true, pose: BLOSSOM_ARMS, sleeveFlare: 0.25,
         art: (g, side) => { if (side === 'side') return; PT.curve(g, [[0.36, 0.56], [0.24, 0.64], [0.2, 0.74], [0.27, 0.82]], 0.008, '#9a6a58'); [[0.24, 0.64, 0.032], [0.2, 0.73, 0.027], [0.3, 0.6, 0.024]].forEach(([a, b, r], i) => blossom(g, a, b, r, i)); },
-        sleeve: (g) => { full(g, p.top); g.fillStyle = soft(g, 0, -0.31, 0, 0.0, [[0, p.sl], [1, p.top]]); g.fillRect(-1, -0.31, 3, 0.31); for (let i = 0; i < 12; i++) blossom(g, ((i * 0.618) % 1) - 0.5, -0.23 + ((i * 0.37) % 1) * 0.22, 0.02 + (i % 3) * 0.005, i); band(g, -0.31, 0.035, p.git); }, rim: p.git });
+        sleeve: (g) => { full(g, p.top); g.fillStyle = soft(g, 0, -0.31, 0, 0.0, [[0, p.sl], [1, p.top]]); g.fillRect(-1, -0.31, 3, 0.31); for (let i = 0; i < 12; i++) for (const k of [-1, 0, 1]) blossom(g, ((i * 0.618) % 1) - 0.5 + k, -0.23 + ((i * 0.37) % 1) * 0.22, 0.02 + (i % 3) * 0.005, i); band(g, -0.31, 0.035, p.git); }, rim: p.git });
       const n = norigae(skirt, -0.13, 0.5, p.git, '#ffb9cb'); c.body(n); if (n.userData.hang) sway(c, n.userData.hang, n.userData.hang.rotation.x);
       const h = W.hairpin(mix(p.a, '#ffffff', 0.5), '#ffffff', p.git); c.head(h); sway(c, h.userData.drop, 0, 0.12, 2.6);
       // petals drifting down around the skirt
@@ -202,9 +214,9 @@ const WARDROBE_LOOKS = (() => {
       const p = c.pal, tone = mix(p.robe, p.edge, 0.14);
       trousers('#f6f0e2', 'ramie', { puff: 0, cuff: '#d6c9ab', plain: true })(c); // slim: puffed legs came through both sides of the robe
       c.body(shoes({ main: '#1d1b20', sole: '#ffffff', kind: 'satin', h: 0.085, toe: '#2c2a31' }));
-      jeogori(c, { kind: 'ramie', top: p.robe, git: p.edge, yb: 0.12, flare: { y0: 0.5, r0: 0.34, k: 0.2 }, bow: p.edge, bowLen: 0.3, hem: p.edge,
+      jeogori(c, { wrap: [[0, 0.51]], kind: 'ramie', top: p.robe, git: p.edge, yb: 0.12, flare: { y0: 0.5, r0: 0.34, k: 0.2 }, bow: p.edge, bowLen: 0.3, hem: p.edge,
         art: (g, side, T) => { allOver(T, 0.17, 0.115, (x, y, i, j) => cloud(g, x, y, 0.045, tone, 0.004, (i + j) % 2 ? 1 : -1)); if (side === 'front') PT.line(g, [[0.075, 0.6], [0.1, 0.12]], 0.024, p.edge, 'butt'); if (side === 'back') { PT.line(g, [[0, 0.12], [0, 0.45]], 0.006, tone, 'butt'); } },
-        sleeve: (g) => { full(g, p.robe); for (let i = -3; i < 4; i++) for (let j = 0; j < 4; j++) cloud(g, (i + (j % 2) * 0.5) * 0.17, 0.03 - j * 0.075, 0.04, tone, 0.004, i % 2 ? 1 : -1); band(g, -0.31, 0.046, p.edge); }, sleeveFlare: 0.52 });
+        sleeve: (g) => { full(g, p.robe); for (let i = -3; i < 4; i++) for (let j = 0; j < 4; j++) cloud(g, (i + (j % 2) * 0.5) / 6, 0.03 - j * 0.075, 0.04, tone, 0.004, i % 2 ? 1 : -1); band(g, -0.31, 0.046, p.edge); }, sleeveFlare: 0.52 });
       const S = c.lastSdf(); // 세조대: a slim silk cord belt with two tassels
       c.body(partBelt('#b3342f', 0.485, { tube: 0.0125, fit: S }));
       [[-0.09, 0], [-0.055, 0.5]].forEach(([x, k]) => { const a = on(S, x, 0.485), b = on(S, x - 0.01, 0.3 - k * 0.04); if (!a || !b) return; c.body(accRod(a.p.addScaledVector(a.n, 0.014), b.p.clone().addScaledVector(b.n, 0.02), 0.0065, accMat('#b3342f', 0.6))); c.body(mesh(new THREE.CylinderGeometry(0.007, 0.021, 0.085, 14), accMat('#b3342f', 0.75), [b.p.x + b.n.x * 0.024, b.p.y - 0.045, b.p.z + b.n.z * 0.03], [-0.12, 0, 0])); });
@@ -220,7 +232,7 @@ const WARDROBE_LOOKS = (() => {
       trousers('#121215', 'satin', { art: (g, side) => { if (side === 'side') PT.line(g, [[0.04, 0], [0.04, 0.6]], 0.02, '#c9ced6', 'butt'); } })(c);
       c.body(shoes({ main: '#121215', sole: '#f4f5f8', toe: '#24242a', lace: '#d5dae0', line: glow, kind: 'satin', h: 0.098 }));
       c.cloth('cotton');
-      c.body(partTop('#141416', { yb: 0.4, th: 0.04, paint: art('#141417', (g, side, T) => {
+      c.body(partTop('#141416', { wrap: true, yb: 0.4, th: 0.04, paint: art('#141417', (g, side, T) => {
         for (let i = 0; i < 210; i++) { const x = ((i * 0.618) % 1 - 0.5) * 1.24, y = 0.4 + ((i * 0.7548) % 1) * 0.55; PT.circle(g, x, y, 0.0022 + (i % 3) * 0.0012, i % 5 ? '#4a4c56' : '#d9dde6'); }
         if (side === 'front') { PT.line(g, [[0.012, 0.42], [0.012, 0.8]], 0.024, '#1f1f24', 'butt'); PT.line(g, [[0.16, 0.66], [0.27, 0.66]], 0.012, '#33333b', 'butt'); PT.line(g, [[0.16, 0.66], [0.16, 0.58], [0.27, 0.58], [0.27, 0.66]], 0.005, '#33333b'); }
         if (side === 'back') T.text('CHIBI:ON', 0, 0.63, 0.085, '#d9dde6', { mirror: true });
@@ -249,7 +261,7 @@ const WARDROBE_LOOKS = (() => {
       trousers(p.shorts, 'satin', { yb: 0.2, plain: true, art: (g, side) => { if (side === 'side') { PT.line(g, [[0.0, 0.1], [0.05, 0.6]], 0.05, p.a === p.shorts ? p.line : p.a, 'butt'); PT.line(g, [[0.035, 0.1], [0.085, 0.6]], 0.01, p.line, 'butt'); } PT.hem(g, 0.18, 0.032, p.line); } })(c);
       c.cloth('knit'); c.body(partSocks(p.a, 0.035, 0.2, { band: p.line }));
       c.body(shoes({ main: p.line, sole: '#22232a', toe: p.a, lace: '#ffffff', kind: 'satin', h: 0.088 })); c.cloth('satin');
-      c.body(partTop(p.a, { yb: 0.32, paint: art(p.a, (g, side, T) => {
+      c.body(partTop(p.a, { wrap: [[0, 0.455]], yb: 0.32, paint: art(p.a, (g, side, T) => {
         for (let j = 0; j < 9; j++) for (let i = -9; i < 10; i++) { const x = i * 0.13 + (j % 2) * 0.065, y = 0.3 + j * 0.08; g.fillStyle = p.b; g.beginPath(); g.moveTo(x - 0.065, y); g.quadraticCurveTo(x, y + 0.05, x + 0.065, y + 0.02); g.quadraticCurveTo(x, y + 0.02, x - 0.065, y); g.fill(); } // tiger stripes, tone on tone
         PT.hem(g, 0.3, 0.036, p.line);
         if (side === 'front') { PT.line(g, [[-0.14, 0.95], [0, 0.8], [0.14, 0.95]], 0.034, p.line); T.text('7', -0.16, 0.655, 0.085, p.line); }
@@ -307,11 +319,11 @@ const WARDROBE_LOOKS = (() => {
     build(c) {
       const p = c.pal, tone = mix(p.robe, '#ffffff', 0.15), dk = mix(p.robe, '#000000', 0.35);
       c.body(shoes({ main: '#26262c', sole: '#ffffff', toe: p.bow, kind: 'satin', h: 0.088 }));
-      jeogori(c, { top: p.robe, git: p.git, bow: p.bow, bowLen: 0.3, yb: 0.06, flare: { y0: 0.5, r0: 0.34, k: 0.18 }, sleeveFlare: 0.36,
+      jeogori(c, { wrap: [[0.3, 0.56], [0.42, 0.48]], top: p.robe, git: p.git, bow: p.bow, bowLen: 0.3, yb: 0.06, flare: { y0: 0.5, r0: 0.34, k: 0.18 }, sleeveFlare: 0.36,
         art: (g, side, T) => { allOver(T, 0.16, 0.11, (x, y) => { petalFlower(g, x, y, 0.02, { n: 4, a: tone, b: tone, core: p.robe, notch: false }); }); PT.hem(g, 0.04, 0.12, dk); // palace roofs along the hem
-          if (side !== 'side') for (let i = -5; i < 6; i++) { const x = i * 0.15; g.fillStyle = GOLD; g.beginPath(); g.moveTo(x - 0.066, 0.108); g.quadraticCurveTo(x - 0.036, 0.112, x - 0.03, 0.136); g.lineTo(x + 0.03, 0.136); g.quadraticCurveTo(x + 0.036, 0.112, x + 0.066, 0.108); g.closePath(); g.fill(); [-0.03, 0, 0.03].forEach((d) => PT.line(g, [[x + d, 0.108], [x + d, 0.076]], 0.007, GOLD, 'butt')); }
+          if (side !== 'side') for (let i = -5; i < 6; i++) { const x = i * 0.16; g.fillStyle = GOLD; g.beginPath(); g.moveTo(x - 0.066, 0.108); g.quadraticCurveTo(x - 0.036, 0.112, x - 0.03, 0.136); g.lineTo(x + 0.03, 0.136); g.quadraticCurveTo(x + 0.036, 0.112, x + 0.066, 0.108); g.closePath(); g.fill(); [-0.03, 0, 0.03].forEach((d) => PT.line(g, [[x + d, 0.108], [x + d, 0.076]], 0.007, GOLD, 'butt')); }
           PT.hem(g, 0.066, 0.006, GOLD); PT.hem(g, 0.158, 0.006, GOLD); },
-        sleeve: (g) => { full(g, p.robe); for (let i = -3; i < 4; i++) for (let j = 0; j < 4; j++) petalFlower(g, (i + (j % 2) * 0.5) * 0.16, 0.03 - j * 0.07, 0.016, { n: 4, a: tone, b: tone, core: p.robe, notch: false }); band(g, -0.31, 0.055, p.git); band(g, -0.255, 0.005, GOLD); }, rim: p.git });
+        sleeve: (g) => { full(g, p.robe); for (let i = -3; i < 4; i++) for (let j = 0; j < 4; j++) petalFlower(g, (i + (j % 2) * 0.5) / 6, 0.03 - j * 0.07, 0.016, { n: 4, a: tone, b: tone, core: p.robe, notch: false }); band(g, -0.31, 0.055, p.git); band(g, -0.255, 0.005, GOLD); }, rim: p.git });
       const S = c.lastSdf(); c.body(partBelt(p.bow, 0.475, { tube: 0.017, fit: S })); // sash and a crossbody satchel
       c.cloth('twill'); const bagM = clothMat('#b57b45', 'twill'), q = on(S, -0.29, 0.36); if (q) { const b = group(mesh(new THREE.BoxGeometry(0.15, 0.115, 0.06), bagM), mesh(new THREE.BoxGeometry(0.156, 0.065, 0.068), clothMat('#8c5a30', 'twill'), [0, 0.03, 0.002]), mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.012, 16), gold(), [0, 0.006, 0.037], [PI / 2, 0, 0])); c.body(place(b, q, 0.034)); }
       c.body(cord(S, [[-0.27, 0.42], [-0.12, 0.56], [0.08, 0.7], [0.22, 0.81]], 0.0105, accMat('#8c5a30', 0.6), 1, 0.8)); c.body(cord(S, [[0.27, 0.42], [0.12, 0.56], [-0.08, 0.7], [-0.22, 0.81]].map(([x, y]) => [-x, y]), 0.0105, accMat('#8c5a30', 0.6), -1, 0.8)); c.cloth(null);
@@ -324,15 +336,15 @@ const WARDROBE_LOOKS = (() => {
     build(c) {
       const p = c.pal, hib = (g, x, y, r, rot) => { petalFlower(g, x, y, r, { a: mix(p.fl, '#ffffff', 0.35), b: p.fl, core: '#ffe27a', rot }); PT.line(g, [[x, y], [x + Math.cos(rot) * r * 0.7, y + Math.sin(rot) * r * 0.7]], r * 0.09, '#ffe27a'); };
       const palm = (g, x, y, s, a) => { for (let i = -3; i < 4; i++) { const q = a + i * 0.34; g.save(); g.translate(x, y); g.rotate(q); g.fillStyle = i % 2 ? mix(p.a, '#0d4a3c', 0.55) : mix(p.a, '#0f6b4f', 0.45); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s * 0.5, s * 0.16, s, 0); g.quadraticCurveTo(s * 0.5, -s * 0.1, 0, 0); g.fill(); g.restore(); } };
-      trousers(p.sh, 'ramie', { yb: 0.19, plain: true, art: (g, side, T) => { for (let j = 0; j < 3; j++) for (let i = -9; i < 10; i++) { const x = i * 0.1 + (j % 2) * 0.05, y = 0.215 + j * 0.03; g.strokeStyle = mix(p.a, p.sh, 0.25 + j * 0.25); g.lineWidth = 0.007; g.beginPath(); g.arc(x, y, 0.05, 0.35, PI - 0.35); g.stroke(); } PT.hem(g, 0.17, 0.034, p.a); } })(c);
+      trousers(p.sh, 'ramie', { wrap: [[0, 0.45]], yb: 0.19, plain: true, art: (g, side, T) => { for (let j = 0; j < 3; j++) for (let i = -9; i < 10; i++) { const x = i * 0.1 + (j % 2) * 0.05, y = 0.215 + j * 0.03; g.strokeStyle = mix(p.a, p.sh, 0.25 + j * 0.25); g.lineWidth = 0.007; g.beginPath(); g.arc(x, y, 0.05, 0.35, PI - 0.35); g.stroke(); } PT.hem(g, 0.17, 0.034, p.a); } })(c);
       c.body(shoes({ main: '#c98a52', sole: '#f3dfba', toe: '#b2733e', kind: 'twill', h: 0.062 }));
       c.cloth('silk');
       const print = (g, w) => { for (let i = 0; i < w * 26; i++) palm(g, ((i * 0.618) % 1 - 0.5) * w, 0.3 + ((i * 0.7548) % 1) * 0.66, 0.085 + (i % 3) * 0.02, i * 1.9); for (let i = 0; i < w * 17; i++) hib(g, ((i * 0.7548) % 1 - 0.5) * w, 0.33 + ((i * 0.5698) % 1) * 0.6, 0.042 + (i % 3) * 0.008, i); };
-      c.body(partTop(p.a, { yb: 0.3, flare: { y0: 0.36, r0: 0.35, k: 0.2 }, paint: art(p.a, (g, side, T) => { g.fillStyle = soft(g, 0, 0.28, 0, 0.95, [[0, p.b], [0.55, mix(p.a, p.b, 0.35)], [1, p.a]]); g.fillRect(T.x0 - 1, 0, 4, 1); print(g, 1.3); if (side === 'front') { PT.poly(g, [[-0.13, 0.96], [0.13, 0.96], [0, 0.72]], '#ffffff'); PT.line(g, [[0, 0.72], [0, 0.28]], 0.02, mix(p.a, '#000000', 0.12), 'butt'); } }) }));
+      c.body(partTop(p.a, { wrap: [[0, 0.49]], yb: 0.3, flare: { y0: 0.5, r0: 0.35, k: 0.13 }, paint: art(p.a, (g, side, T) => { g.fillStyle = soft(g, 0, 0.28, 0, 0.95, [[0, p.b], [0.55, mix(p.a, p.b, 0.35)], [1, p.a]]); g.fillRect(T.x0 - 1, 0, 4, 1); around(g, side, 0.49, () => print(g, 1.96)); if (side === 'front') { PT.poly(g, [[-0.13, 0.96], [0.13, 0.96], [0, 0.72]], '#ffffff'); PT.line(g, [[0, 0.72], [0, 0.28]], 0.02, mix(p.a, '#000000', 0.12), 'butt'); } }) }));
       const S = c.lastSdf(), cm = clothMat(p.a, 'silk', { side: THREE.DoubleSide });
       [-1, 1].forEach((s) => { const pts = []; const q = new THREE.CatmullRomCurve3([[0.13, 0.9], [0.115, 0.82], [0.05, 0.735], [0.008, 0.7]].map(([x, y]) => V(s * x, y, 0))); for (let i = 0; i <= 16; i++) { const a = q.getPoint(i / 16), o = on(S, a.x, a.y); if (o) pts.push(o.p.addScaledVector(o.n, 0.01)); } c.body(ribbonStrip(pts, 0.066, cm, (v) => (on(S, v.x, v.y) || { n: V(0, 0, 1) }).n)); });
       c.body(buttons(S, [[0, 0.62], [0, 0.53], [0, 0.44], [0, 0.35]], '#fff3da', 0.014, 0.05));
-      c.sleeves(sleeves((g) => { full(g, p.a); for (let i = 0; i < 12; i++) palm(g, ((i * 0.618) % 1) - 0.5, -0.1 + ((i * 0.7548) % 1) * 0.18, 0.07, i * 2); for (let i = 0; i < 8; i++) hib(g, ((i * 0.7548) % 1) - 0.5, -0.09 + ((i * 0.5698) % 1) * 0.15, 0.026, i); band(g, -0.13, 0.014, p.b); }, { y1: -0.13, flare: 0.22, kind: 'silk', rim: p.b }));
+      c.sleeves(sleeves((g) => { full(g, p.a); for (const k of [-1, 0, 1]) for (let i = 0; i < 12; i++) palm(g, ((i * 0.618) % 1) - 0.5 + k, -0.1 + ((i * 0.7548) % 1) * 0.18, 0.07, i * 2); for (const k of [-1, 0, 1]) for (let i = 0; i < 8; i++) hib(g, ((i * 0.7548) % 1) - 0.5 + k, -0.09 + ((i * 0.5698) % 1) * 0.15, 0.026, i); band(g, -0.13, 0.014, p.b); }, { y1: -0.13, flare: 0.22, kind: 'silk', rim: p.b }));
       c.cloth(null); c.head(headStrawHat(p.band), 'head');
       const b = W.gull(); b.scale.setScalar(1.05); b.position.set(0.5, 0.875, 0.14); b.rotation.y = 0.3; c.body(b); c.gull = b;
       c.onUpdate((t) => { const k = Math.max(0, Math.sin(t * 0.9)) ** 8, f = Math.sin(t * 22) * k; b.userData.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (k * 0.9 + f * 0.5); }); b.rotation.x = Math.sin(t * 1.7) * 0.05; });
@@ -346,7 +358,7 @@ const WARDROBE_LOOKS = (() => {
       trousers(p.pants, 'denim', { yb: 0.17, cuff: mix(p.pants, '#ffffff', 0.35), art: (g, side) => { if (side === 'front') [-1, 1].forEach((s) => { PT.line(g, [[s * 0.1, 0.46], [s * 0.24, 0.36]], 0.005, mix(p.pants, '#000000', 0.3)); seam(g, [[s * 0.11, 0.47], [s * 0.25, 0.37]], '#f0c27a'); }); if (side === 'side') seam(g, [[0.04, 0], [0.04, 0.6]], '#f0c27a'); } })(c);
       c.cloth('knit'); c.body(partSocks('#ffffff', 0.035, 0.18, { band: p.b })); c.body(shoes({ main: p.b, sole: '#ffffff', toe: '#ffffff', lace: '#ffffff', line: mix(p.b, '#000000', 0.2), h: 0.095 }));
       c.cloth('knit');
-      c.body(partTop(p.a, { yb: 0.3, th: 0.05, paint: art(p.a, (g, side, T) => {
+      c.body(partTop(p.a, { wrap: true, yb: 0.3, th: 0.05, paint: art(p.a, (g, side, T) => {
         ribs(g, 0.28, 0.06, dk, mix(dk, '#000000', 0.1));
         if (side === 'front') { PT.poly(g, [[-0.17, 0.35], [0.17, 0.35], [0.12, 0.48], [-0.12, 0.48]], mix(p.a, dk, 0.45)); seam(g, [[-0.17, 0.35], [-0.12, 0.48], [0.12, 0.48], [0.17, 0.35]], '#ffffff'); }
         if (side === 'back') T.text('ON AIR', 0, 0.62, 0.1, p.b, { mirror: true, weight: '900' });
@@ -371,8 +383,8 @@ const WARDROBE_LOOKS = (() => {
       const p = c.pal;
       trousers(p.sh, 'satin', { yb: 0.21, plain: true, art: (g, side) => { if (side === 'side') { PT.poly(g, [[-0.05, 0.1], [0.12, 0.1], [0.07, 0.5], [0.02, 0.5]], p.a); PT.line(g, [[0.14, 0.1], [0.085, 0.5]], 0.008, '#ffffff', 'butt'); } PT.hem(g, 0.2, 0.012, '#dfe5ee'); } })(c);
       c.cloth('knit'); c.body(partSocks('#ffffff', 0.035, 0.15, { band: p.a })); c.body(shoes({ main: p.a, sole: '#ffffff', toe: mix(p.a, '#ffffff', 0.25), lace: '#ffffff', line: p.sh, h: 0.095 })); c.cloth('satin');
-      c.body(partTop(p.b, { yb: 0.32, paint: art('#ffffff', (g, side, T) => {
-        g.fillStyle = soft(g, 0, 0.32, 0, 0.92, [[0, p.a], [0.4, mix(p.a, p.b, 0.6)], [0.75, '#ffffff'], [1, '#ffffff']]); g.fillRect(T.x0 - 1, 0, 4, 1); for (let i = -12; i < 13; i++) PT.line(g, [[i * 0.07 - 0.1, 0.3], [i * 0.07 + 0.18, 0.95]], 0.006, 'rgba(255,255,255,.55)', 'butt');
+      c.body(partTop(p.b, { wrap: [[0, 0.49]], yb: 0.32, paint: art('#ffffff', (g, side, T) => {
+        g.fillStyle = soft(g, 0, 0.32, 0, 0.92, [[0, p.a], [0.4, mix(p.a, p.b, 0.6)], [0.75, '#ffffff'], [1, '#ffffff']]); g.fillRect(T.x0 - 1, 0, 4, 1); around(g, side, 0.49, () => { for (let i = -14; i < 14; i++) PT.line(g, [[i * 0.07 - 0.1, 0.3], [i * 0.07 + 0.18, 0.95]], 0.006, 'rgba(255,255,255,.55)', 'butt'); });
         PT.hem(g, 0.31, 0.02, p.sh); if (side === 'front') PT.line(g, [[-0.15, 0.95], [0, 0.835], [0.15, 0.95]], 0.026, p.sh); if (side === 'back') T.text('RUN CREW', 0, 0.62, 0.09, p.sh, { mirror: true, weight: '900' });
       }) }));
       c.cloth(null); c.body(raceBib(c.lastSdf(), '2027')); c.head(headRunCap('#ffffff', p.a), 'head'); c.head(W.shield(p.a, '#ffd35c'), 'head');
@@ -387,7 +399,7 @@ const WARDROBE_LOOKS = (() => {
     colors: [{ sw: '#f2b632', bib: '#f4b62c', dk: '#cf8f12', st: '#2b4c8a', boots: '#2b4c8a' }, { sw: '#24407c', bib: '#24407c', dk: '#172b57', st: '#2b4c8a', boots: '#f2c230' }, { sw: '#e2563f', bib: '#e2563f', dk: '#b23a27', st: '#28303f', boots: '#28303f' }],
     build(c) {
       const p = c.pal; c.cloth('knit');
-      c.body(partTop('#ffffff', { yb: 0.5, paint: art('#fdfcf7', (g) => { for (let y = 0.49; y < 0.96; y += 0.055) PT.hem(g, y, 0.022, p.st); }) }));
+      c.body(partTop('#ffffff', { wrap: true, yb: 0.5, paint: art('#fdfcf7', (g) => { for (let y = 0.49; y < 0.96; y += 0.055) PT.hem(g, y, 0.022, p.st); }) }));
       c.sleeves(sleeves((g) => { full(g, '#fdfcf7'); for (let y = -0.27; y < 0.1; y += 0.055) band(g, y, 0.022, p.st); band(g, -0.31, 0.035, p.st); }, { flare: 0.04, kind: 'knit', rim: p.st }));
       const shirt = c.lastSdf(); c.cloth('satin');
       // dungarees: the sides sweep in a curve from the waistband up to the bib (they were cut square, with jagged corners)
