@@ -2,7 +2,7 @@
    적극적으로 반영해줘"). Loaded after new-emotes.js. A move is a hidden emote with `keep: true`: whatever is held or worn stays in place.
    pose/body work as in new-emotes.js; end() puts back every prop a move has touched and also runs when the move is cut short.
    PLAY_MOVES maps a costume or prop id to its move. Models are made on first use. */
-const PLAY_MOVES = {};
+const PLAY_MOVES = {}, PLAY_KIT = {}; // PLAY_KIT: the helpers below, for costume-moves.js
 (() => {
   'use strict';
   const PI = Math.PI, TAU = PI * 2, V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -43,6 +43,8 @@ const PLAY_MOVES = {};
     [].concat(ids).forEach((k) => { PLAY_MOVES[k] = { id, icon: def.icon }; });
   }
   const happy = { eyes: 'happy', mouth: 'open' }, wink = { eyes: 'wink', mouth: 'open' }, calm = { eyes: 'happy', mouth: 'w' };
+
+  Object.assign(PLAY_KIT, { move, model, once, undo, puff, tone, glow, canvasTex, hill, smooth, clamp01, V, ball, happy, wink, calm });
 
   // ================= costumes =================
   move('dealer', { icon: '🃏', duration: 3.4, face: wink, sfx: 'pop', speech: '촤르륵~ 카드는 이렇게 펼치는 거예요! 🃏',
