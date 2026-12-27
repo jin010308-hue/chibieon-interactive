@@ -23,7 +23,7 @@ function serve() {
   });
 }
 // The six bet buttons never change (user 12-27). The old fifth button held the whole stack, the same as ALL IN.
-// Results are fixed (lose, then win) so the stack goes 1,000 -> 700 -> 1,400.
+// Results are fixed so the stack goes 1,000 -> 700 -> 1,400 -> 300 -> 100.
 async function sixBetButtons(browser, url) {
   const context = await browser.newContext({ locale:'ko-KR', viewport:{ width:390, height:844 }, hasTouch:true });
   const page = await context.newPage();
@@ -31,7 +31,7 @@ async function sixBetButtons(browser, url) {
   await page.route('**/api/rank*', (route) => route.fulfill({ status:200, contentType:'application/json', body:'{"ok":true,"top":[],"rank":null,"best":null}' }));
   await page.route('**/russianBlackjackEngine.js*', (route) => route.fulfill({ contentType:'application/javascript',
     body:fs.readFileSync(path.join(ROOT, 'src/games/chibieonRussianBlackjack/russianBlackjackEngine.js'), 'utf8') +
-      ';(() => { const e = window.ChibieonRussianBlackjackEngine; const plan = ["lose", "win"];' +
+      ';(() => { const e = window.ChibieonRussianBlackjackEngine; const plan = ["lose", "win", "lose", "lose"];' +
       'window.ChibieonRussianBlackjackEngine = Object.assign({}, e, { settle: (...a) => Object.assign({}, e.settle(...a), { result: plan.shift() || "draw" }) }); })();' }));
   await page.goto(url, { waitUntil:'load' });
   await page.waitForFunction(() => typeof renderer !== 'undefined' && renderer.info.render.frame > 5, null, { timeout:20000 });
@@ -49,12 +49,14 @@ async function sixBetButtons(browser, url) {
   const press = async (n) => { await page.locator('.rbj-bet-preset').nth(n).click(); return read(); };
   const shot = async (name) => { if (process.env.RBJ_SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path:path.join(process.env.RBJ_SHOTS, name + '.jpg'), type:'jpeg', quality:88 }); } };
   const SIX = '50|100|200|500|1,000|ALL IN';
+  const lines = [];
   const round = async () => {
     await page.locator('[data-rbj-action="bet-confirm"]').click();
     await page.locator('[data-rbj-action="quick-reveal"]').click();
     if (await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase) === 'player') await page.locator('[data-rbj-action="stand"]').click();
     await page.evaluate(() => { const b = document.querySelector('[data-rbj-action="keep"]'); if (b) b.click(); });
     await page.waitForFunction(() => document.getElementById('rbj-result').classList.contains('open'), null, { timeout:90000 });
+    lines.push(await page.locator('#rbj-dealer-reaction').textContent());
     await page.locator('#rbj-next-round').click();
   };
 
@@ -84,6 +86,15 @@ async function sixBetButtons(browser, url) {
   const more = await read(), thousand = await press(4), whole = await press(5); await shot('stack-1400');
   check('1,400칩이면 1,000은 1,000칩, ALL IN은 1,400칩', more.bankroll === 1400 && more.labels === SIX && more.off === ''
     && thousand.bet === 1000 && thousand.lit === '1,000' && whole.bet === 1400 && whole.lit === 'ALL IN', JSON.stringify([more, thousand, whole]));
+  await press(4); for (let i = 0; i < 2; i++) await page.locator('[data-rbj-action="bet-plus"]').click();
+  await round();
+  const three = await read(); await shot('stack-300');
+  check('300칩이면 500과 1,000이 비활성', three.bankroll === 300 && three.labels === SIX && three.off === '500|1,000', JSON.stringify(three));
+  await press(2);
+  await round();
+  const one = await read(); await shot('stack-100');
+  check('100칩이면 200, 500, 1,000이 비활성', one.bankroll === 100 && one.labels === SIX && one.off === '200|500|1,000', JSON.stringify(one));
+  check('플레이어가 이기면 딜러가 축하하고, 지면 위로함', lines[1].includes('당신의 승리') && [0, 2, 3].every((i) => lines[i].includes('아쉽지만')), JSON.stringify(lines));
   await context.close();
 }
 (async () => {

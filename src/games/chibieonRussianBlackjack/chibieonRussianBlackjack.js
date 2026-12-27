@@ -132,7 +132,7 @@
       watch: '흠… 좋은 패인가요?',
       tease: '과감하네요. 감당할 수 있겠어요?',
       fluster: '잠깐, 그 카드를 바꾸겠다고요?!',
-      cheer: '오늘은 제가 이겼네요! ✨',
+      cheer: '축하해요, 이번 판은 당신의 승리예요! ✨', // shown when the player wins; the old line said the dealer had won
       disappointed: '아쉽지만… 다음 판은 다를 거예요.',
       thinking: '17이 될 때까지 한 장 더…'
     };

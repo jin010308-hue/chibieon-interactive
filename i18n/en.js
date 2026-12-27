@@ -985,7 +985,7 @@ ChibiSettings.addLanguage('en', {
 "흠… 좋은 패인가요?": "Hmm… a good hand?",
 "과감하네요. 감당할 수 있겠어요?": "Bold. Can you handle it?",
 "잠깐, 그 카드를 바꾸겠다고요?!": "Wait, you want to swap that card?!",
-"오늘은 제가 이겼네요! ✨": "I win today! ✨",
+"축하해요, 이번 판은 당신의 승리예요! ✨": "Congratulations, this round is yours! ✨",
 "아쉽지만… 다음 판은 다를 거예요.": "A pity… the next round will be different.",
 "17이 될 때까지 한 장 더…": "One more until 17…",
 "베팅 50칩 감소": "Bet 50 less",

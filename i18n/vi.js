@@ -985,7 +985,7 @@ ChibiSettings.addLanguage('vi', {
 "흠… 좋은 패인가요?": "Hừm… bài đẹp à?",
 "과감하네요. 감당할 수 있겠어요?": "Táo bạo đấy. Có chịu nổi không?",
 "잠깐, 그 카드를 바꾸겠다고요?!": "Khoan, bạn muốn đổi lá đó sao?!",
-"오늘은 제가 이겼네요! ✨": "Hôm nay mình thắng rồi! ✨",
+"축하해요, 이번 판은 당신의 승리예요! ✨": "Chúc mừng, ván này bạn thắng! ✨",
 "아쉽지만… 다음 판은 다를 거예요.": "Tiếc thật… ván sau sẽ khác đấy.",
 "17이 될 때까지 한 장 더…": "Thêm một lá đến khi được 17…",
 "베팅 50칩 감소": "Giảm cược 50 chip",
