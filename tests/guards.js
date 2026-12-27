@@ -2281,13 +2281,14 @@ function serve() {
         // one tap: how far it went, whether anything but the ring turned, and the state afterwards
         const spin = () => { const was = drawn(); o.part = touch(); reactToPart(o.part); let seen = 0, flat = false, off = 0; for (let i = 0; i < 60; i++) { step(1); if (Math.abs(ring.rotation.z) > 0.3) { seen++; flat = flat || ears.visible; off = Math.max(off, Math.abs(still.rotation.z)); } } return seen >= 3 && flat && off === 0 && ring.rotation.z === 0 && !ears.visible && drawn() === was; };
         o.rim = touch(0.92); o.tap = spin();
+        o.lining = !!part('lion_lining') && part('lion_lining').visible; // without it one could look past the face into the hollow mane
         for (const t of ['fur', 'brick', 'glass', 'jelly', 'holo', 'crochet', 'terrazzo', 'galaxy', 'chrome', 'clay']) { setTexture(t, { silent: true }); step(2); state.maneSpinAngle = state.maneSpinTarget = 1; step(2); draw(scene, camera); state.maneSpinAngle = state.maneSpinTarget = 0; step(2); o.tex.push(spin()); }
         equipAccessory('zh_tiger'); equipAccessory('scarf'); step(2); o.hat = spin(); clearAccessories(); step(2);
         // clay and bubble mode put the costume away: the plain chip ring is back, and the lion's ring still turns afterwards
         enterClayMode(); step(3); o.clay = maneRing.visible && !cosHead.visible; exitClayMode(); step(3); enterBubbleMode(); step(3); o.bubble = !cosHead.visible; exitBubbleMode(); step(3); o.after = !maneRing.visible && spin();
         setCostume(null); step(2); o.off = maneRing.visible && backManeMesh.visible && touch(0.92) !== 'mane'; return o;
       });
-      check('사자: 링 자리를 누르면 갈기(갈색 털·아래 수염 포함)가 돌고 얼굴 쪽은 그대로', r.part === 'mane' && r.rim === 'mane' && r.tap, JSON.stringify(r));
+      check('사자: 링 자리를 누르면 갈기(갈색 털·아래 수염 포함)가 돌고 얼굴 쪽은 그대로', r.part === 'mane' && r.rim === 'mane' && r.tap && r.lining, JSON.stringify(r));
       check('사자: 질감 10종 모두에서 돌고, 멈추면 처음과 같음', r.tex.length === 10 && r.tex.every(Boolean), r.tex.join());
       check('사자: 십이지 모자·목도리를 해도 돌고, 잘린 털이 제자리로 돌아옴', r.hat, JSON.stringify(r));
       check('사자: 찰흙·뽁뽁이 모드에서는 원래 칩 링, 나오면 다시 돎', r.clay && r.bubble && r.after && r.off, JSON.stringify(r));

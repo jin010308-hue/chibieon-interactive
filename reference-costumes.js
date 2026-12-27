@@ -1219,6 +1219,9 @@ vec3 turned(vec3 p) { return vec3(p.x * uTurn.x - p.y * uTurn.y, p.x * uTurn.y +
       { const B = []; const sd = (x, y, z) => Math.min(sdEllipsoid(x, y, z, 0, 0.02, -0.24, 0.60, 0.60, 0.60), backManeSdf(x, y, z) - 0.03), geo = blob(sd, [0, 0.02, -0.24], fur, { nu: 40, nv: 30, max: 0.9 }).geometry;
         sprinkle(geo, furCount(420), 71).filter((t) => t.p.z < -0.26).forEach(({ p, n, r, r2 }) => B.push(Object.assign({ p, n, d: V3(p.x + (r - 0.5) * 0.3, p.y - 0.12 + (r2 - 0.5) * 0.3 - 0.25, 0), len: 0.20 + r * 0.07, w: 0.13 + r2 * 0.03, rise: 0.05 + r * 0.03, curl: (r2 - 0.5) * 0.09, sag: 0.04 }, pick(BR))));
         const core = blob(sd, [0, 0.02, -0.24], accMat('#6f3b18', 0.95), { nu: 40, nv: 24, max: 0.9 }); core.scale.set(0.99, 0.99, 0.985); mane.add(furMesh(B, fur, { nu: 2, nv: 4 }), core); }
+      // The shell is hollow: with the fur cut back from the chin one could look past the face into it (user 12-27). A brown lining
+      // inside, from within the face out past the gap and forward to just behind the front fur, closes it from every angle.
+      { const L = [[0.44, 0.09], [0.55, 0.10], [0.62, 0.13], [0.66, 0.20]], lining = mesh(gridGeo(96, 3, (u, v) => { const [r, z] = L[Math.round(v * 3)]; return ring(u * PI * 2, r, z); }), new THREE.MeshStandardMaterial({ color: srgbColor('#8a4c24'), roughness: 0.95, side: THREE.DoubleSide })); lining.name = 'lion_lining'; mane.add(lining); }
       const whole = new THREE.Group(); whole.name = 'lion_mane'; mane.name = 'lion_mane_still';
       // The hidden chip ring still catches the taps, but the fur reaches further out than it: an unseen ring catches the rim, only while worn.
       // One for all builds, because the costume is thrown away when it is taken off and the tap list only grows.
