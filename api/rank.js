@@ -22,6 +22,9 @@
 // bonus rounds now. hoop60 = the 60 s hoop (35 s scores lived on 'hoop'). pop60 = the 60 s Lucky Pop. Old boards (pop, cup, card12, card16, hoop, pang) retired.
 // pang2 = Pang with the additive speed bonus (user 12-24); the old 'pang' scores grew by 1.25^streak and ran into billions.
 const GAMES = { pop60: 120000, cup2: 10000000, card12t: 200000000, card16t: 200000000, duel: 300000, hoop60: 120000, link: 10000, pang2: 20000000, blackjack5: 100000001 };
+// Both rankings were reset at the user's request (12-27) by starting new board keys. The old 'rk:'/'rkn:' records stay in the
+// store, unread. Another reset = the next number.
+const BOARD = 'rk2', NAMES = 'rkn2';
 const BANNED = ['시발', '씨발', '병신', '좆', 'fuck', 'shit', 'bitch', 'admin', '관리자', '운영자'];
 
 function store() {
@@ -51,7 +54,7 @@ const isTestServer = (req) => (!!process.env.VERCEL_ENV && process.env.VERCEL_EN
 const validDevice = (d) => typeof d === 'string' && /^[a-z0-9]{16,40}$/.test(d);
 
 async function board(db, ns, game, device) {
-  const key = `rk:${ns}:${game}`, names = `rkn:${ns}:${game}`;
+  const key = `${BOARD}:${ns}:${game}`, names = `${NAMES}:${ns}:${game}`;
   const [flat, rank, best] = await pipeline(db, [
     ['ZRANGE', key, '0', '9', 'REV', 'WITHSCORES'],
     device ? ['ZREVRANK', key, device] : ['ECHO', ''],
@@ -86,7 +89,7 @@ module.exports = async (req, res) => {
       const slot = Math.floor(Date.now() / 600000), rl = `rl:${ns}:${game}:${ip}:${slot}`, rd = `rld:${ns}:${game}:${device}:${slot}`;
       const [hits, , mine] = await pipeline(db, [['INCR', rl], ['EXPIRE', rl, '660'], ['INCR', rd], ['EXPIRE', rd, '660']]);
       if (Number(hits) > 600 || Number(mine) > 20) return res.status(429).json({ ok: false, reason: 'rate' });
-      await pipeline(db, [['ZADD', `rk:${ns}:${game}`, 'GT', String(score), device], ['HSET', `rkn:${ns}:${game}`, device, name]]);
+      await pipeline(db, [['ZADD', `${BOARD}:${ns}:${game}`, 'GT', String(score), device], ['HSET', `${NAMES}:${ns}:${game}`, device, name]]);
     } else if (req.method !== 'GET') {
       return res.status(405).json({ ok: false, reason: 'method' });
     }

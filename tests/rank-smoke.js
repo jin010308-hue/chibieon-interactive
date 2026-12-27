@@ -62,7 +62,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     const low = await post(1, 400, '메타몽'), higher = await post(1, 1000, '메타몽');
     oneLine.push([game, low.body.best === 500 && low.body.rank === 2, higher.body.best === 1000 && higher.body.rank === 1,
       JSON.stringify(higher.body.top.map((e) => [e.score, e.me])) === '[[1000,true],[900,false]]']);
-    z.delete(`rk:${ns}:${game}`); h.delete(`rkn:${ns}:${game}`);
+    z.delete(`rk2:${ns}:${game}`); h.delete(`rkn2:${ns}:${game}`);
   }
   check('API: 9개 보드 모두 기기(브라우저)당 최고 기록 한 줄, 닉네임이 같아도 기기가 다르면 따로', oneLine.length === 9 && oneLine.every((r) => r.slice(1).every(Boolean)), oneLine);
   const bad = await Promise.all([
@@ -90,16 +90,22 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
   for (const [env, host] of [['preview', 'some-deploy.vercel.app'], ['preview', 'chibion.vercel.app'], ['development', 'localhost:3000'], [undefined, 'chibion-test.vercel.app']]) {
     if (env) process.env.VERCEL_ENV = env; else delete process.env.VERCEL_ENV;
     for (const game of Object.keys(handler.GAMES)) for (const ns of ['live', undefined, 'test']) {
-      const who = dev(7000), before = JSON.stringify([...zs(`rk:live:${game}`)]);
+      const who = dev(7000), before = JSON.stringify([...zs(`rk2:live:${game}`)]);
       const sent = await call('POST', { game, score: 777, name: '분리', device: who, ns }, '7.7.7.7', host), read = await call('GET', { game, device: who, ns }, '7.7.7.7', host);
-      if (sent.body.ns !== 'test' || read.body.ns !== 'test' || read.body.best !== 777 || JSON.stringify([...zs(`rk:live:${game}`)]) !== before) leaks.push([env, host, game, ns]);
-      z.delete(`rk:test:${game}`); h.delete(`rkn:test:${game}`); kv.clear();
+      if (sent.body.ns !== 'test' || read.body.ns !== 'test' || read.body.best !== 777 || JSON.stringify([...zs(`rk2:live:${game}`)]) !== before) leaks.push([env, host, game, ns]);
+      z.delete(`rk2:test:${game}`); h.delete(`rkn2:test:${game}`); kv.clear();
     }
   }
   process.env.VERCEL_ENV = 'production';
   const prodLive = await call('GET', { game: 'hoop60', ns: 'live' }), prodTest = await call('GET', { game: 'hoop60', ns: 'test' });
   delete process.env.VERCEL_ENV;
   check('API: 테스트 서버는 9개 보드 모두 본 랭킹을 읽지도 쓰지도 않음 · 본 서버는 그대로', !leaks.length && prodLive.body.ns === 'live' && prodLive.body.top[0].score === 1200 && prodTest.body.ns === 'test', { leaks, prodLive, prodTest });
+  // Reset (user 12-27): records in the old keys are neither shown nor overwritten
+  zs('rk:live:card16t').set(dev(8000), 150000000); zs('rk:test:card16t').set(dev(8000), 150000000);
+  process.env.VERCEL_ENV = 'production';
+  const oldLive = await call('GET', { game: 'card16t', device: dev(8000) }), oldTest = await call('GET', { game: 'card16t', device: dev(8000), ns: 'test' });
+  delete process.env.VERCEL_ENV;
+  check('API: 초기화 전 기록은 두 랭킹에 안 보이고 저장소에는 남음', [oldLive, oldTest].every((x) => x.body.top.length === 0 && x.body.best === null) && zs('rk:live:card16t').size === 1, { oldLive: oldLive.body, oldTest: oldTest.body });
   const pangHigh = await call('POST', { game: 'pang2', score: 20000000, name: '팡테스터', device: dev(70), ns: 'test' }, '8.8.8.8');
   await call('POST', { game: 'pang2', score: 1200, name: '팡테스터', device: dev(70), ns: 'test' }, '8.8.8.8');
   await call('POST', { game: 'pang2', score: 2600, name: '다른기기', device: dev(71), ns: 'test' }, '8.8.8.8');
