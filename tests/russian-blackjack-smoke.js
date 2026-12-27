@@ -22,6 +22,70 @@ function serve() {
     }).listen(0, '127.0.0.1', () => resolve(server));
   });
 }
+// The six bet buttons never change (user 12-27). The old fifth button held the whole stack, the same as ALL IN.
+// Results are fixed (lose, then win) so the stack goes 1,000 -> 700 -> 1,400.
+async function sixBetButtons(browser, url) {
+  const context = await browser.newContext({ locale:'ko-KR', viewport:{ width:390, height:844 }, hasTouch:true });
+  const page = await context.newPage();
+  await page.route('**/three.min.js', (route) => route.fulfill({ body:fs.readFileSync(THREE_LOCAL), contentType:'application/javascript' }));
+  await page.route('**/api/rank*', (route) => route.fulfill({ status:200, contentType:'application/json', body:'{"ok":true,"top":[],"rank":null,"best":null}' }));
+  await page.route('**/russianBlackjackEngine.js*', (route) => route.fulfill({ contentType:'application/javascript',
+    body:fs.readFileSync(path.join(ROOT, 'src/games/chibieonRussianBlackjack/russianBlackjackEngine.js'), 'utf8') +
+      ';(() => { const e = window.ChibieonRussianBlackjackEngine; const plan = ["lose", "win"];' +
+      'window.ChibieonRussianBlackjackEngine = Object.assign({}, e, { settle: (...a) => Object.assign({}, e.settle(...a), { result: plan.shift() || "draw" }) }); })();' }));
+  await page.goto(url, { waitUntil:'load' });
+  await page.waitForFunction(() => typeof renderer !== 'undefined' && renderer.info.render.frame > 5, null, { timeout:20000 });
+  await page.locator('#btn-games').evaluate((b) => b.click());
+  await page.locator('#game-picker [data-game="russian-blackjack"]').click();
+  await page.waitForFunction(() => document.getElementById('mini-start-gate').classList.contains('open'));
+  await page.locator('#mini-start-begin').click();
+  await page.waitForFunction(() => document.querySelectorAll('.rbj-bet-preset').length > 0, null, { timeout:15000 });
+  const read = () => page.evaluate(() => {
+    const all = [...document.querySelectorAll('.rbj-bet-preset')];
+    return { labels:all.map((b) => b.textContent).join('|'), off:all.filter((b) => b.disabled).map((b) => b.textContent).join('|'),
+      lit:all.filter((b) => b.classList.contains('active')).map((b) => b.textContent).join('|'),
+      bet:window.ChibieonRussianBlackjack.debug().bet, bankroll:window.ChibieonRussianBlackjack.debug().match.bankroll };
+  });
+  const press = async (n) => { await page.locator('.rbj-bet-preset').nth(n).click(); return read(); };
+  const shot = async (name) => { if (process.env.RBJ_SHOTS) { await page.waitForTimeout(700); await page.screenshot({ path:path.join(process.env.RBJ_SHOTS, name + '.jpg'), type:'jpeg', quality:88 }); } };
+  const SIX = '50|100|200|500|1,000|ALL IN';
+  const round = async () => {
+    await page.locator('[data-rbj-action="bet-confirm"]').click();
+    await page.locator('[data-rbj-action="quick-reveal"]').click();
+    if (await page.evaluate(() => window.ChibieonRussianBlackjack.debug().phase) === 'player') await page.locator('[data-rbj-action="stand"]').click();
+    await page.evaluate(() => { const b = document.querySelector('[data-rbj-action="keep"]'); if (b) b.click(); });
+    await page.waitForFunction(() => document.getElementById('rbj-result').classList.contains('open'), null, { timeout:90000 });
+    await page.locator('#rbj-next-round').click();
+  };
+
+  const start = await read(), fifth = await press(4), sixth = await press(5);
+  check('베팅 버튼은 항상 50·100·200·500·1,000·ALL IN 6개', start.labels === SIX && start.off === '', JSON.stringify(start));
+  check('1,000칩에서 1,000과 ALL IN은 누른 쪽만 켜짐', fifth.lit === '1,000' && fifth.bet === 1000 && sixth.lit === 'ALL IN' && sixth.bet === 1000, JSON.stringify([fifth, sixth]));
+  for (const [width, height] of [[320, 568], [360, 740], [390, 844], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(500);
+    const fit = await page.evaluate(() => {
+      const r = [...document.querySelectorAll('.rbj-bet-preset')].map((b) => b.getBoundingClientRect());
+      return { row:r.every((x) => Math.abs(x.top - r[0].top) < 8), inside:r[0].left >= 0 && r[5].right <= innerWidth,
+        apart:r.every((x, i) => !i || x.left >= r[i - 1].right), size:Math.round(Math.min(...r.map((x) => x.width))),
+        text:[...document.querySelectorAll('.rbj-bet-preset')].every((b) => b.scrollWidth <= b.clientWidth + 1) };
+    });
+    check('베팅 버튼 6개가 한 줄에 들어감 ' + width + 'x' + height, fit.row && fit.inside && fit.apart && fit.text && fit.size >= 36, JSON.stringify(fit));
+    await shot('fit-' + width);
+  }
+  await page.setViewportSize({ width:390, height:844 });
+  await press(2); await page.locator('[data-rbj-action="bet-plus"]').click(); await page.locator('[data-rbj-action="bet-plus"]').click();
+  await round();
+  const less = await read(); await shot('stack-700');
+  check('700칩이면 1,000은 이름 그대로 비활성', less.bankroll === 700 && less.labels === SIX && less.off === '1,000', JSON.stringify(less));
+  const all = await press(5);
+  check('700칩에서 ALL IN은 700칩', all.bet === 700 && all.lit === 'ALL IN', JSON.stringify(all));
+  await round();
+  const more = await read(), thousand = await press(4), whole = await press(5); await shot('stack-1400');
+  check('1,400칩이면 1,000은 1,000칩, ALL IN은 1,400칩', more.bankroll === 1400 && more.labels === SIX && more.off === ''
+    && thousand.bet === 1000 && thousand.lit === '1,000' && whole.bet === 1400 && whole.lit === 'ALL IN', JSON.stringify([more, thousand, whole]));
+  await context.close();
+}
 (async () => {
   if (!fs.existsSync(THREE_LOCAL)) throw new Error('Three.js dependency is missing; run npm install first.');
   const server = await serve();
@@ -239,6 +303,7 @@ function serve() {
     check('종료 시 게임 오버레이·3D 렌더러·본문 잠금 정상 정리', !cleaned.active && !cleaned.bodyLocked && !cleaned.canvas, JSON.stringify(cleaned));
     check('게임 플레이 중 페이지 JavaScript 오류 없음', errors.length===0, errors.join(' | '));
     await context.close();
+    await sixBetButtons(browser, url);
   } finally { await browser.close(); server.close(); }
   if (failures.length) { console.error('❌ Russian Blackjack browser regression failed: ' + failures.length); process.exit(1); }
   console.log('✅ Russian Blackjack browser regression passed');

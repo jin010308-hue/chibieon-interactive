@@ -32,6 +32,7 @@
   const MATCH_START_STACK = 1000;
   const MATCH_MIN_BET = 50;
   const MATCH_BET_STEP = 50;
+  const BET_PRESETS = [50, 100, 200, 500, 1000]; // ALL IN is always the sixth button
   const DEALER_Y = 0.12; // the legs are behind the table, the hands at its edge
 
 
@@ -151,14 +152,16 @@
     if (game.phase === 'betting') {
       const bankroll = match ? match.bankroll : MATCH_START_STACK;
       const bet = Math.max(MATCH_MIN_BET, Math.min(bankroll, game.bet || 100));
-      const presets = [50, 100, 200, 500].filter((value) => value <= bankroll);
-      if (bankroll >= MATCH_MIN_BET && !presets.includes(bankroll)) presets.push(bankroll);
+      // Always the same six buttons (user 12-27); an amount above the stack is only disabled.
+      // Old: the stack itself was added as the last amount, so the fifth button did the same as ALL IN.
+      // One button is lit: when an amount equals the stack, the one that was pressed.
+      const allIn = bet === bankroll && (!!match.allIn || !BET_PRESETS.includes(bet));
       html = '<div class="rbj-bet-panel">' +
         '<div class="rbj-bet-head"><span>ROUND ' + (match.round + 1) + ' / 5</span><b>보유 ' + bankroll.toLocaleString('ko-KR') + ' 칩</b></div>' +
-        '<div class="rbj-bet-presets">' + presets.map((value) =>
-          '<button type="button" class="rbj-bet-preset' + (bet === value ? ' active' : '') + '" data-rbj-action="set-bet" data-rbj-bet="' + value + '">' + value.toLocaleString('ko-KR') + '</button>'
+        '<div class="rbj-bet-presets">' + BET_PRESETS.map((value) =>
+          '<button type="button" class="rbj-bet-preset' + (bet === value && !allIn ? ' active' : '') + '" data-rbj-action="set-bet" data-rbj-bet="' + value + '"' + (value > bankroll ? ' disabled' : '') + '>' + value.toLocaleString('ko-KR') + '</button>'
         ).join('') +
-        '<button type="button" class="rbj-bet-preset rbj-bet-max' + (bet === bankroll ? ' active' : '') + '" data-rbj-action="bet-max">ALL IN</button></div>' +
+        '<button type="button" class="rbj-bet-preset rbj-bet-max' + (allIn ? ' active' : '') + '" data-rbj-action="bet-max">ALL IN</button></div>' +
         '<div class="rbj-bet-adjust"><button type="button" data-rbj-action="bet-minus" aria-label="베팅 50칩 감소">−50</button>' +
         '<strong><small>선택한 베팅</small><b>' + bet.toLocaleString('ko-KR') + ' <i>CHIPS</i></b></strong>' +
         '<button type="button" data-rbj-action="bet-plus" aria-label="베팅 50칩 증가">+50</button></div>' +
@@ -323,6 +326,7 @@
     }
     $('rbj-result').classList.remove('open');
     squeeze = null;
+    match.allIn = false;
     game = {
       deck: [], player: [], dealer: [],
       bet: Math.min(match.selectedBet || 100, match.bankroll),
@@ -344,8 +348,9 @@
     render();
   }
 
-  function setBet(value) {
+  function setBet(value, allIn) {
     if (!game || game.phase !== 'betting' || !match) return;
+    match.allIn = !!allIn;
     const next = Math.floor(Number(value) / MATCH_BET_STEP) * MATCH_BET_STEP;
     game.bet = clamp(Number.isFinite(next) ? next : MATCH_MIN_BET, MATCH_MIN_BET, match.bankroll);
     match.selectedBet = game.bet;
@@ -701,7 +706,7 @@
     if (action === 'set-bet') setBet(Number(value));
     else if (action === 'bet-minus') setBet(game.bet - MATCH_BET_STEP);
     else if (action === 'bet-plus') setBet(game.bet + MATCH_BET_STEP);
-    else if (action === 'bet-max' && match) setBet(match.bankroll);
+    else if (action === 'bet-max' && match) setBet(match.bankroll, true);
     else if (action === 'bet-confirm') confirmBet();
     else if (action === 'next-round' && game.phase === 'result') openBetting(); // after the last round this opens the match result
     else if (action === 'new-match' && game.phase === 'match-result') startMatch();
