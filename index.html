@@ -416,12 +416,19 @@
     #reward-costume { display: flex; align-items: center; }
     #reward-costume span { font-size: 30px; padding-left: 12px; }
     @media (max-height: 620px) { #reward-icon { display: none; } #reward-gifts { grid-template-columns: 1fr 1fr; } }
-    #bg-secret { grid-column: 1 / -1; margin-top: 6px; }
+    #bg-secret, #bg-level { grid-column: 1 / -1; margin-top: 6px; }
     #bg-secret[hidden] { display: none; }
-    #bg-secret .stage-title { display: block !important; font-size: 15px; margin: 2px 2px 6px; }
+    #bg-secret .stage-title, #bg-level .stage-title { display: block !important; font-size: 15px; margin: 2px 2px 6px; }
     .bg-secret-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .bg-secret-grid button { padding: 4px 4px 6px; border-radius: 16px; background: #f4f2ff; border: 2px solid transparent; color: #282150; font-size: 11px; font-weight: 800; line-height: 1.2; }
     .bg-secret-grid button.ring-2 { border-color: #6d4def; background: #fff; }
+    #bg-level .bg-secret-grid { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    #bg-level button { position: relative; font-size: 10px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+    /* the four plain backgrounds in one row, so that the level ones are in view when the sheet opens (they were below the edge) */
+    #bg-panel > div:has(> #bg-level) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    #bg-panel > div > .bg-opt { padding: 8px 2px; }
+    #bg-level button.shut img { filter: saturate(0.55) brightness(0.62); }
+    #bg-level button i { position: absolute; left: 4px; right: 4px; top: 38%; text-align: center; font-style: normal; font-size: 12px; color: #fff; text-shadow: 0 1px 4px rgba(20, 12, 60, 0.9); }
     .bg-secret-grid img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px; display: block; margin-bottom: 5px; }
     #bg-loading { position: fixed; left: 50%; top: calc(var(--menu-bottom, 72px) + 14px); transform: translateX(-50%); z-index: 25; padding: 9px 16px; border-radius: 999px; background: #f5f3fe; color: #4a3e84; font-size: 13px; font-weight: 800; box-shadow: 0 4px 14px rgba(58, 42, 128, 0.22); white-space: nowrap; pointer-events: none; }
     #bg-loading[hidden] { display: none; }
@@ -2177,6 +2184,10 @@
       <button type="button" data-bg="coex" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🏙️</span><span class="text-xs font-bold text-amber-950">COEX</span></button>
       <button type="button" data-bg="casino" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">🐉</span><span class="text-xs font-bold text-amber-950">DRAGON</span></button>
       <button type="button" data-bg="lotte" class="bg-opt action-btn rounded-2xl bg-white/70 ring-amber-500 py-3 flex flex-col items-center gap-0.5"><span class="text-2xl">✨</span><span class="text-xs font-bold text-amber-950">LOTTE</span></button>
+      <div id="bg-level">
+        <p class="stage-title font-cute text-amber-950">⭐ 레벨 배경</p>
+        <div class="bg-secret-grid"></div>
+      </div>
       <div id="bg-secret" hidden>
         <p class="stage-title font-cute text-amber-950">🗝️ 시크릿 배경</p>
         <div class="bg-secret-grid"></div>
@@ -2424,6 +2435,7 @@
   <script src="venue-carpet-dragon.js"></script>
   <script src="venue-halls.js"></script>
   <script src="secret-worlds.js"></script>
+  <script src="level-worlds.js"></script>
   <script src="src/games/chibieonRussianBlackjack/russianBlackjackEngine.js"></script>
   <script src="src/games/chibieonRussianBlackjack/heartbeatAudio.js"></script>
   <script src="src/games/chibieonRussianBlackjack/casinoTable.js"></script>
@@ -2899,6 +2911,7 @@
         WORLD_IDS.forEach((id) => { if (BG.halls[id] && id !== pick && id !== want) dropWorld(id); });
       }
       bgLoadingEl.hidden = hidden || want === pick;
+      if (!bgLoadingEl.hidden) { const text = STAMP_WORLDS.includes(pick) ? '🗝️ 시크릿 배경을 여는 중…' : '⭐ 배경을 불러오는 중…'; if (bgLoadingEl.dataset.text !== text) { bgLoadingEl.dataset.text = text; bgLoadingEl.textContent = text; } }
       tintLights(want && isWorld(want) ? want : null);
       for (const k in BG.halls) BG.halls[k].visible = k === want;
       if (want && BG.halls[want].userData.update) BG.halls[want].userData.update(camera, { footing: pedestalGroup.visible }); // canopies, the ring lamp and furniture step aside for the camera
@@ -10263,10 +10276,16 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       studio: { icon: '🏛️', name: 'STUDIO', toast: 'STUDIO 배경으로 바꿨어요' },
       emerald: { icon: '💚', name: 'EMERALD CITY', toast: 'EMERALD CITY로 이동했어요', hello: '노란 벽돌길 끝에 에메랄드 성이 보여요! 💚' },
       jewel: { icon: '💎', name: 'JEWEL CAVE', toast: 'JEWEL CAVE로 이동했어요', hello: '와, 보석이 열리는 나무예요! 💎' },
-      palace: { icon: '🐬', name: 'SEA PALACE', toast: 'SEA PALACE로 이동했어요', hello: '바닷속 황금 궁전에 오신 걸 환영해요! 🐬' }
+      palace: { icon: '🐬', name: 'SEA PALACE', toast: 'SEA PALACE로 이동했어요', hello: '바닷속 황금 궁전에 오신 걸 환영해요! 🐬' },
+      spring: { icon: '🌸', name: 'SPRING PALACE', toast: 'SPRING PALACE로 이동했어요', hello: '벚꽃잎이 연못까지 날아왔어요! 🌸' },
+      aqua: { icon: '🦈', name: 'DEEP BLUE', toast: 'DEEP BLUE로 이동했어요', hello: '우와, 머리 위로 고래상어가 지나가요! 🦈' },
+      aurora: { icon: '🌌', name: 'AURORA VILLAGE', toast: 'AURORA VILLAGE로 이동했어요', hello: '하늘이 초록색으로 춤을 춰요! 🌌' },
+      moon: { icon: '🌕', name: 'MOON BASE', toast: 'MOON BASE로 이동했어요', hello: '달에서 보는 지구는 정말 파래요! 🌍' }
     };
     // open once the store's stamp is there, so stamps earned before the backgrounds existed count too
-    const worldUnlocked = (id) => TEST_MODE || SECRET_STORES.some((s) => s.world === id && !!STORE_STAMPS[s.id]);
+    // the level worlds (level-worlds.js) open by affection level instead: level-plan.js
+    const LEVEL_WORLDS = LevelPlan.items.filter((x) => x.kind === 'world').map((x) => x.id), STAMP_WORLDS = WORLD_IDS.filter((id) => !LEVEL_WORLDS.includes(id));
+    const worldUnlocked = (id) => TEST_MODE || (LEVEL_WORLDS.includes(id) ? isOpen('world', id) : SECRET_STORES.some((s) => s.world === id && !!STORE_STAMPS[s.id]));
     function setBackground(mode, { silent = false } = {}) {
       BG.mode = mode === 'studio' ? 'studio' : isWorld(mode) ? (worldUnlocked(mode) ? mode : 'studio') : (LAB && (mode === 'lotte' || mode === 'coex')) ? mode : 'casino';
       bgIconEl.textContent = LAB ? BG_MODES[BG.mode].icon : (BG.mode === 'casino' ? '🎰' : '🏛️');
@@ -10307,9 +10326,29 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       toggleBgPanel(false);
       setBackground(b.dataset.bg);
     }));
+    // 레벨 배경 (user 12-27): shown from the start with their level, so there is something to look forward to
+    function renderLevelTiles() {
+      const grid = document.querySelector('#bg-level .bg-secret-grid');
+      if (!grid.children.length) grid.append(...LEVEL_WORLDS.map((id) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.dataset.bg = id; b.className = 'bg-opt';
+        b.innerHTML = `<img alt="" src="assets/worlds/${id}/card.jpg"><i></i><span>${BG_MODES[id].name}</span>`;
+        b.addEventListener('click', () => {
+          if (!worldUnlocked(id)) { SoundFX.locked(); showToast('🔒', `친밀도 Lv.${lockLevel('world', id)}에 열려요!`); return; }
+          toggleBgPanel(false); setBackground(id);
+        });
+        return b;
+      }));
+      [...grid.children].forEach((b) => {
+        const on = worldUnlocked(b.dataset.bg);
+        b.classList.toggle('shut', !on); b.querySelector('i').textContent = on ? '' : `🔒 Lv.${lockLevel('world', b.dataset.bg)}`;
+        b.classList.toggle('ring-2', b.dataset.bg === BG.mode);
+      });
+    }
     // 시크릿 배경: like the secret costumes, nothing is shown before the first stamp and unearned ones stay out (user decision)
     function renderWorldTiles() {
-      const ids = WORLD_IDS.filter(worldUnlocked), box = document.getElementById('bg-secret');
+      renderLevelTiles();
+      const ids = STAMP_WORLDS.filter(worldUnlocked), box = document.getElementById('bg-secret');
       box.hidden = !ids.length;
       const grid = box.querySelector('.bg-secret-grid');
       if (grid.dataset.ids !== ids.join()) {

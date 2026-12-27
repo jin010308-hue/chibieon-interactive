@@ -1422,5 +1422,16 @@ ChibiSettings.addLanguage('vi', {
 "어? 세균들이 몰려와요! 🦠": "Ơ? Vi khuẩn đang kéo đến! 🦠",
 "마스크가 전부 막아 줬어요! 💪": "Khẩu trang chặn hết rồi! 💪",
 "딩! 딩! 딩~! 부르셨나요? 🛎️": "Ting! Ting! Ting~! Quý khách gọi ạ? 🛎️",
-"객실까지 편하게 모시겠습니다! 🧳": "Tôi xin đưa quý khách về phòng thật thoải mái! 🧳"
+"객실까지 편하게 모시겠습니다! 🧳": "Tôi xin đưa quý khách về phòng thật thoải mái! 🧳",
+"레벨 배경": "Phông nền theo cấp",
+"배경을 불러오는 중…": "Đang tải phông nền…",
+"배경 · {0}": "Phông nền · {0}",
+"SPRING PALACE로 이동했어요": "Đã chuyển đến SPRING PALACE",
+"DEEP BLUE로 이동했어요": "Đã chuyển đến DEEP BLUE",
+"AURORA VILLAGE로 이동했어요": "Đã chuyển đến AURORA VILLAGE",
+"MOON BASE로 이동했어요": "Đã chuyển đến MOON BASE",
+"벚꽃잎이 연못까지 날아왔어요! 🌸": "Cánh hoa anh đào bay đến tận ao rồi! 🌸",
+"우와, 머리 위로 고래상어가 지나가요! 🦈": "Oa, cá mập voi đang bơi ngang trên đầu! 🦈",
+"하늘이 초록색으로 춤을 춰요! 🌌": "Bầu trời đang nhảy múa màu xanh lá! 🌌",
+"달에서 보는 지구는 정말 파래요! 🌍": "Nhìn từ Mặt Trăng, Trái Đất xanh thật đấy! 🌍"
 });

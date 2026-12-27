@@ -13,6 +13,7 @@
   // r/ceil: walls for the camera (scene units), low: how high it must stay above the ground plants and treasure
   const BOUNDS = { emerald: { r: 12.6, low: 0.95 }, jewel: { r: 12.6, ceil: 11, low: 1.35 }, palace: { r: 12.6, low: 1.1 } };
   // Small changes of the studio lights, so that Chibion belongs to the place: sky, ground and rim colour
+  const MORE = {}; // worlds added by another file (level-worlds.js): same tools, same loader
   const TINT = { emerald: [0xfff1d0, 0xa8b46a, 0xffd08a], jewel: [0xffe9d2, 0xc98a4a, 0xffb060], palace: [0xe2f7ff, 0x8fbcae, 0xb4f2ff] };
 
   // ---------- GLSL shared by everything ----------
@@ -86,9 +87,9 @@
 
   // ---------- the picture shapes ----------
   function shell(THREE, S, T, kind) {
-    const M = S.meta, [NE, NA] = M.domeSize, D = S.arr('dome'), [l0, l1] = M.lat, top = 6; // `top` extra rows close the ceiling
+    const M = S.meta, X = S.def || {}, [NE, NA] = M.domeSize, D = S.arr('dome'), [l0, l1] = M.lat, top = 6; // `top` extra rows close the ceiling
     S.domeDist = (el, az) => { const j = (el - l0) / (l1 - l0) * (NE - 1), i = (((az % 360) + 360) % 360) / 360 * (NA - 1), a = Math.max(0, Math.min(NE - 1, Math.round(j))), b = Math.round(i); return D[a * NA + b] / 65535 * M.rm; };
-    const half = (i0, i1, u0, u1) => {
+    const half = (i0, i1, u0, u1, D = S.arr('dome'), NE = M.domeSize[0]) => {
       const p = [], u = [], ix = [], n = i1 - i0 + 1;
       for (let j = 0; j < NE + top; j++) for (let i = 0; i < n; i++) {
         const k = Math.min(1, j / (NE - 1)), deg = j < NE ? l0 + (l1 - l0) * k : l1 + (90 - l1) * (j - NE + 1) / top, ii = (i0 + i + (NA - 1)) % (NA - 1), el = deg * Math.PI / 180, az = (i0 + i) / (NA - 1) * TAU, d = D[Math.min(j, NE - 1) * NA + ii] / 65535 * M.rm;
@@ -111,9 +112,13 @@
           c+=c*vec3(.35,.22,.08)*pow(fb(vP.xz*.35+vP.y*.4+vec2(uT*.12,-uT*.07)),2.)*1.1; gl_FragColor=vec4(c*uDim,1.); }`,
       palace: `${WATER}${NOISE}${CAUSTIC} void main(){ vec3 d=normalize(vP-vec3(0.,${S.eyeY.toFixed(3)},0.)); vec4 c=texture2D(uMap,vec2(vUv.x,min(vUv.y,.999))); c.a*=step(vUv.y,1.); vec3 w=water(d.y); vec2 sp=d.xz/max(.22,d.y+.12);
           w+=vec3(.30,.55,.52)*smoothstep(.42,.95,d.y)*(.35+caus(sp*.55,uT*.35)); w+=vec3(.10,.22,.22)*smoothstep(.05,.6,d.y)*pow(fb(vec2(atan(d.x,-d.z)*7.,uT*.10)),2.)*1.4;
-          float dist=length(vP.xz); vec3 g=c.rgb; g*=1.+(caus(vP.xz*.42+vP.y*.25,uT*.5)-.18)*.62*exp(-dist*.035)*smoothstep(9.,2.,vP.y); gl_FragColor=vec4(mix(w,g,c.a)*uDim,1.); }` }[kind];
-    const dm = (tex) => T.mat({ side: THREE.DoubleSide, uniforms: { uMap: { value: tex }, uSky: { value: S.tex.sky || null } }, vertexShader: VERT, fragmentShader: `uniform sampler2D uMap; uniform float uT,uDim; varying vec2 vUv; varying vec3 vP; ${BODY}` });
+          float dist=length(vP.xz); vec3 g=c.rgb; g*=1.+(caus(vP.xz*.42+vP.y*.25,uT*.5)-.18)*.62*exp(-dist*.035)*smoothstep(9.,2.,vP.y); gl_FragColor=vec4(mix(w,g,c.a)*uDim,1.); }` }[kind] || X.body(S);
+    const pics = {}; if (S.def) Object.keys(S.tex).forEach((k) => { pics['u_' + k] = { value: S.tex[k] }; }); // an added world may look up any of its pictures
+    const PICS = Object.keys(pics).map((k) => `uniform sampler2D ${k};`).join('');
+    const dm = (tex, BODY_ = BODY, see = X.see) => T.mat({ side: THREE.DoubleSide, transparent: !!see, uniforms: { uMap: { value: tex }, uSky: { value: S.tex.sky || null }, ...pics }, vertexShader: VERT, fragmentShader: `${PICS} uniform sampler2D uMap; uniform float uT,uDim; varying vec2 vUv; varying vec3 vP; ${BODY_}` });
     T.add(half(-n60, n60, 0, 1), dm(S.tex.front), -5); T.add(half(n60, NA - 1 - n60, 0, 1), dm(S.tex.back), -5);
+    // a second picture beyond the first one's openings: the water behind the aquarium window, 180 degrees wide
+    if (X.beyond) { const n90 = (NA - 1) / 4; T.add(half(-n90, n90, 0, 1, S.arr('tank'), M.tankSize[0]), dm(S.tex.tank, X.beyond(S), false), -6); }
     // ground
     const p = [], u = [], k = [], ix = [], R = 44, A = 112; // rings, spokes
     for (let j = 0; j <= R; j++) for (let i = 0; i <= A; i++) { const r = HALF * Math.pow(j / R, 0.85), a = i / A * TAU, x = Math.sin(a) * r, z = -Math.cos(a) * r, y = T.height(x, z); p.push(x, y + 0.007, z); u.push(x / (2 * HALF) + 0.5, -z / (2 * HALF) + 0.5); k.push(Math.max(0, 1 - (y - S.floorY) / 0.05)); if (j < R && i < A) { const q = j * (A + 1) + i; ix.push(q, q + 1, q + A + 2, q, q + A + 2, q + A + 1); } }
@@ -124,14 +129,14 @@
       jewel: `vec3 V=normalize(vP-cameraPosition); vec2 w=(vec2(vn(vP.xz*9.+uT*.25),vn(vP.zx*9.-uT*.2))-.5)*.022; vec3 N=normalize(vec3(w.x,1.,w.y)),Q=reflect(V,N); float b=dot(vP.xz,Q.xz),qa=dot(Q.xz,Q.xz)+1e-4,t=(-b+sqrt(max(0.,b*b-qa*(dot(vP.xz,vP.xz)-361.))))/qa; vec3 d=normalize(vP+Q*min(t,40.)-vec3(0.,${S.eyeY.toFixed(3)},0.));
         float el=(asin(d.y)*57.29578-(${l0.toFixed(1)}))/${(l1 - l0).toFixed(1)},az=atan(d.x,-d.z)*57.29578; vec3 rf=abs(az)<60.?texture2D(uFr,vec2((az+60.)/120.,min(el,.99))).rgb:texture2D(uBk,vec2((az<0.?az+300.:az-60.)/240.,min(el,.99))).rgb;
         float f=.07+.50*pow(1.-clamp(-V.y,0.,1.),3.); c=mix(c,max(c*.55,rf),f*vK); c+=rf*rf*.10*vK;`,
-      palace: 'c*=.86+caus(vP.xz*.42+vP.y*.25,uT*.5)*.62;' }[kind];
-    T.add(g, T.mat({ transparent: true, side: THREE.DoubleSide, uniforms: { uMap: { value: S.tex.floor }, uFr: { value: S.tex.front }, uBk: { value: S.tex.back } }, vertexShader: 'attribute float aK; varying vec2 vUv; varying vec3 vP; varying float vK; void main(){ vUv=uv; vP=position; vK=aK; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-      fragmentShader: `uniform sampler2D uMap,uFr,uBk; uniform float uT,uDim,uFoot; varying vec2 vUv; varying vec3 vP; varying float vK; ${NOISE}${CAUSTIC} void main(){ vec3 c=texture2D(uMap,vUv).rgb; ${FL} float r=length(vP.xz); c*=1.-uFoot*.28*smoothstep(2.5,1.5,r); gl_FragColor=vec4(c*uDim,smoothstep(${HALF - 0.15},${HALF - 2.3},r)); }` }), -4);
+      palace: 'c*=.86+caus(vP.xz*.42+vP.y*.25,uT*.5)*.62;' }[kind] || X.floor(S);
+    T.add(g, T.mat({ transparent: true, side: THREE.DoubleSide, uniforms: { uMap: { value: S.tex.floor }, uFr: { value: S.tex.front }, uBk: { value: S.tex.back }, ...pics }, vertexShader: 'attribute float aK; varying vec2 vUv; varying vec3 vP; varying float vK; void main(){ vUv=uv; vP=position; vK=aK; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
+      fragmentShader: `${PICS} uniform sampler2D uMap,uFr,uBk; uniform float uT,uDim,uFoot; varying vec2 vUv; varying vec3 vP; varying float vK; ${NOISE}${CAUSTIC}${X.head ? X.head(S) : ''} void main(){ vec3 c=texture2D(uMap,vUv).rgb; ${FL} float r=length(vP.xz); c*=1.-uFoot*.28*smoothstep(2.5,1.5,r); gl_FragColor=vec4(c*uDim,smoothstep(${HALF - 0.15},${HALF - 2.3},r)); }` }), -4);
     // nearer objects with their own baked light
     if (M.mp) {
       const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.BufferAttribute(S.arr('mp'), 3)); m.setAttribute('normal', new THREE.BufferAttribute(S.arr('mn'), 4, true)); m.setAttribute('uv', new THREE.BufferAttribute(S.arr('mu'), 2, true)); m.setIndex(new THREE.BufferAttribute(S.arr('mi'), 1));
       T.add(m, T.mat({ side: THREE.DoubleSide, uniforms: { uMap: { value: S.tex.mid } }, vertexShader: 'varying vec2 vUv; varying vec3 vP,vN; void main(){ vUv=uv; vP=position; vN=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-        fragmentShader: `uniform sampler2D uMap; uniform float uT,uDim; varying vec2 vUv; varying vec3 vP,vN; ${CAUSTIC} void main(){ vec3 c=texture2D(uMap,vUv).rgb; ${kind === 'palace' ? 'c*=1.+(caus(vP.xz*.42+vP.y*.3,uT*.5)-.2)*.6*clamp(vN.y*.7+.5,0.,1.);' : 'vec3 V=normalize(cameraPosition-vP); float s=pow(max(0.,dot(normalize(vN),normalize(V+vec3(.75,.45,.2)))),36.); c+=c*s*.9;'} gl_FragColor=vec4(c*uDim,1.); }` }), -3);
+        fragmentShader: `uniform sampler2D uMap; uniform float uT,uDim; varying vec2 vUv; varying vec3 vP,vN; ${CAUSTIC} void main(){ vec3 c=texture2D(uMap,vUv).rgb; ${kind === 'palace' ? 'c*=1.+(caus(vP.xz*.42+vP.y*.3,uT*.5)-.2)*.6*clamp(vN.y*.7+.5,0.,1.);' : X.mid || 'vec3 V=normalize(cameraPosition-vP); float s=pow(max(0.,dot(normalize(vN),normalize(V+vec3(.75,.45,.2)))),36.); c+=c*s*.9;'} gl_FragColor=vec4(c*uDim,1.); }` }), -3);
     }
   }
 
@@ -293,7 +298,7 @@
   // Returns at once with an empty group; `ready` settles when it can be shown.
   function build(id, THREE, floorY, renderer, { calm = false } = {}) {
     const group = new THREE.Group(); group.name = id + 'World';
-    const S = { id, group, floorY, trash: [], crowds: [], tex: {}, uniforms: { uT: { value: 0 }, uDim: { value: 0 }, uH: { value: 800 }, uFoot: { value: 1 } } };
+    const S = { id, def: MORE[id], group, floorY, trash: [], crowds: [], tex: {}, uniforms: { uT: { value: 0 }, uDim: { value: 0 }, uH: { value: 800 }, uFoot: { value: 1 } } };
     let live = null, t = 20, last = 0, gone = false, slow = 0, frames = 0, cut = false;
     const cap = Math.min(renderer.capabilities.maxTextureSize, small() ? 2048 : 4096);
     const texture = (img, mip) => {
@@ -303,13 +308,13 @@
     };
     // is the straight view from the camera to Chibion free of this thing?
     const a = new THREE.Vector3(), d = new THREE.Vector3(); S.clear = (p, cam, r) => { a.set(0, 1.2, 0).sub(cam.position); const L = a.length(); a.divideScalar(L); d.copy(p).sub(cam.position); const k = d.dot(a); return k < 0 || k > L + r || d.addScaledVector(a, -k).length() > 1.9 + r; };
-    const dir = ROOT + id + '/', names = ['front', 'back', 'floor', 'mid'].concat(id === 'emerald' ? ['sky'] : []);
+    const dir = ROOT + id + '/', names = ['front', 'back', 'floor', 'mid'].concat(id === 'emerald' ? ['sky'] : [], (S.def && S.def.files) || []);
     const ready = (async () => {
-      const [geo, animals, ...img] = await Promise.all([pack(dir + 'geo.bin'), id === 'palace' ? pack(dir + 'animals.bin') : null, ...names.map((n) => image(dir + n + '.webp'))]);
+      const [geo, animals, ...img] = await Promise.all([pack(dir + 'geo.bin'), id === 'palace' || (S.def && S.def.animals) ? pack(dir + 'animals.bin') : null, ...names.map((n) => image(dir + n + '.webp'))]);
       if (gone) throw new Error('left before it was ready');
       Object.assign(S, geo, { animals, eyeY: geo.meta.eye + floorY });
       names.forEach((n, i) => { S.tex[n] = texture(img[i], n === 'floor' || n === 'mid'); if (n === 'sky') S.tex[n].wrapS = S.tex[n].image.width & (S.tex[n].image.width - 1) ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; });
-      const T = makeTools(THREE, S); shell(THREE, S, T, id); live = LIVE[id](THREE, S, T);
+      const T = makeTools(THREE, S); shell(THREE, S, T, id); live = (S.def ? S.def.live : LIVE[id])(THREE, S, T);
       group.traverse((o) => { o.castShadow = o.receiveShadow = false; o.raycast = () => {}; });
       Object.values(S.tex).forEach((x) => renderer.initTexture(x)); // upload now, not in the first visible frame
     })();
@@ -326,5 +331,8 @@
     return group;
   }
 
-  window.ChibionWorlds = { BOUNDS, TINT, build };
+  // Adds a world. def: bounds, tint, live(THREE, S, T) -> (t, cam) => {}, body/floor/head(S) = GLSL of the wide picture, the ground and shared helpers,
+  // mid = GLSL for the near objects, files = more pictures, animals = has animals.bin, see = the wide picture has openings, beyond = what is behind them
+  const add = (id, def) => { MORE[id] = def; BOUNDS[id] = def.bounds; TINT[id] = def.tint; };
+  window.ChibionWorlds = { BOUNDS, TINT, build, add, GLSL: { NOISE, CAUSTIC, CLEAR } };
 })();

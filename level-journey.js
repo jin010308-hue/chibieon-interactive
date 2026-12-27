@@ -17,6 +17,7 @@ window.LevelJourney = (() => {
     color: { look: (id) => [theme(id).emoji, theme(id).name], go(id) { toggleColorStudio(true); applyColorTheme(id); } },
     snack: { look: (id) => [{ bungeo: '🐟', samgak: '🍙', melon: '🍉', cookie: '🥠', cone: '🍦', daifuku: '🍓', lemon: '🍋', goguma: '🍠', chili: '🌶️' }[id], SnackTime.SNACKS.find((s) => s.id === id).name], go: () => $('btn-snack').click() },
     frame: { look: (id) => ['🖼️', `${FourCut.FRAMES.find((f) => f.id === id).name} 프레임`], go: () => FourCut.open() },
+    world: { look: (id) => [BG_MODES[id].icon, `배경 · ${BG_MODES[id].name}`], go: (id) => setBackground(id) },
     place: { look: (id) => (id === 'book' ? ['📖', '도감'] : ['🎞️', '네 컷 사진관']), go: (id) => (id === 'book' ? CollectionBook.show() : FourCut.open()) }
   };
   const itemsAt = (level) => P.items.filter((x) => x.level === level);

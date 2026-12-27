@@ -1866,7 +1866,7 @@ function serve() {
         if (saved) await pg.addInitScript(([bg, pk]) => localStorage.setItem('chibion-progress-v1', JSON.stringify({ format: 'chibion-progress', version: 1, level: 3, affection: 5, background: bg, backgroundPicked: pk })), [saved, picked]);
         await pg.goto(url); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
         const o = await pg.evaluate(() => { updateBackground(); saveProgress(); const d = JSON.parse(localStorage.getItem('chibion-progress-v1')); return { mode: BG.mode, stored: `${d.background},${d.backgroundPicked}`, halls: Object.keys(BG.halls).join(), icon: document.getElementById('btn-bg-icon').textContent,
-          on: [...document.querySelectorAll('#bg-panel .bg-opt.ring-2')].map((b) => b.dataset.bg).join(), order: [...document.querySelectorAll('#bg-panel .bg-opt')].map((b) => b.dataset.bg).join() }; });
+          on: [...document.querySelectorAll('#bg-panel .bg-opt.ring-2')].map((b) => b.dataset.bg).join(), order: [...document.querySelectorAll('#bg-panel .bg-opt:not(#bg-level *)')].map((b) => b.dataset.bg).join() }; });
         await c.close(); return o;
       };
       const first = await open(null), back = await open('casino'), lotte = await open('lotte'), unpicked = await open('casino', false), picked = await open('casino', true);
@@ -2395,6 +2395,45 @@ function serve() {
       check('보상 팝업: 배경 그림과 코스튬을 함께 보여 주고, 한 번에 입고 떠남', pop[0] === 'SEA PALACE' && !!pop[1] && pop[2] && pop[3] === 'palace' && pop[4] === 'secret_poseidon', JSON.stringify(pop));
       await shown(pg, 'palace'); await pg.route('**/assets/worlds/emerald/floor.webp', (r) => r.abort()); await pg.evaluate(() => setBackground('emerald', { silent: true })); const back = await pg.waitForFunction(() => BG.mode === 'palace', null, { timeout: 60000 }).then(() => true, () => false);
       check('내려받기에 실패하면 알리고 앞의 배경으로 돌아감', back && await pg.evaluate(() => { updateBackground(); return BG.halls.palace.visible && !BG.halls.emerald && document.getElementById('bg-loading').hidden; }), String(back));
+      await c.close();
+    }
+
+    console.log('\n[실행 가드] 레벨 배경 — 잠김 표시 · 레벨에 열림 · 옛 기록은 저절로 열리지 않음 · 저장 · 한 개만 메모리에 · AR · 카메라 (사용자 요청 2026-12-27)');
+    {
+      const boot = async (c, q = '') => { const pg = await c.newPage(); pg.on('pageerror', (e) => errors.push(e.message)); pg.on('console', (m) => { if (/shader error|not compiled/i.test(m.text())) errors.push(m.text().slice(0, 300)); });
+        await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+        await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+        await pg.goto(url + q); await pg.waitForFunction(() => typeof state !== 'undefined' && typeof LevelJourney !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 60000 }); return pg; };
+      const save = (extra) => ({ format: 'chibion-progress', version: 1, level: 15, affection: 5, unlockPlan: 2, legacyLevel: 0, background: 'studio', backgroundPicked: true, storeStamps: { coex: '2026-12-23' }, ...extra });
+      const ctx = async (data) => { const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }); await c.addInitScript((d) => { if (!localStorage.getItem('chibion-progress-v1')) localStorage.setItem('chibion-progress-v1', JSON.stringify(d)); }, data); return c; };
+      const shown = (pg, id) => pg.waitForFunction((i) => BG.shown === i && BG.halls[i] && BG.halls[i].visible, id, { timeout: 90000 }).then(() => true, () => false);
+      const IDS = 'spring,aqua,aurora,moon';
+      // a save that asks for a locked one opens in the studio; the tiles are there from the start with their level
+      let c = await ctx(save({ level: 7, background: 'moon' })), pg = await boot(c);
+      const low = await pg.evaluate(async () => { const o = { start: BG.mode }; toggleBgPanel(true); const t = [...document.querySelectorAll('#bg-level .bg-opt')]; o.ids = t.map((b) => b.dataset.bg).join(); o.tags = t.map((b) => b.querySelector('i').textContent).join();
+        await Promise.all(t.map((b) => b.querySelector('img').decode().catch(() => {}))); o.cards = t.every((b) => b.querySelector('img').naturalWidth > 200); t[0].click(); o.tap = BG.mode; o.open = !bgPanelEl.classList.contains('panel-hidden');
+        state.level = 8; toggleBgPanel(true); o.at8 = t.map((b) => !b.classList.contains('shut')).join(); return o; });
+      check('본 서버 Lv.7: 네 칸이 레벨과 함께 보이고, 눌러도 저장값으로도 안 열림', low.start === 'studio' && low.ids === IDS && low.tags === '🔒 Lv.8,🔒 Lv.15,🔒 Lv.22,🔒 Lv.29' && low.cards && low.tap === 'studio' && low.open, JSON.stringify(low));
+      check('Lv.8이 되면 첫 배경만 열림', low.at8 === 'true,false,false,false', low.at8); await c.close();
+      // a save from before the level plan (legacyLevel) keeps its old things, but these backgrounds never existed then
+      c = await ctx({ format: 'chibion-progress', version: 1, level: 14, affection: 5, background: 'casino', storeStamps: {} }); pg = await boot(c);
+      const old = await pg.evaluate(() => [state.legacyLevel, ...['spring', 'aqua'].map((id) => isOpen('world', id)), state.level, BG.mode].join()); check('해금표 이전 기록: 레벨대로만 열리고 레벨과 고른 배경은 그대로', old === '14,true,false,14,casino', old); await c.close();
+      // picked, saved, opened again after a reload; the stamp section keeps only the stamp ones
+      c = await ctx(save()); pg = await boot(c);
+      const got = await pg.evaluate(() => { toggleBgPanel(true); const secret = [...document.querySelectorAll('#bg-secret .bg-opt')].map((b) => b.dataset.bg).join(), files = performance.getEntriesByType('resource').filter((e) => /assets\/worlds\/.*\.(webp|bin)/.test(e.name)).length; document.querySelector('#bg-level [data-bg="aqua"]').click(); updateBackground(); return [secret, files, document.getElementById('bg-loading').textContent]; }), up = await shown(pg, 'aqua');
+      check('Lv.15: 아쿠아리움을 고르면 안내 뒤에 열리고, 시크릿 칸에는 스탬프 배경만', got[0] === 'emerald' && got[1] === 0 && got[2].includes('배경을 불러오는 중') && up, JSON.stringify([got, up]));
+      const kept = await pg.evaluate(() => { saveProgress(); const d = JSON.parse(localStorage.getItem('chibion-progress-v1')), m = AR.mode; AR.mode = 'camera'; updateBackground(); const ar = Object.values(BG.halls).some((h) => h.visible); AR.mode = m; updateBackground(); return [d.background, d.level, Object.keys(d.storeStamps).join(), d.version, ar].join(); });
+      check('저장: 배경만 바뀌고 레벨·스탬프는 그대로, AR에서는 빠짐', kept === 'aqua,15,coex,1,false', kept);
+      await pg.close(); pg = await boot(c); check('새로고침 뒤에도 고른 레벨 배경으로 열림', await shown(pg, 'aqua'), ''); await c.close();
+      // test server: all four without a shader error, one at a time, camera above the ground from every side
+      c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }); pg = await boot(c, '?test=1'); const all = [];
+      for (const id of [...IDS.split(','), 'spring']) { await pg.evaluate((i) => setBackground(i, { silent: true }), id); const ok = await shown(pg, id); all.push(await pg.evaluate(([i, k]) => { updateBackground(); const bad = [];
+        for (const z of [1, 40, 100]) for (const phi of [0.55, 1.4, 2.1]) for (const th of [0, 1.6, 3.1, 4.7]) { setZoomLevel(z, false); state.targetPhi = clampPhi(phi); state.camPhi = state.targetPhi; state.targetTheta = state.camTheta = th; state.camRadius = state.targetRadius; state.camTargetY = state.targetCamY; animate(); const L = cameraBounds();
+          if (camera.position.y < L.y0 - 0.02 || Math.hypot(camera.position.x, camera.position.z) > L.r + 0.05) bad.push([z, phi, th].join('/')); }
+        return [i, k, Object.keys(BG.halls).join(), renderer.info.memory.textures, bad.join(' ')]; }, [id, ok])); }
+      check('네 배경 모두 열리고, 앞의 것은 메모리에서 비움', all.every((m) => m[1] && m[2] === m[0]) && all[4][3] <= all[0][3] + 2, JSON.stringify(all.map((m) => m.slice(0, 4))));
+      check('확대 1~100, 네 방향에서 카메라가 땅 위와 배경 안에 있음', all.every((m) => !m[4]), JSON.stringify(all.map((m) => m[4])));
+      check('레벨 여정의 배경 칸을 누르면 그 배경으로 떠남', await pg.evaluate(() => { LevelJourney.show(); document.querySelector('#journey [data-item="world:moon"]').click(); return BG.mode; }) === 'moon', '');
       await c.close();
     }
 
@@ -4308,7 +4347,7 @@ function serve() {
       const p = await visit(null), a = await p.evaluate(() => {
         const o = {}, all = [...ACCESSORIES.filter((d) => !d.mask).map((d) => 'acc:' + d.id), ...Object.keys(MASK_FAMILIES).map((k) => 'mask:' + k), ...COSTUMES.filter((d) => d.group !== 'secret').map((d) => 'cos:' + d.id),
           ...EMOTES.filter((d) => !d.hidden).map((d) => 'emote:' + d.id), ...Object.keys(TEX_MODES).map((k) => 'tex:' + k), ...COLOR_THEMES.map((d) => 'color:' + d.id), ...SnackTime.SNACKS.filter((d) => d.id !== 'gold').map((d) => 'snack:' + d.id),
-          ...FourCut.FRAMES.map((d) => 'frame:' + d.id), ...[...document.querySelectorAll('#game-picker .gp-item')].map((b) => 'game:' + b.dataset.game), 'place:fourcut', 'place:book'], plan = LevelPlan.items.map((x) => `${x.kind}:${x.id}`);
+          ...FourCut.FRAMES.map((d) => 'frame:' + d.id), ...[...document.querySelectorAll('#game-picker .gp-item')].map((b) => 'game:' + b.dataset.game), 'place:fourcut', 'place:book', 'world:spring', 'world:aqua', 'world:aurora', 'world:moon'], plan = LevelPlan.items.map((x) => `${x.kind}:${x.id}`);
         o.unlisted = all.filter((k) => !plan.includes(k)); o.unknown = plan.filter((k) => !all.includes(k)); o.twice = plan.length - new Set(plan).size;
         o.empty = []; for (let lv = 1; lv <= LevelPlan.TOP; lv++) if (!LevelPlan.items.some((x) => x.level === lv)) o.empty.push(lv);
         o.fresh = [state.legacyLevel, LevelPlan.items.filter((x) => isOpen(x.kind, x.id)).every((x) => x.level === 1), COSTUMES.some(costumeUnlocked)];

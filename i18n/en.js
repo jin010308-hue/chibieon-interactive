@@ -1422,5 +1422,16 @@ ChibiSettings.addLanguage('en', {
 "어? 세균들이 몰려와요! 🦠": "Huh? Germs are coming! 🦠",
 "마스크가 전부 막아 줬어요! 💪": "The mask blocked them all! 💪",
 "딩! 딩! 딩~! 부르셨나요? 🛎️": "Ding! Ding! Ding~! You called? 🛎️",
-"객실까지 편하게 모시겠습니다! 🧳": "I'll see you comfortably to your room! 🧳"
+"객실까지 편하게 모시겠습니다! 🧳": "I'll see you comfortably to your room! 🧳",
+"레벨 배경": "Level backgrounds",
+"배경을 불러오는 중…": "Loading the background…",
+"배경 · {0}": "Background · {0}",
+"SPRING PALACE로 이동했어요": "Moved to SPRING PALACE",
+"DEEP BLUE로 이동했어요": "Moved to DEEP BLUE",
+"AURORA VILLAGE로 이동했어요": "Moved to AURORA VILLAGE",
+"MOON BASE로 이동했어요": "Moved to MOON BASE",
+"벚꽃잎이 연못까지 날아왔어요! 🌸": "Cherry petals flew all the way to the pond! 🌸",
+"우와, 머리 위로 고래상어가 지나가요! 🦈": "Wow, a whale shark is passing right overhead! 🦈",
+"하늘이 초록색으로 춤을 춰요! 🌌": "The sky is dancing in green! 🌌",
+"달에서 보는 지구는 정말 파래요! 🌍": "Earth looks so blue from the Moon! 🌍"
 });

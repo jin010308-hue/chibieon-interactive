@@ -1,11 +1,11 @@
 /* Which level opens what, how much affection a level needs, and the job titles (user 12-26: unlocks across all content so that
    people want to keep levelling up). Data only: index.html and pang.html both load it, and index.html draws it (level-journey.js).
-   Everything NOT listed here is open from the start on purpose: AR, backgrounds, badge, touch modes, stamps, the walk.
+   Everything NOT listed here is open from the start on purpose: AR, the studio and the three halls, badge, touch modes, stamps, the walk.
    Secret costumes are earned at the stores, never by level. */
 window.LevelPlan = (() => {
   'use strict';
   // One line per level; a new item must be added to a line (guard "해금표"), or it is simply open from the start.
-  // Kinds: game · cos (costume) · acc (prop, pet) · mask (family of 8) · emote · tex (texture) · color · snack · frame (four-cut) · place (a whole mode)
+  // Kinds: game · cos (costume) · acc (prop, pet) · mask (family of 8) · emote · tex (texture) · color · snack · frame (four-cut) · place (a whole mode) · world (background)
   // Games: two to start, then one at every even level (user 12-26: button order and levels must follow one rule). Same order as the picker tiles.
   const LEVELS = {
     1: { game: 'pop cup', emote: 'hello bow cheer love excited curious', acc: 'glasses clover', color: 'original clover', tex: 'clay', snack: 'bungeo samgak melon cookie', place: 'book' },
@@ -15,28 +15,28 @@ window.LevelPlan = (() => {
     5: { acc: 'duckling bubbles sunglasses p_lei', tex: 'fur', cos: 'n_cactus' },
     6: { game: 'hoop', cos: 't_runner', emote: 'cry angry sleep', snack: 'lemon', acc: 'camera tumbler2_3' },
     7: { tex: 'brick', color: 'snow', acc: 'fan p_rose', cos: 'n_sandwich' },
-    8: { game: 'pang', acc: 'kitten', cos: 'hanbok_boy hanbok_girl', snack: 'goguma' },
+    8: { game: 'pang', acc: 'kitten', cos: 'hanbok_boy hanbok_girl', snack: 'goguma', world: 'spring' },
     9: { cos: 'f_chef', emote: 'sneeze party peek', frame: 'berry', acc: 'hammer balloons p_propeller' },
     10: { game: 'duel', acc: 'zh_rat zh_ox zh_tiger zh_rabbit zh_dragon zh_snake zh_horse zh_sheep zh_monkey zh_rooster zh_dog zh_pig net', cos: 't_seoul', snack: 'chili' },
     11: { acc: 'puppy bike p_candy', tex: 'crochet', cos: 'n_snail' },
     12: { game: 'russian-blackjack', cos: 't_vlog t_soccer', color: 'cobalt' },
     13: { mask: 'bongsan', cos: 'f_bee', emote: 'dizzy gum hurry', acc: 'p_starglass' },
     14: { tex: 'glass', cos: 'chuseok songpyeon', acc: 'xylophone p_nest', frame: 'check' },
-    15: { acc: 'bunny', cos: 't_taekwondo t_seonbi t_hanyang' },
+    15: { acc: 'bunny', cos: 't_taekwondo t_seonbi t_hanyang', world: 'aqua' },
     16: { tex: 'terrazzo', cos: 'f_berry n_bell', acc: 'moto' },
     17: { cos: 'liberation t_busan t_fisher', color: 'lavender', emote: 'roll melt', acc: 'p_duck' },
     18: { mask: 'peking', acc: 'hedgehog', cos: 'n_cloud' },
     19: { tex: 'jelly', cos: 'ref_qipao ref_hanfu', frame: 'night', acc: 'p_key' },
     20: { color: 'blossom', cos: 'jackolantern dracula frankenstein witch zombie ref_mummy', acc: 'wings' },
     21: { tex: 'holo', cos: 't_suit', emote: 'surprisebox raincloud' },
-    22: { acc: 'penguin p_umbrella', cos: 'ref_pinocchio n_magic' },
+    22: { acc: 'penguin p_umbrella', cos: 'ref_pinocchio n_magic', world: 'aurora' },
     23: { mask: 'kabuki', cos: 't_kpop n_slot' },
     24: { tex: 'chrome', cos: 'ref_nutcracker', acc: 'p_tiara' },
     25: { cos: 'royal_red royal_blue n_dj', emote: 'soul', acc: 'p_cloudride' },
     26: { cos: 'ref_panda', acc: 'sword' },
     27: { cos: 'furisode_kimono mens_yukata t_blossom' },
     28: { tex: 'galaxy', acc: 'p_glasswing', cos: 'n_disco' },
-    29: { cos: 'ref_pan f_astro n_star' },
+    29: { cos: 'ref_pan f_astro n_star', world: 'moon' },
     30: { acc: 'dragon p_ufo', color: 'vip', cos: 'n_frost' }
   };
   const TOP = 30, need0 = (n) => Math.round((100 + 30 * (n - 1) + 3 * (n - 1) * (n - 1)) / 10) * 10;
@@ -67,6 +67,7 @@ window.LevelPlan = (() => {
       case 'game': return OLD_GAMES[id] || 1;
       case 'cos': { const hit = OLD_COSTUMES.find(([, names]) => names.split('|').some((n) => (n.endsWith('_') ? id.startsWith(n) : id === n))); return hit ? hit[0] : 10; }
       case 'acc': return id.startsWith('zh_') ? 9 : 5;
+      case 'world': return Infinity; // level backgrounds came after this plan too
       case 'mask': return 5;
       case 'emote': case 'frame': case 'place': return 3;
       case 'tex': return ['jelly', 'holo', 'chrome', 'galaxy'].includes(id) ? 13 : id === 'clay' ? 1 : 6;
