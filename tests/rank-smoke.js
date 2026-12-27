@@ -21,7 +21,6 @@ function run([cmd, ...a]) {
     case 'ZREVRANK': { const i = sorted(a[0]).findIndex(([m]) => m === a[1]); return i < 0 ? null : i; }
     case 'ZSCORE': { const v = zs(a[0]).get(a[1]); return v === undefined ? null : String(v); }
     case 'HSET': { if (!h.has(a[0])) h.set(a[0], new Map()); h.get(a[0]).set(a[1], a[2]); return 1; }
-    case 'HGET': { const m = h.get(a[0]); return m && m.has(a[1]) ? m.get(a[1]) : null; }
     case 'HMGET': { const m = h.get(a[0]) || new Map(); return a.slice(1).map((f) => (m.has(f) ? m.get(f) : null)); }
     case 'INCR': { const v = (kv.get(a[0]) || 0) + 1; kv.set(a[0], v); return v; }
     case 'EXPIRE': return 1;
@@ -55,22 +54,17 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     top.body.top[9].score === 300 && top.body.rank === 12 && top.body.best === 100 && !top.body.top.some((e) => e.me), top.body);
   const lower = await call('POST', { game: 'hoop60', score: 50, name: '새이름', device: dev(12) }, '10.0.1.1');
   check('API: 기기당 한 줄, 낮은 점수는 최고 기록 유지 · 이름은 갱신', lower.body.best === 1200 && lower.body.rank === 1 && lower.body.top[0].name === '새이름' && lower.body.top[0].me, lower.body);
-  // One player on several devices (user 12-27): one line with the best, in every game; nothing is deleted from storage
+  // A device or browser is one account (user 12-27): one line each with its best, in every game
   const oneLine = [];
   for (const game of Object.keys(handler.GAMES)) {
     const ns = 'test', who = (i) => dev(5000 + i), post = (i, score, name) => call('POST', { game, score, name, device: who(i), ns }, '6.6.6.6');
-    await post(1, 500, '메타몽'); await post(2, 900, '메타 몽'); await post(3, 300, '메타몽'); await post(4, 700, '리자몽');
-    const low = await post(1, 400, '메타몽'), higher = await post(3, 1000, '메타몽');
-    const seen = (await call('GET', { game, device: who(1), ns })).body, other = (await call('GET', { game, device: who(4), ns })).body;
-    oneLine.push([game, low.body.best === 900 && low.body.rank === 1, higher.body.best === 1000, JSON.stringify(seen.top.map((e) => [e.score, e.me])) === '[[1000,true],[700,false]]',
-      seen.rank === 1 && seen.best === 1000, other.rank === 2 && other.best === 700, zs(`rk:${ns}:${game}`).size === 4, zs(`rk:${ns}:${game}`).get(who(1)) === 500]);
+    await post(1, 500, '메타몽'); await post(2, 900, '메타몽');
+    const low = await post(1, 400, '메타몽'), higher = await post(1, 1000, '메타몽');
+    oneLine.push([game, low.body.best === 500 && low.body.rank === 2, higher.body.best === 1000 && higher.body.rank === 1,
+      JSON.stringify(higher.body.top.map((e) => [e.score, e.me])) === '[[1000,true],[900,false]]']);
     z.delete(`rk:${ns}:${game}`); h.delete(`rkn:${ns}:${game}`);
   }
-  check('API: 9개 보드 모두 한 닉네임 = 최고 기록 한 줄 (낮은 점수 무시, 높은 점수로 갱신, 저장 기록은 그대로)', oneLine.length === 9 && oneLine.every((r) => r.slice(1).every(Boolean)), oneLine);
-  for (let i = 0; i < 30; i++) await call('POST', { game: 'duel', score: 5000 - i, name: '많은기기', device: dev(6000 + i), ns: 'test' }, '6.6.6.7');
-  for (let i = 0; i < 11; i++) await call('POST', { game: 'duel', score: 100 - i, name: `뒤${i}`, device: dev(6100 + i), ns: 'test' }, '6.6.6.7');
-  const crowd = (await call('GET', { game: 'duel', device: dev(6110), ns: 'test' })).body;
-  check('API: 중복이 많아도 TOP 10이 다른 사람으로 채워지고 내 순위도 사람 수 기준', crowd.top.length === 10 && crowd.top[9].name === '뒤8' && crowd.rank === 12 && crowd.best === 90, crowd);
+  check('API: 9개 보드 모두 기기(브라우저)당 최고 기록 한 줄, 닉네임이 같아도 기기가 다르면 따로', oneLine.length === 9 && oneLine.every((r) => r.slice(1).every(Boolean)), oneLine);
   const bad = await Promise.all([
     call('POST', { game: 'chess', score: 10, name: 'a', device: dev(1) }), call('POST', { game: 'cup2', score: 99999999, name: 'a', device: dev(1) }),
     call('POST', { game: 'cup2', score: 0, name: 'a', device: dev(1) }), call('POST', { game: 'cup2', score: 10.5, name: 'a', device: dev(1) }),
