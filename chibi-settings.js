@@ -26,7 +26,7 @@
   const write = (k, v) => { try { root.localStorage.setItem(k, v); } catch (e) { /* private mode: lasts this visit */ } };
   const isLang = (id) => LANGUAGES.some((l) => l.id === id);
   const clampVolume = (v) => Math.max(0, Math.min(100, Math.round(Number(v))));
-  const state = { lang: 'ko', volume: DEFAULT_VOLUME, lastVolume: DEFAULT_VOLUME };
+  const state = { lang: 'ko', volume: DEFAULT_VOLUME, lastVolume: DEFAULT_VOLUME, vibration: true };
   // First visit: open in the phone's language, English when it is not one of the six (user 12-24; before, everyone got Korean).
   // Any Chinese gets the Simplified text, the only one there is.
   function phoneLang() {
@@ -42,6 +42,7 @@
       if (isLang(saved.lang)) state.lang = saved.lang;
       if (Number.isFinite(saved.volume)) state.volume = clampVolume(saved.volume);
       if (Number.isFinite(saved.lastVolume) && saved.lastVolume > 0) state.lastVolume = clampVolume(saved.lastVolume);
+      state.vibration = saved.vibration !== false; // saves from before 12-27 have no such field: on
     }
     // The walk has its own language and sound switches. The latest choice wins on both pages.
     const wl = read(PREFIX + 'slw.lang'), ws = read(PREFIX + 'slw.sound');
@@ -96,6 +97,11 @@
     if (keep) save();
     changed();
   }
+
+  // The one on/off for vibration, shared by every game, Pang and the touch modes (user 12-27; Pang kept its own and forgot it on leaving).
+  function setVibration(on) { state.vibration = !!on; save(); changed(); }
+  // The games' sound button: silent, or back to the volume set on the dial. No second mute exists beside the dial.
+  function toggleSound() { setVolume(state.volume > 0 ? 0 : state.lastVolume); }
 
   // ---------- text ----------
   const tables = {}, loading = {}, missing = new Set();
@@ -229,8 +235,9 @@
   load();
   doc.documentElement.lang = LANGUAGES.find((l) => l.id === state.lang).html;
   root.ChibiSettings = {
-    LANGUAGES, DEFAULT_VOLUME, missing, addLanguage, setLanguage, setVolume, output, gainOf, t,
+    LANGUAGES, DEFAULT_VOLUME, missing, addLanguage, setLanguage, setVolume, toggleSound, setVibration, output, gainOf, t,
     get lang() { return state.lang; }, get volume() { return state.volume; }, get lastVolume() { return state.lastVolume; },
+    get vibration() { return state.vibration; },
     onChange(fn) { listeners.push(fn); fn(state); }
   };
   if (state.lang !== 'ko') {

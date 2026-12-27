@@ -7,7 +7,9 @@
 // GET  /api/rank?game=pop[&device=..][&ns=test]  -> { ok, top: [{name, score, me}], rank, best }
 // POST /api/rank {game, score, name, device, ns}  -> same, after saving
 //
-// One entry per device per game (best score kept with ZADD GT), so replays never flood the board.
+// One line per player per game, the best score (user 12-27). There is no login, so a player = everything under one nickname, plus
+// everything from one device. Storage keeps the best per device (ZADD GT); board() merges the devices of one nickname when reading
+// and deletes nothing. Failed: a line per device alone. The same person's phone, PC and second browser each took a line.
 // blackjack5 ranks the final five-round chip stack (stored as final chips + 1 so a zero-chip finish can still be recorded).
 // Scores come from the browser and can be forged; the caps below only reject impossible values, and a per-IP
 // rate limit slows scripted spam: 20 writes / 10 min / game per device and 600 per IP. The IP limit used to be 30, but everyone on
@@ -41,21 +43,33 @@ function cleanName(raw) {
 }
 const validDevice = (d) => typeof d === 'string' && /^[a-z0-9]{16,40}$/.test(d);
 
+const nickKey = (name) => String(name).normalize('NFC').toLowerCase().replace(/\s+/g, '');
+const SCAN = 1000;   // entries merged per read; a rank below that is only corrected by the duplicates found among them
+
 async function board(db, ns, game, device) {
   const key = `rk:${ns}:${game}`, names = `rkn:${ns}:${game}`;
-  const [flat, rank, best] = await pipeline(db, [
-    ['ZRANGE', key, '0', '9', 'REV', 'WITHSCORES'],
+  const [flat, rank, best, myName] = await pipeline(db, [
+    ['ZRANGE', key, '0', String(SCAN - 1), 'REV', 'WITHSCORES'],
     device ? ['ZREVRANK', key, device] : ['ECHO', ''],
-    device ? ['ZSCORE', key, device] : ['ECHO', '']
+    device ? ['ZSCORE', key, device] : ['ECHO', ''],
+    device ? ['HGET', names, device] : ['ECHO', '']
   ]);
   const ids = [], scores = [];
   for (let i = 0; i < flat.length; i += 2) { ids.push(flat[i]); scores.push(Number(flat[i + 1])); }
   const nm = ids.length ? (await pipeline(db, [['HMGET', names, ...ids]]))[0] : [];
+  // best first, so the first entry of a nickname is that player's best; entries without a name stay apart
+  const mine = myName ? nickKey(myName) : null, seen = new Set(), players = [];
+  ids.forEach((id, i) => {
+    const nick = nm[i] ? nickKey(nm[i]) : null;
+    if (nick !== null) { if (seen.has(nick)) return; seen.add(nick); }
+    players.push({ name: nm[i] || '익명', score: scores[i], me: id === device || (nick !== null && nick === mine) });
+  });
+  const at = players.findIndex((p) => p.me), below = device && rank !== null && rank !== '';
   return {
     ok: true,
-    top: ids.map((id, i) => ({ name: nm[i] || '익명', score: scores[i], me: id === device })),
-    rank: device && rank !== null && rank !== '' ? Number(rank) + 1 : null,
-    best: device && best !== null && best !== '' ? Number(best) : null
+    top: players.slice(0, 10),
+    rank: at >= 0 ? at + 1 : below ? Number(rank) + 1 - (ids.length - players.length) : null,
+    best: at >= 0 ? players[at].score : below ? Number(best) : null
   };
 }
 

@@ -50,7 +50,7 @@ function serve() {
     const url = 'http://127.0.0.1:' + server.address().port + '/?test=1';
     await page.goto(url, { waitUntil:'load' });
     await page.waitForFunction(() => typeof state !== 'undefined' && typeof renderer !== 'undefined' && renderer.info.render.frame > 5, null, { timeout:20000 });
-    await page.locator('#btn-group-play').click(); await page.locator('#btn-games').click();
+    await page.locator('#btn-games').evaluate((b) => b.click()); // without the styling CDN the 3D canvas lies over the menu and a real tap waits for ever
     await page.locator('#game-picker [data-game="russian-blackjack"]').click();
     await page.waitForFunction(() => document.getElementById('mini-start-gate').classList.contains('open'));
     check('러시안 블랙잭이 미니게임 선택창에 등록됨', await page.locator('#game-picker').evaluate((el) => !el.classList.contains('open')));
@@ -235,6 +235,7 @@ function serve() {
     await page.locator('#rbj-result [data-rbj-action="exit"]').click();
     await page.waitForFunction(() => !document.getElementById('rbj-game').classList.contains('open'));
     const cleaned = await page.evaluate(() => ({ active:window.ChibieonRussianBlackjack.isActive(), bodyLocked:document.body.classList.contains('lp-on'), canvas:!!document.querySelector('#rbj-dealer-view canvas') }));
+    check('나가기 → 미니게임 선택 화면 (사용자 요청 12-27)', await page.locator('#game-picker').evaluate((el) => el.classList.contains('open')));
     check('종료 시 게임 오버레이·3D 렌더러·본문 잠금 정상 정리', !cleaned.active && !cleaned.bodyLocked && !cleaned.canvas, JSON.stringify(cleaned));
     check('게임 플레이 중 페이지 JavaScript 오류 없음', errors.length===0, errors.join(' | '));
     await context.close();

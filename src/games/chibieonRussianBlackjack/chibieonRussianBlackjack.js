@@ -408,6 +408,7 @@
     if (!active || !game || game.phase !== 'squeeze') return;
     squeeze = null;
     game.playerHoleRevealed = true;
+    buzz('cup');
     game.phase = 'player';
     game.timeLeft = 30;
     mood('watch', 1.3);
@@ -421,6 +422,7 @@
   function hit() {
     if (!active || !game || game.phase !== 'player') return;
     game.player.push(Engine.drawCard(game.deck));
+    buzz('cup');
     const score = Engine.scoreHand(game.player);
     mood(score.total >= 20 ? 'fluster' : 'watch', 1.0);
     focus('player');
@@ -613,6 +615,7 @@
     else if (game.result === 'lose') mood('disappointed', 3.0);
     else mood('thinking', 2.0);
 
+    if (game.result !== 'draw') buzz(game.result === 'win' ? 'good' : 'bad');
     heartbeat.setIntensity(0.24);
     heartbeat.stop();
     renderCards();
@@ -675,6 +678,24 @@
     render();
   }
 
+  function buzz(name) { if (bridge && typeof bridge.haptic === 'function') bridge.haptic(name); }
+
+  // The player's own way out; exit() is also used when another game takes over.
+  function leave() {
+    const onLeave = bridge && bridge.onLeave;
+    shutdown();
+    if (typeof onLeave === 'function') onLeave();
+  }
+
+  function restartMatch() {
+    pointer = null;
+    heartbeat.stop();
+    $('rbj-rules-modal').classList.remove('open');
+    $('rbj-squeeze-meter').style.width = '0%';
+    mood('idle');
+    startMatch();
+  }
+
   function handleAction(action, value) {
     if (!game) return;
     if (action === 'set-bet') setBet(Number(value));
@@ -693,7 +714,9 @@
     else if (action === 'replay') openBetting();
     else if (action === 'keep') keepHand();
     // Leaving from the last round's result still shows the match result once, or its ranking entry would be lost.
-    else if (action === 'exit') { if (matchDecided() && game.phase === 'result') finishMatch(); else shutdown(); }
+    else if (action === 'exit') { if (matchDecided() && game.phase === 'result') finishMatch(); else leave(); }
+    // Same rule for a restart. Otherwise the match is thrown away like leaving does: chips gone, no ranking entry, rewards of finished rounds stay.
+    else if (action === 'restart') { if (matchDecided() && game.phase === 'result') finishMatch(); else restartMatch(); }
     else if (action === 'rules') $('rbj-rules-modal').classList.add('open');
     else if (action === 'rules-close') $('rbj-rules-modal').classList.remove('open');
     else if (action === 'heart') {
@@ -937,6 +960,8 @@
     mount,
     update,
     exit: shutdown,
+    leave: function () { if (active) leave(); },
+    restart: function () { if (active) handleAction('restart'); },
     isActive: function () { return active; },
     debug: function () { return game ? {
       phase: game.phase,

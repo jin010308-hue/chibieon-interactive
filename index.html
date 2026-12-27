@@ -70,9 +70,9 @@
 
     /* Language + volume popup (sound button, user 12-24) */
     #sound-panel .lang-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-    #sound-panel .lang-opt { min-height: 38px; padding: 4px 2px; border-radius: 13px; font-size: 12.5px; font-weight: 700; color: #282150;
+    #sound-panel :is(.lang-opt, .set-switch) { min-height: 38px; padding: 4px 2px; border-radius: 13px; font-size: 12.5px; font-weight: 700; color: #282150;
       background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(58, 42, 128, 0.14); }
-    #sound-panel .lang-opt[aria-checked="true"] { color: #fff; background: linear-gradient(#6d4def, #6d4def); border-color: #6d4def; }
+    #sound-panel .lang-opt[aria-checked="true"], #sound-panel .set-switch[aria-pressed="true"] { color: #fff; background: linear-gradient(#6d4def, #6d4def); border-color: #6d4def; }
     #sound-panel .lang-opt[aria-busy="true"] { opacity: 0.5; }
     #sound-panel .set-label { margin: 10px 0 6px; font-size: 11px; font-weight: 700; color: rgba(58, 42, 128, 0.85); }
     #sound-panel .vol-row { display: flex; align-items: center; justify-content: center; gap: 16px; }
@@ -922,6 +922,30 @@
     #mini-start-begin, #mini-start-cancel { width: 100%; min-height: 48px; border: 0; border-radius: 15px; font-size: 16px; font-weight: 900; }
     #mini-start-begin { background: linear-gradient(#8f7bff, #6a4cf0); color: #fff; }
     #mini-start-cancel { margin-top: 8px; background: #4a2a5e; color: #fff; }
+    /* Restart, sound and vibration, the same three in every game (user 12-27: "like Pang"). They stand under the exit button, in the strip
+       the score boxes already leave free, so no game board had to shrink. */
+    .game-tools { position: absolute; z-index: 5; top: calc(max(10px, env(safe-area-inset-top)) + 45px); right: 10px; display: flex; flex-direction: column; gap: 7px; }
+    .game-tools button { position: relative; width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 2px solid #e8b730; background: rgba(24, 8, 36, 0.78);
+      color: #fff; font-size: 17px; font-weight: 900; line-height: 1; touch-action: manipulation; }
+    .game-tools button::before { content: ''; position: absolute; inset: -5px; } /* finger size 44 px */
+    .game-tools button:active { transform: scale(0.92); }
+    .game-tools button[aria-pressed="false"] { border-color: #8d8398; background: rgba(60, 54, 70, 0.85); }
+    .game-tools button[aria-pressed="false"] i { opacity: 0.55; }
+    .game-tools button[aria-pressed="false"]::after { content: ''; position: absolute; left: 3px; right: 3px; top: calc(50% - 1px); height: 3px; border-radius: 2px; background: #ff5c7a; transform: rotate(-45deg); }
+    .game-tools i { font-style: normal; }
+    .game-tools .gt-ask { display: none; position: absolute; right: 44px; top: 50%; transform: translateY(-50%); padding: 7px 11px; border-radius: 99px; background: #e11d48;
+      font-size: 13px; white-space: nowrap; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4); }
+    .game-tools .sure { background: #e11d48; border-color: #fff; } .game-tools .sure .gt-ask { display: block; }
+    .rbj-table > .game-tools { top: 40px; right: 7px; }
+    /* Blackjack on a short phone: the dealer's fourth and fifth card reach the right edge, so there the three stand in a row beside the head. */
+    @media (max-height: 700px) and (orientation: portrait) {
+      #rbj-game .game-tools { flex-direction: row; right: auto; left: 7px; top: 34px; gap: 5px; } #rbj-game .game-tools button { width: 34px; height: 34px; font-size: 15px; }
+      #rbj-game .game-tools .gt-ask { right: auto; left: 0; top: calc(100% + 6px); transform: none; }
+    }
+    @media (max-height: 500px) and (orientation: landscape) { /* the table is full: the header has room between title and clock */
+      .rbj-table > .game-tools { position: fixed; flex-direction: row; right: auto; left: 60%; top: max(7px, env(safe-area-inset-top)); transform: translateX(-50%); }
+      .rbj-table > .game-tools .gt-ask { right: auto; left: 0; top: calc(100% + 6px); transform: none; }
+    }
     /* Mini-game: Chibion Golden Cup Shuffle (reuses the Lucky Pop HUD/card look). */
     #cup-shuffle { position: fixed; inset: 0; z-index: 28; display: none; touch-action: none; user-select: none; -webkit-user-select: none; }
     #cup-shuffle.open { display: block; }
@@ -949,7 +973,7 @@
     #cf-say { flex: 1; min-width: 0; padding: 5px 10px; border-radius: 12px; background: rgba(255, 248, 232, 0.94); color: #4a2410; font-size: 13px; font-weight: 800;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 2px solid #e8b730; }
     #cf-hand { padding: 4px 9px; border-radius: 999px; background: #ffd166; color: #1b132b; font-size: 11px; font-weight: 900; white-space: nowrap; }
-    #cf-mode.sure, #ll-restart.sure { background: #e11d48; border-color: #fff; color: #fff; }
+    #cf-mode.sure { background: #e11d48; border-color: #fff; color: #fff; }
     #cf-mode { padding: 4px 9px; border-radius: 999px; border: 2px solid #e8b730; background: rgba(24, 8, 36, 0.8); color: #fff; font-size: 12px; font-weight: 900; }
     #cf-exit { position: absolute; top: max(10px, env(safe-area-inset-top)); right: 10px; width: 38px; height: 38px; border-radius: 50%;
       border: 2px solid #e8b730; background: rgba(24, 8, 36, 0.78); color: #fff; font-size: 18px; font-weight: 900; }
@@ -1517,6 +1541,7 @@
       <div class="lp-box"><small>COMBO</small><b id="lp-combo">0 콤보</b><span id="lp-mult" data-tier="1">1.0x</span></div>
     </div>
     <button id="lp-exit" type="button" aria-label="미니 게임 나가기">✕</button>
+    <div class="game-tools" data-tools="lp"></div>
     <div id="lp-banner">READY</div>
     <div id="lp-result" role="dialog" aria-label="미니 게임 결과">
       <div class="lp-card">
@@ -1577,6 +1602,7 @@
         <span id="rbj-message">먼저 내 비공개 카드를 쪼아 확인하세요.</span>
       </div>
       <main class="rbj-table">
+        <div class="game-tools" data-tools="rbj"></div>
         <section class="rbj-dealer-zone" aria-label="맞은편 딜러 치비언">
           <div class="rbj-dealer-title"><span>DEALER · YOUR CHIBION</span><span id="rbj-dealer-total">?</span></div>
           <div id="rbj-dealer-view" aria-label="내가 꾸민 치비언 딜러"></div>
@@ -1647,6 +1673,7 @@
       <div id="hp-line"><div id="hp-say">금색 공을 뒤로 당겼다가 놔서 골대에 넣어줘!</div><span id="hp-zone">NORMAL ZONE</span></div>
     </div>
     <button id="hp-exit" type="button" aria-label="미니 게임 나가기">✕</button>
+    <div class="game-tools" data-tools="hp"></div>
     <div id="hp-banner"></div>
     <div id="hp-court-wrap"><canvas id="hp-court" aria-label="농구 코트"></canvas></div>
     <div id="hp-result" role="dialog" aria-label="미니 게임 결과">
@@ -1675,6 +1702,7 @@
       <div class="rbj-subbar"><b id="bc-phase">PLACE YOUR BET</b><span id="bc-say"></span></div>
       <main id="bc-table" class="rbj-table">
         <div id="bc-view" aria-hidden="true"></div>
+        <div class="game-tools" data-tools="bc"></div>
         <div id="bc-line"><span><small>연속 적중</small> <b id="bc-streak">0</b><i>|</i><small>친밀도</small> <b id="bc-aff">+0</b></span><div id="bc-road" aria-hidden="true"></div></div>
         <div id="bc-free"><span id="bc-hint">👆 카드를 위로 밀어 살짝 들춰 보세요</span></div>
         <span class="bc-pt" id="bc-ppt"></span><span class="bc-pt" id="bc-bpt"></span>
@@ -1717,6 +1745,7 @@
       <div id="cf-line"><div id="cf-say">행운의 카드를 찾아봐!</div><span id="cf-hand">NO HAND</span><button id="cf-mode" type="button" aria-label="카드 수 바꾸기">12장</button></div>
     </div>
     <button id="cf-exit" type="button" aria-label="미니 게임 나가기">✕</button>
+    <div class="game-tools" data-tools="cf"></div>
     <div id="cf-banner"></div>
     <div id="cf-grid"></div>
     <div id="cf-result" role="dialog" aria-label="미니 게임 결과">
@@ -1754,8 +1783,9 @@
       </div>
     </div>
     <button id="ll-exit" type="button" aria-label="미니 게임 나가기">✕</button>
+    <div class="game-tools" data-tools="ll"></div>
     <div id="ll-panel">
-      <div id="ll-tools"><button id="ll-hint" type="button">💡 힌트 <small>-50</small></button><button id="ll-shuffle" type="button">🔀 셔플 <small>-100</small></button><button id="ll-restart" type="button">🔄 다시하기</button></div>
+      <div id="ll-tools"><button id="ll-hint" type="button">💡 힌트 <small>-50</small></button><button id="ll-shuffle" type="button">🔀 셔플 <small>-100</small></button></div>
       <div id="ll-board"><svg id="ll-path" aria-hidden="true"></svg></div>
     </div>
     <div id="ll-result" role="dialog" aria-label="미니 게임 결과">
@@ -1778,6 +1808,7 @@
       <div class="lp-box"><small>STREAK</small><b id="cs-streak">0</b></div>
     </div>
     <button id="cs-exit" type="button" aria-label="미니 게임 나가기">✕</button>
+    <div class="game-tools" data-tools="cs"></div>
     <div id="cs-prompt" data-phase="IDLE">ROUND 1</div>
     <div id="cs-result" role="dialog" aria-label="미니 게임 결과">
       <div class="lp-card">
@@ -2164,6 +2195,8 @@
       </div>
       <button id="btn-volume-up" type="button" class="vol-step action-btn" aria-label="음량 키우기">+</button>
     </div>
+    <div class="set-label">진동</div>
+    <button id="btn-vibration" type="button" class="set-switch action-btn w-full" aria-label="진동 전환"></button>
     <p class="ios-only text-[11px] font-semibold text-amber-800/80 text-center mt-2">소리가 안 나면 아이폰의 무음 모드를 꺼 주세요</p>
   </aside>
 
@@ -13733,8 +13766,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       });
       langGridEl.appendChild(b);
     });
-    ChibiSettings.onChange(({ lang, volume }) => {
+    // The same switch as in the games, so vibration turned off there can be found again for the bubble wrap (user 12-27)
+    const btnVibration = document.getElementById('btn-vibration');
+    btnVibration.addEventListener('click', () => { ChibiSettings.setVibration(!ChibiSettings.vibration); SoundFX.pop(); Haptic.play('cup'); });
+    ChibiSettings.onChange(({ lang, volume, vibration }) => {
       SoundFX.enabled = volume > 0;
+      btnVibration.textContent = vibration ? '📳 진동 ON' : '📴 진동 OFF'; btnVibration.setAttribute('aria-pressed', String(vibration));
       document.getElementById('btn-sound-icon').textContent = volume === 0 ? '🔇' : volume < 35 ? '🔉' : '🔊';
       langGridEl.querySelectorAll('.lang-opt').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.lang === lang)));
       volumeDialEl.style.setProperty('--turn', `${volume * 2.7}deg`);
@@ -16798,7 +16835,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         ['🔥', '실수 없이 이어 치면\n점수가 최대 2배가 돼요.']
       ], () => {
         LP.phase = 'ready'; LP.ready = LP_READY_SEC; lpEl('lp-banner').classList.add('show');
-      }, lpExit);
+      }, () => leaveGame(lpExit));
     }
     function lpExit() {
       if (!LP.on) return;
@@ -16902,7 +16939,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       get iosLabel() { return ChibiDevice.iosLabel; },
       iosTick() { ChibiDevice.iosTick(); this.iosTicks++; },
       play(name) {
-        const pattern = HAPTIC[name]; if (!pattern) return false;
+        const pattern = HAPTIC[name]; if (!pattern || !ChibiSettings.vibration) return false;
         this.log.push(name); if (this.log.length > 40) this.log.shift();
         if (this.ios) {
           HAPTIC_IOS[name].forEach((ms) => { if (ms) setTimeout(() => this.iosTick(), ms); else this.iosTick(); });
@@ -17012,9 +17049,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       lpHud();
     }
     lpEl('lucky-pop').addEventListener('pointerdown', lpTap);
-    lpEl('lp-exit').addEventListener('click', lpExit);
+    lpEl('lp-exit').addEventListener('click', () => leaveGame(lpExit));
     lpEl('lp-replay').addEventListener('click', lpStart);
-    lpEl('lp-close').addEventListener('click', lpExit);
+    lpEl('lp-close').addEventListener('click', () => leaveGame(lpExit));
 
     // ===== Mini-game: Chibion Golden Cup Shuffle (test page only, user spec 12-16) =====
     // The live character is the dealer behind three identical casino cups. One round = REVEAL (1.2 s, the chip's cup
@@ -17191,7 +17228,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         ['🌟', '5번 다 맞히면\n보너스 라운드가 이어져요.']
       ], () => {
         CS.phase = 'IDLE'; CS.t = 0; csPrompt(`ROUND 1 / ${CS_ROUNDS}`, 'IDLE'); csHud();
-      }, csExit);
+      }, () => leaveGame(csExit));
     }
     function csExit() {
       if (!CS.on) return;
@@ -17423,7 +17460,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         ['⏱️', '제한 시간은\n12장이 35초, 16장이 45초예요.'],
         ['🔥', '연속으로 맞히면 보너스,\n틀리면 20점을 잃어요.'],
         ['⭐', '다 맞히면 남은 시간만큼\n점수를 더 받아요.']
-      ], () => { CF.phase = 'play'; cfHud(); }, cfExit);
+      ], () => { CF.phase = 'play'; cfHud(); }, () => leaveGame(cfExit));
     }
     function cfExit() {
       if (!CF.on) return;
@@ -17521,7 +17558,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
 
     cfEl('cf-grid').addEventListener('pointerdown', (e) => { const el = e.target.closest('.cf-card'); if (el) { e.preventDefault(); cfFlip(Number(el.dataset.i)); } });
-    cfEl('cf-exit').addEventListener('click', cfExit);
+    cfEl('cf-exit').addEventListener('click', () => leaveGame(cfExit));
     // A tap that throws a running round away asks once: the button turns red for 2.5 s and only a second tap goes on.
     // `ask` shows the question in the game's own message line.
     function sureTap(button, running, go, ask) {
@@ -17536,7 +17573,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     cfEl('cf-mode').addEventListener('click', sureTap(cfEl('cf-mode'), () => CF.phase === 'play' && (CF.matched > 0 || CF.firstFlipDone),
       () => cfStart(CF.count === 12 ? 16 : 12), () => cfSay('한 번 더 누르면 카드 수를 바꾸고 새로 시작해요')));
     cfEl('cf-replay').addEventListener('click', () => cfStart());
-    cfEl('cf-close').addEventListener('click', cfExit);   // user 12-16: exit next to replay
+    cfEl('cf-close').addEventListener('click', () => leaveGame(cfExit));   // user 12-16: exit next to replay
     cfEl('cf-aegyo').addEventListener('click', () => { cfExit(); triggerAegyo(); });
     cfEl('cf-greet').addEventListener('click', () => { cfExit(); triggerGreet(); });
     cfEl('cf-dress').addEventListener('click', () => { cfExit(); toggleCostumePanel(true); });
@@ -17639,7 +17676,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       bcSetPick(null);
       miniStartShow('포인트 배틀', BC_RULES.filter((r, i) => i !== 2), () => {   // four lines like every start card; the hint on the table explains the squeeze
         bcPhase('ready'); bcSetPick(null); bcHud(); bcSay('어디에 걸래? 마음 가는 곳을 골라 봐!');
-      }, bcExit);
+      }, () => leaveGame(bcExit));
     }
     function bcExit() {
       if (!BC.on) return;
@@ -17769,9 +17806,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     });
     bcEl('bc-rules').addEventListener('click', (e) => { if (e.target.id === 'bc-rules' || e.target.id === 'bc-rules-close') bcEl('bc-rules').classList.remove('open'); });
     bcEl('bc-picks').addEventListener('click', (e) => { const b = e.target.closest('button[data-pick]'); if (b) bcSetPick(b.dataset.pick); });
-    bcEl('bc-exit').addEventListener('click', bcExit);
+    bcEl('bc-exit').addEventListener('click', () => leaveGame(bcExit));
     bcEl('bc-replay').addEventListener('click', bcStart);
-    bcEl('bc-close').addEventListener('click', bcExit);
+    bcEl('bc-close').addEventListener('click', () => leaveGame(bcExit));
     bcEl('bc-aegyo').addEventListener('click', () => { bcExit(); triggerAegyo(); });
     bcEl('bc-greet').addEventListener('click', () => { bcExit(); triggerGreet(); });
     bcEl('bc-dress').addEventListener('click', () => { bcExit(); toggleCostumePanel(true); });
@@ -17949,7 +17986,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         ['🚨', '버저가 울릴 때 떠 있던 공이\n들어가면 300점을 더 받아요.']
       ], () => {
         HP.clock = 0; HP.phase = 'play'; hpSay('금색 공을 뒤로 당겼다가 놔서 골대에 넣어줘!'); hpHud();
-      }, hpExit);
+      }, () => leaveGame(hpExit));
     }
     function hpExit() {
       if (!HP.on) return;
@@ -18020,9 +18057,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const hpRelease = () => { if (!HP.drag) return; const v = hpDragVelocity(); HP.drag = null; hpShoot(v); };
     hpEl('hp-court').addEventListener('pointerup', hpRelease);
     hpEl('hp-court').addEventListener('pointercancel', () => { HP.drag = null; });
-    hpEl('hp-exit').addEventListener('click', hpExit);
+    hpEl('hp-exit').addEventListener('click', () => leaveGame(hpExit));
     hpEl('hp-replay').addEventListener('click', hpStart);
-    hpEl('hp-close').addEventListener('click', hpExit);
+    hpEl('hp-close').addEventListener('click', () => leaveGame(hpExit));
     hpEl('hp-aegyo').addEventListener('click', () => { hpExit(); triggerAegyo(); });
     hpEl('hp-greet').addEventListener('click', () => { hpExit(); triggerGreet(); });
     hpEl('hp-dress').addEventListener('click', () => { hpExit(); toggleCostumePanel(true); });
@@ -18260,7 +18297,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         ['⏱️', '2분 안에 모두 없애면\n남은 시간만큼 점수를 더 받아요.']
       ], () => {
         LL.phase = 'play'; LL.clock = 0; LL.time = LL_SEC; llHud();
-      }, llExit);
+      }, () => leaveGame(llExit));
     }
     function llExit() {
       if (!LL.on) return;
@@ -18375,15 +18412,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const el = e.target.closest('.ll-tile');
       if (el) { e.preventDefault(); llTap({ r: Number(el.dataset.r), c: Number(el.dataset.c) }); }
     });
-    llEl('ll-exit').addEventListener('click', llExit);
+    llEl('ll-exit').addEventListener('click', () => leaveGame(llExit));
     llEl('ll-hint').addEventListener('click', llHint);
     llEl('ll-shuffle').addEventListener('click', llShuffleButton);
-    llEl('ll-restart').addEventListener('click', sureTap(llEl('ll-restart'), () => LL.phase === 'play' && LL.score > 0, llStart, () => {
-      llEl('ll-restart').textContent = '한 번 더 누르기';
-      setTimeout(() => { llEl('ll-restart').textContent = '🔄 다시하기'; }, 2500);
-    }));
     llEl('ll-replay').addEventListener('click', llStart);
-    llEl('ll-close').addEventListener('click', llExit);
+    llEl('ll-close').addEventListener('click', () => leaveGame(llExit));
     llEl('ll-aegyo').addEventListener('click', () => { llExit(); triggerAegyo(); });
     llEl('ll-greet').addEventListener('click', () => { llExit(); triggerGreet(); });
     llEl('ll-dress').addEventListener('click', () => { llExit(); toggleCostumePanel(true); });
@@ -18435,7 +18468,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     const RANK_UI = { host: null, game: '', score: 0, sent: false, seq: 0 };
     function rankDraw(data, msg) {
-      const h = RANK_UI.host; if (!h) return;
+      const h = RANK_UI.host; if (!h || !h.querySelector('.rk-list')) return; // a new match cleared the board while it was loading
       const list = data && data.ok ? (data.top.length ? data.top.map((e, i) =>
         `<li class="${e.me ? 'me' : ''}"><i>${i + 1}</i><span><bdi translate="no">${rankEsc(e.name)}</bdi>${e.me ? ' (나)' : ''}</span><b>${rankFmt(RANK_UI.game, e.score)}</b></li>`).join('')
         : '<li><span>아직 기록이 없어요. 첫 번째 주인공이 되어 보세요!</span></li>') : '';
@@ -18443,6 +18476,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       h.querySelector('.rk-list').innerHTML = list;
       h.querySelector('.rk-msg').textContent = msg || mine || (data && !data.ok ? (RANK_MSG[data.reason] || RANK_MSG.offline) : '');
     }
+    const rankLower = (game, data) => `이번 점수는 반영하지 않았어요. 내 최고 기록 ${rankFmt(game, data.best)} · ${data.rank}위`;
     async function rankShow(host, game, score) {
       if (!host) return;
       const seq = ++RANK_UI.seq;
@@ -18454,7 +18488,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const form = host.querySelector('.rk-form');
       if (form) form.addEventListener('submit', (e) => { e.preventDefault(); rankSubmit(); });
       const data = await rankCall(null);
-      if (seq === RANK_UI.seq) rankDraw(data, canSend ? '' : '0점은 랭킹에 올라가지 않아요.');
+      if (seq !== RANK_UI.seq) return;
+      // One line per player: a score that does not beat the player's best is not offered for the board at all (user 12-27)
+      const lower = canSend && data.ok && data.best !== null && data.best >= score;
+      if (lower && form) form.remove();
+      rankDraw(data, lower ? rankLower(game, data) : canSend ? '' : '0점은 랭킹에 올라가지 않아요.');
     }
     async function rankSubmit() {
       const h = RANK_UI.host; if (!h || RANK_UI.sent) return null;
@@ -18467,8 +18505,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (data.ok) {
         RANK_UI.sent = true; h.querySelector('.rk-form').remove();
         const kept = data.best !== null && data.best > RANK_UI.score;
-        rankDraw(data, kept ? `등록 완료! 최고 기록 ${rankFmt(RANK_UI.game, data.best)}이 유지돼요 (${data.rank}위)` : `등록 완료! 현재 ${data.rank}위예요 🎉`);
-        if (data.rank && data.rank <= 3) { SoundFX.fanfare(); csEmote(CF_EMOTES.cheer); }
+        rankDraw(data, kept ? rankLower(RANK_UI.game, data) : `등록 완료! 현재 ${data.rank}위예요 🎉`);
+        if (!kept && data.rank && data.rank <= 3) { SoundFX.fanfare(); csEmote(CF_EMOTES.cheer); }
       } else { btn.disabled = false; rankDraw(null, RANK_MSG[data.reason] || RANK_MSG.offline); }
       return data;
     }
@@ -18497,8 +18535,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     function closeOpenGame() {
       if (MINI_START_CANCEL) { document.getElementById('mini-start-cancel').click(); return; }
-      if (window.ChibieonRussianBlackjack && window.ChibieonRussianBlackjack.isActive()) window.ChibieonRussianBlackjack.exit();
-      [[LP, lpExit], [CS, csExit], [CF, cfExit], [BC, bcExit], [HP, hpExit], [LL, llExit]].forEach(([game, exit]) => { if (game.on) exit(); });
+      if (window.ChibieonRussianBlackjack && window.ChibieonRussianBlackjack.isActive()) window.ChibieonRussianBlackjack.leave();
+      [[LP, lpExit], [CS, csExit], [CF, cfExit], [BC, bcExit], [HP, hpExit], [LL, llExit]].forEach(([game, exit]) => { if (game.on) leaveGame(exit); });
     }
     window.addEventListener('popstate', () => {
       if (GAME_BACK.dropping) { GAME_BACK.dropping = false; syncGameBack(); return; } // our own step back after a normal exit
@@ -18528,6 +18566,37 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const action = MINI_START_CANCEL; miniStartHide(); if (action) action();
     });
 
+
+    // Restart, sound and vibration in every game. A restart throws the running game away exactly like leaving it: no reward, no ranking
+    // entry, no best score, so it can neither hide a result nor collect one twice. Once something would be lost it asks for a second tap.
+    // Sound is the volume of the 언어·음량 popup (0, or back to the last volume); vibration is saved beside it.
+    const GAME_TOOLS = {
+      lp: [() => LP.phase === 'play', () => lpStart()],
+      cs: [() => CS.results.length > 0 && CS.phase !== 'SUMMARY', () => csStart()],
+      cf: [() => CF.phase === 'play' && (CF.matched > 0 || CF.firstFlipDone), () => cfStart()],
+      ll: [() => LL.phase === 'play' && LL.score > 0, () => llStart()],
+      hp: [() => HP.phase === 'play' || HP.phase === 'buzzer', () => hpStart()],
+      bc: [() => BC.round > 1 || !['wait', 'ready', 'summary'].includes(BC.phase), () => bcStart()],
+      rbj: [() => { const d = window.ChibieonRussianBlackjack.debug(); return !!d && d.match.round > 0 && !d.match.finished; }, () => { SoundFX.pop(); window.ChibieonRussianBlackjack.restart(); }]
+    };
+    document.querySelectorAll('.game-tools').forEach((box) => {
+      const id = box.dataset.tools, [running, restart] = GAME_TOOLS[id];
+      const make = (kind, icon, label) => {
+        const b = document.createElement('button'), i = document.createElement('i');
+        b.type = 'button'; b.id = `${id}-${kind}`; b.setAttribute('aria-label', label); i.textContent = icon; b.append(i); box.append(b);
+        return b;
+      };
+      const again = make('restart', '↻', '다시 하기'), sound = make('sound', '🔊', '효과음 전환'), vibration = make('vibration', '📳', '진동 전환');
+      const ask = document.createElement('span'); ask.className = 'gt-ask'; ask.textContent = '한 번 더 누르기'; again.append(ask);
+      again.addEventListener('click', sureTap(again, running, restart, () => SoundFX.pop()));
+      sound.addEventListener('click', () => { ChibiSettings.toggleSound(); if (ChibiSettings.volume > 0) SoundFX.pop(); });
+      vibration.addEventListener('click', () => { ChibiSettings.setVibration(!ChibiSettings.vibration); Haptic.play('cup'); });
+      box.addEventListener('pointerdown', (e) => e.stopPropagation()); // not a tap on the game underneath
+      ChibiSettings.onChange((s) => {
+        sound.setAttribute('aria-pressed', String(s.volume > 0)); sound.firstChild.textContent = s.volume > 0 ? '🔊' : '🔇';
+        vibration.setAttribute('aria-pressed', String(s.vibration)); vibration.firstChild.textContent = s.vibration ? '📳' : '📴';
+      });
+    });
 
     // ===== Mini-game: Chibion Russian Blackjack (first-person table duel) =====
     let RBJ_SAVED = null;
@@ -18578,7 +18647,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         ['🪙', '1,000칩으로 최대 5판,\n판마다 베팅을 정하세요.'],
         ['👆', '내 비공개 카드를 확인하고,\n더 받을지 멈출지 고르세요.'],
         ['✨', '마지막에 더블 업, 강제 교환,\n그대로 승부 중 하나를 골라요.']
-      ], () => { SoundFX.chipSpin(); }, () => window.ChibieonRussianBlackjack.exit());
+      ], () => { SoundFX.chipSpin(); }, () => window.ChibieonRussianBlackjack.leave());
     }
 
     function rbjStart() {
@@ -18620,6 +18689,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
             const rankingHost = document.getElementById('rbj-ranking');
             if (rankingHost) rankShow(rankingHost, 'blackjack5', result.rankingScore);
           },
+          haptic: (name) => Haptic.play(name),
+          onLeave: openGamePicker,
           onExit() {
             if (RBJ_SAVED) {
               state.turntableActive = RBJ_SAVED.turntable;
@@ -18654,6 +18725,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       closeMenuPanels('games');
       csEl('game-picker').classList.add('open');
     }
+    // The player's way out of a game (✕, 나가기, the phone's back button) lands on the picker, not in the lobby (user 12-27).
+    // The *Exit() functions alone still go to the lobby: another game starting, or 애교 / 인사 / 꾸미기 on a result card.
+    function leaveGame(exit) { exit(); openGamePicker(); }
     function closeGamePicker() { csEl('game-picker').classList.remove('open'); }
 
     // 🎮 one entry for every mini-game: a picker, then the chosen game's own screen.
@@ -18679,6 +18753,13 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       } catch (e) { /* storage blocked: no reward to collect */ }
     }
     window.addEventListener('pageshow', claimPangReward);
+    // Pang is a page of its own; it leaves this note so that coming back opens the picker as in the other games.
+    window.addEventListener('pageshow', () => {
+      try {
+        if (!sessionStorage.getItem('chibion-open-games')) return;
+        sessionStorage.removeItem('chibion-open-games'); openGamePicker();
+      } catch (e) { /* storage blocked: the lobby it is */ }
+    });
     csEl('game-picker').addEventListener('click', (e) => {
       const item = e.target.closest('.gp-item');
       if (item) {
@@ -18693,9 +18774,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       } else if (e.target.id === 'gp-close' || e.target.id === 'game-picker') closeGamePicker();
     });
     csEl('cup-shuffle').addEventListener('pointerdown', csTap);
-    csEl('cs-exit').addEventListener('click', csExit);
+    csEl('cs-exit').addEventListener('click', () => leaveGame(csExit));
     csEl('cs-replay').addEventListener('click', csStart);
-    csEl('cs-close').addEventListener('click', csExit);
+    csEl('cs-close').addEventListener('click', () => leaveGame(csExit));
 
     function animate(time, frame) {
       const rawDt = clock.getDelta(), dt = Math.min(rawDt, 0.05);
