@@ -1157,8 +1157,8 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       const front = (r) => ZF - 0.02 - 0.05 * Math.pow(clamp01((r - 0.76) / 0.09), 2);
       const rad = (a) => V3(Math.sin(a), Math.cos(a), 0);
       // The mane is the lion's chip ring: it turns with maneRing (user 12-27: the ring has to spin here too), the brown points round the
-      // face included (old: only the striped fur turned, and the still brown hair in front looked detached). The beard hangs, so it stays,
-      // like the face, forelock and bow. `earFur` = the tufts left out in front of the ears; they are only drawn while the ring turns,
+      // face and the beard included (old: only the striped fur turned, then everything but the beard; a still part looked detached or
+      // stuck). Only the face, forelock and bow stay. `earFur` = the tufts left out in front of the ears; they are only drawn while the ring turns,
       // so no bald spot travels round with it.
       const earFur = [], ringFur = (t) => { t.turns = true; M.push(t); }, rnd2 = seeded(61);
       const lay = (n, r0, r1, len, w, rise, colF, z = 0, o = {}) => { for (let i = 0; i < furCount(n); i++) {
@@ -1177,7 +1177,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       lay(44, 0.545, 0.56, 0.17, 0.13, 0.070, () => BR, 0.036, { spread: 0.8 });
       lay(17, 0.575, 0.60, 0.30, 0.19, 0.080, () => BR, 0.050, { spread: 0.25 });
       // beard: long locks over the chest
-      const lock = (x, y, len, w, col, z = 0, lean = 0) => { const a = Math.atan2(x, y), L = Math.hypot(x, y); M.push(Object.assign({ p: V3(x, y, ZF - 0.02 + z), n: V3(x * 0.25, 0.10, 1).normalize(), d: V3(Math.sin(a) * 0.35 + lean, -1, 0), len, w, rise: 0.055 + rnd() * 0.03, curl: (rnd() - 0.5) * 0.10, wave: 0.012 + rnd() * 0.02, arch: 0.36, pow: 1.1 }, pick(col))); void L; };
+      const lock = (x, y, len, w, col, z = 0, lean = 0) => { const a = Math.atan2(x, y); ringFur(Object.assign({ p: V3(x, y, ZF - 0.02 + z), n: V3(x * 0.25, 0.10, 1).normalize(), d: V3(Math.sin(a) * 0.35 + lean, -1, 0), len, w, rise: 0.055 + rnd() * 0.03, curl: (rnd() - 0.5) * 0.10, wave: 0.012 + rnd() * 0.02, arch: 0.36, pow: 1.1 }, pick(col))); };
       for (let i = 0; i < 9; i++) { const x = mix(-0.52, 0.52, i / 8); lock(x + (rnd() - 0.5) * 0.04, -0.66 + Math.abs(x) * 0.25, 0.32 + rnd() * 0.06 - Math.abs(x) * 0.15, 0.23, Math.abs(x) > 0.18 ? YEL : BR, 0.03); }
       for (let i = 0; i < 10; i++) { const x = mix(-0.36, 0.36, i / 9); lock(x + (rnd() - 0.5) * 0.03, -0.53 + x * x * 0.4, 0.42 - Math.abs(x) * 0.42 + rnd() * 0.05, 0.21, BR, 0.045, (rnd() - 0.5) * 0.15); }
       for (let i = 0; i < 9; i++) { const x = mix(-0.20, 0.20, i / 8); lock(x + (rnd() - 0.5) * 0.03, -0.505, 0.24 + rnd() * 0.20, 0.17, BR, 0.075, (rnd() - 0.5) * 0.2); }
@@ -1201,6 +1201,7 @@ uniform vec3 uTurn; varying vec3 vTurned; ${isPelt ? '' : 'attribute vec3 aRoot;
 vec3 turned(vec3 p) { return vec3(p.x * uTurn.x - p.y * uTurn.y, p.x * uTurn.y + p.y * uTurn.x, p.z); }`).replace('#include <begin_vertex>', `#include <begin_vertex>
 { vec3 r = turned(${isPelt ? 'position' : 'aRoot'}); float ear = uTurn.z * step(0.0, r.z) * (1.0 - smoothstep(0.215, 0.245, length(vec2(abs(r.x) - 0.41, r.y - 0.35))));
   ${isPelt ? 'transformed -= normal * aPelt.w * 0.052 * ear;' : 'transformed = mix(transformed, aRoot, ear);'}
+  ${isPelt ? '' : '// the long beard passing over the top stays behind the bow and forelock\n  transformed.z = mix(transformed.z, min(transformed.z, 0.30), uTurn.z * smoothstep(0.0, 0.25, turned(transformed).y));'}
   vTurned = turned(transformed); }`);
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uEdge; varying vec3 vTurned;')
             .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vTurned.y > uEdge.x || (vTurned.z > 0.0 && vTurned.y < uEdge.y)) discard;');
@@ -1210,11 +1211,14 @@ vec3 turned(vec3 p) { return vec3(p.x * uTurn.x - p.y * uTurn.y, p.x * uTurn.y +
       const ringMat = fur.clone(); ringMat.onBeforeCompile = fur.onBeforeCompile; passing(ringMat, false); passing(under2.material, true);
       const ringMesh = (list) => { const m = furMesh(list, ringMat, { nu: 3, nv: 5 }), P = m.geometry.attributes.position, per = P.count / list.length, R = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) list[(i / per) | 0].p.toArray(R, i * 3); m.geometry.setAttribute('aRoot', new THREE.BufferAttribute(R, 3)); return m; };
       const earMesh = ringMesh(earFur); earMesh.visible = false; earMesh.name = 'lion_ring_ears';
-      turn.add(under2, ringMesh(M.filter((t) => t.turns)), earMesh); tilt.add(furMesh(M.filter((t) => !t.turns), fur, { nu: 3, nv: 5 })); mane.add(tilt);
+      // Turning fur takes no shadows: the shadow pass knows nothing of the flattened hair, so hair that was not drawn left dark patches
+      // beside the bow while it turned (user 12-27). Its own self-shadow can hardly be seen at rest.
+      const ringAll = ringMesh(M); [under2, ringAll, earMesh].forEach((m) => { m.receiveShadow = false; }); earMesh.castShadow = false;
+      turn.add(under2, ringAll, earMesh);
       // back of the head: brown fur growing outwards from the crown
       { const B = []; const sd = (x, y, z) => Math.min(sdEllipsoid(x, y, z, 0, 0.02, -0.24, 0.60, 0.60, 0.60), backManeSdf(x, y, z) - 0.03), geo = blob(sd, [0, 0.02, -0.24], fur, { nu: 40, nv: 30, max: 0.9 }).geometry;
         sprinkle(geo, furCount(420), 71).filter((t) => t.p.z < -0.26).forEach(({ p, n, r, r2 }) => B.push(Object.assign({ p, n, d: V3(p.x + (r - 0.5) * 0.3, p.y - 0.12 + (r2 - 0.5) * 0.3 - 0.25, 0), len: 0.20 + r * 0.07, w: 0.13 + r2 * 0.03, rise: 0.05 + r * 0.03, curl: (r2 - 0.5) * 0.09, sag: 0.04 }, pick(BR))));
-        mane.add(furMesh(B, fur, { nu: 2, nv: 4 }), blob(sd, [0, 0.02, -0.24], accMat('#6f3b18', 0.95), { nu: 40, nv: 24, max: 0.9 })); mane.children[2].scale.set(0.99, 0.99, 0.985); }
+        const core = blob(sd, [0, 0.02, -0.24], accMat('#6f3b18', 0.95), { nu: 40, nv: 24, max: 0.9 }); core.scale.set(0.99, 0.99, 0.985); mane.add(furMesh(B, fur, { nu: 2, nv: 4 }), core); }
       const whole = new THREE.Group(); whole.name = 'lion_mane'; mane.name = 'lion_mane_still';
       // The hidden chip ring still catches the taps, but the fur reaches further out than it: an unseen ring catches the rim, only while worn.
       // One for all builds, because the costume is thrown away when it is taken off and the tap list only grows.
