@@ -345,7 +345,7 @@ ChibiSettings.addLanguage('vi', {
 "코스튬": "Trang phục",
 "질감 고르기 (기본 · 털 · 레고 · 유리 · 코바늘 니트 · 젤리 · 홀로그램)": "Chọn chất liệu (cơ bản · lông · gạch lắp · thủy tinh · len móc · thạch · hologram)",
 "질감": "Chất liệu",
-"배경 고르기 (COEX · DRAGON · LOTTE · STUDIO)": "Chọn phông nền (COEX · DRAGON · LOTTE · STUDIO)",
+"배경 고르기 (STUDIO · COEX · DRAGON · LOTTE)": "Chọn phông nền (STUDIO · COEX · DRAGON · LOTTE)",
 "배경": "Phông nền",
 "8종 컬러 스튜디오 열기": "Mở xưởng 8 màu",
 "컬러 스튜디오": "Xưởng màu",

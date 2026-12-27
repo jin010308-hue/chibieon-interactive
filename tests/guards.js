@@ -1874,7 +1874,7 @@ function serve() {
       check('저장된 배경(DRAGON)은 그대로 복원', back.mode === 'casino' && back.halls === 'casino' && back.on === 'casino', JSON.stringify(back));
       check('고른 배경은 유지, 고른 적 없다고 저장된 값은 새 기본(스튜디오)으로', first.stored === 'studio,false' && back.stored === 'casino,undefined'
         && lotte.stored === 'lotte,true' && unpicked.stored === 'studio,false' && picked.stored === 'casino,true', [first, back, lotte, unpicked, picked].map((x) => x.stored).join(' | '));
-      check('선택창 순서 COEX → DRAGON → LOTTE → STUDIO', first.order === 'coex,casino,lotte,studio', first.order);
+      check('선택창 순서 STUDIO → COEX → DRAGON → LOTTE', first.order === 'studio,coex,casino,lotte', first.order);
     }
 
     // ---- DRAGON · LOTTE · COEX halls (venue-halls.js) ----

@@ -345,7 +345,7 @@ ChibiSettings.addLanguage('en', {
 "코스튬": "Costumes",
 "질감 고르기 (기본 · 털 · 레고 · 유리 · 코바늘 니트 · 젤리 · 홀로그램)": "Choose a texture (basic · fur · brick · glass · crochet · jelly · hologram)",
 "질감": "Texture",
-"배경 고르기 (COEX · DRAGON · LOTTE · STUDIO)": "Choose a background (COEX · DRAGON · LOTTE · STUDIO)",
+"배경 고르기 (STUDIO · COEX · DRAGON · LOTTE)": "Choose a background (STUDIO · COEX · DRAGON · LOTTE)",
 "배경": "Background",
 "8종 컬러 스튜디오 열기": "Open the 8-color studio",
 "컬러 스튜디오": "Color Studio",
