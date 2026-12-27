@@ -6,6 +6,10 @@
 //
 // GET  /api/rank?game=pop[&device=..][&ns=test]  -> { ok, top: [{name, score, me}], rank, best }
 // POST /api/rank {game, score, name, device, ns}  -> same, after saving
+// Both answers carry ns: the boards that were really used.
+//
+// Test and production rankings are separate (user 12-27): every deploy that is not production uses the 'test' boards whatever the
+// page sends. Old approach: only the page chose (?test=1), so the test address opened with ?test=0 wrote into the live TOP 10.
 //
 // One entry per device per game (best score kept with ZADD GT), so replays never flood the board. There is no login: the user
 // decided (12-27) that each device or browser is one account. Do not merge entries by nickname (tried the same day, dropped).
@@ -40,6 +44,10 @@ function cleanName(raw) {
   if (BANNED.some((w) => flat.includes(w))) return null;
   return name;
 }
+// Decided by where the function runs, so no request can reach the live boards from a test deploy. The host check covers a project
+// where Vercel does not expose VERCEL_ENV.
+const isTestServer = (req) => (!!process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') ||
+  String((req.headers || {}).host || '').toLowerCase().split(':')[0] === 'chibion-test.vercel.app';
 const validDevice = (d) => typeof d === 'string' && /^[a-z0-9]{16,40}$/.test(d);
 
 async function board(db, ns, game, device) {
@@ -53,7 +61,7 @@ async function board(db, ns, game, device) {
   for (let i = 0; i < flat.length; i += 2) { ids.push(flat[i]); scores.push(Number(flat[i + 1])); }
   const nm = ids.length ? (await pipeline(db, [['HMGET', names, ...ids]]))[0] : [];
   return {
-    ok: true,
+    ok: true, ns,
     top: ids.map((id, i) => ({ name: nm[i] || '익명', score: scores[i], me: id === device })),
     rank: device && rank !== null && rank !== '' ? Number(rank) + 1 : null,
     best: device && best !== null && best !== '' ? Number(best) : null
@@ -63,7 +71,7 @@ async function board(db, ns, game, device) {
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const q = req.method === 'POST' ? (typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {})) : (req.query || {});
-  const game = String(q.game || ''), ns = q.ns === 'test' ? 'test' : 'live';
+  const game = String(q.game || ''), ns = isTestServer(req) || q.ns === 'test' ? 'test' : 'live';
   if (!(game in GAMES)) return res.status(400).json({ ok: false, reason: 'game' });
   const db = store();
   if (!db) return res.status(503).json({ ok: false, reason: 'no-store' });

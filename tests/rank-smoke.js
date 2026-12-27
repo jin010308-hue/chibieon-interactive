@@ -34,10 +34,10 @@ global.fetch = async (url, opt) => {
   return { ok: true, status: 200, json: async () => cmds.map((c) => { try { return { result: run(c) }; } catch (e) { return { error: e.message }; } }) };
 };
 const handler = require(path.join(ROOT, 'api/rank.js'));
-async function call(method, data, ip = '1.1.1.1') {
+async function call(method, data, ip = '1.1.1.1', host = 'chibion.vercel.app') {
   let status = 0, body = null;
   const res = { setHeader() {}, status(s) { status = s; return this; }, json(b) { body = b; return this; } };
-  await handler({ method, query: method === 'GET' ? data : {}, body: method === 'POST' ? data : undefined, headers: { 'x-forwarded-for': ip } }, res);
+  await handler({ method, query: method === 'GET' ? data : {}, body: method === 'POST' ? data : undefined, headers: { 'x-forwarded-for': ip, host } }, res);
   return { status, body };
 }
 const dev = (i) => `device${String(i).padStart(12, '0')}`;
@@ -85,6 +85,21 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
   await call('POST', { game: 'pop60', score: 500, name: '테스터', device: dev(60), ns: 'test' }, '8.8.8.1');
   const live = await call('GET', { game: 'pop60' }), test = await call('GET', { game: 'pop60', ns: 'test' });
   check('API: ?test=1 점수는 테스트 보드에만', live.body.top.length === 0 && test.body.top.length === 1, { live: live.body, test: test.body });
+  // The test server never touches the live boards, whatever the page asks for (user 12-27)
+  const leaks = [];
+  for (const [env, host] of [['preview', 'some-deploy.vercel.app'], ['preview', 'chibion.vercel.app'], ['development', 'localhost:3000'], [undefined, 'chibion-test.vercel.app']]) {
+    if (env) process.env.VERCEL_ENV = env; else delete process.env.VERCEL_ENV;
+    for (const game of Object.keys(handler.GAMES)) for (const ns of ['live', undefined, 'test']) {
+      const who = dev(7000), before = JSON.stringify([...zs(`rk:live:${game}`)]);
+      const sent = await call('POST', { game, score: 777, name: '분리', device: who, ns }, '7.7.7.7', host), read = await call('GET', { game, device: who, ns }, '7.7.7.7', host);
+      if (sent.body.ns !== 'test' || read.body.ns !== 'test' || read.body.best !== 777 || JSON.stringify([...zs(`rk:live:${game}`)]) !== before) leaks.push([env, host, game, ns]);
+      z.delete(`rk:test:${game}`); h.delete(`rkn:test:${game}`); kv.clear();
+    }
+  }
+  process.env.VERCEL_ENV = 'production';
+  const prodLive = await call('GET', { game: 'hoop60', ns: 'live' }), prodTest = await call('GET', { game: 'hoop60', ns: 'test' });
+  delete process.env.VERCEL_ENV;
+  check('API: 테스트 서버는 9개 보드 모두 본 랭킹을 읽지도 쓰지도 않음 · 본 서버는 그대로', !leaks.length && prodLive.body.ns === 'live' && prodLive.body.top[0].score === 1200 && prodTest.body.ns === 'test', { leaks, prodLive, prodTest });
   const pangHigh = await call('POST', { game: 'pang2', score: 20000000, name: '팡테스터', device: dev(70), ns: 'test' }, '8.8.8.8');
   await call('POST', { game: 'pang2', score: 1200, name: '팡테스터', device: dev(70), ns: 'test' }, '8.8.8.8');
   await call('POST', { game: 'pang2', score: 2600, name: '다른기기', device: dev(71), ns: 'test' }, '8.8.8.8');
