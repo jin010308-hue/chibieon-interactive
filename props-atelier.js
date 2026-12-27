@@ -117,7 +117,8 @@ const PROP_KIT = (() => {
     // only, so it was half sunk in a space suit, a coat or the pumpkin leaves). `body` = the visible costume body, or null.
     const B = 72, bin = (x, z) => Math.floor(((Math.atan2(x, z - 0.04) / TAU) + 1) * B) % B, ringR = new Float32Array(B), moved = [knot, ...ends], home = moved.map((o) => o.position.clone());
     for (let k = 0; k < B; k++) { const o = c[Math.floor((k + 0.5) / B * N)]; ringR[k] = Math.hypot(o.x, o.z - 0.04); }
-    g.userData.fit = (body, cape) => {
+    // `bulky`: bread, a ball, a machine: the scarf goes round the whole of it (old: the parts farther out than a pack swallowed it)
+    g.userData.fit = (body, cape, bulky) => {
       const out = new Float32Array(B), over = new Float32Array(B).fill(9), v = V(), inv = new THREE.Matrix4();
       if (body) {
         g.updateWorldMatrix(true, false); body.updateWorldMatrix(true, true); inv.copy(g.matrixWorld).invert();
@@ -127,6 +128,7 @@ const PROP_KIT = (() => {
           const Q = o.geometry.attributes.position; m.multiplyMatrices(inv, o.matrixWorld);
           for (let i = 0; i < Q.count; i++) {
             v.fromBufferAttribute(Q, i).applyMatrix4(m); if (v.y < 0.62 || v.y > 0.84) continue;
+            if (bulky) { const r = Math.hypot(v.x, v.z - 0.04); if (Math.abs(v.y - Y((v.z - 0.04) / r)) < 0.07) { const k = bin(v.x, v.z); out[k] = Math.max(out[k], Math.min(0.3, r - ringR[k] + 0.03)); } continue; }
             const r = Math.hypot(v.x, v.z - 0.04), k = bin(v.x, v.z); if (Math.abs(v.y - Y((v.z - 0.04) / r)) > 0.045) continue;
             const d = r - ringR[k] + 0.02; if (cape && d > 0.085) over[k] = Math.min(over[k], d); // a cape or shawl falls over the scarf
             else if (d < 0.11) out[k] = Math.max(out[k], Math.min(d, 0.075)); // farther out = a pack: not what it lies on

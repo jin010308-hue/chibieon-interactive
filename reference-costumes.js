@@ -889,7 +889,8 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
           [A(312, 590, 0.258), [s * 0.070, -0.010, -0.040]], [A(296, 700, 0.250), [s * 0.066, -0.022, -0.056]],
           [A(256, 810, 0.232), [s * 0.070, -0.032, -0.064]], [A(205, 920, 0.210), [s * 0.080, -0.036, -0.074]], [A(160, 1055, 0.185), [s * 0.090, -0.050, -0.088]]];
         joints[k] = keys[0];
-        g.add(ribbon(keys, gauze, { nu: 22, nv: 70, fold: foldF(0.0075) })); edges(g, keys);
+        // both hands together (camera, gift box) swing the hanging end in front of what they hold: there it ends just past the sleeve
+        [['long', keys], ['short', [...keys.slice(0, 6), over(1.75, 0.030), over(2.0, 0.034)]]].forEach(([name, q]) => { const d = new THREE.Group(); d.name = `hanfu_drape_${name}`; d.visible = name === 'long'; d.add(ribbon(q, gauze, { nu: 22, nv: 70, fold: foldF(0.0075) })); edges(d, q); g.add(d); });
         const h = new THREE.Group(); h.add(g); g.position.copy(PIV(s)).negate(); h.quaternion.copy(rest(s)); arms[k].add(h);
         g.name = `hanfu_sleeve_${k}`;
       });

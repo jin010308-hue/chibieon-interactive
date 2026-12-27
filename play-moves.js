@@ -14,8 +14,17 @@ const PLAY_MOVES = {}, PLAY_KIT = {}; // PLAY_KIT: the helpers below, for costum
   const { mesh, tube, mix, gold } = PROP_KIT, ball = new THREE.SphereGeometry(1, 24, 16);
   const glow = (hex, o = 1) => new THREE.MeshBasicMaterial({ color: srgbColor(hex), transparent: true, opacity: o, toneMapped: false, depthWrite: o >= 1 });
   const lazy = {};
+  // What a move sets down in front of Chibion stands further out while Chibion rides something: [x, y, z] per ride.
+  const AHEAD = {
+    cards: { p_duck: [0, 0.08, 0.36] }, decree: { p_duck: [0, 0.06, 0.4], bike: [0, 0, 0.14], moto: [0, 0, 0.1] },
+    pin: { p_cloudride: [0.34, 0, 0.16], p_ufo: [0.3, 0, 0.16], p_duck: [0.26, 0, 0.12] },
+    crystal: { p_cloudride: [0, 0, 0.18], p_duck: [0, 0, 0.5], moto: [0, 0, 0.36], bike: [0, 0, 0.32] },
+    decks: { p_duck: [0, 0, 0.36], moto: [0, 0, 0.22], bike: [0, 0, 0.14] }, pot: { p_duck: [0, 0, 0.36], moto: [0, 0, 0.22], bike: [0, 0, 0.16] },
+    tape: { p_ufo: [0, 0, 0.5], p_duck: [0, 0, 0.45], moto: [0, 0, 0.3], bike: [0, 0, 0.24] }, dolphins: { p_ufo: [0, 0, 0.36] }
+  };
   function model(key, parent, build) { // built once, hidden with the other emote props
-    if (!lazy[key]) { const g = lazy[key] = build(); g.visible = false; g.traverse((m) => { if (m.isMesh && !m.material.transparent) m.castShadow = true; }); parent.add(g); ALL_PROPS.push(g); }
+    if (!lazy[key]) { const g = lazy[key] = build(), at = new THREE.Group(); g.name = 'move_' + key; g.visible = false; g.traverse((m) => { if (m.isMesh && !m.material.transparent) m.castShadow = true; }); at.add(g); parent.add(at); ALL_PROPS.push(g); }
+    const far = AHEAD[key] && AHEAD[key][accEquipped.ride]; lazy[key].parent.position.set(...(far || [0, 0, 0]));
     lazy[key].visible = true; return lazy[key];
   }
   const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };

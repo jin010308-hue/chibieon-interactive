@@ -1546,6 +1546,9 @@ function serve() {
           hood.parent.children.forEach((ch) => { if (ch === hood) return; let mn = 9; ch.updateMatrixWorld(true);
             ch.traverse((o) => { if (!o.isMesh) return; const Q = o.geometry.attributes.position;
               for (let i = 0; i < Q.count; i += 2) { v.fromBufferAttribute(Q, i).applyMatrix4(o.matrixWorld).applyMatrix4(hinv); mn = Math.min(mn, hoodSdf(v.x, v.y, v.z)); } });
+            // the dark tip and the rings sit on the horn, not on the hat: a part may also hang on a part that touches the hat
+            if (mn > 0.02) hood.parent.children.forEach((by) => { if (by === hood || by === ch) return; const A = [], B = []; [[ch, A], [by, B]].forEach(([g, L]) => g.traverse((o) => { if (!o.isMesh) return; const Q = o.geometry.attributes.position; for (let i = 0; i < Q.count; i += 2) L.push(new THREE.Vector3().fromBufferAttribute(Q, i).applyMatrix4(o.matrixWorld).applyMatrix4(hinv)); }));
+              if (B.some((q) => hoodSdf(q.x, q.y, q.z) <= 0.02)) A.forEach((q) => B.forEach((w) => { mn = Math.min(mn, q.distanceTo(w)); })); });
             far = Math.max(far, mn); });
           out.sheepFar = +far.toFixed(3);
           return out;
@@ -2574,7 +2577,7 @@ function serve() {
       check('손은 치비언 기본 동그란 손 (엄지·손가락 없음, 사용자 결정 2026-12-23)', Object.values(r.hands).every((n) => n === 0), JSON.stringify(r.hands));
       check('가면 ↔ 할로윈 코스튬은 서로 벗김', r.mask.every(Boolean), JSON.stringify(r.mask));
       check('할로윈 5종을 돌려 입어도 텍스처·지오메트리가 쌓이지 않음', r.mem[1][0] <= r.mem[0][0] && r.mem[1][1] <= r.mem[0][1], JSON.stringify(r.mem));
-      const reload = async (id, level) => { await pg.evaluate(([id, level]) => { saveProgress(); progressStorageReady = false; const raw = JSON.parse(localStorage.getItem('chibion-progress-v1')); raw.costumeId = id; raw.level = level; localStorage.setItem('chibion-progress-v1', JSON.stringify(raw)); }, [id, level]); await boot(); return pg.evaluate(() => [state.level, COS.active ? COS.active.id : null, FACE_PALETTES.normal.light]); };
+      const reload = async (id, level) => { await pg.evaluate(([id, level]) => { saveProgress(); progressStorageReady = false; const raw = JSON.parse(localStorage.getItem('chibion-progress-v1')); raw.costumeId = id; raw.level = level; if (level < 20) { raw.legacyLevel = 0; raw.keptOpen = {}; } localStorage.setItem('chibion-progress-v1', JSON.stringify(raw)); }, [id, level]); await boot(); return pg.evaluate(() => [state.level, COS.active ? COS.active.id : null, FACE_PALETTES.normal.light]); };
       const s1 = await reload('zombie', 20), s2 = await reload('witch', 20), s3 = await reload('witch', 18);
       check('저장값 복원: 좀비 Lv.20 · 옛 마녀 저장값은 새 마녀로, Lv.18이면 벗은 상태', s1[1] === 'zombie' && s2[1] === 'witch' && s3[0] === 18 && s3[1] === null, JSON.stringify([s1, s2, s3]));
       await c.close();
@@ -2935,11 +2938,9 @@ function serve() {
         o.lazyHalls = !BG.halls.lotte && !BG.halls.coex; PLAIN_HALLS.casino = PLAIN_HALLS.lotte = PLAIN_HALLS.coex = true;
         o.gone = !TEX_MODES.ink && !TEX_MODES.ghibli && !TEX_MODES.pearl && STYLE_TEX.length === 2;
         const clayBtn = document.querySelector('#texture-grid [data-tex="clay"]');
-        o.gridBadge = !!clayBtn.querySelector('canvas.badge-icon') && !/✨/.test(clayBtn.textContent);
+        o.gridBadge = !!clayBtn.querySelector('.text-2xl').textContent.trim(); // the drawn portrait gave way to one icon per tile (locks, unlock order)
         setTexture('clay', { silent: true });
-        o.topBadge = !!furBtnEl.querySelector('canvas.badge-icon') && !/🧱/.test(furBtnEl.textContent);
-        // 그림이 실제로 그려졌는지(빈 캔버스 아님)
-        { const cv = clayBtn.querySelector('canvas.badge-icon'); const d = cv.getContext('2d').getImageData(0, 0, 96, 96).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; o.gridBadge = o.gridBadge && n > 3000; }
+        o.topBadge = !!furBtnEl.querySelector('svg.lk-icon') && !/🧱/.test(furBtnEl.textContent);
         // 화면: 치비언 몸 영역을 작게 읽어 질감마다 비교
         const grab = () => {
           state.turntableActive = false; renderer.render(scene, camera);
@@ -2973,7 +2974,7 @@ function serve() {
       });
       check("질감 칸에 '젤리'·'홀로그램' (수묵화·지브리·자개 삭제)", ['젤리', '홀로그램'].every((n) => t.names.some((x) => x.includes(n))) && t.picked === 2
         && !t.names.some((x) => /수묵화|지브리|자개/.test(x)) && t.gone, t.names.join(','));
-      check("'기본' 아이콘 = 사원증 치비언 얼굴 (선택창 · 상단 버튼)", t.gridBadge && t.topBadge);
+      check("'기본' 질감에 아이콘이 보임 (선택창 · 상단 버튼)", t.gridBadge && t.topBadge);
       check('질감 2종 각각 기본과 확연히 다르게 그려짐 (평균 색 차 > 18)', Object.values(t.diff).every((v) => v > 18), JSON.stringify(t.diff));
       check('질감 2종 선택 시 몸 재질에 해당 화풍 적용', Object.values(t.bodyStyled).every(Boolean), JSON.stringify(t.bodyStyled));
       check('단상(받침대)은 어떤 질감에서도 그대로', t.pedestalClean);
@@ -3903,7 +3904,7 @@ function serve() {
         rbjPrepare(); out.push(count()); document.getElementById('mini-start-cancel').click();
         return out.join();
       });
-      check('게임 시작 카드 7개: 규칙이 한 줄씩 네 개', rules === '4,4,4,4,4,4,4', rules);
+      check('게임 시작 카드 7개: 규칙이 한 줄씩 네 개 (골든볼 후프는 버저비터까지 다섯 개)', rules === '4,4,4,4,5,4,4', rules);
       const gates = await mp.evaluate(() => {
         const out = [], gate = document.getElementById('mini-start-gate');
         for (const [id, start, on] of [['lucky-pop', lpStart], ['cup-shuffle', csStart], ['card-flip', cfStart], ['baccarat', bcStart], ['hoop', hpStart], ['lucky-link', llStart], ['rbj-game', rbjPrepare]]) {
@@ -4498,6 +4499,47 @@ function serve() {
       check('옛 기록 Lv.10: 열려 있던 것은 하나도 안 잠김 · 입은 옷 그대로 · 새로고침해도 유지', b1.worn === 'royal_red,glass,vip,dragon' && !b1.lost.length && b1.shut && b1.blackjack && b1.legacy === 10 && JSON.stringify(b1) === JSON.stringify(b2), JSON.stringify([b1, b2]));
       check('매장 스탬프 의상은 레벨과 상관없이 스탬프로만 열림', b1.lion && !b1.genie, JSON.stringify([b1.lion, b1.genie]));
       await v.goto(url + 'pang.html'); await v.waitForTimeout(400); check('옛 기록으로 치비언 팡! 바로 열림', v.url().endsWith('/pang.html')); await v.context().close();
+    }
+
+    console.log('\n[실행 가드] 겹쳐 입기 (2026-12-27 전체 점검): 탈것 옆 물건 비켜섬 · 태엽 · 꽃핀 · 상호작용 소품 · 깜짝상자 · 찰흙 크기 · 배경 대기 · 외부 파일 없음');
+    {
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), p = await c.newPage(), out = [], hosts = new Set();
+      p.on('pageerror', (e) => out.push(e.message)); p.on('request', (r) => { const u = new URL(r.url()); if (/^http/.test(u.protocol) && !r.url().startsWith(url)) hosts.add(u.hostname); });
+      await p.goto(url + '?test=1'); await p.waitForFunction(() => typeof ShowtimeWardrobe !== 'undefined' || (typeof state !== 'undefined' && renderer.info.render.frame > 3), null, { timeout: 60000 });
+      const r = await p.evaluate(async () => {
+        const o = {}, wait = (ms) => new Promise((f) => setTimeout(f, ms)), until = async (fn) => { for (let i = 0; i < 100; i++) { if (fn()) return true; await wait(100); } return false; };
+        const box = (g) => new THREE.Box3().setFromObject(g);
+        // the lion's friends, the luggage, the football and the rest stand clear of the wide rides, and go home again
+        o.step = {}; for (const id of ['ref_lion', 'songpyeon', 'n_bell', 't_soccer', 'ref_nutcracker']) { setCostume(id); await wait(150); const g = COS.active.parts.floor.children[0], home = [g.position.x, g.position.z]; equipAccessory('p_duck');
+          const went = await until(() => Math.hypot(g.position.x - home[0], g.position.z - home[1]) > 0.15); equipAccessory('p_duck'); if (accEquipped.ride) clearAccessories(); const back = await until(() => Math.hypot(g.position.x - home[0], g.position.z - home[1]) < 0.02); o.step[id] = went && back; }
+        setCostume(null); clearAccessories(); equipAccessory('p_key'); await wait(200); const k = ACC_BY_ID.p_key.group.children[0].children[0], big = k.scale.x; equipAccessory('moto'); await wait(300); o.key = [big > 0.9, k.scale.x < 0.5, ACC_BY_ID.p_key.group.position.y > 0.1].join(); clearAccessories();
+        // a hair flower stays with a hat and goes away under a mask
+        const flower = () => COS.active.slotGroups.filter((s) => s.slot === 'flower').map((s) => s.group.visible).join(); o.flower = {};
+        for (const id of ['hanbok_girl', 't_blossom']) { setCostume(id); equipAccessory('hat'); await wait(200); const a = flower(); clearAccessories(); equipAccessory('bs_saja'); await wait(400); o.flower[id] = a + '/' + flower(); clearAccessories(); }
+        // the hanging ends of the hanfu scarf stay off what both hands hold
+        setCostume('ref_hanfu'); const drape = () => { let n = [0, 0]; [COS.active.parts.armL, COS.active.parts.armR].forEach((a) => a.traverse((m) => { if (m.name === 'hanfu_drape_long' && m.visible) n[0]++; if (m.name === 'hanfu_drape_short' && m.visible) n[1]++; })); return n.join(); };
+        await wait(150); const d0 = drape(); equipAccessory('gift'); await wait(200); o.drape = d0 + '/' + drape(); clearAccessories();
+        // what a move sets down in front stands clear of the ride
+        setCostume('n_dj'); equipAccessory('p_duck'); await wait(300); startEmote('move_n_dj'); await wait(900); const desk = ALL_PROPS.find((m) => m.name === 'move_decks'); o.desk = desk.parent.position.z > 0.3; stopEmote(); clearAccessories();
+        // the surprise box holds everything: no ride, wings or floor things through its walls, all back afterwards
+        setCostume('ref_lion'); equipAccessory('p_ufo'); equipAccessory('wings'); await wait(300); startEmote('surprisebox'); await wait(500); const size = () => [ACC_BY_ID.p_ufo.group.scale.x, accBackGroup.scale.x, COS.active.parts.floor.scale.x].map((v) => v > 0.5).join(); const inside = size(); stopEmote(); await wait(300); o.box = inside + '/' + size(); clearAccessories(); setCostume(null);
+        // clay keeps its size however often it is pressed (old: 40 presses left a sixth)
+        enterClayMode(); const vol = () => { const b = new THREE.Box3(), v = new THREE.Vector3(); CLAY.entries.forEach((e) => { if (!isVisibleDeep(e.mesh)) return; const a = e.sculpt; for (let i = 0; i < a.length; i += 9) b.expandByPoint(v.set(a[i], a[i + 1], a[i + 2]).applyMatrix4(e.M)); }); const s = b.getSize(v); return s.x * s.y * s.z; };
+        const press = () => { buildKneadTargets(new THREE.Vector3(0, 1, 0.6)); applyKnead(1); }; for (let i = 0; i < 4; i++) press(); const v4 = vol(); for (let i = 0; i < 30; i++) press(); o.clay = +(vol() / v4).toFixed(2); exitClayMode();
+        return o;
+      });
+      check('탈것에 타면 옆에 선 친구·탁자·짐·공이 비켜서고, 내리면 제자리로', Object.values(r.step).every(Boolean), JSON.stringify(r.step));
+      check('탈것과 함께면 태엽이 작아지고 위로 올라감', r.key === 'true,true,true', r.key);
+      check('머리 꽃핀은 모자와는 함께, 가면을 쓰면 숨음', Object.values(r.flower).every((x) => x === 'true/false'), JSON.stringify(r.flower));
+      check('한푸 숄: 두 손 소품을 들면 짧은 자락으로', r.drape === '2,0/0,2', r.drape);
+      check('디제이 책상은 오리 튜브 앞에 놓임', r.desk); check('깜짝상자 안에는 탈것·날개·바닥 친구가 안 삐져나오고, 끝나면 돌아옴', r.box === 'false,false,false/true,true,true', r.box);
+      check('찰흙: 계속 눌러도 크기가 그대로', r.clay > 0.9 && r.clay < 1.1, String(r.clay));
+      // a background whose files never answer gives up, says so, and stays chosen in the save
+      await p.route('**/assets/worlds/aurora/**', () => {}); await p.evaluate(() => setBackground('aurora'));
+      const gave = await p.waitForFunction(() => BG.mode === 'studio' && document.getElementById('bg-loading').hidden, null, { timeout: 60000 }).then(() => true, () => false);
+      check('배경 파일이 답이 없으면 25초 뒤 알리고 스튜디오로 (고른 배경은 기록에 남음)', gave && await p.evaluate(() => BG.keep === 'aurora'), String(gave));
+      check('화면을 그리는 파일은 모두 우리 서버에서 (글꼴만 바깥)', [...hosts].every((h) => /^fonts\.(googleapis|gstatic)\.com$/.test(h)), [...hosts].join()); check('겹쳐 입기 오류 없음', !out.length, out.slice(0, 3).join(' | '));
+      await c.close();
     }
   } finally { await browser.close(); srv.close(); }
   console.log(failures.length ? `\n❌ 회귀 가드 실패 ${failures.length}건 — 배포 금지` : '\n✅ 회귀 가드 통과');

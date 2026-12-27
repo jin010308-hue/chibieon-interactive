@@ -7,11 +7,9 @@
   <script src="device-fit.js"></script>
   <script src="test-server.js"></script><script src="backup.js"></script><script src="move-address.js"></script>
   <script src="chibi-settings.js"></script>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="ui-colors.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <style>
     :root { --bg-cream:#f1eefe; --card-bg:#fbfaff; --border-warm:#e2defa; --text-brown:#282150; --accent-orange:#6d4def; --board-bg:#e2defa; --cell-bg:#f1eefe; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
@@ -114,6 +112,8 @@
   <link rel="stylesheet" href="candy-ui.css">
 <style>/* test servers: no Vercel preview toolbar over the game (user 12-26) */ vercel-live-feedback{display:none!important}</style>
   <link rel="stylesheet" href="device-fit.css">
+  <!-- last on purpose: the Tailwind script used to add its styles at the end of the head -->
+  <link rel="stylesheet" href="vendor/tailwindcss-pang.css" />
 </head>
 <body class="look pang py-3 px-2 sm:py-5 sm:px-4 flex flex-col items-center">
   <div class="w-full max-w-4xl mx-auto">

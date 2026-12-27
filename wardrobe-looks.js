@@ -107,7 +107,7 @@ const WARDROBE_LOOKS = (() => {
       jeogori(c, { wrap: [[0, 0.45]], top: p.top, git: p.git, yb: 0.56, flare: JEOGORI_OVER_CHIMA, bow: p.tail, bowLen: 0.36, art: (g, side, T) => { allOver(T, 0.1, 0.085, (x, y) => petalFlower(g, x, y, 0.012, { a: mix(p.top, p.skirt, 0.18), b: mix(p.top, p.skirt, 0.1), core: mix(p.top, p.skirt, 0.18) })); if (side === 'front') { fl(g, -0.22, 0.66, 0.036); fl(g, 0.24, 0.72, 0.03); } if (side === 'back') fl(g, 0, 0.7, 0.05); PT.hem(g, 0.55, 0.02, p.git); PT.hem(g, 0.573, 0.004, GOLD); },
         sleeve: (g) => { full(g, p.sl); for (let i = -3; i < 4; i++) for (let j = 0; j < 4; j++) petalFlower(g, (i + (j % 2) * 0.5) / 6, 0.03 - j * 0.07, 0.016, { a: '#ffffff', b: mix(p.sl, '#ffffff', 0.5) }); band(g, -0.31, 0.075, p.git); band(g, -0.235, 0.0055, GOLD); for (let i = -4; i < 5; i++) petalFlower(g, i * 0.125, -0.272, 0.02, { a: '#ffd9a0', b: GOLD }); }, sleeveFlare: 0.3 });
       const n = norigae(skirt, -0.13, 0.5, p.skirt); c.body(n); if (n.userData.hang) sway(c, n.userData.hang, n.userData.hang.rotation.x);
-      const h = W.hairpin(mix(p.skirt, '#ffffff', 0.25), '#fff0ee', p.git); c.head(h); sway(c, h.userData.drop, 0, 0.12, 2.6);
+      const h = W.hairpin(mix(p.skirt, '#ffffff', 0.25), '#fff0ee', p.git); c.head(h, 'flower'); sway(c, h.userData.drop, 0, 0.12, 2.6);
     } };
 
   const chuseok = { id: 'chuseok', name: '추석 한복', icon: '🌕', group: 'season', speech: '풍성한 한가위 보내세요~ 🌕',
@@ -202,7 +202,7 @@ const WARDROBE_LOOKS = (() => {
         art: (g, side) => { if (side === 'side') return; PT.curve(g, [[0.36, 0.56], [0.24, 0.64], [0.2, 0.74], [0.27, 0.82]], 0.008, '#9a6a58'); [[0.24, 0.64, 0.032], [0.2, 0.73, 0.027], [0.3, 0.6, 0.024]].forEach(([a, b, r], i) => blossom(g, a, b, r, i)); },
         sleeve: (g) => { full(g, p.top); g.fillStyle = soft(g, 0, -0.31, 0, 0.0, [[0, p.sl], [1, p.top]]); g.fillRect(-1, -0.31, 3, 0.31); for (let i = 0; i < 12; i++) for (const k of [-1, 0, 1]) blossom(g, ((i * 0.618) % 1) - 0.5 + k, -0.23 + ((i * 0.37) % 1) * 0.22, 0.02 + (i % 3) * 0.005, i); band(g, -0.31, 0.035, p.git); }, rim: p.git });
       const n = norigae(skirt, -0.13, 0.5, p.git, '#ffb9cb'); c.body(n); if (n.userData.hang) sway(c, n.userData.hang, n.userData.hang.rotation.x);
-      const h = W.hairpin(mix(p.a, '#ffffff', 0.5), '#ffffff', p.git); c.head(h); sway(c, h.userData.drop, 0, 0.12, 2.6);
+      const h = W.hairpin(mix(p.a, '#ffffff', 0.5), '#ffffff', p.git); c.head(h, 'flower'); sway(c, h.userData.drop, 0, 0.12, 2.6);
       // petals drifting down around the skirt
       const pm = accMat('#ffd3df', 0.6, 0, { side: THREE.DoubleSide }), pg = new THREE.CircleGeometry(0.024, 10), fall = []; for (let i = 0; i < 9; i++) { const m = mesh(pg, pm, null, null, [1, 0.7, 1]); fall.push(m); c.body(m); }
       c.onUpdate((t) => fall.forEach((m, i) => { const k = (t * 0.16 + i / 9) % 1, a = i * 2.4 + t * 0.35, r = 0.78 + 0.14 * Math.sin(i * 5); m.position.set(Math.sin(a) * r, 1.5 - k * 1.46, Math.cos(a) * r * 0.75); m.rotation.set(t * 1.7 + i, t * 1.3 + i * 2, t); const s = Math.min(1, k * 8, (1 - k) * 8); m.scale.set(s, s * 0.7, s); }));
@@ -417,7 +417,7 @@ const WARDROBE_LOOKS = (() => {
       [-1, 1].forEach((s) => { c.body(mesh(new THREE.CylinderGeometry(0.168, 0.16, 0.13, 32, 1, true), clothMat(p.boots, 'satin', { side: THREE.DoubleSide }), [s * 0.185, 0.115, 0.03], null, [1, 1, 1.02])); c.body(mesh(new THREE.TorusGeometry(0.169, 0.0115, 8, 36), accMat('#f3f3ef', 0.4), [s * 0.185, 0.18, 0.03], [PI / 2, 0, 0], [1, 1.02, 1])); });
       c.head(headBand('#ffffff', '부산'), 'head');
       const f = W.seabream(1.05); c.hand('L', { z: -1.5, x: -0.5 }, f, V(0, 1, 0), V(0, 0, 1)); c.onUpdate((t) => { const k = Math.max(0, Math.sin(t * 0.8)) ** 6; f.rotation.z = Math.sin(t * 17) * 0.13 * k + Math.sin(t * 1.6) * 0.04; });
-      c.hand('R', { z: 0.55, x: -0.15 }, W.pail('부산'), V(0, 1, 0), V(0, 0, 1));
+      const pail = W.pail('부산'); pail.name = 'pail'; c.hand('R', { z: 0.55, x: -0.15 }, pail, V(0, 1, 0), V(0, 0, 1));
     } };
 
   return [dealer, royal(true), royal(false), hanbok_boy, hanbok_girl, chuseok, songpyeon, liberation, t_seoul, t_blossom, t_seonbi, t_kpop, t_soccer, t_taekwondo, t_suit, t_hanyang, t_busan, t_vlog, t_runner, t_fisher];

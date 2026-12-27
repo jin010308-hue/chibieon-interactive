@@ -139,7 +139,7 @@ const SHOWTIME = (() => {
       const knob = group(accRod(V(0, 0.142, 0), V(0, 0.17, 0), 0.0085, brass, 14), mesh(new THREE.SphereGeometry(0.024, 24, 16), brass, [0, 0.176, 0], null, [1, 0.72, 1])); knob.name = 'bell_knob';
       const bell = group(base, dome, knob); bell.position.set(0, 0.118, -0.02); const bw = group(bell);
       const wave = [0, 1].map((i) => { const m = mesh(new THREE.TorusGeometry(0.1, 0.0055, 6, 40, 1.4), new THREE.MeshBasicMaterial({ color: srgbColor('#ffd76a'), transparent: true, opacity: 0, depthWrite: false }), [0, 0.2, 0], [0, 0, PI / 2 - 0.7]); bw.add(m); return m; }); c.hand('L', { z: -0.42, x: -1.1 }, bw, V(0, 1, 0), V(0, 0, 1));
-      c.onUpdate((t) => { const k = t % 3.2, hit = k < 0.18 ? Math.sin(k / 0.18 * PI) : 0; knob.position.y = -0.014 * hit; dome.rotation.z = k < 1 ? Math.sin(k * 40) * 0.045 * (1 - k) : 0; wave.forEach((w, i) => { const q = Math.max(0, k * 1.3 - i * 0.22); w.scale.setScalar(0.9 + q * 1.1); w.material.opacity = q > 0 && q < 1 ? (1 - q) * 0.9 : 0; }); });
+      c.onUpdate((t) => { const k = t % 3.2, hit = k < 0.18 ? Math.sin(k / 0.18 * PI) : 0; knob.position.y = -0.014 * hit; dome.rotation.z = k < 1 ? Math.sin(k * 40) * 0.045 * (1 - k) : 0; wave.forEach((w, i) => { const q = Math.max(0, k * 1.3 - i * 0.22); w.scale.setScalar(0.75 + q * 0.4); /* old 0.9 + 1.1 q: the sound rings ran across the chip ring and the cheek */ w.visible = q > 0 && q < 1; w.material.opacity = w.visible ? (1 - q) * 0.9 : 0; }); });
       // luggage beside the feet
       const bag = (w, h, d, hex, st) => { const L = clothMat(hex, 'twill'), T = accMat(mix(hex, '#3a2214', 0.6), 0.5), g = group(mesh(rounded(w, h, d, 0.035, 0.015), L)); [-0.3, 0.3].forEach((k) => g.add(mesh(rounded(0.032, h + 0.012, d + 0.014, 0.01, 0.005), T, [k * w, 0, 0]))); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => g.add(mesh(new THREE.SphereGeometry(0.034, 16, 12), T, [a * (w / 2 - 0.022), b * (h / 2 - 0.022), 0], null, [1, 1, (d / 2 + 0.012) / 0.034]))); g.add(mesh(new THREE.TorusGeometry(0.045, 0.011, 8, 24, PI), T, [0, h / 2 + 0.008, 0])); [-0.3, 0.3].forEach((k) => g.add(mesh(rounded(0.034, 0.03, 0.012, 0.006, 0.002), silver(), [k * w, h * 0.22, d / 2 + 0.017]))); if (st) { st.position.set(w * 0.04, -h * 0.05, d / 2 + 0.006); st.rotation.x = PI / 2; g.add(st); } return g; };
       const pile = group(); [[0.42, 0.25, 0.2, '#c98a5a', chip(0.052, '#e0364a'), 0, 0.128, 0], [0.34, 0.2, 0.18, p.a, chip(0.04, '#3f7fd8'), 0.02, 0.36, 0.12]].forEach(([w, h, d, hex, st, x, y, r]) => { const b = bag(w, h, d, hex, st); b.position.set(x, y, 0); b.rotation.y = r; pile.add(b); }); pile.position.set(0.88, 0, 0.16); pile.name = 'bell_pile'; pile.rotation.y = -0.4; c.floor(pile);
@@ -492,7 +492,28 @@ const SHOWTIME = (() => {
       fit.raw = fitTo; fitTo = Math.min(fitTo, 1.5); if (g) g.scale.set(fitTo, 1, fitTo); if (!hole || !g) fitFor = '';
     }
   }
+  // Things that stand beside Chibion (the lion's friends, the luggage, the football, ...) keep their place on the pedestal, but the
+  // cloud, the duck ring and the saucer are wide enough to reach them: the tin man's axe stuck in the cloud (user 12-27). They step
+  // aside while Chibion rides. [x, z, wider] per floor part, measured: the smallest step that leaves 3 cm of air and stays on the stand.
+  const STEP = {
+    ref_lion: { p_duck: [[-0.24, 0.03], [0.12, 0.03]], p_ufo: [[-0.12, 0.6], [0.3, 0.06]], p_cloudride: [[-0.12, 0.27], [0.21, 0.09]] },
+    songpyeon: { p_duck: [[0.24, 0.3]], p_ufo: [[0.06, 0.06]], p_cloudride: [[0.27, 0.24]] },
+    n_bell: { p_duck: [[0.18, 0.06]], p_cloudride: [[0.21, 0.18]] },
+    t_soccer: { p_duck: [[0.42, 0.24]], p_ufo: [[0.12, 0.06]], p_cloudride: [[0.15, 0.27]] },
+    ref_nutcracker: { p_duck: [[-0.12, 0.36]], p_ufo: [[-0.09, 0.09]], p_cloudride: [[0.03, 0.3]] },
+    secret_poseidon: { p_duck: [[0, 0, 1.3]], p_ufo: [[0, 0, 1.3]], p_cloudride: [[0, 0, 1.3]] }
+  };
+  function stepAside(dt) {
+    const on = COS.active, all = on && on.parts && STEP[on.id]; if (!all || state.emote) return; // an interaction moves them itself
+    const to = all[accEquipped.ride] || [], k = 1 - Math.exp(-9 * dt);
+    on.parts.floor.children.forEach((o, i) => {
+      const h = o.userData.stand || (o.userData.stand = { x: o.position.x, z: o.position.z, s: o.scale.x, at: [0, 0, 1] }), [x, z, w = 1] = to[i] || [0, 0];
+      if (Math.abs(x - h.at[0]) + Math.abs(z - h.at[1]) + Math.abs(w - h.at[2]) < 0.0005) return;
+      [x, z, w].forEach((v, j) => { h.at[j] += (v - h.at[j]) * k; if (Math.abs(v - h.at[j]) < 0.0005) h.at[j] = v; });
+      o.position.x = h.x + h.at[0]; o.position.z = h.z + h.at[1]; if (on.id === 'secret_poseidon') o.scale.x = o.scale.z = h.s * h.at[2];
+    });
+  }
   let T = 0;
-  function frame(dt) { T += dt; fit(); props.forEach((d) => { if (!d.group || !d.group.visible) return; d.group.children.forEach((g) => { (g.userData.showTicks || []).forEach((f) => f(T)); }); }); }
+  function frame(dt) { T += dt; fit(); stepAside(dt); props.forEach((d) => { if (!d.group || !d.group.visible) return; d.group.children.forEach((g) => { (g.userData.showTicks || []).forEach((f) => f(T)); }); }); }
   return { costumes: list, props, frame, fit, crisp, drape };
 })();
