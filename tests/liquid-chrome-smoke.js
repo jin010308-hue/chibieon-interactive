@@ -27,7 +27,7 @@ const server = http.createServer((req, res) => {
     await page.goto(`http://127.0.0.1:${server.address().port}/?test=1`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 30000 });
     const startup = await page.evaluate(() => ({
-      testMode: TEST_MODE, level: state.level, furUnlocked: furUnlocked(),
+      testMode: TEST_MODE, level: state.level, furUnlocked: texModeUnlocked('fur'),
       chromeUnlocked: texModeUnlocked('chrome'), mode: TEXTURE.mode,
       bubble: BUBBLE.on, panelOpen: TEXTURE.panelOpen
     }));
@@ -41,7 +41,7 @@ const server = http.createServer((req, res) => {
         });
       }, true);
     });
-    await page.locator('#btn-fur').click();
+    await page.evaluate(() => document.getElementById('btn-fur').click()); // folded inside the menu on a phone
     await page.waitForFunction(() => TEXTURE.panelOpen, null, { timeout: 5000 });
     const chromeButton = page.locator('#texture-grid [data-tex="chrome"]');
     await chromeButton.waitFor({ state: 'visible' });
@@ -49,7 +49,7 @@ const server = http.createServer((req, res) => {
     await chromeButton.click();
     await page.waitForTimeout(300);
     const clickState = await page.evaluate(() => ({
-      level: state.level, furUnlocked: furUnlocked(), chromeUnlocked: texModeUnlocked('chrome'),
+      level: state.level, furUnlocked: texModeUnlocked('fur'), chromeUnlocked: texModeUnlocked('chrome'),
       mode: TEXTURE.mode, active: LIQUID_CHROME.active, panelOpen: TEXTURE.panelOpen,
       buttonClass: document.querySelector('#texture-grid [data-tex="chrome"]').className,
       toast: document.getElementById('toast-text')?.textContent || '',
