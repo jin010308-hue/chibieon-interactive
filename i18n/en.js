@@ -322,7 +322,7 @@ ChibiSettings.addLanguage('en', {
 "24쌍 (48패)": "24 pairs (48 tiles)",
 "💡 힌트": "💡 Hint",
 "🔀 셔플": "🔀 Shuffle",
-"🔄 다시하기": "🔄 Restart",
+"진동": "Vibration",
 "남은 짝": "Pairs left",
 "치비언 골든 컵 셔플 미니 게임": "Chibion Golden Cup Shuffle mini-game",
 "🏆 GOLDEN CUP 결과": "🏆 GOLDEN CUP result",

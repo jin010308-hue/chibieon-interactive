@@ -322,7 +322,7 @@ ChibiSettings.addLanguage('vi', {
 "24쌍 (48패)": "24 cặp (48 quân)",
 "💡 힌트": "💡 Gợi ý",
 "🔀 셔플": "🔀 Xáo",
-"🔄 다시하기": "🔄 Chơi lại",
+"진동": "Rung",
 "남은 짝": "Cặp còn lại",
 "치비언 골든 컵 셔플 미니 게임": "Trò chơi nhỏ Cốc vàng xáo trộn Chibion",
 "🏆 GOLDEN CUP 결과": "🏆 Kết quả GOLDEN CUP",

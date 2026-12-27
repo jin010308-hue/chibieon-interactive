@@ -119,7 +119,7 @@
   <div class="w-full max-w-4xl mx-auto">
     <header class="flex items-center justify-between gap-2 mb-3 px-1">
       <div class="flex items-center gap-2.5">
-        <a id="pang-home-link" href="./" class="w-10 h-10 rounded-2xl bg-white border-2 border-[#e2defa] shadow-sm flex items-center justify-center text-[#4a3e84] text-lg font-bold" aria-label="치비언 메인으로">←</a>
+        <a id="pang-home-link" href="./" class="w-10 h-10 rounded-2xl bg-white border-2 border-[#e2defa] shadow-sm flex items-center justify-center text-[#4a3e84] text-lg font-bold" aria-label="미니 게임 나가기">←</a>
         <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 shadow-md flex items-center justify-center text-white text-xl font-jua border-2 border-white">팡</div>
         <div><h1 class="font-jua text-xl sm:text-2xl leading-none text-[#282150] tracking-tight">치비언 팡!</h1><p class="text-[11px] sm:text-xs font-medium text-[#635991] mt-0.5">9×9 컬러 스튜디오 매치-3</p></div>
       </div>
@@ -204,6 +204,8 @@
       const STORAGE_KEY_BEST = 'chibion_pang_best_v2', RANK_GAME = 'pang2';
       const RANK_KEY = 'chibion-rank-v1';
       const pangHomeLink = document.getElementById('pang-home-link');
+      // Leaving (these links or the phone's back button) lands on the mini-game picker: the main page reads this note once (user 12-27).
+      try{sessionStorage.setItem('chibion-open-games','1')}catch(_){}
       [pangHomeLink, ...document.querySelectorAll('[data-pang-exit]')].forEach((a) => { if (a) a.href = TEST_MODE ? './?test=1' : './'; });
       // Scoring as in 60-second match-3 games (user 12-24): tiles x combo step, the step capped at x8, plus a flat speed bonus
       // from the third fast pop in a row (+200, then +100 each, cap +1,000).
@@ -227,7 +229,7 @@
       ];
       const TILE_IMG_DIR='./assets/pang/';
       CHIP_TYPES.forEach(t=>{const im=new Image();im.src=TILE_IMG_DIR+t.img}); // preload so the first board has no blank tiles
-      let audioCtx=null, soundEnabled=true, hapticEnabled=true, gameStarted=false;
+      let audioCtx=null, soundEnabled=true, hapticEnabled=ChibiSettings.vibration, gameStarted=false;
       const triggerHaptic=(pattern)=>{if(!hapticEnabled)return;if(typeof navigator.vibrate==='function'){try{navigator.vibrate(pattern)}catch(_){}}else if(ChibiDevice.ios)ChibiDevice.iosTick()};
       function ensureAudio(){if(!soundEnabled)return null;if(!audioCtx){const Ctx=window.AudioContext||window.webkitAudioContext;if(Ctx)audioCtx=new Ctx()}if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});return audioCtx}
       function playTone(freq,duration=.08,type='sine',gainVal=.07,slideTo=null){try{const ctx=ensureAudio();if(!ctx)return;const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=type;osc.frequency.setValueAtTime(freq,ctx.currentTime);if(slideTo)osc.frequency.exponentialRampToValueAtTime(slideTo,ctx.currentTime+duration);gain.gain.setValueAtTime(gainVal,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+duration);osc.connect(gain);gain.connect(ChibiSettings.output(ctx));osc.start();osc.stop(ctx.currentTime+duration)}catch(_){}}
@@ -431,10 +433,10 @@
        document.getElementById('startBtn').addEventListener('click',beginGame);
       document.getElementById('playAgainBtn').addEventListener('click',startGame);
       document.getElementById('hintBtn').addEventListener('click',()=>{if(!gameStarted||isLocked||isGameOver)return;const move=findAnyValidMove();if(move){hintCells=move;renderBoard();setTimeout(()=>{hintCells=[];renderBoard()},1800)}});
-      document.getElementById('soundToggleBtn').addEventListener('click',()=>ChibiSettings.setVolume(soundEnabled?0:ChibiSettings.lastVolume));
+      document.getElementById('soundToggleBtn').addEventListener('click',ChibiSettings.toggleSound);
       // Volume and language come from the main page's sound popup; this button only switches between silent and that volume
-      ChibiSettings.onChange(({volume})=>{soundEnabled=volume>0;document.getElementById('soundIcon').textContent=soundEnabled?'🔊':'🔇';document.getElementById('soundLabel').textContent=soundEnabled?'효과음 ON':'효과음 OFF'});
-      document.getElementById('hapticToggleBtn').addEventListener('click',()=>{hapticEnabled=!hapticEnabled;document.getElementById('hapticIcon').textContent=hapticEnabled?'📳':'📴';document.getElementById('hapticLabel').textContent=hapticEnabled?'진동 ON':'진동 OFF';if(hapticEnabled)triggerHaptic(25)});
+      ChibiSettings.onChange(({volume,vibration})=>{soundEnabled=volume>0;hapticEnabled=vibration;document.getElementById('hapticIcon').textContent=vibration?'📳':'📴';document.getElementById('hapticLabel').textContent=vibration?'진동 ON':'진동 OFF';document.getElementById('soundIcon').textContent=soundEnabled?'🔊':'🔇';document.getElementById('soundLabel').textContent=soundEnabled?'효과음 ON':'효과음 OFF'});
+      document.getElementById('hapticToggleBtn').addEventListener('click',()=>{ChibiSettings.setVibration(!hapticEnabled);if(hapticEnabled)triggerHaptic(25)});
       startGame();
     })();
   </script>
