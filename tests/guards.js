@@ -1803,7 +1803,7 @@ function serve() {
           roots.forEach((o) => o.traverse((m) => { if (!m.isMesh || m.isInstancedMesh || !m.visible) return; const P = m.geometry.attributes.position, st = Math.max(1, Math.floor(P.count / 1500)); for (let i = 0; i < P.count; i += st) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); w.copy(v).applyMatrix4(root); const y = w.y; w.copy(v).applyMatrix4(ring); const q = Math.hypot(w.x, w.y); if (y > 1 && Math.min(0.85 - q, q - 0.51, 0.22 - Math.abs(w.z)) > 0.02) n++; w.copy(v).applyMatrix4(head); if (w.z < -0.23 && Math.hypot(w.x / 0.6, (w.y - 0.01) / 0.59, (w.z + 0.22) / 0.42) < 0.96) n++; } }));
           if (n) out.bad.push(id + ':' + n);
         };
-        for (const d of SHOWTIME.costumes) { setCostume(d.id); await wait(350); if (d.parts) out.built++; scan(d.id, [d.parts.body, d.parts.armL, d.parts.armR]); }
+        for (const d of SHOWTIME.costumes) { setCostume(d.id); for (const f = renderer.info.render.frame; renderer.info.render.frame < f + 12;) await wait(60); /* the arms swing to their pose: 350 ms was one or two frames on a slow machine */ if (d.parts) out.built++; scan(d.id, [d.parts.body, d.parts.armL, d.parts.armR]); }
         setCostume(null);
         for (const d of SHOWTIME.props) {
           equipAccessory(d.id); await wait(350); if (d.built) out.built++; if (d.slot !== 'head') scan(d.id, [d.group]);
@@ -3228,6 +3228,7 @@ function serve() {
         for (const id of ['lotte', 'coex', 'casino', 'studio']) {
           document.getElementById('btn-bg').click();
           document.querySelector(`#bg-panel [data-bg="${id}"]`).click();
+          if (id !== 'studio') { PLAIN_HALLS[id] = true; if (BG.halls[id] && BG.halls[id].userData.ready) dropWorld(id); } // a tap asks for the pictures again; this block looks at the halls without them
           await frames(3);
           o.halls[id] = { mode: BG.mode, closed: panel.classList.contains('panel-hidden'),
             vis: Object.keys(BG.halls).filter((k) => BG.halls[k].visible).join(','), meshes: BG.halls[id] ? meshCount(BG.halls[id]) : 0 };
