@@ -1156,14 +1156,15 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       const nearEar = (p, r = 0.25) => p.z > 0 && Math.hypot(Math.abs(p.x) - 0.41, p.y - 0.35) < r; // keep hair off the ears
       const front = (r) => ZF - 0.02 - 0.05 * Math.pow(clamp01((r - 0.76) / 0.09), 2);
       const rad = (a) => V3(Math.sin(a), Math.cos(a), 0);
-      // The striped fur is the lion's chip ring: it turns with maneRing (user 12-27: the ring has to spin here too). The brown points round
-      // the face and the beard stay, like the face itself. `earFur` = the striped tufts left out in front of the ears; they are only drawn
-      // while the ring turns, so no bald spot travels round with it.
+      // The mane is the lion's chip ring: it turns with maneRing (user 12-27: the ring has to spin here too), the brown points round the
+      // face included (old: only the striped fur turned, and the still brown hair in front looked detached). The beard hangs, so it stays,
+      // like the face, forelock and bow. `earFur` = the tufts left out in front of the ears; they are only drawn while the ring turns,
+      // so no bald spot travels round with it.
       const earFur = [], ringFur = (t) => { t.turns = true; M.push(t); }, rnd2 = seeded(61);
       const lay = (n, r0, r1, len, w, rise, colF, z = 0, o = {}) => { for (let i = 0; i < furCount(n); i++) {
-        const a = (i + rnd() * 0.8) / furCount(n) * PI * 2, r = mix(r0, r1, rnd()), d = rad(a + (rnd() - 0.5) * (o.spread || 0.5)), hid = nearEar(ring(a, r, 1), 0.23); if (hid && colF !== stripe) continue;
+        const a = (i + rnd() * 0.8) / furCount(n) * PI * 2, r = mix(r0, r1, rnd()), d = rad(a + (rnd() - 0.5) * (o.spread || 0.5)), hid = nearEar(ring(a, r, 1), 0.23);
         const q = hid ? rnd2 : rnd, t = { p: ring(a, r, front(r) + z), n: V3(Math.sin(a) * 0.12, Math.cos(a) * 0.12, 1).normalize(), d, len: len * (0.8 + q() * 0.4), w: w * (0.85 + q() * 0.3), rise: rise * (0.7 + q() * 0.6), curl: (q() - 0.5) * 0.08, wave: (q() - 0.5) * 0.03, arch: o.arch || 0.32, sag: 0.02 };
-        if (hid) { const [c0, c1] = colF(a); earFur.push(Object.assign(t, { c0, c1, tone: 0.86 + q() * 0.28 })); } else { t.turns = colF === stripe; M.push(Object.assign(t, pick(colF(a)))); }
+        if (hid) { const [c0, c1] = colF(a); earFur.push(Object.assign(t, { c0, c1, tone: 0.86 + q() * 0.28 })); } else ringFur(Object.assign(t, pick(colF(a))));
       } };
       // rim: across the width of the ring, standing outwards
       jitter(furCount(64), 4, 17, (u, v, r) => { const a = u * PI * 2, z = mix(-0.24, 0.20, v), n = rad(a), f = sm01((z - 0.0) / 0.2); return { p: ring(a, 0.838, z), n: n.clone(), d: V3(0, 0, mix(-1, 0.4, f)).add(rad(a + PI / 2).multiplyScalar((r() - 0.5) * 0.9)), len: 0.13 + r() * 0.05, w: 0.10 + r() * 0.03, rise: 0.075 + r() * 0.055, pow: 0.9, curl: (r() - 0.5) * 0.06, sag: 0.02, arch: 0.10, ...pick(r() < 0.12 && z < 0.05 ? BR : stripe(a)) }; }).forEach(ringFur);

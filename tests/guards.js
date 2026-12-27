@@ -2287,7 +2287,7 @@ function serve() {
         enterClayMode(); step(3); o.clay = maneRing.visible && !cosHead.visible; exitClayMode(); step(3); enterBubbleMode(); step(3); o.bubble = !cosHead.visible; exitBubbleMode(); step(3); o.after = !maneRing.visible && spin();
         setCostume(null); step(2); o.off = maneRing.visible && backManeMesh.visible && touch(0.92) !== 'mane'; return o;
       });
-      check('사자: 링 자리를 누르면 줄무늬 갈기만 돌고 얼굴 둘레 털·수염은 그대로', r.part === 'mane' && r.rim === 'mane' && r.tap, JSON.stringify(r));
+      check('사자: 링 자리를 누르면 갈기(얼굴 둘레 갈색 털 포함)가 돌고 수염은 그대로', r.part === 'mane' && r.rim === 'mane' && r.tap, JSON.stringify(r));
       check('사자: 질감 10종 모두에서 돌고, 멈추면 처음과 같음', r.tex.length === 10 && r.tex.every(Boolean), r.tex.join());
       check('사자: 십이지 모자·목도리를 해도 돌고, 잘린 털이 제자리로 돌아옴', r.hat, JSON.stringify(r));
       check('사자: 찰흙·뽁뽁이 모드에서는 원래 칩 링, 나오면 다시 돎', r.clay && r.bubble && r.after && r.off, JSON.stringify(r));
