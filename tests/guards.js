@@ -1841,6 +1841,7 @@ function serve() {
     console.log('\n[실행 가드] 배경: 카지노 홀 → 선택창에서 스튜디오 · 저장 유지');
     {
       const r = await page.evaluate(async () => {
+        PLAIN_HALLS.casino = PLAIN_HALLS.lotte = PLAIN_HALLS.coex = true; // the halls that need no download (fallback); the ones made of pictures have their own block
         setBackground('casino', { silent: true }); updateBackground(); await new Promise((res) => setTimeout(res, 300));
         const on = !!BG.hall && BG.hall.visible;
         // 배경 버튼 = 선택창(본 서버 정식 반영 2026-12-14) → '스튜디오' 고르기
@@ -1881,6 +1882,7 @@ function serve() {
     console.log('\n[실행 가드] 배경 홀 DRAGON·LOTTE·COEX: 처음 고를 때 생성 · 바닥/천장 구성 · 그리기 예산 · 카메라 한계 · 치비언이 안 가림 · AR에서 숨김');
     {
       const h = await page.evaluate(async () => {
+        PLAIN_HALLS.casino = PLAIN_HALLS.lotte = PLAIN_HALLS.coex = true; for (const k of ['casino', 'lotte', 'coex']) if (BG.halls[k] && BG.halls[k].userData.ready) dropWorld(k); // the older halls, now the fallback
         const o = { lazy: !BG.halls.lotte && !BG.halls.coex }, real = renderer.render, st = clock.getDelta;
         const frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => requestAnimationFrame(r)); };
         const seen = (q) => { for (let p = q; p; p = p.parent) if (!p.visible) return false; return true; };
@@ -2437,6 +2439,38 @@ function serve() {
       await c.close();
     }
 
+    console.log('\n[실행 가드] 새 홀 COEX·DRAGON·LOTTE — 레벨 없이 열림 · 한 개만 메모리에 · 그리기 예산 · 얼굴 안 가림 · 카메라 · 실패하면 예전 홀 (사용자 요청 2026-12-27)');
+    {
+      const boot = async (q = '', data = null, block = '') => { const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }); if (data) await c.addInitScript((d) => { if (!localStorage.getItem('chibion-progress-v1')) localStorage.setItem('chibion-progress-v1', JSON.stringify(d)); }, data); const pg = await c.newPage(); pg.bad = []; pg.on('pageerror', (e) => pg.bad.push(e.message)); pg.on('console', (m) => { if (/THREE\.WebGL(Program|Renderer)|shader error/i.test(m.text())) pg.bad.push(m.text().slice(0, 300)); });
+        await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' })); await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' })); if (block) await pg.route(block, (r) => r.abort());
+        await pg.goto(url + q); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 60000 }); return pg; };
+      const shown = (pg, id) => pg.waitForFunction((i) => BG.shown === i && BG.halls[i] && BG.halls[i].visible, id, { timeout: 90000 }).then(() => true, () => false);
+      // the usual address at level 1: open without a level, picked and saved; nothing is loaded before that
+      let pg = await boot('', { format: 'chibion-progress', version: 1, level: 1, affection: 5, unlockPlan: 2, legacyLevel: 0, background: 'studio', backgroundPicked: true, storeStamps: { coex: '2026-12-23' } });
+      const first = await pg.evaluate(() => { const files = performance.getEntriesByType('resource').filter((e) => /assets\/worlds\/.*\.(webp|bin)/.test(e.name)).length; toggleBgPanel(true); document.querySelector('#bg-panel [data-bg="coex"]').click(); updateBackground(); return [files, document.getElementById('bg-loading').hidden, document.getElementById('bg-loading').textContent]; }), up = await shown(pg, 'coex');
+      const kept = await pg.evaluate(() => { saveProgress(); const d = JSON.parse(localStorage.getItem('chibion-progress-v1')), m = AR.mode; AR.mode = 'camera'; updateBackground(); const ar = Object.values(BG.halls).some((h) => h.visible); AR.mode = m; updateBackground(); return [d.background, d.level, Object.keys(d.storeStamps).join(), ar].join(); });
+      check('Lv.1에서도 바로 고를 수 있고, 고르기 전엔 내려받지 않음', first[0] === 0 && first[1] === false && first[2].includes('배경을 불러오는 중') && up, JSON.stringify([first, up]));
+      check('저장: 배경만 바뀌고 레벨·스탬프는 그대로, AR에서는 빠짐', kept === 'coex,1,coex,false', kept); await pg.context().close();
+      // all three on the test address
+      pg = await boot('?test=1'); const all = {};
+      for (const id of ['casino', 'lotte', 'coex', 'casino']) { await pg.evaluate((i) => setBackground(i, { silent: true }), id); const ok = await shown(pg, id); all[id] = await pg.evaluate(([i, k]) => { updateBackground(); const g = BG.halls[i], o = { ok: k, only: Object.keys(BG.halls).join() === i, calls: 0, tris: 0, tap: 0, out: [], hid: [] }; g.userData.state.uniforms.uDim.value = 1;
+        g.traverse((q) => { if (!q.isMesh) return; o.calls++; o.tris += q.geometry.index.count / 3 * (q.isInstancedMesh ? q.count : 1); const hits = []; q.raycast(new THREE.Raycaster(), hits); o.tap += hits.length; });
+        // the face looks the same with and without the hall: nothing stands in front of it
+        const gl = renderer.getContext(), v = new THREE.Vector3(), W = 160, px = () => { renderer.render(scene, camera); v.set(0, 1.55, 0).project(camera); const b = new Uint8Array(4 * 49); gl.readPixels(Math.round((v.x + 1) / 2 * W) - 3, Math.round((v.y + 1) / 2 * W) - 3, 7, 7, gl.RGBA, gl.UNSIGNED_BYTE, b); return b; }; const real = [renderer.getPixelRatio(), renderer.getSize(new THREE.Vector2())]; renderer.setPixelRatio(1); renderer.setSize(W, W, false);
+        for (const z of [1, 100]) for (const phi of [0.55, 1.4, 2.1]) for (let t = 0; t < 8; t++) { setZoomLevel(z, false); state.targetPhi = clampPhi(phi); state.camPhi = state.targetPhi; state.targetTheta = state.camTheta = t * Math.PI / 4 + 0.13; state.camRadius = state.targetRadius; state.camTargetY = state.targetCamY; const rn = renderer.render; renderer.render = () => {}; animate(); renderer.render = rn; const L = cameraBounds(), at = [z, phi, t].join('/');
+          if (camera.position.y < L.y0 - 0.02 || camera.position.y > L.y1 + 0.02 || Math.hypot(camera.position.x, camera.position.z) > L.r + 0.05) o.out.push(at);
+          const a = px(); g.visible = false; const b = px(); g.visible = true; let d = 0; for (let n = 0; n < a.length; n++) d = Math.max(d, Math.abs(a[n] - b[n])); if (d > 12) o.hid.push(at + ':' + d); }
+        renderer.setPixelRatio(real[0]); renderer.setSize(real[1].x, real[1].y, false); return o; }, [id, ok]); }
+      const each = (f) => Object.values(all).every(f), say = JSON.stringify(all);
+      check('세 홀 모두 셰이더 오류 없이 열리고, 앞의 것은 메모리에서 비움', each((o) => o.ok && o.only) && !pg.bad.length, say + pg.bad.join(' | '));
+      check('그리기 호출 110회 · 삼각형 36만 개 안, 탭에 안 걸림', each((o) => o.calls <= 110 && o.tris <= 360000 && !o.tap), say);
+      check('확대 1·100, 여덟 방향에서 카메라가 홀 안에 있음', each((o) => !o.out.length), say);
+      check('어느 방향에서도 가구·기둥·조명이 치비언 얼굴을 가리지 않음', each((o) => !o.hid.length), say); await pg.context().close();
+      // no connection: the older hall appears by itself, without an error message
+      pg = await boot('?test=1', null, '**/assets/worlds/lotte/geo.bin'); await pg.evaluate(() => setBackground('lotte', { silent: true })); const old = await shown(pg, 'lotte'), name = await pg.evaluate(() => [BG.mode, BG.halls.lotte && BG.halls.lotte.name, document.getElementById('bg-loading').hidden].join());
+      check('내려받기에 실패하면 예전 홀이 대신 나옴', old && name === 'lotte,lotteHall,true', name); await pg.context().close();
+    }
+
     console.log('\n[실행 가드] 할로윈 코스튬 — Lv.20 해금 · 몸 색/얼굴 원상 복구 · 가면과 교대 · 칩 링 안 가림 · 옛 마녀 저장값');
     {
       const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), pg = await c.newPage(), boot = async () => { await pg.goto(url); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 }); };
@@ -2829,7 +2863,7 @@ function serve() {
         const o = {};
         const opts = [...document.querySelectorAll('#texture-grid .tex-opt')];
         o.names = opts.map((b) => b.textContent.trim());
-        o.lazyHalls = !BG.halls.lotte && !BG.halls.coex;
+        o.lazyHalls = !BG.halls.lotte && !BG.halls.coex; PLAIN_HALLS.casino = PLAIN_HALLS.lotte = PLAIN_HALLS.coex = true;
         o.gone = !TEX_MODES.ink && !TEX_MODES.ghibli && !TEX_MODES.pearl && STYLE_TEX.length === 2;
         const clayBtn = document.querySelector('#texture-grid [data-tex="clay"]');
         o.gridBadge = !!clayBtn.querySelector('canvas.badge-icon') && !/✨/.test(clayBtn.textContent);

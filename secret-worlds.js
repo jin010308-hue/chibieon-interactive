@@ -313,7 +313,7 @@
       const [geo, animals, ...img] = await Promise.all([pack(dir + 'geo.bin'), id === 'palace' || (S.def && S.def.animals) ? pack(dir + 'animals.bin') : null, ...names.map((n) => image(dir + n + '.webp'))]);
       if (gone) throw new Error('left before it was ready');
       Object.assign(S, geo, { animals, eyeY: geo.meta.eye + floorY });
-      names.forEach((n, i) => { S.tex[n] = texture(img[i], n === 'floor' || n === 'mid'); if (n === 'sky') S.tex[n].wrapS = S.tex[n].image.width & (S.tex[n].image.width - 1) ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; });
+      names.forEach((n, i) => { S.tex[n] = texture(img[i], n === 'floor' || n === 'mid' || n === 'big' || n === 'ceil'); if (n === 'sky') S.tex[n].wrapS = S.tex[n].image.width & (S.tex[n].image.width - 1) ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; });
       const T = makeTools(THREE, S); shell(THREE, S, T, id); live = (S.def ? S.def.live : LIVE[id])(THREE, S, T);
       group.traverse((o) => { o.castShadow = o.receiveShadow = false; o.raycast = () => {}; });
       Object.values(S.tex).forEach((x) => renderer.initTexture(x)); // upload now, not in the first visible frame
@@ -332,7 +332,9 @@
   }
 
   // Adds a world. def: bounds, tint, live(THREE, S, T) -> (t, cam) => {}, body/floor/head(S) = GLSL of the wide picture, the ground and shared helpers,
-  // mid = GLSL for the near objects, files = more pictures, animals = has animals.bin, see = the wide picture has openings, beyond = what is behind them
-  const add = (id, def) => { MORE[id] = def; BOUNDS[id] = def.bounds; TINT[id] = def.tint; };
-  window.ChibionWorlds = { BOUNDS, TINT, build, add, GLSL: { NOISE, CAUSTIC, CLEAR } };
+  // mid = GLSL for the near objects, files = more pictures, venue = one of the casino halls, animals = has animals.bin, see = the wide picture has openings, beyond = what is behind them
+  // venue = one of the three casino halls (hall-worlds.js): open to everyone, so it is kept out of the list of backgrounds to be earned.
+  const VENUES = {};
+  const add = (id, def) => { MORE[id] = def; if (def.venue) { VENUES[id] = def.bounds; return; } BOUNDS[id] = def.bounds; TINT[id] = def.tint; };
+  window.ChibionWorlds = { VENUES, BOUNDS, TINT, build, add, GLSL: { NOISE, CAUSTIC, CLEAR } };
 })();

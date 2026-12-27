@@ -348,7 +348,7 @@ async function run(browser, base, viewport, label, mockXR, saved = null) {
   if (!looping) { await ctx.close(); return; }
   // First visits open in STUDIO (user decision 12-23). Its beige is so close to the cream body that the pixel proof
   // measures contrast instead of presence, so use the DRAGON hall as before; this also keeps the "hall hidden in AR" check real.
-  if (!saved) { await page.evaluate(() => { setBackground('casino', { silent: true }); updateBackground(); }); await frames(page); }
+  if (!saved) { await page.evaluate(() => { setBackground('casino', { silent: true }); updateBackground(); }); await page.waitForFunction(() => BG.shown === 'casino', null, { timeout: 60000 }).catch(() => {}); await frames(page); } // its pictures are loaded first
   await pixelProof(page, `${label}-일반화면`);
   if (saved) {
     const r = await page.evaluate(() => ({ level: state.level, cos: COS.active && COS.active.id, tex: TEXTURE.mode }));
@@ -392,6 +392,7 @@ async function run(browser, base, viewport, label, mockXR, saved = null) {
   await page.evaluate(() => document.getElementById('btn-ar-exit').click());
   await page.waitForTimeout(400);
 
+  await page.waitForFunction(() => BG.mode !== 'casino' || (BG.hall && BG.hall.visible), null, { timeout: 60000 }).catch(() => {}); // a saved hall may still be loading
   const normal = await page.evaluate(() => ({ mode: AR.mode, vis: turntableGroup.visible, ped: pedestalGroup.visible, bg: BG.mode !== 'casino' || (!!BG.hall && BG.hall.visible) }));
   check(`[${label}] AR 종료 후 일반 화면 복귀`, normal.mode === null && normal.vis && normal.ped);
   check(`[${label}] AR 종료 후 카지노 배경 다시 표시`, normal.bg);

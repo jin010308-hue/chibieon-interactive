@@ -2469,6 +2469,7 @@
   <script src="venue-halls.js"></script>
   <script src="secret-worlds.js"></script>
   <script src="level-worlds.js"></script>
+  <script src="hall-worlds.js"></script>
   <script src="src/games/chibieonRussianBlackjack/russianBlackjackEngine.js"></script>
   <script src="src/games/chibieonRussianBlackjack/heartbeatAudio.js"></script>
   <script src="src/games/chibieonRussianBlackjack/casinoTable.js"></script>
@@ -2915,6 +2916,9 @@
     // Secret backgrounds (secret-worlds.js, user request 12-26): their pictures are loaded when one is chosen, and only one is kept
     // in memory. Until it is ready the background before it stays on screen.
     const WORLD_IDS = Object.keys(window.ChibionWorlds.BOUNDS), isWorld = (id) => WORLD_IDS.includes(id);
+    // COEX, DRAGON and LOTTE are made of pictures too since 12-27 (hall-worlds.js). The halls of venue-halls.js, which need no
+    // download, take over when the files cannot be loaded.
+    const PLAIN_HALLS = {}, isVenue = (id) => !!window.ChibionWorlds.VENUES[id], hasPictures = (id) => isWorld(id) || (isVenue(id) && !PLAIN_HALLS[id]);
     function loadWorld(id) {
       const w = BG.halls[id] = window.ChibionWorlds.build(id, THREE, CASINO_FLOOR_Y, renderer, { calm: window.matchMedia('(prefers-reduced-motion: reduce)').matches });
       w.visible = false; scene.add(w);
@@ -2923,6 +2927,7 @@
         console.error('[Chibion background]', id, error);
         const back = BG.shown && BG.shown !== id ? BG.shown : 'studio';
         dropWorld(id);
+        if (isVenue(id)) { PLAIN_HALLS[id] = true; return; } // the older hall appears in the next frame
         if (BG.mode === id) { setBackground(back, { silent: true }); showToast('📡', '배경을 불러오지 못했어요. 연결을 확인하고 다시 골라 주세요.', 4000); }
       });
     }
@@ -2938,13 +2943,13 @@
     function updateBackground() {
       const pick = HALL_BUILDERS[BG.mode] || isWorld(BG.mode) ? BG.mode : null, hidden = AR.mode || BG.off;
       let want = hidden ? null : pick;
-      if (want && !BG.halls[want]) { if (isWorld(want)) loadWorld(want); else { BG.halls[want] = HALL_BUILDERS[want](); scene.add(BG.halls[want]); } }
+      if (want && !BG.halls[want]) { if (hasPictures(want)) loadWorld(want); else { BG.halls[want] = HALL_BUILDERS[want](); scene.add(BG.halls[want]); } }
       if (!hidden) {
-        if (want && isWorld(want) && !BG.halls[want].userData.ok) want = BG.halls[BG.shown] ? BG.shown : null; else BG.shown = want;
-        WORLD_IDS.forEach((id) => { if (BG.halls[id] && id !== pick && id !== want) dropWorld(id); });
+        if (want && hasPictures(want) && !BG.halls[want].userData.ok) want = BG.halls[BG.shown] ? BG.shown : null; else BG.shown = want;
+        Object.keys(BG.halls).forEach((id) => { if (hasPictures(id) && id !== pick && id !== want) dropWorld(id); });
       }
       bgLoadingEl.hidden = hidden || want === pick;
-      if (!bgLoadingEl.hidden) { const text = STAMP_WORLDS.includes(pick) ? '🗝️ 시크릿 배경을 여는 중…' : '⭐ 배경을 불러오는 중…'; if (bgLoadingEl.dataset.text !== text) { bgLoadingEl.dataset.text = text; bgLoadingEl.textContent = text; } }
+      if (!bgLoadingEl.hidden) { const text = isVenue(pick) ? '🎰 배경을 불러오는 중…' : STAMP_WORLDS.includes(pick) ? '🗝️ 시크릿 배경을 여는 중…' : '⭐ 배경을 불러오는 중…'; if (bgLoadingEl.dataset.text !== text) { bgLoadingEl.dataset.text = text; bgLoadingEl.textContent = text; } }
       tintLights(want && isWorld(want) ? want : null);
       for (const k in BG.halls) BG.halls[k].visible = k === want;
       if (want && BG.halls[want].userData.update) BG.halls[want].userData.update(camera, { footing: pedestalGroup.visible }); // canopies, the ring lamp and furniture step aside for the camera
@@ -4832,7 +4837,7 @@
     const LOOK_Y_MIN = 0.08, LOOK_Y_MAX = 2.45;
     // 카메라가 못 나가는 구역(테스트 페이지): 홀이면 바닥 위 · 벽 안 · 천장 아래, 스튜디오는 바닥 위만.
     // 사진처럼 천장이 낮고 벽이 가까워 홀마다 값이 다르다(venue-halls.js BOUNDS).
-    const HALL_BOUNDS = { casino: window.ChibionHalls.BOUNDS.casino, lotte: window.ChibionHalls.BOUNDS.lotte, coex: window.ChibionHalls.BOUNDS.coex, ...window.ChibionWorlds.BOUNDS };
+    const HALL_BOUNDS = { casino: window.ChibionHalls.BOUNDS.casino, lotte: window.ChibionHalls.BOUNDS.lotte, coex: window.ChibionHalls.BOUNDS.coex, ...window.ChibionWorlds.BOUNDS, ...window.ChibionWorlds.VENUES };
     function cameraBounds() {
       const hall = HALL_BOUNDS[BG.mode], h = hall && hall.ceil;
       // flowers, treasure and coral grow away from the pedestal: the farther the camera, the higher it has to stay
