@@ -318,6 +318,7 @@
         host.querySelector('.rk-list').innerHTML=list;
         host.querySelector('.rk-msg').textContent=message||mine||(data&&!data.ok?(RANK_MSG[data.reason]||RANK_MSG.offline):'');
       }
+      const rankLower=(game,data)=>'이번 점수는 반영하지 않았어요. 내 최고 기록 '+rankFmt(game,data.best)+' · '+data.rank+'위';
       async function rankShow(host,game,score){
         if(!host)return;
         const seq=++RANK_UI.seq;
@@ -329,7 +330,11 @@
         const form=host.querySelector('.rk-form');
         if(form)form.addEventListener('submit',event=>{event.preventDefault();rankSubmit()});
         const data=await rankCall(null);
-        if(seq===RANK_UI.seq)rankDraw(data,canSend?'':'0점은 랭킹에 올라가지 않아요.');
+        if(seq!==RANK_UI.seq)return;
+        // Same rule as index.html: a score that does not beat the player's best is not offered for the board (user 12-27)
+        const lower=canSend&&data.ok&&data.best!==null&&data.best>=score;
+        if(lower&&form)form.remove();
+        rankDraw(data,lower?rankLower(game,data):canSend?'':'0점은 랭킹에 올라가지 않아요.');
       }
       async function rankSubmit(){
         const host=RANK_UI.host;if(!host||RANK_UI.sent)return null;
@@ -343,8 +348,8 @@
         if(data.ok){
           RANK_UI.sent=true;host.querySelector('.rk-form').remove();
           const kept=data.best!==null&&data.best>RANK_UI.score;
-          rankDraw(data,kept?'등록 완료! 최고 기록 '+rankFmt(RANK_UI.game,data.best)+'이 유지돼요 ('+data.rank+'위)':'등록 완료! 현재 '+data.rank+'위예요 🎉');
-          if(data.rank&&data.rank<=3)sfx.specialSpawn();
+          rankDraw(data,kept?rankLower(RANK_UI.game,data):'등록 완료! 현재 '+data.rank+'위예요 🎉');
+          if(!kept&&data.rank&&data.rank<=3)sfx.specialSpawn();
         }else{
           button.disabled=false;rankDraw(null,RANK_MSG[data.reason]||RANK_MSG.offline);
         }

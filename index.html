@@ -18437,6 +18437,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       h.querySelector('.rk-list').innerHTML = list;
       h.querySelector('.rk-msg').textContent = msg || mine || (data && !data.ok ? (RANK_MSG[data.reason] || RANK_MSG.offline) : '');
     }
+    const rankLower = (game, data) => `이번 점수는 반영하지 않았어요. 내 최고 기록 ${rankFmt(game, data.best)} · ${data.rank}위`;
     async function rankShow(host, game, score) {
       if (!host) return;
       const seq = ++RANK_UI.seq;
@@ -18448,7 +18449,11 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const form = host.querySelector('.rk-form');
       if (form) form.addEventListener('submit', (e) => { e.preventDefault(); rankSubmit(); });
       const data = await rankCall(null);
-      if (seq === RANK_UI.seq) rankDraw(data, canSend ? '' : '0점은 랭킹에 올라가지 않아요.');
+      if (seq !== RANK_UI.seq) return;
+      // One line per player: a score that does not beat the player's best is not offered for the board at all (user 12-27)
+      const lower = canSend && data.ok && data.best !== null && data.best >= score;
+      if (lower && form) form.remove();
+      rankDraw(data, lower ? rankLower(game, data) : canSend ? '' : '0점은 랭킹에 올라가지 않아요.');
     }
     async function rankSubmit() {
       const h = RANK_UI.host; if (!h || RANK_UI.sent) return null;
@@ -18461,8 +18466,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (data.ok) {
         RANK_UI.sent = true; h.querySelector('.rk-form').remove();
         const kept = data.best !== null && data.best > RANK_UI.score;
-        rankDraw(data, kept ? `등록 완료! 최고 기록 ${rankFmt(RANK_UI.game, data.best)}이 유지돼요 (${data.rank}위)` : `등록 완료! 현재 ${data.rank}위예요 🎉`);
-        if (data.rank && data.rank <= 3) { SoundFX.fanfare(); csEmote(CF_EMOTES.cheer); }
+        rankDraw(data, kept ? rankLower(RANK_UI.game, data) : `등록 완료! 현재 ${data.rank}위예요 🎉`);
+        if (!kept && data.rank && data.rank <= 3) { SoundFX.fanfare(); csEmote(CF_EMOTES.cheer); }
       } else { btn.disabled = false; rankDraw(null, RANK_MSG[data.reason] || RANK_MSG.offline); }
       return data;
     }

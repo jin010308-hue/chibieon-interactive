@@ -913,7 +913,7 @@ ChibiSettings.addLanguage('en', {
 "랭킹에 올릴 이름": "Name for the ranking",
 "등록": "Submit",
 "0점은 랭킹에 올라가지 않아요.": "A score of 0 is not ranked.",
-"등록 완료! 최고 기록 {0}이 유지돼요 ({1}위)": "Submitted! Your best {0} stands (#{1})",
+"이번 점수는 반영하지 않았어요. 내 최고 기록 {0} · {1}위": "This score was not added. My best {0} · #{1}",
 "등록 완료! 현재 {0}위예요 🎉": "Submitted! You are #{0} 🎉",
 "현재 모드에서는 블랙잭을 시작할 수 없어요": "Blackjack can't start in the current mode",
 "블랙잭을 시작하지 못했어요. 화면을 새로고침해 주세요.": "Blackjack could not start. Please reload the page.",
