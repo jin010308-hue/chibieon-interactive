@@ -1204,7 +1204,7 @@ vec3 turned(vec3 p) { return vec3(p.x * uTurn.x - p.y * uTurn.y, p.x * uTurn.y +
   ${isPelt ? '' : '// the long beard passing over the top stays behind the bow and forelock\n  transformed.z = mix(transformed.z, min(transformed.z, 0.30), uTurn.z * smoothstep(0.0, 0.25, turned(transformed).y));'}
   vTurned = turned(transformed); }`);
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uEdge; varying vec3 vTurned;')
-            .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vTurned.y > uEdge.x || (vTurned.z > 0.0 && vTurned.y < uEdge.y)) discard;');
+            .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vTurned.y > uEdge.x || (vTurned.z > 0.0 && vTurned.y < uEdge.y)) discard;\n// the lower half of the round face stays clear of hair (user 12-27: the beard covered it); measured where the hair is now, so it holds mid-turn\nif (vTurned.z > 0.0 && length(vTurned.xy) < mix(0.50, 0.524 + 0.006 * sin(atan(vTurned.y, vTurned.x) * 47.0) + 0.005 * sin(atan(vTurned.y, vTurned.x) * 113.0 + 1.7), 1.0 - smoothstep(-0.3, 0.0, vTurned.y))) discard;');
         };
         m.customProgramCacheKey = () => `lion-ring-${isPelt ? 'pelt' : 'fur'}`; return m;
       };
