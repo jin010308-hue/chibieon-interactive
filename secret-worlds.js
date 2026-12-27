@@ -10,8 +10,9 @@
 (function () {
   'use strict';
   const ROOT = './assets/worlds/', TAU = Math.PI * 2, HALF = 9; // HALF = half width of floor.webp
+  // The jewel cave and the palace bulge inwards: at r 12.6 the camera stood inside the rock (measured 12-27).
   // r/ceil: walls for the camera (scene units), low: how high it must stay above the ground plants and treasure
-  const BOUNDS = { emerald: { r: 12.6, low: 0.95 }, jewel: { r: 12.6, ceil: 11, low: 1.35 }, palace: { r: 12.6, low: 1.1 } };
+  const BOUNDS = { emerald: { r: 12.6, low: 0.95 }, jewel: { r: 11.3, ceil: 11, low: 1.35 }, palace: { r: 11, low: 1.1 } };
   // Small changes of the studio lights, so that Chibion belongs to the place: sky, ground and rim colour
   const MORE = {}; // worlds added by another file (level-worlds.js): same tools, same loader
   const TINT = { emerald: [0xfff1d0, 0xa8b46a, 0xffd08a], jewel: [0xffe9d2, 0xc98a4a, 0xffb060], palace: [0xe2f7ff, 0x8fbcae, 0xb4f2ff] };
@@ -83,6 +84,27 @@
     };
     T.height = (x, z) => { const n = S.meta.hs, r = S.meta.hr, h = S.arr('h'), c = (x + r) / (2 * r) * (n - 1), w = (-z + r) / (2 * r) * (n - 1), i = Math.max(0, Math.min(n - 2, Math.floor(c))), j = Math.max(0, Math.min(n - 2, Math.floor(w))), a = Math.min(1, Math.max(0, c - i)), b = Math.min(1, Math.max(0, w - j)); return S.floorY + (h[j * n + i] * (1 - a) + h[j * n + i + 1] * a) * (1 - b) + (h[(j + 1) * n + i] * (1 - a) + h[(j + 1) * n + i + 1] * a) * b; };
     return T;
+  }
+
+  // ---------- what the camera must stay above ----------
+  // Height of the ground and of the near objects on a 0.25 grid, widened and sloped, so that the camera glides over a lamp or a
+  // rock and never jumps. Furniture of the halls is not in it: that vanishes near the lens (hall-worlds.js).
+  function tops(S, T) {
+    const R = 13, C = 0.25, N = 2 * R / C + 1, GAP = 0.3, WIDE = 0.4, STEEP = 1.6, H = new Float32Array(N * N), at = (v) => Math.max(0, Math.min(N - 1, Math.round((v + R) / C)));
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) H[j * N + i] = T.height(i * C - R, j * C - R);
+    if (S.meta.mp) {
+      const P = S.arr('mp'), I = S.arr('mi'), put = (x, y, z) => { if (Math.abs(x) > R || Math.abs(z) > R) return; const k = at(z) * N + at(x); if (y > H[k]) H[k] = y; };
+      for (let t = 0; t < I.length; t += 3) {
+        const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, n = Math.min(120, Math.ceil(Math.max(Math.hypot(P[a] - P[b], P[a + 2] - P[b + 2]), Math.hypot(P[b] - P[c], P[b + 2] - P[c + 2]), Math.hypot(P[c] - P[a], P[c + 2] - P[a + 2])) / C)) || 1;
+        for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const u = i / n, v = j / n, w = 1 - u - v; put(P[a] * u + P[b] * v + P[c] * w, P[a + 1] * u + P[b + 1] * v + P[c + 1] * w, P[a + 2] * u + P[b + 2] * v + P[c + 2] * w); }
+      }
+    }
+    const F = new Float32Array(N * N).fill(-9), W = Math.ceil((WIDE + 3 / STEEP) / C), K = [];
+    for (let j = -W; j <= W; j++) for (let i = -W; i <= W; i++) K.push([i, j, Math.max(0, Math.hypot(i, j) * C - WIDE) * STEEP]);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const h = H[j * N + i]; if (h < S.floorY + 0.03) { F[j * N + i] = Math.max(F[j * N + i], h); continue; }
+      for (const [x, y, d] of K) { const X = i + x, Y = j + y; if (X < 0 || Y < 0 || X >= N || Y >= N) continue; const k = Y * N + X; if (h - d > F[k]) F[k] = h - d; } }
+    return (x, z) => { const c = Math.max(0, Math.min(N - 1.001, (x + R) / C)), w = Math.max(0, Math.min(N - 1.001, (z + R) / C)), i = Math.floor(c), j = Math.floor(w), a = c - i, b = w - j, k = j * N + i;
+      return GAP + (F[k] * (1 - a) + F[k + 1] * a) * (1 - b) + (F[k + N] * (1 - a) + F[k + N + 1] * a) * b; };
   }
 
   // ---------- the picture shapes ----------
@@ -314,7 +336,7 @@
       if (gone) throw new Error('left before it was ready');
       Object.assign(S, geo, { animals, eyeY: geo.meta.eye + floorY });
       names.forEach((n, i) => { S.tex[n] = texture(img[i], n === 'floor' || n === 'mid' || n === 'big' || n === 'ceil'); if (n === 'sky') S.tex[n].wrapS = S.tex[n].image.width & (S.tex[n].image.width - 1) ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; });
-      const T = makeTools(THREE, S); shell(THREE, S, T, id); live = (S.def ? S.def.live : LIVE[id])(THREE, S, T);
+      const T = makeTools(THREE, S); S.top = tops(S, T); shell(THREE, S, T, id); live = (S.def ? S.def.live : LIVE[id])(THREE, S, T);
       group.traverse((o) => { o.castShadow = o.receiveShadow = false; o.raycast = () => {}; });
       Object.values(S.tex).forEach((x) => renderer.initTexture(x)); // upload now, not in the first visible frame
     })();

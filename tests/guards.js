@@ -2471,6 +2471,44 @@ function serve() {
       check('내려받기에 실패하면 예전 홀이 대신 나옴', old && name === 'lotte,lotteHall,true', name); await pg.context().close();
     }
 
+    console.log('\n[실행 가드] 배경 11개의 보이지 않는 바닥·벽·천장 — 받침대·땅·소품·벽 속으로 안 들어감 (사용자 요청 2026-12-27)');
+    {
+      const run = async (ids) => {
+        const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), pg = await c.newPage(), out = [];
+        await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' })); await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+        await pg.goto(url + '?test=1'); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 60000 });
+        for (const id of ids) {
+          await pg.evaluate((i) => setBackground(i, { silent: true }), id);
+          if (id !== 'studio') await pg.waitForFunction((i) => BG.shown === i && BG.halls[i] && BG.halls[i].visible, id, { timeout: 90000 });
+          out.push(await pg.evaluate((id) => {
+            updateBackground(); const S = BG.halls[id] && BG.halls[id].userData.state, cams = [], o = { id, n: 0, stand: [], wall: [], ground: [], things: [], top: [] }, rn = renderer.render, dt = clock.getDelta; renderer.render = () => {}; clock.getDelta = () => 0.03;
+            const look = (tag) => { animate(); const p = camera.position, r = Math.hypot(p.x, p.z), L = cameraBounds(); o.n++; cams.push([p.x, p.y, p.z, tag]);
+              if (r < 1.7 && p.y < 0.1) o.stand.push(tag); if (p.y < -0.27 + 0.15) o.ground.push(tag); if (p.y > L.y1 + 0.02) o.top.push(tag);
+              if (S) { const y = p.y - S.eyeY, q = Math.hypot(r, y), el = Math.asin(y / q) * 57.29578; if (el >= S.meta.lat[0] && q > S.domeDist(el, Math.atan2(p.x, -p.z) * 57.29578) - 0.25) o.wall.push(tag); } };
+            // standing still: eight zoom steps, five angles, twelve sides, looking low and high
+            for (const z of [1, 15, 30, 40, 45, 50, 75, 100]) for (const pan of [-3, 3]) for (const phi of [0.55, 1.2, 1.5, 1.8, 2.15]) for (let t = 0; t < 12; t++) {
+              state.lookPanY = 0; setZoomLevel(z, false); const base = state.targetCamY; state.lookPanY = clampLookY(base + pan) - base; state.targetTheta = state.camTheta = t * Math.PI / 6; setZoomLevel(z, false);
+              state.targetPhi = state.camPhi = clampPhi(phi); state.camRadius = state.targetRadius; state.camTargetY = state.targetCamY; look([z, pan, phi, t].join('/')); }
+            // on the move: a full turn at the lowest angle, then zooming all the way in and out from below
+            state.lookPanY = 0; for (const z of [40, 45, 50, 60]) { setZoomLevel(z, false); for (let t = 0; t < 60; t++) { state.targetTheta += 0.12; state.targetPhi = clampPhi(2.15); look('turn' + z + '/' + t); } }
+            for (const z of [100, 1, 100]) { setZoomLevel(z, false); for (let t = 0; t < 40; t++) { state.targetPhi = clampPhi(2.15); look('zoom' + z + '/' + t); } }
+            // distance to every near object that belongs to the place (halls: their furniture vanishes at the lens instead)
+            if (S && S.meta.mp) { const P = S.arr('mp'), I = S.arr('mi'), cell = {}, hit = new Set(), T = new THREE.Triangle(), v = new THREE.Vector3(), q = new THREE.Vector3(), M = 0.12, f = (x) => Math.floor(x * 2);
+              cams.forEach((c, i) => { const k = [f(c[0]), f(c[1]), f(c[2])].join(); (cell[k] = cell[k] || []).push(i); });
+              for (let i = 0; i < I.length; i += 3) { T.a.fromArray(P, I[i] * 3); T.b.fromArray(P, I[i + 1] * 3); T.c.fromArray(P, I[i + 2] * 3); const lo = T.a.clone().min(T.b).min(T.c), hi = T.a.clone().max(T.b).max(T.c);
+                for (let x = f(lo.x - M); x <= f(hi.x + M); x++) for (let y = f(lo.y - M); y <= f(hi.y + M); y++) for (let z = f(lo.z - M); z <= f(hi.z + M); z++) for (const n of cell[x + ',' + y + ',' + z] || []) { v.set(cams[n][0], cams[n][1], cams[n][2]); T.closestPointToPoint(v, q); if (q.distanceTo(v) < M) hit.add(cams[n][3]); } }
+              o.things = [...hit]; }
+            renderer.render = rn; clock.getDelta = dt; return o;
+          }, id));
+        }
+        await c.close(); return out;
+      };
+      const all = (await Promise.all([['studio', 'casino', 'lotte', 'coex'], ['emerald', 'jewel', 'palace', 'spring'], ['aqua', 'aurora', 'moon']].map(run))).flat();
+      const none = (k) => [all.length === 11 && all.every((o) => o.n > 1200 && !o[k].length), all.filter((o) => o[k].length).map((o) => o.id + ' ' + o[k].length + ' (' + o[k].slice(0, 3).join(' ') + ')').join(', ')];
+      check('바닥: 11개 배경 모두 카메라가 땅 밑으로 안 내려감', ...none('ground')); check('받침대: 아래에서 가장 크게 확대해도 속으로 안 들어감', ...none('stand'));
+      check('벽: 가장 멀리 가도 벽이나 바위 속으로 안 들어감', ...none('wall')); check('천장: 카메라가 천장 아래에 있음', ...none('top')); check('소품: 벤치·가로등·바위·산호를 뚫지 않고 위로 넘어감', ...none('things'));
+    }
+
     console.log('\n[실행 가드] 할로윈 코스튬 — Lv.20 해금 · 몸 색/얼굴 원상 복구 · 가면과 교대 · 칩 링 안 가림 · 옛 마녀 저장값');
     {
       const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), pg = await c.newPage(), boot = async () => { await pg.goto(url); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 }); };

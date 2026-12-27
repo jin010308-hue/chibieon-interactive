@@ -4844,6 +4844,16 @@
       const low = hall && hall.low ? (hall.low - 0.2) * Math.max(0, Math.min(1, (state.targetRadius - 3) / 5)) : 0;
       return { r: hall ? hall.r : Infinity, y0: CASINO_FLOOR_Y + 0.2 + low, y1: h ? CASINO_FLOOR_Y + h - 0.4 : Infinity };
     }
+    // The invisible floor (user 12-27: floor, walls and ceiling in every background). A flat limit was not enough: seen from below at
+    // high zoom the camera went inside the pedestal in every background, and it cut through lamps, benches, rocks and coral that
+    // stand near Chibion. Now it glides over the pedestal and over whatever stands at (x, z) (secret-worlds.js `top`).
+    const PEDESTAL_R = 1.62, PEDESTAL_CLEAR = 0.14;
+    function cameraFloor(x, z, L = cameraBounds()) {
+      let y = L.y0;
+      if (pedestalGroup.visible) y = Math.max(y, PEDESTAL_CLEAR - Math.max(0, Math.hypot(x, z) - PEDESTAL_R - 0.15) * 0.6);
+      const g = hasPictures(BG.mode) && BG.halls[BG.mode], S = g && g.userData.state;
+      return S && S.top ? Math.max(y, S.top(x, z)) : y;
+    }
     // 점 (tx,ty,tz)에서 단위 방향 (dx,dy,dz)로 갈 수 있는 최대 거리(원기둥 벽·바닥·천장)
     function boundsReach(tx, ty, tz, dx, dy, dz, L) {
       let t = Infinity;
@@ -4877,7 +4887,12 @@
     }
     function clampPhi(phi) {
       const [lo, hi] = phiRange(state.targetRadius, state.targetCamY);
-      return Math.max(lo, Math.min(hi, phi));
+      let p = Math.max(lo, Math.min(hi, phi));
+      if (wallsOn()) { // tilt up until the camera is clear of the things under it, at the angle it turns to
+        const L = cameraBounds(), r = state.targetRadius, sx = Math.sin(state.targetTheta), sz = Math.cos(state.targetTheta);
+        while (p > lo && state.targetCamY + r * Math.cos(p) < cameraFloor(r * Math.sin(p) * sx, r * Math.sin(p) * sz, L) - 1e-3) p = Math.max(lo, p - 0.01);
+      }
+      return p;
     }
     // Farthest the camera may stand from Chibion: the hall's wall radius (no walls in the studio and AR)
     const wallRadius = () => (wallsOn() ? cameraBounds().r : Infinity);
@@ -18853,6 +18868,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const dx = sinPhi * Math.sin(state.camTheta), dy = Math.cos(state.camPhi), dz = sinPhi * Math.cos(state.camTheta);
         const tMax = boundsReach(tx, ty, tz, dx, dy, dz, L);
         if (tMax < state.camRadius) camera.position.set(tx + dx * tMax, ty + dy * tMax, tz + dz * tMax);
+        camera.position.y = Math.max(camera.position.y, Math.min(L.y1, cameraFloor(camera.position.x, camera.position.z, L)));
       }
       camera.lookAt(0, state.camTargetY, 0);
       for (let i = 0; i < gameSteps && LP.on; i++) luckyPopFrame(gameDt / gameSteps);   // mini-game: own camera, stage and game loop
