@@ -2264,6 +2264,36 @@ function serve() {
       check('8종을 돌려 입어도 텍스처가 쌓이지 않음', r.mem[1] <= r.mem[0], r.mem.join(' → '));
     }
 
+    console.log('\n[실행 가드] 겁쟁이 사자 링 — 누르면 줄무늬 갈기가 돈다 · 멈추면 처음 모습 그대로 (사용자 요청 2026-12-27)');
+    {
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), pg = await c.newPage(), errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error' && /shader|WebGL/i.test(m.text())) errs.push(m.text().slice(0, 200)); });
+      await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
+      await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
+      await pg.goto(url + '?test=1'); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 });
+      const r = await pg.evaluate(async () => {
+        renderer.setAnimationLoop(null); let T = clock.elapsedTime; clock.getDelta = () => { T += 0.05; clock.elapsedTime = T; return 0.05; };
+        const draw = renderer.render.bind(renderer); renderer.render = () => {}; const step = (n) => { for (let i = 0; i < n; i++) animate(T * 1000); };
+        const o = { tex: [] }; setBackground('studio', { silent: true }); stopEmote(); clearAccessories(); setCostume('ref_lion'); step(40);
+        const part = (n) => COS.active.parts.head.getObjectByName(n), ring = part('lion_ring'), still = part('lion_mane_still'), ears = part('lion_ring_ears');
+        const drawn = () => ring.children.concat(still.children).map((m) => (m.isMesh ? m : m.children[0]).geometry.index.count).join();
+        // the part under a point of the ring's side, as a finger (or the AR tap) finds it
+        const touch = (at) => { characterRoot.updateMatrixWorld(true); camera.updateMatrixWorld(true); const v = headModelGroup.localToWorld(new THREE.Vector3(at || 0.80, -0.12, 0.1)).project(camera), q = renderer.domElement.getBoundingClientRect(); return pickPart(q.left + (v.x + 1) / 2 * q.width, q.top + (1 - v.y) / 2 * q.height); };
+        // one tap: how far it went, whether anything but the ring turned, and the state afterwards
+        const spin = () => { const was = drawn(); o.part = touch(); reactToPart(o.part); let seen = 0, flat = false, off = 0; for (let i = 0; i < 60; i++) { step(1); if (Math.abs(ring.rotation.z) > 0.3) { seen++; flat = flat || ears.visible; off = Math.max(off, Math.abs(still.rotation.z)); } } return seen >= 3 && flat && off === 0 && ring.rotation.z === 0 && !ears.visible && drawn() === was; };
+        o.rim = touch(0.92); o.tap = spin();
+        for (const t of ['fur', 'brick', 'glass', 'jelly', 'holo', 'crochet', 'terrazzo', 'galaxy', 'chrome', 'clay']) { setTexture(t, { silent: true }); step(2); state.maneSpinAngle = state.maneSpinTarget = 1; step(2); draw(scene, camera); state.maneSpinAngle = state.maneSpinTarget = 0; step(2); o.tex.push(spin()); }
+        equipAccessory('zh_tiger'); equipAccessory('scarf'); step(2); o.hat = spin(); clearAccessories(); step(2);
+        // clay and bubble mode put the costume away: the plain chip ring is back, and the lion's ring still turns afterwards
+        enterClayMode(); step(3); o.clay = maneRing.visible && !cosHead.visible; exitClayMode(); step(3); enterBubbleMode(); step(3); o.bubble = !cosHead.visible; exitBubbleMode(); step(3); o.after = !maneRing.visible && spin();
+        setCostume(null); step(2); o.off = maneRing.visible && backManeMesh.visible && touch(0.92) !== 'mane'; return o;
+      });
+      check('사자: 링 자리를 누르면 줄무늬 갈기만 돌고 얼굴 둘레 털·수염은 그대로', r.part === 'mane' && r.rim === 'mane' && r.tap, JSON.stringify(r));
+      check('사자: 질감 10종 모두에서 돌고, 멈추면 처음과 같음', r.tex.length === 10 && r.tex.every(Boolean), r.tex.join());
+      check('사자: 십이지 모자·목도리를 해도 돌고, 잘린 털이 제자리로 돌아옴', r.hat, JSON.stringify(r));
+      check('사자: 찰흙·뽁뽁이 모드에서는 원래 칩 링, 나오면 다시 돎', r.clay && r.bubble && r.after && r.off, JSON.stringify(r));
+      check('사자 링 오류 없음', errs.length === 0, errs.join(' | ')); await c.close();
+    }
+
     console.log('\n[실행 가드] 시크릿 코스튬 — 지니 · 포세이돈: 몸 숨김/원상 복구 · 움직임 · 칩 링 · 삼지창 · 메모리');
     {
       const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), pg = await c.newPage(), errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => { if (m.type() === 'error' && /shader|WebGL/i.test(m.text())) errs.push(m.text().slice(0, 200)); });

@@ -326,6 +326,7 @@ const REFERENCE_COSTUMES = (() => {
     const cache = {}, C = (h) => cache[h] || (cache[h] = srgbColor(h));
     tufts.forEach((t, k) => {
       d.copy(t.d).addScaledVector(t.n, -t.d.dot(t.n)); if (d.lengthSq() < 1e-6) d.set(0, 1, 0).cross(t.n); d.normalize(); s.crossVectors(d, t.n).normalize();
+      if (t.k !== undefined) k = t.k; // keeps a tuft's strands when a list is split over two meshes
       const a = C(t.c0), b = C(t.c1), v0 = k % 4, tone = t.tone || 1;
       for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
         const v = j / nv, u = i / nu * 2 - 1, w = t.w * 0.5 * (0.78 + 0.5 * Math.sin(Math.min(1, v * 1.25) * PI));
@@ -1109,6 +1110,7 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       hat.add(mesh(gridGeo(6, 6, (u, v) => Q(u, v, 6)), pm)); [0.05, 0.25, 0.45, 0.65, 0.85].forEach((v) => [0, 1].forEach((u) => { const a = Q(u - 0.10, v, 8), b = Q(u + 0.12, v + 0.05, 8); hat.add(limb([[a.x, a.y, a.z, 3], [b.x, b.y, b.z, 3]], collarM, { seg: 1, rad: 5 })); })); }
     return fuseFriend(g, hd);
   }
+  let lionTap = null;
   LIST.push({
     id: 'ref_lion', armMax: 1.42, armForward: true, hideBangs: true, ownBangs: true,
     // the theme-coloured chip ring and back mane showed between the tufts (worst with lego bricks): the fur has its own solid ring, so they are not drawn at all
@@ -1154,11 +1156,19 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       const nearEar = (p, r = 0.25) => p.z > 0 && Math.hypot(Math.abs(p.x) - 0.41, p.y - 0.35) < r; // keep hair off the ears
       const front = (r) => ZF - 0.02 - 0.05 * Math.pow(clamp01((r - 0.76) / 0.09), 2);
       const rad = (a) => V3(Math.sin(a), Math.cos(a), 0);
-      const lay = (n, r0, r1, len, w, rise, colF, z = 0, o = {}) => { for (let i = 0; i < furCount(n); i++) { const a = (i + rnd() * 0.8) / furCount(n) * PI * 2, r = mix(r0, r1, rnd()), d = rad(a + (rnd() - 0.5) * (o.spread || 0.5)); if (nearEar(ring(a, r, 1), 0.23)) continue; M.push(Object.assign({ p: ring(a, r, front(r) + z), n: V3(Math.sin(a) * 0.12, Math.cos(a) * 0.12, 1).normalize(), d, len: len * (0.8 + rnd() * 0.4), w: w * (0.85 + rnd() * 0.3), rise: rise * (0.7 + rnd() * 0.6), curl: (rnd() - 0.5) * 0.08, wave: (rnd() - 0.5) * 0.03, arch: o.arch || 0.32, sag: 0.02 }, pick(colF(a)))); } };
+      // The striped fur is the lion's chip ring: it turns with maneRing (user 12-27: the ring has to spin here too). The brown points round
+      // the face and the beard stay, like the face itself. `earFur` = the striped tufts left out in front of the ears; they are only drawn
+      // while the ring turns, so no bald spot travels round with it.
+      const earFur = [], ringFur = (t) => { t.turns = true; M.push(t); }, rnd2 = seeded(61);
+      const lay = (n, r0, r1, len, w, rise, colF, z = 0, o = {}) => { for (let i = 0; i < furCount(n); i++) {
+        const a = (i + rnd() * 0.8) / furCount(n) * PI * 2, r = mix(r0, r1, rnd()), d = rad(a + (rnd() - 0.5) * (o.spread || 0.5)), hid = nearEar(ring(a, r, 1), 0.23); if (hid && colF !== stripe) continue;
+        const q = hid ? rnd2 : rnd, t = { p: ring(a, r, front(r) + z), n: V3(Math.sin(a) * 0.12, Math.cos(a) * 0.12, 1).normalize(), d, len: len * (0.8 + q() * 0.4), w: w * (0.85 + q() * 0.3), rise: rise * (0.7 + q() * 0.6), curl: (q() - 0.5) * 0.08, wave: (q() - 0.5) * 0.03, arch: o.arch || 0.32, sag: 0.02 };
+        if (hid) { const [c0, c1] = colF(a); earFur.push(Object.assign(t, { c0, c1, tone: 0.86 + q() * 0.28 })); } else { t.turns = colF === stripe; M.push(Object.assign(t, pick(colF(a)))); }
+      } };
       // rim: across the width of the ring, standing outwards
-      jitter(furCount(64), 4, 17, (u, v, r) => { const a = u * PI * 2, z = mix(-0.24, 0.20, v), n = rad(a), f = sm01((z - 0.0) / 0.2); return { p: ring(a, 0.838, z), n: n.clone(), d: V3(0, 0, mix(-1, 0.4, f)).add(rad(a + PI / 2).multiplyScalar((r() - 0.5) * 0.9)), len: 0.13 + r() * 0.05, w: 0.10 + r() * 0.03, rise: 0.075 + r() * 0.055, pow: 0.9, curl: (r() - 0.5) * 0.06, sag: 0.02, arch: 0.10, ...pick(r() < 0.12 && z < 0.05 ? BR : stripe(a)) }; }).forEach((t) => M.push(t));
+      jitter(furCount(64), 4, 17, (u, v, r) => { const a = u * PI * 2, z = mix(-0.24, 0.20, v), n = rad(a), f = sm01((z - 0.0) / 0.2); return { p: ring(a, 0.838, z), n: n.clone(), d: V3(0, 0, mix(-1, 0.4, f)).add(rad(a + PI / 2).multiplyScalar((r() - 0.5) * 0.9)), len: 0.13 + r() * 0.05, w: 0.10 + r() * 0.03, rise: 0.075 + r() * 0.055, pow: 0.9, curl: (r() - 0.5) * 0.06, sag: 0.02, arch: 0.10, ...pick(r() < 0.12 && z < 0.05 ? BR : stripe(a)) }; }).forEach(ringFur);
       // back face
-      jitter(furCount(56), 3, 19, (u, v, r) => { const a = u * PI * 2, q = mix(0.56, 0.80, v); return { p: ring(a, q, -0.245), n: V3(0, 0, -1), d: rad(a + (r() - 0.5) * 0.5), len: 0.16 + r() * 0.05, w: 0.12, rise: 0.045 + r() * 0.03, curl: (r() - 0.5) * 0.08, sag: 0.03, ...pick(stripe(a)) }; }).forEach((t) => M.push(t));
+      jitter(furCount(56), 3, 19, (u, v, r) => { const a = u * PI * 2, q = mix(0.56, 0.80, v); return { p: ring(a, q, -0.245), n: V3(0, 0, -1), d: rad(a + (r() - 0.5) * 0.5), len: 0.16 + r() * 0.05, w: 0.12, rise: 0.045 + r() * 0.03, curl: (r() - 0.5) * 0.08, sag: 0.03, ...pick(stripe(a)) }; }).forEach(ringFur);
       lay(34, 0.74, 0.80, 0.18, 0.12, 0.045, stripe, 0.02, { spread: 0.6 });
       lay(26, 0.64, 0.70, 0.19, 0.12, 0.045, stripe, 0.02, { spread: 0.5 });
       lay(20, 0.68, 0.75, 0.24, 0.17, 0.040, () => BR, 0.050, { spread: 0.7, arch: 0.12 });
@@ -1174,18 +1184,48 @@ float pN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
       const RP = [[0.50, 0.224], [0.60, 0.226], [0.70, 0.226], [0.80, 0.222], [0.846, 0.19], [0.866, 0.11], [0.868, 0.02], [0.868, -0.08], [0.864, -0.17], [0.845, -0.235], [0.76, -0.264], [0.65, -0.266], [0.55, -0.266]], NA = 192;
       const under = gridGeo(NA, 12, (u, v) => { const [r, z] = RP[Math.round(v * 12)]; return ring(u * PI * 2 + 0.0164, r, z); });
       const tilt = new THREE.Group(), along = RP.reduce((o, q, i) => { o.push(i ? o[i - 1] + Math.hypot(q[0] - RP[i - 1][0], q[1] - RP[i - 1][1]) : 0); return o; }, []);
-      tilt.add(pelt(under, { len: (p) => (Math.hypot(p.x, p.y) < 0.55 || nearEar(p, 0.24) ? 0.010 : 0.062), layers: FUR_IS_MOBILE ? 6 : 10, droop: 1.0, comb: (p) => (Math.hypot(p.x, p.y) < 0.82 ? V3(p.x, p.y, 0).normalize() : V3(0, 0, p.z > 0 ? 0.3 : -0.8)),
+      const turn = new THREE.Group(), under2 = pelt(under, { len: (p) => (Math.hypot(p.x, p.y) < 0.55 || nearEar(p, 0.24) ? 0.010 : 0.062), layers: FUR_IS_MOBILE ? 6 : 10, droop: 1.0, comb: (p) => (Math.hypot(p.x, p.y) < 0.82 ? V3(p.x, p.y, 0).normalize() : V3(0, 0, p.z > 0 ? 0.3 : -0.8)),
         coord: (p, i) => [(i % (NA + 1)) / NA * PI * 2 * 0.72, along[(i / (NA + 1)) | 0], 0],
-        colour: (p) => { const f = p.z > 0.2 && Math.hypot(p.x, p.y) < 0.66; return f ? ['#6f3a1b', '#a86a3b'] : stripe((Math.atan2(p.x, p.y) + PI * 2) % (PI * 2)) === RED ? ['#74101a', '#b3222c'] : ['#9c6414', '#c98d38']; } }));
-      tilt.add(furMesh(M, fur, { nu: 3, nv: 5 })); mane.add(tilt);
+        colour: (p) => { const f = p.z > 0.2 && Math.hypot(p.x, p.y) < 0.66; return f ? ['#6f3a1b', '#a86a3b'] : stripe((Math.atan2(p.x, p.y) + PI * 2) % (PI * 2)) === RED ? ['#74101a', '#b3222c'] : ['#9c6414', '#c98d38']; } });
+      turn.name = 'lion_ring'; M.forEach((t, k) => { t.k = k; });
+      // While it turns, what must not happen depends on where a hair is NOW, not on where it grew: hair passing the ears lies flat, and
+      // hair passing under an animal hat or the scarf is not drawn. At rest all of this is off and the fur is cut as before (furCut).
+      const uTurn = { value: V3(1, 0, 0) }, uEdge = { value: new THREE.Vector2(9, -9) }; // cos, sin, turning · hat edge, scarf edge
+      const passing = (m, isPelt) => {
+        const base = m.onBeforeCompile;
+        m.onBeforeCompile = (sh, r) => {
+          base(sh, r); sh.uniforms.uTurn = uTurn; sh.uniforms.uEdge = uEdge;
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+uniform vec3 uTurn; varying vec3 vTurned; ${isPelt ? '' : 'attribute vec3 aRoot;'}
+vec3 turned(vec3 p) { return vec3(p.x * uTurn.x - p.y * uTurn.y, p.x * uTurn.y + p.y * uTurn.x, p.z); }`).replace('#include <begin_vertex>', `#include <begin_vertex>
+{ vec3 r = turned(${isPelt ? 'position' : 'aRoot'}); float ear = uTurn.z * step(0.0, r.z) * (1.0 - smoothstep(0.215, 0.245, length(vec2(abs(r.x) - 0.41, r.y - 0.35))));
+  ${isPelt ? 'transformed -= normal * aPelt.w * 0.052 * ear;' : 'transformed = mix(transformed, aRoot, ear);'}
+  vTurned = turned(transformed); }`);
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uEdge; varying vec3 vTurned;')
+            .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vTurned.y > uEdge.x || (vTurned.z > 0.0 && vTurned.y < uEdge.y)) discard;');
+        };
+        m.customProgramCacheKey = () => `lion-ring-${isPelt ? 'pelt' : 'fur'}`; return m;
+      };
+      const ringMat = fur.clone(); ringMat.onBeforeCompile = fur.onBeforeCompile; passing(ringMat, false); passing(under2.material, true);
+      const ringMesh = (list) => { const m = furMesh(list, ringMat, { nu: 3, nv: 5 }), P = m.geometry.attributes.position, per = P.count / list.length, R = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) list[(i / per) | 0].p.toArray(R, i * 3); m.geometry.setAttribute('aRoot', new THREE.BufferAttribute(R, 3)); return m; };
+      const earMesh = ringMesh(earFur); earMesh.visible = false; earMesh.name = 'lion_ring_ears';
+      turn.add(under2, ringMesh(M.filter((t) => t.turns)), earMesh); tilt.add(furMesh(M.filter((t) => !t.turns), fur, { nu: 3, nv: 5 })); mane.add(tilt);
       // back of the head: brown fur growing outwards from the crown
       { const B = []; const sd = (x, y, z) => Math.min(sdEllipsoid(x, y, z, 0, 0.02, -0.24, 0.60, 0.60, 0.60), backManeSdf(x, y, z) - 0.03), geo = blob(sd, [0, 0.02, -0.24], fur, { nu: 40, nv: 30, max: 0.9 }).geometry;
         sprinkle(geo, furCount(420), 71).filter((t) => t.p.z < -0.26).forEach(({ p, n, r, r2 }) => B.push(Object.assign({ p, n, d: V3(p.x + (r - 0.5) * 0.3, p.y - 0.12 + (r2 - 0.5) * 0.3 - 0.25, 0), len: 0.20 + r * 0.07, w: 0.13 + r2 * 0.03, rise: 0.05 + r * 0.03, curl: (r2 - 0.5) * 0.09, sag: 0.04 }, pick(BR))));
         mane.add(furMesh(B, fur, { nu: 2, nv: 4 }), blob(sd, [0, 0.02, -0.24], accMat('#6f3b18', 0.95), { nu: 40, nv: 24, max: 0.9 })); mane.children[2].scale.set(0.99, 0.99, 0.985); }
-      c.head(mane, 'mane');
+      const whole = new THREE.Group(); whole.name = 'lion_mane'; mane.name = 'lion_mane_still';
+      // The hidden chip ring still catches the taps, but the fur reaches further out than it: an unseen ring catches the rim, only while worn.
+      // One for all builds, because the costume is thrown away when it is taken off and the tap list only grows.
+      if (!lionTap) { lionTap = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.10, 6, 40), new THREE.MeshBasicMaterial()); lionTap.name = 'lion_ring_tap'; lionTap.visible = false; lionTap.userData.part = 'mane'; lionTap.raycast = function (rc, hits) { if (COS.active && COS.active.id === 'ref_lion' && cosHead.visible) THREE.Mesh.prototype.raycast.call(this, rc, hits); }; interactiveMeshes.push(lionTap); }
+      whole.add(mane, turn, lionTap); c.head(whole, 'mane');
       // under an animal hat only the lower half of the mane shows; with a scarf the beard stops at the ring, or it would bury the scarf
       c.onUpdate(() => { const hat = wrapHatOn(), scarf = !!accEquipped.neck && accessoryWins('neck');
-        furCut(mane, (hat ? 'hat' : '') + (scarf ? 'scarf' : ''), (p, y0, y1) => (hat && y1 > 0.02) || (scarf && p.z > 0 && y0 < -0.86)); });
+        const key = (hat ? 'hat' : '') + (scarf ? 'scarf' : ''), drop = (p, y0, y1) => (hat && y1 > 0.02) || (scarf && p.z > 0 && y0 < -0.86);
+        // the last hair's breadth of a turn counts as standing still: the full turns always end where they began
+        const full = PI * 2, a = maneRing.rotation.z - Math.round(maneRing.rotation.z / full) * full, on = Math.abs(a) > 0.004;
+        turn.rotation.z = on ? a : 0; uTurn.value.set(Math.cos(a), Math.sin(a), on ? 1 : 0); uEdge.value.set(on && hat ? 0.02 : 9, on && scarf ? -0.86 : -9); earMesh.visible = on;
+        furCut(mane, key, drop); furCut(turn, on ? '' : key, drop); });
       // ---- forelock: Chibion's own outline in the fur of the back of the head (user decision), so colour themes and textures leave it alone ----
       { const g = new THREE.Group(), F = [], geo = new THREE.BufferGeometry(); geo.setAttribute('position', bangsGeo.attributes.position.clone()); geo.setAttribute('normal', bangsGeo.attributes.normal.clone()); if (bangsGeo.index) geo.setIndex(bangsGeo.index.clone());
         const flow = (p) => { const dx = 0.30 - p.x, dy = 0.24 - p.y, q = Math.hypot(dx, dy) || 1; return V3(dx / q * 0.95, dy / q * 0.75 - 0.45, 0.05); }; // all hair sweeps to the point on the viewer's right
