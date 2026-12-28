@@ -943,6 +943,8 @@
     .game-tools .gt-ask { display: none; position: absolute; right: 44px; top: 50%; transform: translateY(-50%); padding: 7px 11px; border-radius: 99px; background: #e11d48;
       font-size: 13px; white-space: nowrap; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4); }
     .game-tools .sure { background: #e11d48; border-color: #fff; } .game-tools .sure .gt-ask { display: block; }
+    /* A result card has its own 다시 하기 and 나가기; these sat on top of it (user 12-29) */
+    :is(#lucky-pop, #cup-shuffle, #card-flip, #lucky-link, #hoop):has(> [id$="-result"].open) > .game-tools { visibility: hidden; }
     .rbj-table > .game-tools { top: 40px; right: 7px; }
     /* Blackjack on a short phone: the dealer's fourth and fifth card reach the right edge, so there the three stand in a row beside the head. */
     @media (max-height: 700px) and (orientation: portrait) {
