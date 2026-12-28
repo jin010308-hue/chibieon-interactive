@@ -1526,6 +1526,8 @@ ChibiSettings.addLanguage('vi', {
 "오늘은 받았어요 · 내일은 선물이에요": "Hôm nay đã nhận · Mai có quà",
 "오늘은 받았어요 · 내일은 +{0}": "Hôm nay đã nhận · Mai +{0}",
 "빠진 날이 있어도 모은 도장은 그대로예요. 한국 시간 밤 12시에 새 도장이 열려요.": "Lỡ một ngày cũng không mất dấu đã có. Dấu mới mở lúc 0 giờ, giờ Hàn Quốc.",
+"테스트: 선물 전부 보기": "Thử nghiệm: xem tất cả quà",
+"선물 전부 보기": "Xem tất cả quà",
 "테스트: 다음 날로 넘기기": "Thử nghiệm: sang ngày tiếp theo",
 "인터넷에 연결되면 오늘 도장을 찍을 수 있어요. 모은 도장은 그대로예요.": "Khi có mạng, bạn có thể đóng dấu hôm nay. Dấu đã có vẫn còn nguyên.",
 "오늘도 만나서 정말 반가워요! 💜": "Hôm nay lại được gặp bạn, vui quá! 💜",

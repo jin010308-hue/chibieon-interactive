@@ -69,7 +69,8 @@ const save = (p) => JSON.stringify({ format: 'chibion-progress', version: 1, unl
     (async () => { // a new player, then two tabs, then no network
       const c = await phone(null), p = await open(c); await p.waitForTimeout(4000);
       check('처음 온 손님: 만지기 전에는 창이 뜨지 않고 상태창에 버튼만', await p.evaluate(() => !document.querySelector('#attend-modal.open') && !document.getElementById('btn-attend-now').hidden)); await shot(p, '4-first-visit');
-      const t = await open(c); await t.evaluate(() => Attendance.show()); await popped(t); await stamp(t); await t.waitForTimeout(400);
+      const t = await open(c); await t.evaluate(() => Attendance.show()); await popped(t);
+      check('손님 화면에는 선물 전부 보기가 없음', await t.evaluate(() => !document.querySelector('.at-all-open'))); await stamp(t); await t.waitForTimeout(400);
       const n = await p.evaluate(() => [attendCount(), document.getElementById('btn-attend-now').hidden]);
       check('두 탭: 한쪽에서 찍으면 다른 쪽도 찍힌 것으로 앎', n[0] === 1 && n[1], n);
       await p.evaluate(() => { Attendance.show(); }); await p.waitForTimeout(300); check('두 탭: 다른 쪽에서 또 받을 수 없음', await p.evaluate(() => document.getElementById('btn-attend-claim').disabled)); await c.close();
@@ -87,6 +88,11 @@ const save = (p) => JSON.stringify({ format: 'chibion-progress', version: 1, unl
       await stamp(p); await p.waitForTimeout(700); await shot(p, '6-king'); await p.click('text=도장판 보기'); await shot(p, '7-full'); await p.click('.at-test');
       const lap = await p.evaluate(() => [document.querySelectorAll('.at-board .done').length, document.querySelector('#attend-modal .secret-sub').textContent, document.getElementById('btn-attend-claim').disabled]);
       check('30칸을 채운 다음 날: 빈 둘째 판이 열림', lap[0] === 0 && lap[1].startsWith('2번째 도장판') && !lap[2], lap); await shot(p, '8-second');
+      const stamps = await p.evaluate(() => attendCount()); await p.click('.at-all-open');
+      const all = await p.evaluate(async () => { const i = [...document.querySelectorAll('.at-all img')]; await Promise.all(i.map((x) => x.decode().catch(() => {}))); return [i.length, i.filter((x) => x.naturalWidth > 0).length]; }); await shot(p, '10-all-gifts');
+      await p.click('.at-all [data-gift="a_clock"]'); await p.click('.at-back'); await p.click('.at-all [data-gift="a_king"]'); await p.click('#attend-modal .secret-main'); await p.waitForTimeout(500);
+      const tried = await p.evaluate(() => [COS.active && COS.active.id, attendCount()]);
+      check('테스트 모드: 도장 없이 선물 16개를 모두 보고 바로 입음', all[0] === 16 && all[1] === 16 && tried[0] === 'a_king' && tried[1] === stamps, [all, stamps, tried]);
       check('테스트 모드는 아무것도 저장하지 않음', await p.evaluate((k) => localStorage.getItem(k) === null, P)); await c.close();
     })()
   ]);
