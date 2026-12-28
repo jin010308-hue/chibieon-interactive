@@ -5,7 +5,7 @@
 // Usage: node tests/translation-check.js   (exit 1 when a text is missing)
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const acorn = require('acorn'), walk = require('acorn-walk');
-const ROOT = path.resolve(__dirname, '..'), LANGS = ['en', 'zh', 'ja', 'ru', 'vi'], HANGUL = /[가-힣]/, HOLE = '\u0001';
+const ROOT = path.resolve(__dirname, '..'), LANGS = ['en', 'zh', 'zh-Hant', 'ja', 'vi'], HANGUL = /[가-힣]/, HOLE = '\u0001';
 const PAGES = ['index.html', 'pang.html', 'qr.html'], GAMES = 'src/games/chibieonRussianBlackjack';
 // Never translated: text painted on props, costumes and signs, the default name on the badge, the language names, fonts to load
 const KEEP = new Set(['행운', '한국어', '태권도', '부산']);
@@ -69,13 +69,13 @@ function texts() {
     };
     all.forEach((x) => { if (!ok(x.t)) { const key = `${x.file}:${x.line}  ${x.t.replace(/\u0001/g, '{}')}`; missing.set(key, [...(missing.get(key) || []), lang]); } });
   }
-  // walk.html is a built file: Russian and Vietnamese come from i18n/walk.js, which must know every text the English part has
+  // walk.html is a built file: Traditional Chinese and Vietnamese come from i18n/walk.js, which must know every text the English part has
   const built = fs.readFileSync(path.join(ROOT, 'walk.html'), 'utf8'), w = {}; w.window = w; vm.createContext(w); vm.runInContext(fs.readFileSync(path.join(ROOT, 'i18n/walk.js'), 'utf8'), w);
-  const more = w.slwMore, lost = (what) => missing.set(`walk.html  ${what}`, ['ru', 'vi']);
-  ['src="i18n/walk.js"', '...slwMore.names', '...slwMore.ui', '...slwMore.room(', '...slwMore.stop(', 'slwMore.errands('].forEach((x) => { if (!built.includes(x)) lost(`no longer uses ${x}`); });
-  [...built.match(/en:\{menu:.*?\},ja:/)[0].matchAll(/[{,](\w+):"/g)].forEach(([, k]) => ['ru', 'vi'].forEach((l) => { if (!more.ui[l][k]) lost(`${l} ${k}`); }));
-  [...built.matchAll(/\{id:"(\w+)",name_ko:/g)].forEach(([, id]) => { if (!more.room(id).ru || !more.room(id).vi) lost(`room ${id}`); });
-  [...built.matchAll(/title_en:"([^"]+)"/g)].forEach(([, x]) => { if ((more.stop(x).ru || []).length !== 2 || (more.stop(x).vi || []).length !== 2) lost(`stop ${x}`); });
+  const more = w.slwMore, lost = (what) => missing.set(`walk.html  ${what}`, ['zh-Hant', 'vi']);
+  ['src="i18n/walk.js"', 'slwMore.start(', 'html:lang(zh-Hant)', '...slwMore.names', '...slwMore.ui', '...slwMore.room(', '...slwMore.stop(', 'slwMore.errands('].forEach((x) => { if (!built.includes(x)) lost(`no longer uses ${x}`); });
+  [...built.match(/en:\{menu:.*?\},ja:/)[0].matchAll(/[{,](\w+):"/g)].forEach(([, k]) => ['zh-Hant', 'vi'].forEach((l) => { if (!more.ui[l][k]) lost(`${l} ${k}`); }));
+  [...built.matchAll(/\{id:"(\w+)",name_ko:/g)].forEach(([, id]) => { if (!more.room(id)['zh-Hant'] || !more.room(id).vi) lost(`room ${id}`); });
+  [...built.matchAll(/title_en:"([^"]+)"/g)].forEach(([, x]) => { if ((more.stop(x)['zh-Hant'] || []).length !== 2 || (more.stop(x).vi || []).length !== 2) lost(`stop ${x}`); });
   // The pedestal is English in every language, Korean included (user 12-26)
   const plate = (/const PEDESTAL_NAME = '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) || [])[1];
   if (!plate || HANGUL.test(plate) || !fs.readFileSync(path.join(ROOT, 'stages.js'), 'utf8').includes('fillText(PEDESTAL_NAME')) missing.set('pedestal nameplate is not English', LANGS);

@@ -15,7 +15,7 @@ const server = http.createServer((req, res) => {
 const shot = process.argv[2], css = process.argv[3] && fs.readFileSync(process.argv[3], 'utf8');
 let failed = 0;
 const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${ok ? '' : ` — ${JSON.stringify(info)}`}`); if (!ok) failed++; };
-const LANGS = ['en', 'zh', 'ja', 'ru', 'vi'];
+const LANGS = ['en', 'zh', 'zh-Hant', 'ja', 'vi'];
 
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -26,7 +26,7 @@ const LANGS = ['en', 'zh', 'ja', 'ru', 'vi'];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
     await page.route(/tailwindcss|fonts\.googleapis/, (r) => r.fulfill({ body: '', contentType: 'text/plain' }));
-    const snap = async (name) => { if (shot) await page.screenshot({ path: `${shot}-${name}.jpg`, type: 'jpeg', quality: 80 }); };
+    const snapOf = async (p, name) => { if (shot) await p.screenshot({ path: `${shot}-${name}.jpg`, type: 'jpeg', quality: 80 }); }, snap = (name) => snapOf(page, name);
     const ready = async () => {
       await page.waitForFunction(() => typeof state !== 'undefined' && progressStorageReady && renderer.info.render.frame > 3, null, { timeout: 60000 });
       if (css) await page.addStyleTag({ content: css });
@@ -42,7 +42,7 @@ const LANGS = ['en', 'zh', 'ja', 'ru', 'vi'];
       return { open: !document.getElementById('sound-panel').classList.contains('panel-hidden'), enabled: SoundFX.enabled, langs: [...document.querySelectorAll('.lang-opt')].map((b) => b.dataset.lang).join(),
         volume: ChibiSettings.volume, inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, dial: { x: d.left + d.width / 2, y: d.top + d.height / 2, r: d.width / 2 } };
     });
-    check('소리 버튼: 소리를 끄지 않고 팝업이 열림, 언어 6개', open.open && open.enabled && open.langs === 'ko,en,zh,ja,ru,vi' && open.volume === 70, open);
+    check('소리 버튼: 소리를 끄지 않고 팝업이 열림, 언어 6개', open.open && open.enabled && open.langs === 'ko,en,zh,zh-Hant,ja,vi' && open.volume === 70, open);
     if (css) check('폰(375×548)에서 팝업이 화면 안에 들어옴', open.inside, open);
     await snap('ko');
 
@@ -130,7 +130,7 @@ const LANGS = ['en', 'zh', 'ja', 'ru', 'vi'];
     check('한국어로 되돌리면 원래 문구', korean.includes('인사') && again.includes('인사') && /치비언/.test(again) && !/[ぁ-んァ-ヶ]/.test(again.replace('日本語', '')), again.slice(0, 300));
     // First visit: the phone's language, English for any other; a language already picked stays
     const first = {};
-    for (const [locale, want] of [['ko-KR', 'ko'], ['en-US', 'en'], ['ja-JP', 'ja'], ['zh-TW', 'zh'], ['ru-RU', 'ru'], ['vi-VN', 'vi'], ['fr-FR', 'en']]) {
+    for (const [locale, want] of [['ko-KR', 'ko'], ['en-US', 'en'], ['ja-JP', 'ja'], ['zh-CN', 'zh'], ['zh-TW', 'zh-Hant'], ['zh-HK', 'zh-Hant'], ['zh-Hans-HK', 'zh'], ['ru-RU', 'en'], ['vi-VN', 'vi'], ['fr-FR', 'en']]) {
       const c = await browser.newContext({ locale, viewport: { width: 375, height: 548 } }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(e.message));
       await p.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
       await p.route(/tailwindcss|fonts\.googleapis/, (r) => r.fulfill({ body: '', contentType: 'text/plain' }));
@@ -140,13 +140,28 @@ const LANGS = ['en', 'zh', 'ja', 'ru', 'vi'];
       await p.evaluate(() => ChibiSettings.setLanguage('ja')); await p.reload(); const b = await look(); await c.close();
       first[locale] = a.lang === want && a.html.startsWith(want) && a.walk === want && /[가-힣]/.test(a.title) === (want === 'ko') && b.lang === 'ja' || { a, b };
     }
-    { // Russian and Vietnamese visitors from before 12-26 have English noted for the walk; it was handed over, not chosen
-      const c = await browser.newContext({ locale: 'ko-KR' }), p = await c.newPage();
-      await p.route(/three\.min|tailwindcss|fonts\.googleapis/, (r) => r.fulfill({ body: '', contentType: 'text/plain' }));
-      await p.addInitScript(() => { if (!localStorage.length) { localStorage.setItem('chibion-settings-v1', '{"lang":"ru","volume":33}'); localStorage.setItem('slw.lang', 'en'); } });
-      const look = () => p.evaluate(() => [ChibiSettings.lang, ChibiSettings.volume, localStorage.getItem('slw.lang')].join());
-      await p.goto(`${base}/pang.html`); const a = await look(); await p.evaluate(() => localStorage.setItem('slw.lang', 'en')); await p.reload(); const b = await look(); await c.close();
-      check('예전 러시아어 설정은 그대로, 그 뒤 워크에서 고른 영어는 따름', a === 'ru,33,ru' && b === 'en,33,en', { a, b });
+    { // Settings from before 12-26 have English noted for the walk; it was handed over, not chosen. Russian went on 12-28: it opens like a first visit
+      const seen = {};
+      for (const [name, locale, saved, wl, want] of [['vi', 'ko-KR', '{"lang":"vi","volume":33}', 'en', 'vi'], ['ru-old', 'ko-KR', '{"lang":"ru","volume":33}', 'en', 'ko'],
+        ['ru', 'ru-RU', '{"lang":"ru","volume":33,"walk6":true}', 'ru', 'en'], ['ru-taiwan', 'zh-TW', '{"lang":"ru","volume":33,"walk6":true}', 'ru', 'zh-Hant']]) {
+        const c = await browser.newContext({ locale }), p = await c.newPage(); // no error check: three.js is left out here
+        await p.route(/three\.min|tailwindcss|fonts\.googleapis/, (r) => r.fulfill({ body: '', contentType: 'text/plain' }));
+        await p.addInitScript(([s, w]) => { if (!localStorage.length) { localStorage.setItem('chibion-settings-v1', s); localStorage.setItem('slw.lang', w); } }, [saved, wl]);
+        const look = () => p.evaluate(() => [ChibiSettings.lang, ChibiSettings.volume, localStorage.getItem('slw.lang')].join());
+        await p.goto(`${base}/pang.html`); const one = await look(); await p.evaluate(() => localStorage.setItem('slw.lang', 'en')); await p.reload(); const two = await look(); await c.close();
+        seen[name] = one === `${want},33,${want}` && two === 'en,33,en' || { one, two };
+      }
+      check('없어진 러시아어 설정은 폰 언어로(음량 유지), 그 뒤 워크에서 고른 영어는 따름', Object.values(seen).every((v) => v === true), seen);
+      const walks = {}; // the walk opened by its own address
+      for (const [locale, saved, want] of [['zh-TW', null, 'zh-Hant'], ['zh-CN', null, 'zh-Hans'], ['ru-RU', 'ru', 'en'], ['ko-KR', 'zh-Hant', 'zh-Hant']]) {
+        const c = await browser.newContext({ locale }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(e.message));
+        await p.addInitScript((s) => { if (s) localStorage.setItem('slw.lang', s); }, saved);
+        await p.goto(`${base}/walk.html`); await p.waitForSelector('#enter:not([disabled])', { timeout: 90000 });
+        const w = await p.evaluate(() => ({ lang: document.documentElement.lang, text: document.getElementById('gate').innerText, langs: [...document.querySelector('#gate select').options].map((o) => o.value).join() }));
+        if (saved === 'zh-Hant') await snapOf(p, 'walk-zh-Hant'); await c.close();
+        walks[`${locale}/${saved}`] = w.lang === want && w.langs === 'ko,en,ja,zh,zh-Hant,vi' && (want !== 'zh-Hant' || w.text.includes('進入')) || w;
+      }
+      check('워크를 바로 열어도 번체·간체 구분, 러시아어 설정은 영어로', Object.values(walks).every((v) => v === true), walks);
     }
     check('첫 방문 = 폰 언어(그 외는 영어), 직접 고른 언어는 유지', Object.values(first).every((v) => v === true), first);
     check('페이지 오류 없음', !errors.length, errors);
