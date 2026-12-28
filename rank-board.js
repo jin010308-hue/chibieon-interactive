@@ -12,9 +12,12 @@
     rate: '잠시 후 다시 등록해 주세요.', score: '이 점수는 등록할 수 없어요.', device: '기기 식별 정보를 확인하지 못했어요. 페이지를 새로고침해 주세요.', 'store-error': '랭킹 저장 중 서버 오류가 발생했어요. 잠시 후 다시 시도해 주세요.', offline: '랭킹을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.' };
   const why = (data) => (data.reason === 'wait' ? `닉네임은 ${data.days}일 뒤에 다시 정할 수 있어요.` : MSG[data.why] || MSG[data.reason] || MSG.offline);
   const CSS = `.rk-new{flex-wrap:wrap}.rk-new input[name=nick]{flex:1 1 120px}.rk-new input[name=pin]{flex:0 1 112px}
+.rk-new input[type=text]::placeholder{font-size:13px}
 .rk-new label{flex:1 0 100%;display:flex;gap:7px;align-items:flex-start;min-height:24px;font-size:12px;font-weight:800;line-height:1.4;color:#282150;text-align:left;cursor:pointer}
 .rk-new label input{flex:none;width:18px;height:18px;margin:0;padding:0;accent-color:#6a4cf0}
-.rk-new p{flex:1 0 100%;margin:0;font-size:11px;font-weight:600;line-height:1.5;color:#4a3e84;text-align:left;word-break:keep-all}
+.rk-new p{flex:1 0 100%;margin:0;font-size:11px;font-weight:600;line-height:1.5;color:#4a3e84;text-align:justify;word-break:normal;line-break:strict}
+.rk-new p:lang(en),.rk-new p:lang(vi){text-align:left}
+.rk-new p+p{margin-top:2px;padding-top:9px;border-top:1.5px solid #cbc3ef}
 .rk-form.rk-new button{flex:1 1 auto;min-height:38px}
 .rk-go{align-items:center}.rk-go span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:14px;font-weight:800;color:#282150}
 .rk-me{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;margin-top:2px;font-size:11.5px;font-weight:700;color:#4a3e84}
