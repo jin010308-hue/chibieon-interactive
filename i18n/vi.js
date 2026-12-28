@@ -894,6 +894,8 @@ ChibiSettings.addLanguage('vi', {
 "올클리어! 행운이 이어졌어요! 🎉": "Xóa sạch! May mắn nối tiếp! 🎉",
 "월드 랭킹 서버를 준비하고 있어요. 곧 열릴 거예요!": "Bảng xếp hạng thế giới đang được chuẩn bị. Sắp mở!",
 "이름은 1~10자로, 바른 말로 적어 주세요.": "Tên từ 1–10 ký tự và lịch sự nhé.",
+"이름에는 괄호를 쓸 수 없어요.": "Tên không được có dấu ngoặc.",
+"이름에 쓸 수 없는 말이 들어 있어요. 다른 이름을 적어 주세요.": "Tên có từ không được phép dùng. Vui lòng chọn tên khác.",
 "잠시 후 다시 등록해 주세요.": "Vui lòng đăng lại sau giây lát.",
 "이 점수는 등록할 수 없어요.": "Không thể đăng điểm này.",
 "기기 식별 정보를 확인하지 못했어요. 페이지를 새로고침해 주세요.": "Không xác định được thiết bị. Vui lòng tải lại trang.",

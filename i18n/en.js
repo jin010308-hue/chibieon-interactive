@@ -894,6 +894,8 @@ ChibiSettings.addLanguage('en', {
 "올클리어! 행운이 이어졌어요! 🎉": "All clear! Your luck is linked! 🎉",
 "월드 랭킹 서버를 준비하고 있어요. 곧 열릴 거예요!": "The world ranking is being prepared. Opening soon!",
 "이름은 1~10자로, 바른 말로 적어 주세요.": "Please use a polite name of 1–10 characters.",
+"이름에는 괄호를 쓸 수 없어요.": "Names can't contain brackets.",
+"이름에 쓸 수 없는 말이 들어 있어요. 다른 이름을 적어 주세요.": "That name contains a word we can't show. Please try another name.",
 "잠시 후 다시 등록해 주세요.": "Please try again in a moment.",
 "이 점수는 등록할 수 없어요.": "This score can't be submitted.",
 "기기 식별 정보를 확인하지 못했어요. 페이지를 새로고침해 주세요.": "This device could not be identified. Please reload the page.",
