@@ -6,7 +6,7 @@
   <title>치비언 (Chibion) - GKL 마스코트 3D 인터랙티브</title>
 
   <script src="device-fit.js"></script>
-  <script src="test-server.js"></script><script src="backup.js"></script><script src="move-address.js"></script>
+  <script src="test-server.js"></script><script src="backup.js"></script><script src="move-address.js"></script><script src="record-merge.js"></script><script src="record-carry.js"></script>
   <script src="chibi-settings.js"></script>
 
   <!-- Google Fonts: Inter & Jua (Cute Korean Accent) -->
@@ -387,6 +387,16 @@
     #stamp-list > div { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; }
     #stamp-list small { font-size: 11px; font-weight: 600; color: rgba(58, 42, 128, 0.8); }
     #stamp-list button { min-height: 32px; padding: 4px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; background: #7c3aed; color: #fff; border: 0; }
+    /* Recovery code (carry-panel.js) */
+    #carry-modal { z-index: 74; } #carry-modal p { white-space: pre-line; } #carry-modal form { display: contents; }
+    .carry-qr { align-self: center; width: min(52vw, 196px, 30vh); height: auto; border-radius: 12px; }
+    .carry-code { padding: 10px 6px; border-radius: 14px; background: #f4f2ff; font-size: clamp(20px, 6.4vw, 25px); font-weight: 900; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; user-select: all; -webkit-user-select: all; }
+    .carry-input { min-height: 52px; width: 100%; border-radius: 16px; border: 2px solid #cdc5f1; background: #fff; color: #282150; font-size: 21px; font-weight: 800; letter-spacing: 0.04em; text-align: center; text-transform: uppercase; user-select: text; -webkit-user-select: text; }
+    .carry-input:focus { outline: none; border-color: #6d4def; } .carry-input::placeholder { color: #b9aff0; }
+    .carry-msg { font-size: 13px; font-weight: 700; color: #6d4def; } .carry-msg:empty { display: none; }
+    .carry-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .carry-two > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 6px; border-radius: 16px; background: #f4f2ff; font-size: 13px; font-weight: 700; }
+    .carry-two small { font-size: 12px; color: #635991; } .carry-two b { font-size: 22px; }
+    #btn-carry-journey { flex: none; margin: 8px 14px 12px; }
     .stamp-seal { width: 68px; height: 68px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; border: 2px dashed #b9aff0; color: #8d80cf; background: rgba(255, 255, 255, 0.5); }
     /* Chrome draws <geolocation> itself and refuses clicks on see-through or gradient styles: keep it solid */
     #stamp-modal .secret-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: #f5f3fe; } /* the glass blur made the button unclickable */
@@ -2116,7 +2126,7 @@
       <button id="btn-stamp-reload" type="button" class="secret-main" hidden>📍 다시 권한 요청하기</button>
       <button id="btn-stamp-check" type="button" class="secret-main">내 위치로 확인하기</button>
       <button id="btn-stamp-external" type="button" class="secret-plain" hidden>🌐 기본 브라우저로 열기</button>
-      <p class="secret-note">위치는 이 기기에서 매장과의 거리를 잴 때만 쓰고, 저장하거나 보내지 않아요. 스탬프는 지금 쓰는 브라우저에 저장돼요.</p>
+      <p class="secret-note">위치는 이 기기에서 매장과의 거리를 잴 때만 쓰고, 저장하거나 보내지 않아요. 스탬프는 지금 쓰는 브라우저에 저장되고, 복구 코드로 옮길 수 있어요.</p>
       <button id="btn-stamp-close" type="button" class="secret-plain">닫기</button>
     </div>
   </div>
@@ -2196,6 +2206,8 @@
     </div>
     <div class="set-label">진동</div>
     <button id="btn-vibration" type="button" class="set-switch action-btn w-full" aria-label="진동 전환"></button>
+    <div class="set-label">기록</div>
+    <button id="btn-carry" type="button" class="set-switch action-btn w-full">🔑 기록 옮기기</button>
     <p class="ios-only text-[11px] font-semibold text-amber-800/80 text-center mt-2">소리가 안 나면 아이폰의 무음 모드를 꺼 주세요</p>
   </aside>
 
@@ -13946,6 +13958,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const ahead = level * 100 + affection > state.level * 100 + state.affection;
       state.luckyPopBest = Math.max(state.luckyPopBest || 0, Math.floor(Number(other.luckyPopBest) || 0));
       readSnacks(other); readBook(other);
+      if (other.worldsSeen === true) state.worldsSeen = true;
       const stamps = readStamps(other), fresh = Object.keys(stamps).filter((id) => !STORE_STAMPS[id]);
       fresh.forEach((id) => { STORE_STAMPS[id] = stamps[id]; });
       if (ahead) {
@@ -19219,6 +19232,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
   <script src="four-cut.js"></script>
   <script src="level-journey.js"></script>
   <script src="collection-book.js"></script>
+  <script src="carry-panel.js"></script>
   <script src="effects-core.js"></script>
   <script src="game-effects.js"></script>
   <script src="bubble-party.js"></script>

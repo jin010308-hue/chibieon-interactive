@@ -2,7 +2,7 @@
    people want to keep levelling up). Data only: index.html and pang.html both load it, and index.html draws it (level-journey.js).
    Everything NOT listed here is open from the start on purpose: AR, the studio and the three halls, badge, touch modes, stamps, the walk.
    Secret costumes are earned at the stores, never by level. */
-window.LevelPlan = (() => {
+(typeof window === 'undefined' ? module.exports : window).LevelPlan = (() => { // api/carry.js reads the same table on the server
   'use strict';
   // One line per level; a new item must be added to a line (guard "해금표"), or it is simply open from the start.
   // Kinds: game · cos (costume) · acc (prop, pet) · mask (family of 8) · emote · tex (texture) · color · snack · frame (four-cut) · place (a whole mode) · world (background)

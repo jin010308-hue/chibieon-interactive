@@ -4,7 +4,7 @@
   'use strict';
   if (new URLSearchParams(location.search).get('test') === '1' || !/^https?:$/.test(location.protocol)) return;
   const URL_ = '/api/backup';
-  const KEYS = ['chibion-progress-v1', 'chibion_pang_best_v2', 'chibion-rank-v1', 'chibion-settings-v1', 'slw.stamps', 'slw.errands', 'slw.visited'];
+  const KEYS = ['chibion-progress-v1', 'chibion_pang_best_v2', 'chibion-rank-v1', 'chibion-settings-v1', 'slw.stamps', 'slw.errands', 'slw.visited', 'chibion-carry-v1'];
   let store;
   try { store = root.localStorage; store.getItem(KEYS[0]); } catch (e) { return; }
   const put = (data) => { try { Object.keys(data || {}).forEach((k) => { if (KEYS.includes(k)) store.setItem(k, data[k]); }); } catch (e) { /* full or blocked */ } };
