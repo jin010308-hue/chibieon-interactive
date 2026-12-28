@@ -16,7 +16,7 @@
   const KEY = PREFIX + 'chibion-settings-v1';
   const LANGUAGES = [
     { id: 'ko', name: '한국어', html: 'ko' }, { id: 'en', name: 'English', html: 'en' }, { id: 'zh', name: '简体中文', html: 'zh-CN' },
-    { id: 'ja', name: '日本語', html: 'ja' }, { id: 'ru', name: 'Русский', html: 'ru' }, { id: 'vi', name: 'Tiếng Việt', html: 'vi' }
+    { id: 'zh-Hant', name: '繁體中文', html: 'zh-Hant' }, { id: 'ja', name: '日本語', html: 'ja' }, { id: 'vi', name: 'Tiếng Việt', html: 'vi' }
   ];
   const DEFAULT_VOLUME = 70; // plays at the loudness the app had before the dial, so there is room above it
   const HANGUL = /[가-힣]/;
@@ -28,9 +28,10 @@
   const clampVolume = (v) => Math.max(0, Math.min(100, Math.round(Number(v))));
   const state = { lang: 'ko', volume: DEFAULT_VOLUME, lastVolume: DEFAULT_VOLUME, vibration: true };
   // First visit: open in the phone's language, English when it is not one of the six (user 12-24; before, everyone got Korean).
-  // Any Chinese gets the Simplified text, the only one there is.
+  // Taiwan, Hong Kong and Macau phones get Traditional Chinese, any other Chinese gets Simplified. walk.html: slwMore.start in i18n/walk.js.
   function phoneLang() {
-    const id = String(root.navigator.language || 'ko').toLowerCase().split(/[-_]/)[0];
+    const tag = String(root.navigator.language || 'ko').toLowerCase().replace(/_/g, '-');
+    const id = /^zh\b(?!.*-hans).*-(hant|tw|hk|mo)\b/.test(tag) ? 'zh-Hant' : tag.split('-')[0];
     return isLang(id) ? id : 'en';
   }
   function load() {
@@ -46,8 +47,9 @@
     }
     // The walk has its own language and sound switches. The latest choice wins on both pages.
     const wl = read(PREFIX + 'slw.lang'), ws = read(PREFIX + 'slw.sound');
-    // Until 12-26 the walk had no Russian or Vietnamese and was given English: such a note is not a choice (settings without walk6)
-    const handedEnglish = !(saved && saved.walk6) && wl === 'en' && (state.lang === 'ru' || state.lang === 'vi');
+    // Until 12-26 the walk had no Vietnamese (nor Russian) and was given English: such a note is not a choice (settings without walk6).
+    // Russian was replaced by Traditional Chinese (user 12-28): a saved 'ru' is unknown now, so it opens like a first visit and keeps the volume.
+    const handedEnglish = !!saved && !saved.walk6 && wl === 'en' && (!known || state.lang === 'vi');
     if (isLang(wl) && wl !== state.lang && !handedEnglish) state.lang = wl;
     if (ws === 'off' && state.volume > 0) { state.lastVolume = state.volume; state.volume = 0; }
     if (ws === 'on' && state.volume === 0) state.volume = state.lastVolume;

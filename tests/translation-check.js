@@ -5,7 +5,7 @@
 // Usage: node tests/translation-check.js   (exit 1 when a text is missing)
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const acorn = require('acorn'), walk = require('acorn-walk');
-const ROOT = path.resolve(__dirname, '..'), LANGS = ['en', 'zh', 'ja', 'ru', 'vi'], HANGUL = /[가-힣]/, HOLE = '\u0001';
+const ROOT = path.resolve(__dirname, '..'), LANGS = ['en', 'zh', 'zh-Hant', 'ja', 'vi'], HANGUL = /[가-힣]/, HOLE = '\u0001';
 const PAGES = ['index.html', 'pang.html', 'qr.html'], GAMES = 'src/games/chibieonRussianBlackjack';
 // Never translated: text painted on props, costumes and signs, the default name on the badge, the language names, fonts to load
 const KEEP = new Set(['행운', '한국어', '태권도', '부산']);
@@ -71,9 +71,10 @@ function texts() {
   }
   // walk.html is a built file with all six languages inside: every one must have every text, and only Korean may be in Korean
   const built = fs.readFileSync(path.join(ROOT, 'walk.html'), 'utf8'), walk = {}, lost = (what, l) => missing.set(`walk.html  ${what}`, [l]);
-  for (const [, l, body] of built.matchAll(/\b(ko|en|ja|zh|ru|vi):\{(title:"[^}]*corridor:"[^"]*")\}/g)) walk[l] = Object.fromEntries([...body.matchAll(/(\w+):"([^"]*)"/g)].map(([, k, v]) => [k, v]));
+  for (const [, l, body] of built.matchAll(/\b(ko|en|ja|zh|zh-Hant|vi)"?:\{(title:"[^}]*corridor:"[^"]*")\}/g)) walk[l] = Object.fromEntries([...body.matchAll(/(\w+):"([^"]*)"/g)].map(([, k, v]) => [k, v]));
   if (!walk.ko || Object.keys(walk.ko).length < 30) lost('texts not found', 'ko');
   else LANGS.forEach((l) => Object.keys(walk.ko).forEach((k) => { if (!walk[l] || !walk[l][k] || HANGUL.test(walk[l][k])) lost(k, l); }));
+  if (!built.includes('html:lang(zh-Hant)') || !built.includes('(hant|tw|hk|mo)')) lost('a rebuild lost the Traditional Chinese patch', 'zh-Hant');
   // The pedestal is English in every language, Korean included (user 12-26)
   const plate = (/const PEDESTAL_NAME = '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) || [])[1];
   if (!plate || HANGUL.test(plate) || !fs.readFileSync(path.join(ROOT, 'stages.js'), 'utf8').includes('fillText(PEDESTAL_NAME')) missing.set('pedestal nameplate is not English', LANGS);
