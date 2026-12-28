@@ -112,7 +112,7 @@ const server = http.createServer((req, res) => {
     const ready = (page) => page.waitForFunction(() => typeof state !== 'undefined' && window.CarryPanel && renderer.info.render.frame > 2, null, { timeout: 90000 });
     const click = (page, text) => page.evaluate((t) => { const b = [...document.querySelectorAll('#carry-modal button')].find((x) => x.textContent === t); if (!b) throw new Error('no button ' + t); b.click(); }, text);
     const shot = async (page, name) => { if (OUT) { fs.mkdirSync(OUT, { recursive: true }); await page.screenshot({ path: path.join(OUT, name + '.jpg'), type: 'jpeg', quality: 88 }); } };
-    const title = (page, text) => page.waitForFunction((t) => (document.getElementById('carry-title') || {}).textContent === t && document.getElementById('carry-modal').classList.contains('open'), text, { timeout: 60000 });
+    const title = (page, text) => page.waitForFunction((t) => (document.getElementById('carry-title') || {}).textContent === t && document.getElementById('carry-modal').classList.contains('open'), text, { timeout: 60000 }).catch(async (e) => { throw new Error(`no window "${text}", but: ${await page.evaluate(() => document.getElementById('carry-modal').textContent)}`); });
 
     const typed = async (mine) => {
     // typing the code by hand, in English
