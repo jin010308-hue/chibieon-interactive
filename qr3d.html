@@ -264,9 +264,10 @@ $('back').onclick=()=>{if(goal)toggle();st.focus()};
 
 let clock=0,slow=0,seen=0;
 function frame(now){const raw=now-last,dt=Math.min(.05,raw/1000||0);last=now;
+  const el=Math.min(1,raw/1000||0);                         // the change follows the real clock: slow devices skip frames, not slow down
   if(++seen>20&&seen<=80&&raw<500){slow+=raw;if(seen===80&&slow/60>26&&renderer.getPixelRatio()>1.25)renderer.setPixelRatio(1.25),renderer.setSize(W,H,false)}   // a slow phone draws fewer pixels
   clock+=dt;
-  T=goal?Math.min(END,T+dt*SPEED):Math.max(0,T-dt*1.55*SPEED);hov+=((want&&T===0?1:0)-hov)*(1-Math.exp(-dt*9));U.uHov.value=hov;
+  T=goal?Math.min(END,T+el*SPEED):Math.max(0,T-el*1.55*SPEED);hov+=((want&&T===0?1:0)-hov)*(1-Math.exp(-dt*9));U.uHov.value=hov;
   if(!drag){yaw+=vy*dt;vy*=Math.exp(-dt*2.6);idle+=dt;if(idle>2.5&&T===0){const g=Math.round(yaw/(2*Math.PI))*2*Math.PI+.42*Math.sin(clock*.55);yaw+=(g-yaw)*(1-Math.exp(-dt*1.4))}}
   pose(calm?0:clock,T,yaw);draw();requestAnimationFrame(frame)}
 window.chibionQR={seek(t,T,y){$('rays').getAnimations().forEach(a=>{a.pause();a.currentTime=t*1000});pose(t,T,y);draw()},toggle,state:()=>({T,goal}),info:()=>({...renderer.info.render,beads:N})};
