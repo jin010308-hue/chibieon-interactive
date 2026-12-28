@@ -28,6 +28,14 @@
   // a stamp or a place without a day is worth less than one with a day
   const firstDay = (x, y) => (!x ? y : !y ? x : earlier(x, y));
 
+  // Attendance: { 'YYYY-MM': days of that month as bits }. Bad entries are dropped; the same day on both sides counts once.
+  function attend(a, b) {
+    const out = {};
+    [a, b].forEach((m) => Object.entries(obj(m)).forEach(([k, v]) => { if (/^20\d\d-(0[1-9]|1[0-2])$/.test(k) && Number.isInteger(v) && v > 0 && v < 2 ** 31) out[k] = out[k] | v; }));
+    return out;
+  }
+  const attendDays = (m) => Object.values(attend(m)).reduce((n, v) => { for (; v; v &= v - 1) n++; return n; }, 0);
+
   function mergeProgress(a, b, look) {
     if (!a || !b) return a || b;
     const P = levelPlan(), top = far(b) > far(a) ? b : a, side = look === 'a' ? a : look === 'b' ? b : top, other = side === a ? b : a;
@@ -41,6 +49,7 @@
       luckyPopBest: Math.max(int(a.luckyPopBest, 1e9), int(b.luckyPopBest, 1e9)),
       storeStamps: union(a.storeStamps, b.storeStamps, firstDay),
       book: union(a.book, b.book, firstDay),
+      attend: attend(a.attend, b.attend),
       snacks: { ...sb, ...sa, tasted: union(sa.tasted, sb.tasted, (x, y) => Math.max(int(x, 1e6), int(y, 1e6))), fortune: (String(fb.day || '') > String(fa.day || '') ? sb.fortune : sa.fortune) || null },
       worldsSeen: a.worldsSeen === true || b.worldsSeen === true
     };
@@ -79,5 +88,5 @@
   const validCode = (code) => typeof code === 'string' && code.length === 12 && [...code].every((c) => ABC.includes(c)) && checkLetter(code.slice(0, 11)) === code[11];
   const makeCode = (bytes) => { const s = Array.from(bytes).slice(0, 11).map((n) => ABC[n % 32]).join(''); return s + checkLetter(s); };
   const showCode = (code) => tidy(code).slice(0, 12).replace(/(.{4})(?=.)/g, '$1-');
-  return { KEYS, PROGRESS, RANK, clean, merge, mark, summary, progressOf, rankOf, tidy, validCode, makeCode, showCode };
+  return { attend, attendDays, KEYS, PROGRESS, RANK, clean, merge, mark, summary, progressOf, rankOf, tidy, validCode, makeCode, showCode };
 });

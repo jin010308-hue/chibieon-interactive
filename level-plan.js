@@ -8,7 +8,7 @@
   // Kinds: game · cos (costume) · acc (prop, pet) · mask (family of 8) · emote · tex (texture) · color · snack · frame (four-cut) · place (a whole mode) · world (background)
   // Games: two to start, then one at every even level (user 12-26: button order and levels must follow one rule). Same order as the picker tiles.
   const LEVELS = {
-    1: { game: 'pop cup', emote: 'hello bow cheer love excited curious', acc: 'glasses clover', color: 'original clover', tex: 'clay', snack: 'bungeo samgak melon cookie', place: 'book' },
+    1: { game: 'pop cup', emote: 'hello bow cheer love excited curious', acc: 'glasses clover', color: 'original clover', tex: 'clay', snack: 'bungeo samgak melon cookie', place: 'book attend' },
     2: { game: 'card', acc: 'hat scarf' },
     3: { cos: 'dealer', place: 'fourcut', frame: 'cream chip sky', emote: 'flower kiss shock', acc: 'magnifier p_heartglass' },
     4: { game: 'link', color: 'sky', snack: 'cone daifuku', acc: 'gift kf94Mask' },

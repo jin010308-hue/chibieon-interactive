@@ -644,7 +644,7 @@
     @media (min-width: 640px) and (min-height: 501px), (min-width: 640px) and (orientation: portrait) {
       #btn-toggle-modes { order: -9; } #btn-ar { order: -8; } #btn-clay { order: -7; } #btn-emote { order: -6; } #btn-accessory { order: -5; }
       #btn-costume { order: -4; } #btn-fur { order: -3; } #btn-bg { order: -2; } #btn-color-studio, #btn-badge { order: -1; }
-      #btn-sound { order: 1; } #btn-games { order: 2; } #btn-snack, #btn-fourcut { order: 3; } #btn-stamp, #btn-book { order: 4; } #btn-walk { order: 5; }
+      #btn-sound { order: 1; } #btn-games { order: 2; } #btn-snack, #btn-fourcut { order: 3; } #btn-attend, #btn-stamp, #btn-book { order: 4; } #btn-walk { order: 5; }
     }
     /* Phones, upright or sideways: four labelled buttons (user 12-25, "B안"). A group opens as a tray above the bottom bar.
        Old: a 2-column grid of 14 buttons, 12 of them an emoji without a word, over the right side of the chip ring; the same five
@@ -1527,6 +1527,7 @@
   <link rel="stylesheet" href="play-time.css" />
   <link rel="stylesheet" href="hud-card.css" />
   <link rel="stylesheet" href="collection-book.css" />
+  <link rel="stylesheet" href="attendance.css" />
 <style>/* test servers: no Vercel preview toolbar over the game (user 12-26) */ vercel-live-feedback{display:none!important}</style>
   <link rel="stylesheet" href="device-fit.css" />
   <!-- last on purpose: the Tailwind script used to add its styles at the end of the head -->
@@ -1873,6 +1874,8 @@
 
       <!-- What the next level opens, without colour; a tap shows the whole way (level-journey.js) -->
       <button id="btn-journey" type="button" class="action-btn" aria-haspopup="dialog"><b></b><span class="jn-next"></span><i aria-hidden="true">›</i></button>
+      <!-- Only while today's stamp is waiting (attendance.js) -->
+      <button id="btn-attend-now" type="button" class="action-btn" aria-haspopup="dialog" hidden><span aria-hidden="true">📅</span><b></b><i aria-hidden="true">›</i></button>
 
       <div id="hud-shortcuts">
         <button id="btn-emote-shortcut" type="button" class="action-btn">
@@ -2037,6 +2040,13 @@
             title="네 컷 사진관" aria-label="네 컷 사진관: 포즈 네 장 찍기">
       <span>🎞️</span>
       <span class="hidden sm:inline">네 컷</span>
+    </button>
+    <button id="btn-attend"
+            type="button"
+            class="action-btn glass-panel rounded-2xl px-3 py-2.5 text-xs sm:text-sm font-bold text-amber-950 flex items-center gap-1.5"
+            title="출석 체크" aria-label="출석 체크: 하루에 하나씩 도장 찍고 보상 받기" aria-haspopup="dialog">
+      <span>📅</span>
+      <span class="hidden sm:inline">출석</span>
     </button>
     <button id="btn-stamp"
             type="button"
@@ -2467,6 +2477,7 @@
   <script src="pet-sculpt.js"></script>
   <script src="pets.js"></script>
   <script src="showtime-wardrobe.js"></script>
+  <script src="attendance-gifts.js"></script>
   <script src="reference-costumes.js"></script>
   <script src="halloween-costumes.js"></script>
   <script src="secret-costumes.js"></script>
@@ -7074,7 +7085,7 @@
     const PROP_FX = { t: 0 };
     function updatePropFx(dt) {
       if (window.FunPlay) FunPlay.frame(dt);
-      SHOWTIME.frame(dt);
+      SHOWTIME.frame(dt); ATTEND_GIFTS.frame(dt);
       PROP_FX.t += dt;
       const t = PROP_FX.t;
       const fan = ACC_BY_ID.fan;
@@ -7129,7 +7140,7 @@
       { id: 'moto', name: '오토바이', icon: '🏍️', slot: 'ride', build: buildMotorcycle, rideLift: BIKE_LIFT, speech: '부릉부릉~ 출발합니다! 🏍️',
         arms: { l: { z: -0.08, x: -0.68 }, r: { z: 0.08, x: -0.68 } } }
     ];
-    ACCESSORIES.push(...FUN_PROPS.list, ...PET_PROPS.list, ...SHOWTIME.props); // fun-wardrobe.js, pets.js, showtime-wardrobe.js
+    ACCESSORIES.push(...FUN_PROPS.list, ...PET_PROPS.list, ...SHOWTIME.props, ...ATTEND_GIFTS.list); // fun-wardrobe.js, pets.js, showtime-wardrobe.js, attendance-gifts.js
     const ACC_BY_ID = {};
     // Independent prop toggles saved in addition to the legacy slot map for robust v1 save migration.
     const CHIBION_PROP_IDS = ['wings', 'kf94Mask', 'tumbler2_3'];
@@ -7228,7 +7239,13 @@
       if (left) queueMicrotask(() => { row.scrollLeft = left; });
       row.addEventListener('scroll', () => { COLOR_ROW.left = row.scrollLeft; }, { passive: true });
     }
-    function accessoryItemUnlocked(def) { return def.mask ? isOpen('mask', def.section) : isOpen('acc', def.id); }
+    // Attendance (attendance.js): 'YYYY-MM' -> the days of that month as bits (day 1 = bit 0). Korean dates from the server, only ever added to.
+    // Bits keep the cookie backup small, and joining two devices is a plain OR: the same day on both is one day.
+    const ATTEND = {};
+    const attendCount = () => RecordMerge.attendDays(ATTEND);
+    // (Kept up here: the prop list is drawn while this script still runs, and a const further down stopped the whole page for real players.)
+    // Attendance gifts (def.attend = stamps needed) open by coming back, never by level. Test mode opens them like the secret costumes.
+    function accessoryItemUnlocked(def) { return def.attend ? TEST_MODE || attendCount() >= def.attend : def.mask ? isOpen('mask', def.section) : isOpen('acc', def.id); }
     ACCESSORIES.slice().forEach(registerAccessory);
 
     // slot -> equipped id
@@ -7512,7 +7529,7 @@
     }
 
     const ACC_UI = { maskMenu: null };
-    const ACC_SECTIONS = { zodiac: { title: '🐯 십이지 수호단 모자' } };
+    const ACC_SECTIONS = { zodiac: { title: '🐯 십이지 수호단 모자' }, attend: { title: '📅 출석 선물' } };
     // picker tile icon: a render of the mask's 3D model
     function maskIcon(src) {
       return `<img src="${src}" alt="" width="34" height="34" style="width:34px;height:34px;object-fit:contain" loading="lazy" decoding="async">`;
@@ -7568,12 +7585,13 @@
           <span class="text-2xl leading-none ${open ? '' : 'lock-icon'}">${def.icon}</span>
           <span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>${
           def.grip && open ? `<span class="text-[9px] font-bold ${def.grip === 'one' ? 'text-sky-700' : 'text-rose-700'}">${def.grip === 'one' ? '✋ 한 손' : '🙌 두 손'}</span>` : ''}${
-          open ? '' : lockTag(lockLevel('acc', def.id))}${
+          open ? '' : def.attend ? `<span class="lock-tag">📅 ${def.attend}일</span>` : lockTag(lockLevel('acc', def.id))}${
           covered ? '<span class="text-[9px] font-bold text-amber-700">👘 옷에 가려짐</span>' : ''}${
           maskBlocked && open ? '<span class="text-[9px] font-bold text-rose-700">🎭 가면 중</span>' : ''}`;
         btn.addEventListener('click', () => {
           if (!accessoryItemUnlocked(def)) {
             SoundFX.locked();
+            if (def.attend) { showToast('📅', `출석 도장 ${def.attend}개를 모으면 받아요!`); return; }
             showToast('🔒', `친밀도 Lv.${lockLevel('acc', def.id)}이 되면 '${def.name}'을(를) 착용할 수 있어요!`);
             return;
           }
@@ -13187,7 +13205,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     // The glass butterfly sits on the bare back: on a costume it sank into the cloth, on wide ones it was inside the bread or the ball
     // and only its wings came out. Measured per outfit: how far out it has to be (user 12-27).
     const BACK_OUT = { t_seoul: 0.28, t_vlog: 0.28, n_sandwich: 0.28, n_disco: 0.28, f_berry: 0.2, f_chef: 0.2, furisode_kimono: 0.2, ref_panda: 0.2, witch: 0.2, secret_poseidon: 0.2, ref_hanfu: 0.16, mens_yukata: 0.16, dracula: 0.16, n_star: 0.12, n_cloud: 0.12, n_slot: 0.12, jackolantern: 0.12 };
-    const MANE_UP = { p_nest: 0.1, p_propeller: 0.09, p_tiara: 0.08, hat: 0.05 }; // the lion's mane stands higher than the chip ring
+    const MANE_UP = { p_nest: 0.1, p_propeller: 0.09, p_tiara: 0.08, a_laurel: 0.08, hat: 0.05 }; // the lion's mane stands higher than the chip ring
     const PAL_OUT = new Set(['n_frost', 'jackolantern', 't_runner', 'ref_mummy', 't_busan', 't_fisher', 'royal_red', 't_taekwondo'].map((k) => 'move_' + k).concat('surprisebox'));
     function clearClothes() {
       const id = COS.active && cosBody.visible ? COS.active.id : null;
@@ -13892,7 +13910,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     let progressStorageReady = false;
     // Two tabs share one save. progressSeen = the stored text this tab last read or wrote, progressLook = its own look at that time.
     let progressSeen = null, progressLook = '';
-    const PROGRESS_EARNED = ['savedAt', 'level', 'affection', 'unlockPlan', 'legacyLevel', 'keptOpen', 'unlockedStudio', 'unlockedEmotes', 'unlockedAccessories', 'unlockedFur', /* the four flags: older saves */ 'luckyPopBest', 'storeStamps', 'worldsSeen', 'snacks', 'book'];
+    const PROGRESS_EARNED = ['savedAt', 'level', 'affection', 'unlockPlan', 'legacyLevel', 'keptOpen', 'unlockedStudio', 'unlockedEmotes', 'unlockedAccessories', 'unlockedFur', /* the four flags: older saves */ 'luckyPopBest', 'storeStamps', 'worldsSeen', 'snacks', 'book', 'attend'];
     const lookOf = (data) => { const look = { ...data }; PROGRESS_EARNED.forEach((key) => delete look[key]); return look; };
 
     function progressSnapshot() {
@@ -13924,6 +13942,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           luckyPopBest: state.luckyPopBest || 0,   // mini-game best score (added field)
           snacks: { tasted: { ...SNACK_LOG.tasted }, fortune: SNACK_LOG.fortune }, // snack collection (added field)
           book: { ...BOOK },                       // 도감 (added field): what was worn, with the day of the first time
+          attend: { ...ATTEND },                   // attendance days (added field)
           storeStamps: { ...STORE_STAMPS },        // store visits (added field): dates only, never a position
           worldsSeen: !!state.worldsSeen,          // (added field) the holder of older stamps was told once about the secret backgrounds
           itemColors: { ...ITEM_COLORS },          // chosen colour of props and costumes (added field), only the ones changed
@@ -13958,6 +13977,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const ahead = level * 100 + affection > state.level * 100 + state.affection;
       state.luckyPopBest = Math.max(state.luckyPopBest || 0, Math.floor(Number(other.luckyPopBest) || 0));
       readSnacks(other); readBook(other);
+      const days = attendCount(); Object.assign(ATTEND, RecordMerge.attend(ATTEND, other.attend));
+      if (attendCount() !== days) { renderAccessoryGrid(); if (window.Attendance) Attendance.refresh(); }
       if (other.worldsSeen === true) state.worldsSeen = true;
       const stamps = readStamps(other), fresh = Object.keys(stamps).filter((id) => !STORE_STAMPS[id]);
       fresh.forEach((id) => { STORE_STAMPS[id] = stamps[id]; });
@@ -14120,6 +14141,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           Object.assign(STORE_STAMPS, readStamps(saved));
           state.worldsSeen = saved.worldsSeen === true;
           readSnacks(saved); readBook(saved);
+          Object.assign(ATTEND, RecordMerge.attend({}, saved.attend)); // before the 'accessories' section: a worn gift needs its stamps
           state.legacyLevel = LevelPlan.legacyOf(saved);
           state.keptOpen = LevelPlan.keptOf(saved);
           showLevel();
@@ -15292,7 +15314,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     document.getElementById('top-controls').addEventListener('click', (e) => {
       const button = e.target.closest('button');
-      if (button && ['btn-ar', 'btn-sound', 'btn-clay', 'btn-snack', 'btn-fourcut', 'btn-stamp', 'btn-walk', 'btn-book'].includes(button.id) && !button.dataset.lock) setMenuTray(null);
+      if (button && ['btn-ar', 'btn-sound', 'btn-clay', 'btn-snack', 'btn-fourcut', 'btn-attend', 'btn-stamp', 'btn-walk', 'btn-book'].includes(button.id) && !button.dataset.lock) setMenuTray(null);
     });
     document.addEventListener('pointerdown', (e) => {
       if (document.body.classList.contains('tray-open') && !e.target.closest('#top-controls')) setMenuTray(null);
@@ -19248,6 +19270,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
   <script src="level-journey.js"></script>
   <script src="collection-book.js"></script>
   <script src="carry-panel.js"></script>
+  <script src="attendance.js"></script>
   <script src="effects-core.js"></script>
   <script src="game-effects.js"></script>
   <script src="bubble-party.js"></script>
