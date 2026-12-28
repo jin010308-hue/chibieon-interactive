@@ -10,30 +10,9 @@ let failed = 0;
 const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${ok ? '' : ` — ${JSON.stringify(info)}`}`); if (!ok) failed++; };
 
 // ---- in-memory Upstash ----
-const z = new Map(), h = new Map(), kv = new Map(), of = (m, k) => { if (!m.has(k)) m.set(k, new Map()); return m.get(k); };
-const sorted = (k) => [...of(z, k).entries()].sort((a, b) => b[1] - a[1]);
-let beforeSwap = null, down = false;
-function run([cmd, ...a]) {
-  switch (cmd) {
-    case 'GET': return kv.has(a[0]) ? String(kv.get(a[0])) : null;
-    case 'SET': if (a[2] === 'NX' && kv.has(a[0])) return null; kv.set(a[0], a[1]); return 'OK';
-    case 'EVAL': { if (beforeSwap) { const f = beforeSwap; beforeSwap = null; f(a[2]); } if (kv.get(a[2]) !== a[3]) return 0; kv.set(a[2], a[4]); return 1; }
-    case 'INCR': { const v = Number(kv.get(a[0]) || 0) + 1; kv.set(a[0], v); return v; }
-    case 'EXPIRE': return 1;
-    case 'ECHO': return a[0];
-    case 'ZADD': { const m = of(z, a[0]), cur = m.get(a[3]); if (cur === undefined || Number(a[2]) > cur) m.set(a[3], Number(a[2])); return 1; }
-    case 'ZREM': return of(z, a[0]).delete(a[1]) ? 1 : 0;
-    case 'ZRANGE': return sorted(a[0]).slice(0, 10).flatMap(([m, s]) => [m, String(s)]);
-    case 'ZREVRANK': { const i = sorted(a[0]).findIndex(([m]) => m === a[1]); return i < 0 ? null : i; }
-    case 'ZSCORE': { const v = of(z, a[0]).get(a[1]); return v === undefined ? null : String(v); }
-    case 'HSET': of(h, a[0]).set(a[1], a[2]); return 1;
-    case 'HDEL': return of(h, a[0]).delete(a[1]) ? 1 : 0;
-    case 'HMGET': return a.slice(1).map((f) => (of(h, a[0]).has(f) ? of(h, a[0]).get(f) : null));
-    default: throw new Error(`unknown ${cmd}`);
-  }
-}
+const { kv, hooks, fetch: fakeFetch } = require('./fake-upstash.js');
 process.env.KV_REST_API_URL = 'https://fake.upstash.io'; process.env.KV_REST_API_TOKEN = 'tok'; delete process.env.VERCEL_ENV;
-global.fetch = async (url, opt) => { if (down) throw new Error('down'); const cmds = JSON.parse(opt.body); return { ok: true, json: async () => cmds.map((c) => { try { return { result: run(c) }; } catch (e) { return { error: e.message }; } }) }; };
+global.fetch = fakeFetch;
 const carry = require('../api/carry.js'), rank = require('../api/rank.js'), backup = require('../api/backup.js');
 async function call(handler, body, { ip = '1.1.1.1', host = 'chibion.vercel.app', origin, method = 'POST' } = {}) {
   let status = 0, out = null; const res = { setHeader() {}, status(s) { status = s; return this; }, json(b) { out = b; return this; } };
@@ -81,16 +60,16 @@ const server = http.createServer((req, res) => {
   check('서버: 저장소에 코드가 그대로 남지 않음', ![...kv.keys()].some((k) => k.includes(code)));
   let typos = 0; for (let i = 0; i < 12; i++) for (const c of '23456789ABCDEFGHJKLMNPQRSTUVWXYZ') if (c !== code[i] && M.validCode(code.slice(0, i) + c + code.slice(i + 1))) typos++;
   check('코드: 한 글자 오타는 모두 휴대폰에서 걸러짐', typos === 0, typos);
-  await call(rank, { game: 'hoop60', score: 500, name: '가', device: id('a') }); await call(rank, { game: 'hoop60', score: 700, name: '나', device: id('b') });
-  await call(rank, { game: 'link', score: 90, name: '가', device: id('a') }); await call(rank, { game: 'link', score: 40, name: '나', device: id('b') }); await call(rank, { game: 'pop60', score: 30, name: '나', device: id('b') });
+  await call(rank, { game: 'hoop60', score: 500, name: '가', pin: '1234', agree: true, device: id('a') }); await call(rank, { game: 'hoop60', score: 700, name: '나', pin: '1234', agree: true, device: id('b') });
+  await call(rank, { game: 'link', score: 90, name: '가', pin: '1234', agree: true, device: id('a') }); await call(rank, { game: 'link', score: 40, name: '나', pin: '1234', agree: true, device: id('b') }); await call(rank, { game: 'pop60', score: 30, name: '나', pin: '1234', agree: true, device: id('b') });
   const peek = await call(carry, { do: 'peek', code: M.showCode(code).toLowerCase() });
   check('서버: 합치기 전에 코드의 기록을 보여 줌 (소문자·줄표 허용)', peek.ok && peek.summary.level === 12 && peek.summary.stamps === 1 && peek.summary.book === 2 && Object.keys(peek).join() === 'status,ok,summary', peek);
   const joined = await call(carry, { do: 'join', code, data: B });
   const lines = async (game) => (await call(rank, { game, device: id('a') }, { method: 'GET' })).top.map((e) => [e.name, e.score, e.me]);
-  check('랭킹: 두 기기가 한 줄, 높은 점수, 코드의 기기 번호로', JSON.stringify([await lines('hoop60'), await lines('link'), await lines('pop60')]) === '[[["나",700,true]],[["가",90,true]],[["나",30,true]]]' && M.rankOf(joined.data).device === id('a'), [await lines('hoop60'), await lines('link')]);
+  check('랭킹: 두 기기가 한 줄, 높은 점수, 코드의 기기 번호와 닉네임으로', JSON.stringify([await lines('hoop60'), await lines('link'), await lines('pop60')]) === '[[["가",700,true]],[["가",90,true]],[["가",30,true]]]' && M.rankOf(joined.data).device === id('a'), [await lines('hoop60'), await lines('link')]);
   const lower = await call(carry, { do: 'save', code, data: save({ level: 1, affection: 0 }) });
   check('서버: 낮은 기록을 보내도 저장된 기록은 줄지 않음', prog(lower.data).level === 12 && Object.keys(prog(lower.data).storeStamps).length === 2, lower);
-  beforeSwap = (key) => { const o = JSON.parse(kv.get(key)); o.data = M.merge(o.data, save({ level: 1, storeStamps: { dragon: '2026-12-28' } }), 'b'); kv.set(key, JSON.stringify(o)); };
+  hooks.beforeEval = (key) => { const o = JSON.parse(kv.get(key)); o.data = M.merge(o.data, save({ level: 1, storeStamps: { dragon: '2026-12-28' } }), 'b'); kv.set(key, JSON.stringify(o)); };
   const race = await call(carry, { do: 'save', code, data: save({ level: 13, affection: 2 }) });
   check('서버: 두 기기가 동시에 저장해도 둘 다 남음', prog(race.data).level === 13 && prog(race.data).storeStamps.dragon === '2026-12-28', race);
   check('서버: 테스트 주소에서는 본 서버의 코드를 찾을 수 없음', (await call(carry, { do: 'peek', code }, { host: 'chibion-test.vercel.app' })).status === 404);
@@ -176,9 +155,9 @@ const server = http.createServer((req, res) => {
     check('두 기기: 점수도 서로 전해짐', (await two.evaluate(() => state.luckyPopBest)) === 200);
 
     // no network: nothing is lost, and it says so
-    down = true; await two.evaluate(async () => { state.level = 15; saveProgress(); await RecordCarry.sync(); });
+    hooks.down = true; await two.evaluate(async () => { state.level = 15; saveProgress(); await RecordCarry.sync(); });
     check('서버가 안 될 때: 기기의 기록은 그대로, 상태를 알림', await two.evaluate(() => state.level === 15 && RecordCarry.status.state === 'offline' && JSON.parse(localStorage.getItem('chibion-progress-v1')).level === 15));
-    down = false; await two.evaluate(() => RecordCarry.sync());
+    hooks.down = false; await two.evaluate(() => RecordCarry.sync());
     check('다시 연결되면 저장됨', (await call(carry, { do: 'peek', code: mine }, { ip: '7.7.7.7', host: 'localhost' })).summary.level === 15);
 
     // Pang is its own page: its best score is saved from there, and leaving hands it over

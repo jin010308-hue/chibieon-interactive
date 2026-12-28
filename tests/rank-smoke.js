@@ -11,33 +11,14 @@ let failed = 0;
 const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${ok ? '' : ` — ${JSON.stringify(info)}`}`); if (!ok) failed++; };
 
 // ---- in-memory Upstash REST (/pipeline) ----
-const z = new Map(), h = new Map(), kv = new Map();
-const zs = (k) => { if (!z.has(k)) z.set(k, new Map()); return z.get(k); };
-const sorted = (k) => [...zs(k).entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1));
-function run([cmd, ...a]) {
-  switch (cmd) {
-    case 'ZADD': { const [k, gt, sc, m] = a; const cur = zs(k).get(m); if (gt !== 'GT') throw new Error('want GT'); if (cur === undefined || Number(sc) > cur) zs(k).set(m, Number(sc)); return 1; }
-    case 'ZRANGE': { const [k, s, e] = a; return sorted(k).slice(Number(s), Number(e) + 1).flatMap(([m, sc]) => [m, String(sc)]); }
-    case 'ZREVRANK': { const i = sorted(a[0]).findIndex(([m]) => m === a[1]); return i < 0 ? null : i; }
-    case 'ZSCORE': { const v = zs(a[0]).get(a[1]); return v === undefined ? null : String(v); }
-    case 'HSET': { if (!h.has(a[0])) h.set(a[0], new Map()); h.get(a[0]).set(a[1], a[2]); return 1; }
-    case 'HMGET': { const m = h.get(a[0]) || new Map(); return a.slice(1).map((f) => (m.has(f) ? m.get(f) : null)); }
-    case 'INCR': { const v = (kv.get(a[0]) || 0) + 1; kv.set(a[0], v); return v; }
-    case 'EXPIRE': return 1;
-    case 'ECHO': return a[0];
-    default: throw new Error(`unknown ${cmd}`);
-  }
-}
-global.fetch = async (url, opt) => {
-  if (!String(url).endsWith('/pipeline') || opt.headers.Authorization !== 'Bearer tok') return { ok: false, status: 401, json: async () => ({}) };
-  const cmds = JSON.parse(opt.body);
-  return { ok: true, status: 200, json: async () => cmds.map((c) => { try { return { result: run(c) }; } catch (e) { return { error: e.message }; } }) };
-};
+const { z, h, kv, of, run, fetch: fakeFetch } = require('./fake-upstash.js'), zs = (k) => of(z, k);
+global.fetch = fakeFetch;
+const { nameKey } = require('../api/_names.js');
 const handler = require(path.join(ROOT, 'api/rank.js'));
 async function call(method, data, ip = '1.1.1.1', host = 'chibion.vercel.app') {
   let status = 0, body = null;
   const res = { setHeader() {}, status(s) { status = s; return this; }, json(b) { body = b; return this; } };
-  await handler({ method, query: method === 'GET' ? data : {}, body: method === 'POST' ? data : undefined, headers: { 'x-forwarded-for': ip, host } }, res);
+  await handler({ method, query: method === 'GET' ? data : {}, body: method === 'POST' ? { pin: '1234', agree: true, ...data } : undefined, headers: { 'x-forwarded-for': ip, host } }, res);
   return { status, body };
 }
 const dev = (i) => `device${String(i).padStart(12, '0')}`;
@@ -53,43 +34,43 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
   check('API: TOP 10만, 높은 점수 순, 11위 밖 내 순위·최고 기록', top.status === 200 && top.body.top.length === 10 && top.body.top[0].score === 1200 &&
     top.body.top[9].score === 300 && top.body.rank === 12 && top.body.best === 100 && !top.body.top.some((e) => e.me), top.body);
   const lower = await call('POST', { game: 'hoop60', score: 50, name: '새이름', device: dev(12) }, '10.0.1.1');
-  check('API: 기기당 한 줄, 낮은 점수는 최고 기록 유지 · 이름은 갱신', lower.body.best === 1200 && lower.body.rank === 1 && lower.body.top[0].name === '새이름' && lower.body.top[0].me, lower.body);
+  check('API: 기기당 한 줄, 낮은 점수는 최고 기록 유지 · 함께 보낸 새 이름은 무시(15일)', lower.body.best === 1200 && lower.body.rank === 1 && lower.body.top[0].name === '선수12' && lower.body.top[0].me, lower.body);
   // A device or browser is one account (user 12-27): one line each with its best, in every game
   const oneLine = [];
   for (const game of Object.keys(handler.GAMES)) {
     const ns = 'test', who = (i) => dev(5000 + i), post = (i, score, name) => call('POST', { game, score, name, device: who(i), ns }, '6.6.6.6');
-    await post(1, 500, '메타몽'); await post(2, 900, '메타몽');
+    await post(1, 500, '메타몽'); const taken = await post(2, 900, '메타몽'); await post(2, 900, '메타몽2');
     const low = await post(1, 400, '메타몽'), higher = await post(1, 1000, '메타몽');
-    oneLine.push([game, low.body.best === 500 && low.body.rank === 2, higher.body.best === 1000 && higher.body.rank === 1,
+    oneLine.push([game, taken.body.why === (oneLine.length ? undefined : 'taken'), low.body.best === 500 && low.body.rank === 2, higher.body.best === 1000 && higher.body.rank === 1,
       JSON.stringify(higher.body.top.map((e) => [e.score, e.me])) === '[[1000,true],[900,false]]']);
-    z.delete(`rk2:${ns}:${game}`); h.delete(`rkn2:${ns}:${game}`);
+    z.delete(`rk3:${ns}:${game}`); h.delete(`rkn3:${ns}:${game}`);
   }
-  check('API: 9개 보드 모두 기기(브라우저)당 최고 기록 한 줄, 닉네임이 같아도 기기가 다르면 따로', oneLine.length === 9 && oneLine.every((r) => r.slice(1).every(Boolean)), oneLine);
+  check('API: 9개 보드 모두 기기(브라우저)당 최고 기록 한 줄, 같은 닉네임은 두 기기가 못 씀, 다음 게임부터는 자기 이름 자동', oneLine.length === 9 && oneLine.every((r) => r.slice(1).every(Boolean)), oneLine);
   const bad = await Promise.all([
     call('POST', { game: 'chess', score: 10, name: 'a', device: dev(1) }), call('POST', { game: 'cup2', score: 99999999, name: 'a', device: dev(1) }),
     call('POST', { game: 'cup2', score: 0, name: 'a', device: dev(1) }), call('POST', { game: 'cup2', score: 10.5, name: 'a', device: dev(1) }),
-    call('POST', { game: 'cup2', score: 100, name: '', device: dev(1) }), call('POST', { game: 'cup2', score: 100, name: '열한글자이름입니다요오', device: dev(1) }),
-    call('POST', { game: 'cup2', score: 100, name: '시 발', device: dev(1) }), call('POST', { game: 'cup2', score: 100, name: 'ok', device: 'x' })]);
+    call('POST', { game: 'cup2', score: 100, name: '', device: dev(3001) }), call('POST', { game: 'cup2', score: 100, name: '열한글자이름입니다요오', device: dev(3001) }),
+    call('POST', { game: 'cup2', score: 100, name: '시 발', device: dev(3001) }), call('POST', { game: 'cup2', score: 100, name: 'ok', device: 'x' })]);
   check('API: 없는 게임·상한 초과·0점·소수·빈 이름·11자·욕설·잘못된 기기 거부',
     JSON.stringify(bad.map((r) => r.body.reason)) === '["game","score","score","score","name","name","name","device"]', bad.map((r) => r.body));
-  const xss = await call('POST', { game: 'cup2', score: 300, name: '"치비"`', device: dev(1) });
+  const xss = await call('POST', { game: 'cup2', score: 300, name: '"치비"`', device: dev(3001) });
   check('API: 이름의 따옴표 제거', xss.body.top[0].name === '치비', xss.body.top[0]);
   // "(나)" is the page's own mark: nobody may write it, and the server alone says whose line it is (user 12-28)
   const why = [];
   for (const name of ['메타몽(나)', '메타몽（나）', '메타몽[나]', '메타몽㈏', 'f.u.c.k', '']) { const r = await call('POST', { game: 'link', score: 9000, name, device: dev(90), ns: 'test' }); why.push([r.status, r.body.reason, r.body.why].join()); }
-  check('API: 괄호·비속어 이름은 이유와 함께 거부, 점수도 저장 안 함', JSON.stringify(why) === JSON.stringify([...Array(4).fill('400,name,bracket'), '400,name,word', '400,name,length']) && zs('rk2:test:link').size === 0, why);
-  [['메타몽(나)', 500], ['씨발', 400], ['치비팬', 300]].forEach(([name, score], i) => { run(['ZADD', 'rk2:test:link', 'GT', String(score), dev(91 + i)]); run(['HSET', 'rkn2:test:link', dev(91 + i), name]); });
+  check('API: 괄호·비속어 이름은 이유와 함께 거부, 점수도 저장 안 함', JSON.stringify(why) === JSON.stringify([...Array(4).fill('400,name,bracket'), '400,name,word', '400,name,length']) && zs('rk3:test:link').size === 0, why);
+  [['메타몽(나)', 500], ['씨발', 400], ['치비팬', 300]].forEach(([name, score], i) => { run(['ZADD', 'rk3:test:link', 'GT', String(score), dev(91 + i)]); run(['HSET', 'rkn3:test:link', dev(91 + i), name]); run(['HSET', 'rko2:test', nameKey(name), dev(91 + i)]); });
   const old = await call('GET', { game: 'link', ns: 'test', device: dev(93), me: dev(91) });
   check('API: 예전 이름은 점수를 지키고 표시만 정리 · "나"는 한 줄 · 다른 기기 ID는 안 나감', JSON.stringify(old.body.top) === '[{"name":"메타몽나","score":500,"me":false},{"name":"***","score":400,"me":false},{"name":"치비팬","score":300,"me":true}]' &&
-    h.get('rkn2:test:link').get(dev(92)) === '씨발' && !/device0/.test(JSON.stringify(old.body)), old.body);
-  z.delete('rk2:test:link'); h.delete('rkn2:test:link');
+    h.get('rkn3:test:link').get(dev(92)) === '씨발' && !/device0/.test(JSON.stringify(old.body)), old.body);
+  z.delete('rk3:test:link'); h.delete('rkn3:test:link');
   let last = null; const mine = []; for (let i = 0; i < 21; i++) { last = await call('POST', { game: 'cup2', score: 100 + i, name: 'spam', device: dev(50) }, '9.9.9.9'); mine.push(last.status); }
   check('API: 한 기기가 같은 게임에 10분 20회 초과 시 429', mine.slice(0, 20).every((s) => s === 200) && last.status === 429 && last.body.reason === 'rate', last);
   // a store's Wi-Fi is one address for everybody: a full floor of guests get in easily, a script over 600 posts does not
-  const guests = []; for (let i = 0; i < 600; i++) guests.push((await call('POST', { game: 'link', score: 100, name: '손님', device: dev(1000 + i) }, '9.9.9.8')).status);
-  last = await call('POST', { game: 'link', score: 100, name: '손님', device: dev(2000) }, '9.9.9.8');
+  const guests = []; for (let i = 0; i < 600; i++) guests.push((await call('POST', { game: 'link', score: 100, name: `손님${i}`, device: dev(1000 + i) }, '9.9.9.8')).status);
+  last = await call('POST', { game: 'link', score: 100, name: '손님600', device: dev(2000) }, '9.9.9.8');
   check('API: 같은 와이파이(IP)의 손님 600명까지 등록 · 그 이상은 429', guests.every((s) => s === 200) && last.status === 429, last);
-  const otherGameAfterLimit = await call('POST', { game: 'pang2', score: 100, name: '팡테스터', device: dev(51), ns: 'live' }, '9.9.9.9');
+  const otherGameAfterLimit = await call('POST', { game: 'pang2', score: 100, name: '팡손님', device: dev(51), ns: 'live' }, '9.9.9.9');
   check('API: 다른 게임의 등록 제한은 Pang 등록을 막지 않음', otherGameAfterLimit.status === 200 && otherGameAfterLimit.body.ok, otherGameAfterLimit);
   await call('POST', { game: 'pop60', score: 500, name: '테스터', device: dev(60), ns: 'test' }, '8.8.8.1');
   const live = await call('GET', { game: 'pop60' }), test = await call('GET', { game: 'pop60', ns: 'test' });
@@ -99,10 +80,10 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
   for (const [env, host] of [['preview', 'some-deploy.vercel.app'], ['preview', 'chibion.vercel.app'], ['development', 'localhost:3000'], [undefined, 'chibion-test.vercel.app']]) {
     if (env) process.env.VERCEL_ENV = env; else delete process.env.VERCEL_ENV;
     for (const game of Object.keys(handler.GAMES)) for (const ns of ['live', undefined, 'test']) {
-      const who = dev(7000), before = JSON.stringify([...zs(`rk2:live:${game}`)]);
+      const who = dev(7000), before = JSON.stringify([...zs(`rk3:live:${game}`)]);
       const sent = await call('POST', { game, score: 777, name: '분리', device: who, ns }, '7.7.7.7', host), read = await call('GET', { game, device: who, ns }, '7.7.7.7', host);
-      if (sent.body.ns !== 'test' || read.body.ns !== 'test' || read.body.best !== 777 || JSON.stringify([...zs(`rk2:live:${game}`)]) !== before) leaks.push([env, host, game, ns]);
-      z.delete(`rk2:test:${game}`); h.delete(`rkn2:test:${game}`); kv.clear();
+      if (sent.body.ns !== 'test' || read.body.ns !== 'test' || read.body.best !== 777 || JSON.stringify([...zs(`rk3:live:${game}`)]) !== before) leaks.push([env, host, game, ns]);
+      z.delete(`rk3:test:${game}`); h.delete(`rkn3:test:${game}`); kv.clear();
     }
   }
   process.env.VERCEL_ENV = 'production';
@@ -162,7 +143,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
       const box = `[data-rk="${rk}"]`, o = {};
       await page.fill(`${box} .rk-form input`, ''); await page.type(`${box} .rk-form input`, '메타몽(나)[]（）');
       o.typed = await page.evaluate((b) => [document.querySelector(`${b} .rk-form input`).value, document.querySelector(`${b} .rk-msg`).textContent], box);
-      await page.fill(`${box} .rk-form input`, '시1발'); await page.click(`${box} .rk-form button`);
+      await page.fill(`${box} .rk-form input`, '시1발'); await page.fill(`${box} [name=pin]`, '1234'); await page.check(`${box} [name=agree]`); await page.click(`${box} .rk-form button`);
       await page.waitForFunction((b) => /쓸 수 없는 말/.test(document.querySelector(`${b} .rk-msg`).textContent), box, { timeout: 10000 }).catch(() => {});
       o.word = await page.evaluate((b) => [document.querySelector(`${b} .rk-msg`).textContent, document.querySelectorAll(`${b} .rk-list li b`).length > 0, !document.querySelector(`${b} .rk-form button`).disabled, JSON.parse(localStorage.getItem('chibion-rank-v1')).name], box);
       o.ok = o.typed[0] === '메타몽나' && /괄호/.test(o.typed[1]) && /쓸 수 없는 말/.test(o.word[0]) && o.word[1] && o.word[2] && o.word[3] !== '시1발';
@@ -170,14 +151,23 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     };
     const no1 = await refuse('hoop');
     check('화면: 괄호는 입력되지 않고, 비속어는 안내 후 다시 적을 수 있음 (순위표 유지, 이름 기억 안 함)', no1.ok, no1);
-    await page.fill('[data-rk="hoop"] .rk-form input', '치비팬');
+    const needs = []; // digits and consent first, each with its own hint; letters never get into the digits
+    await page.fill('[data-rk="hoop"] [name=nick]', '선수3'); const press = async () => { await page.click('[data-rk="hoop"] .rk-form button'); needs.push(await page.textContent('[data-rk="hoop"] .rk-msg')); };
+    await page.fill('[data-rk="hoop"] [name=pin]', ''); await page.uncheck('[data-rk="hoop"] [name=agree]'); await press();
+    await page.type('[data-rk="hoop"] [name=pin]', '1a2b3c4'); needs.push(await page.inputValue('[data-rk="hoop"] [name=pin]')); await press();
+    await page.check('[data-rk="hoop"] [name=agree]'); await press();
+    await page.waitForFunction(() => /다른 사람이 쓰는/.test(document.querySelector('[data-rk="hoop"] .rk-msg').textContent), null, { timeout: 10000 }).catch(() => {});
+    needs.push(await page.textContent('[data-rk="hoop"] .rk-msg'));
+    check('화면: 뒷자리·동의가 없으면 안내, 이미 있는 닉네임은 거절되고 적은 내용은 그대로', /숫자 4개/.test(needs[0]) && needs[1] === '1234' && /동의/.test(needs[2]) && /이미 다른 사람/.test(needs[4]) && (await page.inputValue('[data-rk="hoop"] [name=pin]')) === '1234', needs);
+    if (process.argv[2]) await page.locator('[data-rk="hoop"]').screenshot({ path: `${process.argv[2]}-taken.png` });
+    await page.fill('[data-rk="hoop"] [name=nick]', '치비팬');
     await page.click('[data-rk="hoop"] .rk-form button');
     await page.waitForFunction(() => !document.querySelector('[data-rk="hoop"] .rk-form'), null, { timeout: 10000 });
     const b2 = await page.evaluate(() => ({ me: (document.querySelector('[data-rk="hoop"] li.me') || {}).textContent, msg: document.querySelector('[data-rk="hoop"] .rk-msg').textContent,
       saved: JSON.parse(localStorage.getItem('chibion-rank-v1')), prog: JSON.parse(localStorage.getItem('chibion-progress-v1') || '{}') }));
     check('화면: 농구 끝 → TOP 10 표시 + 이름 입력칸', b1.items === 10 && b1.form, b1);
     check('화면: 이름 등록 → 내 줄 강조, "등록 완료! 현재 6위", 이름 기억, 진행 저장 형식 그대로',
-      /치비팬 \(나\)777/.test(b2.me || '') && /6위/.test(b2.msg) && b2.saved.name === '치비팬' && !('rank' in b2.prog) && (b2.prog.format === undefined || b2.prog.format === 'chibion-progress'), b2);
+      /치비팬 \(나\)777/.test(b2.me || '') && /6위/.test(b2.msg) && b2.saved.name === '치비팬' && Object.keys(b2.saved).join() === 'device,name' && !('rank' in b2.prog) && (b2.prog.format === undefined || b2.prog.format === 'chibion-progress'), b2);
     // a second game with a lower score: no form, the best stays; a higher one can be registered again
     const again = await page.evaluate(async () => {
       const wait = () => new Promise((r) => setTimeout(r, 500)), q = (s) => document.querySelector(`[data-rk="hoop"] ${s}`), o = {};
@@ -197,14 +187,14 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
       start(csStart); CS.score = 300; csSummary(); await wait(); out.cup = RANK_UI.game; out.cupFmt = rankFmt('cup2', 7 * 100000 + 2800); csExit();
       start(() => cfStart(16)); CF.score = 900; CF.time = 45 - 31.25; cfEnd(true); await wait(); out.card = RANK_UI.game; out.cardFmt = [rankFmt('card16t', cfRankScore(true, 31.25, 1500)), rankFmt('card16t', cfRankScore(false, null, 820))];
       out.cardOrder = cfRankScore(true, 20, 100) > cfRankScore(true, 21, 3000) && cfRankScore(true, 44.9, 0) > cfRankScore(false, null, 9999) && cfRankScore(true, 20, 200) > cfRankScore(true, 20, 100); cfExit();
-      start(bcStart); BC.score = 450; bcEnd(); await wait(); out.duel = RANK_UI.game; out.prefill = document.querySelector('[data-rk="duel"] .rk-form input').value; bcExit();
+      start(bcStart); BC.score = 450; bcEnd(); for (let i = 0; i < 25 && !document.querySelector('[data-rk="duel"] .rk-go'); i++) await wait(); out.duel = RANK_UI.game; out.prefill = document.querySelector('[data-rk="duel"] .rk-go bdi').textContent + document.querySelectorAll('[data-rk="duel"] input').length; bcExit();
       start(llStart); LL.score = 2400; llEnd(false); await wait(); out.link = RANK_UI.game; llExit();
       return out;
     });
     check('랭킹 표시: 컵 = 도달 라운드·칩, 카드 = 점수·끝낸 시간 / 시간 초과', boards.cupFmt === '7라운드 · 2,800칩' && JSON.stringify(boards.cardFmt) === '["1,500점 · 31.25초","820점 · 시간 초과"]', boards);
     check('카드 순위: 빨리 끝낸 사람이 위(점수 무관), 클리어 > 시간 초과, 같은 시간이면 점수', boards.cardOrder, boards);
     delete boards.cupFmt; delete boards.cardFmt; delete boards.cardOrder;
-    check('화면: 기존 6개 게임 모두 결과 창에 랭킹 (카드는 16장 시간 보드), 이름 미리 채움', JSON.stringify(boards) === '{"pop":"pop60","cup":"cup2","card":"card16t","duel":"duel","prefill":"치비팬","link":"link"}', boards);
+    check('화면: 기존 6개 게임 모두 결과 창에 랭킹 (카드는 16장 시간 보드), 닉네임은 저절로 (다시 적는 칸 없음)', JSON.stringify(boards) === '{"pop":"pop60","cup":"cup2","card":"card16t","duel":"duel","prefill":"치비팬0","link":"link"}', boards);
     storeOn = false;
     await page.evaluate(() => { hpStart(); document.getElementById('mini-start-begin').click(); HP.score = 10; HP.time = 0.01; hoopFrame(0.05); });
     await page.waitForFunction(() => /준비/.test(document.querySelector('[data-rk="hoop"] .rk-msg').textContent), null, { timeout: 10000 }).catch(() => {});
@@ -266,7 +256,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
       const rank = document.querySelector('[data-rk="pang"]');
       return {
         form: !!rank?.querySelector('.rk-form input'),
-        name: rank?.querySelector('.rk-form input')?.value,
+        name: rank?.querySelector('[name=nick]')?.value,
         commonMarkup: !!rank?.querySelector('.rk-title') && !!rank?.querySelector('.rk-list') && !!rank?.querySelector('.rk-msg'),
         noDeviceLeaderboard: !document.querySelector('#rankingList') && !document.querySelector('[data-rk="pang"] .pang-rk-list') &&
           !document.body.innerText.includes('이 기기의 기록'),
@@ -278,7 +268,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
       pangBeforeSubmit.noDeviceLeaderboard && pangBeforeSubmit.best === '20,000,000', { pangFinished, pangBeforeSubmit });
     const no2 = await refuse('pang');
     check('Pang: 괄호는 입력되지 않고, 비속어는 안내 후 다시 적을 수 있음', no2.ok, no2);
-    await page.fill('[data-rk="pang"] .rk-form input', '팡팬');
+    await page.fill('[data-rk="pang"] [name=nick]', '팡팬'); // the test boards know no name of this device yet; digits and consent are still there
     await page.click('[data-rk="pang"] .rk-form button');
     await page.waitForSelector('[data-rk="pang"] .rk-list li.me', { timeout: 10000 });
     const pangRegistered = await page.evaluate(() => ({
