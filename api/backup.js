@@ -6,7 +6,7 @@
 // POST /api/backup {data} -> { ok } or { ok, kept: {key: value} } when the backup is further than what was sent
 const zlib = require('zlib');
 
-const KEYS = ['chibion-progress-v1', 'chibion_pang_best_v2', 'chibion-rank-v1', 'chibion-settings-v1', 'slw.stamps', 'slw.errands', 'slw.visited'];
+const KEYS = ['chibion-progress-v1', 'chibion_pang_best_v2', 'chibion-rank-v1', 'chibion-settings-v1', 'slw.stamps', 'slw.errands', 'slw.visited', 'chibion-carry-v1'];
 const PROGRESS = KEYS[0];
 const NAME = 'chibion_bk', PART = 3800, PARTS = 3;   // a cookie holds about 4 KB
 const AGE = 400 * 24 * 3600;                          // the longest a browser allows

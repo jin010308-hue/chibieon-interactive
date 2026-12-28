@@ -95,3 +95,4 @@ module.exports = async (req, res) => {
   }
 };
 module.exports.GAMES = GAMES;
+Object.assign(module.exports, { BOARD, NAMES, store, pipeline, isTestServer }); // api/carry.js moves a player's lines to another device
