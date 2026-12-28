@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<!-- Prize desk (user 12-28): does the winner's phone number end in the digits the nickname was registered with? The owner's key is the
+     environment variable RANK_ADMIN_KEY in Vercel; without it api/rank.js answers nobody. The digits themselves are never shown. -->
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+  <title>치비언 경품 당첨자 확인</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;padding:24px 16px;font-family:system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#282150;background:#f3f0ff}
+    main{max-width:420px;margin:auto;padding:20px;border-radius:20px;background:#fff}h1{margin:0 0 4px;font-size:20px}p{margin:0 0 14px;font-size:14px;line-height:1.5;color:#4a3e84}
+    label{display:block;margin-bottom:12px;font-size:13px;font-weight:700}input{display:block;width:100%;margin-top:4px;padding:11px 12px;border:2px solid #b9adf5;border-radius:12px;font-size:16px;color:inherit}
+    button{width:100%;min-height:46px;border:0;border-radius:12px;background:#5a3fd6;color:#fff;font-size:16px;font-weight:800}button:disabled{opacity:.5}
+    #out{margin-top:16px;font-size:14px;line-height:1.6}#out b{display:block;font-size:18px}.yes b{color:#0b7a43}.no b{color:#b3202f}ul{margin:6px 0 0;padding-left:18px}
+  </style>
+</head>
+<body><main>
+  <h1>경품 당첨자 확인</h1><p id="where"></p>
+  <form>
+    <label>운영자 키<input name="key" type="password" autocomplete="current-password" required></label>
+    <label>닉네임<input name="name" maxlength="20" autocomplete="off" required></label>
+    <label>당첨자가 말한 핸드폰 뒷자리<input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required></label>
+    <button>확인</button>
+  </form>
+  <div id="out" role="status"></div>
+</main>
+<script>
+  const GAMES = { pop60: '럭키 팝', cup2: '골든 컵 셔플', card12t: '럭키 카드 플립 12장', card16t: '럭키 카드 플립 16장', duel: '포인트 배틀', hoop60: '골든 볼 농구', link: '치비언 럭키 링크', pang2: '치비언 팡!', blackjack5: '러시안 블랙잭' };
+  const WHY = { 'no-key': '운영자 키가 아직 없어요. Vercel의 환경 변수 RANK_ADMIN_KEY에 8자 이상으로 넣고 다시 배포해 주세요.', key: '운영자 키가 맞지 않아요.', rate: '키를 여러 번 틀렸어요. 10분 뒤에 다시 해 주세요.' };
+  const out = document.getElementById('out'), form = document.querySelector('form'), button = form.querySelector('button');
+  document.getElementById('where').textContent = location.hostname === 'chibion.vercel.app' ? '본 서버 랭킹을 확인합니다.' : '테스트 서버 랭킹을 확인합니다.';
+  const show = (cls, title, ...lines) => { out.className = cls; const b = document.createElement('b'); b.textContent = title; out.replaceChildren(b, ...lines); };
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault(); button.disabled = true;
+    try {
+      const f = Object.fromEntries(new FormData(form)), r = await fetch('/api/rank', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do: 'check', ...f }) }), j = await r.json();
+      if (!j.ok) show('no', WHY[j.reason] || '서버에서 확인하지 못했어요. 잠시 후 다시 해 주세요.');
+      else if (!j.found) show('no', '이 닉네임은 랭킹에 없어요.');
+      else {
+        const list = document.createElement('ul'); Object.entries(j.places).forEach(([g, n]) => { const li = document.createElement('li'); li.textContent = `${GAMES[g] || g} ${n}위`; list.append(li); });
+        const since = j.since ? `${new Date(j.since).toLocaleString('ko-KR')}에 정한 닉네임` : '';
+        show(j.match ? 'yes' : 'no', !j.registered ? '아직 뒷자리를 등록하지 않은 닉네임이에요.' : j.match ? '일치해요.' : '뒷자리가 달라요.', since, list);
+      }
+    } catch (err) { show('no', '인터넷 연결을 확인해 주세요.'); }
+    button.disabled = false;
+  });
+</script>
+</body></html>
