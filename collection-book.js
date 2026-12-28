@@ -10,7 +10,7 @@ window.CollectionBook = (() => {
 
   // ---------- what the book holds ----------
   // entry: { key, id, name, img, has(), open(), level(), ask (word on an open place), line, go() }
-  const outfit = (d) => ({ key: `cos:${d.id}`, id: d.id, name: d.name, img: picture(d.id), has: () => `cos:${d.id}` in BOOK, open: () => costumeUnlocked(d), level: () => lockLevel('cos', d.id), ask: '입어 보기', line: d.speech,
+  const outfit = (d) => ({ key: `cos:${d.id}`, id: d.id, name: d.name, img: picture(d.id), has: () => `cos:${d.id}` in BOOK, open: () => costumeUnlocked(d), days: d.attend, level: () => lockLevel('cos', d.id), ask: '입어 보기', line: d.speech,
     go() { toggleCostumePanel(true); if (!COS.active || COS.active.id !== d.id) setCostume(d.id); } });
   const prop = (d) => ({ key: `acc:${d.id}`, id: d.id, name: d.name, img: picture(d.id), has: () => `acc:${d.id}` in BOOK, open: () => accessoryItemUnlocked(d), days: d.attend, level: () => lockLevel('acc', d.id), ask: d.slot === 'pal' ? '만나 보기' : '써 보기', line: d.speech,
     go() { ACC_UI.maskMenu = null; toggleAccessoryPanel(true); if (accEquipped[d.slot] !== d.id) equipAccessory(d.id); } });

@@ -315,12 +315,100 @@ const PLAY_MOVES = {}, PLAY_KIT = {}; // PLAY_KIT: the helpers below, for costum
       once(t, 0.2, 'f', () => tone([[523, 0, 0.18], [659, 0.16, 0.18], [784, 0.32, 0.18], [1047, 0.48, 0.5, 'triangle', 0.07]])); once(t, 1.8, 'h', () => { setFace(happy, 1.5); puff(['🌿', '✨', '👏'], 7); });
     } });
   const paper = [];
-  move('a_trophy', { icon: '🎉', duration: 3.8, face: happy, speech: '치비언과 함께한 스물여덟 날! 만세~! 🏆',
+  move('a_trophy', { icon: '🎉', duration: 3.8, face: happy, speech: '이렇게 많이 만났어요! 만세~! 🏆',
     pose(p, t) {
       model('trophypaper', turntableGroup, () => { const G = new THREE.Group(), geo = new THREE.PlaneGeometry(0.055, 0.085), M = ['#8f7bff', '#ff8fb4', '#ffd24a', '#5fc9a8', '#6fb7ff'].map((c) => accMat(c, 0.5, 0, { side: THREE.DoubleSide })); for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(geo, M[i % 5]); paper.push(m); G.add(m); } return G; });
       paper.forEach((m, i) => { const k = clamp01((t - 0.75 - (i % 5) * 0.05) / 2.6), a = i * 2.4, r = 0.95 + 0.55 * ((i * 0.618) % 1); m.visible = k > 0 && k < 1; m.position.set((i % 2 ? r : -r) * Math.min(1, 0.7 + k * 3), 1.1 + 1.9 * Math.min(1, k * 4) - 2.2 * Math.max(0, k - 0.2), Math.cos(a) * 0.42); m.rotation.set(t * 5 + i, t * 3.4 + i * 2, i); m.scale.setScalar(k > 0.85 ? Math.max(0.01, (1 - k) / 0.15) : 1); });
       const up = hill(0.45, 0.75, 2.9, 3.4, t); p.rootY = up * Math.abs(Math.sin((t - 0.45) * 6.2)) * 0.2; p.arms = { lz: -0.5 - 0.95 * up, lx: 0, rz: 1.15 + 0.08 * up, rx: -0.25 }; p.squashY = 1 - 0.06 * hill(0.15, 0.4, 0.42, 0.55, t); p.tail = 1; p.headZ = Math.sin(t * 6.2) * 0.05 * up;
       once(t, 0.5, 'f', () => SoundFX.fanfare()); once(t, 0.75, 'c', () => { tone([[180, 0, 0.12, 'square', 0.05, 60]]); puff(['🎉', '⭐', '🏆'], 9); });
+    } });
+
+  // the twelve gifts of the 30-day board (attendance-gifts.js, attendance-wardrobe.js)
+  move('a_moon', { icon: '😪', duration: 4.4, face: { eyes: 'closed', mouth: 'w' }, sfx: 'purr', speech: '달님 베개… 폭신폭신… 음냐음냐… 🌙',
+    pose(p, t) {
+      const g = gift('a_moon'); undo(() => { g.userData.doze = 0; }); const io = hill(0.3, 0.9, 3.0, 3.25, t), nod = Math.max(0, Math.sin((t - 0.6) * 2.4)); g.userData.doze = io;
+      p.headX = (0.1 + 0.12 * nod) * io; p.headZ = 0.13 * io; p.rotZ = Math.sin(t * 1.6) * 0.035 * io; p.squashY = 1 - 0.025 * io + 0.015 * Math.sin(t * 2.4) * io; p.rootY = 0.12 * Math.sin(PI * clamp01((t - 3.2) / 0.42));
+      once(t, 0.5, 'l', () => tone([[523, 0, 0.35, 'sine', 0.05], [440, 0.4, 0.35, 'sine', 0.05], [392, 0.8, 0.6, 'sine', 0.05]])); once(t, 3.2, 'w', () => { setFace({ eyes: 'surprised', mouth: 'open' }, 0.6); tone([[660, 0, 0.08], [990, 0.09, 0.16]]); puff(['❗', '⭐'], 5); }); once(t, 3.75, 'h', () => setFace(happy, 1.2));
+    } });
+  move('a_water', { icon: '🌱', duration: 4.0, face: calm, speech: '쪼르르르~ 무럭무럭 자라라! 🌷',
+    pose(p, t) {
+      const g = gift('a_water'); undo(() => { g.userData.pour = 0; }); const io = hill(0.25, 0.7, 2.7, 3.1, t); g.userData.pour = io;
+      p.rotZ = -0.07 * io; p.headZ = -0.1 * io; p.headY = 0.3 * io; p.rootY = Math.abs(Math.sin(t * 7)) * 0.07 * hill(3.0, 3.15, 3.7, 3.95, t); p.tail = 1;
+      once(t, 0.6, 'w', () => tone(Array.from({ length: 14 }, (_, i) => [1250 + ((i * 5) % 7) * 110, i * 0.14, 0.07, 'sine', 0.035, 760]))); [1.2, 1.9, 2.6].forEach((at, i) => once(t, at, 'g' + i, () => puff([['🌱'], ['🌿', '🌱'], ['🌷', '🌼']][i], 3 + i, 110, 190))); once(t, 3.0, 'h', () => { setFace(happy, 1.1); tone([[784, 0], [988, 0.1], [1319, 0.2, 0.25]]); });
+    } });
+  move('a_boat', { icon: '⛵', duration: 4.2, face: happy, speech: '바람 좋고~ 종이배, 출항! ⛵',
+    pose(p, t) {
+      const g = gift('a_boat'); undo(() => { g.userData.sail = 0; }); const io = hill(0.2, 0.7, 3.5, 4.1, t), s = Math.sin(t * 2.3); g.userData.sail = io;
+      p.rotZ = -s * 0.085 * io; p.headZ = s * 0.06 * io; p.offX = s * 0.07 * io; p.rootY = (0.5 + 0.5 * Math.sin(t * 4.6)) * 0.055 * io; p.tail = 1;
+      once(t, 0.25, 'h', () => tone([[262, 0, 0.5, 'sawtooth', 0.03], [330, 0.04, 0.5, 'sawtooth', 0.025]])); [1.0, 2.0, 3.0].forEach((at, i) => once(t, at, 's' + i, () => { tone([[420, 0, 0.55, 'sine', 0.03, 200]]); puff(['💧', '🫧'], 4, i % 2 ? 70 : -70, 170); }));
+    } });
+  move('a_scope', { icon: '🔭', duration: 4.2, face: { eyes: 'wink', mouth: 'w' }, speech: '저~기 멀리… 앗, 반짝이는 게 보여요! 🌟',
+    pose(p, t) {
+      const g = gift('a_scope'); undo(() => { g.userData.pull = 0; }); const io = hill(0.2, 0.55, 3.5, 3.95, t), look = Math.sin((t - 0.6) * 2.2) * hill(0.6, 0.9, 2.2, 2.5, t); g.userData.pull = io;
+      p.headY = 0.36 * look; p.rotY = 0.2 * look; p.headX = -0.09 * io; p.headZ = -0.06 * io; p.rootY = 0.13 * Math.max(0, Math.sin((t - 2.5) * 7)) * hill(2.45, 2.55, 3.4, 3.7, t);
+      once(t, 0.2, 'c', () => tone([[500, 0, 0.05, 'square', 0.04], [700, 0.1, 0.05, 'square', 0.04], [950, 0.2, 0.06, 'square', 0.04]])); once(t, 2.5, 'f', () => { setFace({ eyes: 'surprised', mouth: 'open' }, 0.7); tone([[1047, 0, 0.1], [1319, 0.1, 0.1], [1568, 0.2, 0.1], [2093, 0.3, 0.3]]); puff(['🌟', '✨', '⭐'], 8, 90, -20); }); once(t, 3.2, 'h', () => setFace(happy, 1.0));
+    } });
+  move('a_palette', { icon: '🎨', duration: 4.2, face: { eyes: 'closed', mouth: 'w' }, speech: '빨강에 노랑을 섞으면… 짠! 주황이에요 🎨',
+    pose(p, t) {
+      const g = gift('a_palette'); undo(() => { g.userData.mixing = 0; }); const io = hill(0.2, 0.7, 2.9, 3.4, t); g.userData.mixing = io;
+      p.headZ = Math.sin(t * 3) * 0.08 * io; p.headX = 0.09 * io; p.headY = 0.2 * io; p.squashY = 1 + Math.sin(t * 6) * 0.012 * io; p.rootY = 0.11 * Math.sin(PI * clamp01((t - 3.0) / 0.45)); p.tail = 1;
+      once(t, 0.6, 'm', () => tone([523, 587, 659, 784, 880, 988, 1175].map((f, i) => [f, i * 0.32, 0.16, 'triangle', 0.045]))); [[1.0, '🔴'], [1.7, '🟡'], [2.4, '🟠']].forEach(([at, e]) => once(t, at, e, () => puff([e], 3, 70, 70))); once(t, 3.0, 'h', () => { setFace(happy, 1.2); puff(['🌈', '✨', '🎨'], 7); });
+    } });
+  move('a_cake', { icon: '🕯️', duration: 4.6, face: { eyes: 'closed', mouth: 'w' }, speech: '소원을 빌고… 후우~! 서른 날 축하해요 🎂',
+    pose(p, t) {
+      const g = gift('a_cake'); undo(() => { g.userData.out = 0; }); const air = hill(0.5, 1.15, 1.3, 1.5, t), blow = hill(1.35, 1.5, 1.9, 2.2, t); g.userData.out = hill(1.45, 1.75, 4.0, 4.5, t);
+      p.headX = -0.1 * air + 0.1 * blow; state.cheekSwell = Math.max(state.cheekSwell, 1.1 * air); p.squashY = 1 + 0.03 * air - 0.025 * blow; const up = hill(2.4, 2.55, 3.9, 4.3, t); p.rootY = Math.abs(Math.sin((t - 2.4) * 6)) * 0.09 * up; p.headZ = Math.sin(t * 6) * 0.05 * up; p.tail = 1;
+      once(t, 1.4, 'b', () => { setFace({ eyes: 'squish', mouth: 'open' }, 0.8); tone([[900, 0, 0.6, 'sawtooth', 0.012, 380], [520, 0.03, 0.55, 'triangle', 0.02, 300]]); puff(['💨'], 3, 0, 110); }); once(t, 2.35, 'h', () => { setFace(happy, 1.9); SoundFX.fanfare(); puff(['🎂', '🎉', '✨', '🎈'], 10); });
+    } });
+  const worn = (id, name) => (COS.active && COS.active.id === id ? headModelGroup.getObjectByName(name) : null); // a moving part of the hat
+  move('a_pajama', { icon: '🥱', duration: 4.6, face: { eyes: 'closed', mouth: 'open' }, speech: '하아아암~ 5분만 더 잘래요… 쿨쿨 😴',
+    pose(p, t) {
+      const y = hill(0.1, 0.7, 1.3, 1.8, t), z = hill(1.8, 2.3, 3.5, 3.7, t);
+      p.headX = -0.14 * y + (0.13 + 0.06 * Math.sin(t * 3)) * z; p.headZ = 0.16 * z; p.squashY = 1 + 0.05 * y - 0.03 * z; p.squashXZ = 1 - 0.02 * y + 0.015 * z; p.rotZ = Math.sin(t * 1.8) * 0.05 * z; p.arms = { lz: -0.45 - 0.75 * y, rz: 0.45 + 0.75 * y, lx: -0.15, rx: -0.15 }; p.rootY = 0.1 * Math.sin(PI * clamp01((t - 3.65) / 0.4));
+      once(t, 0.15, 'y', () => tone([[330, 0, 0.9, 'triangle', 0.05, 520], [500, 0.9, 0.6, 'triangle', 0.04, 260]])); once(t, 1.9, 's', () => setFace({ eyes: 'closed', mouth: 'w' }, 1.7)); [2.1, 2.7, 3.3].forEach((at, i) => once(t, at, 'z' + i, () => puff(['💤'], 1, 80, -40))); once(t, 3.65, 'w', () => { setFace(happy, 1.2); SoundFX.pop(); puff(['☀️', '⭐'], 5); });
+    } });
+  move('a_garden', { icon: '🌼', duration: 4.6, face: calm, speech: '햇볕 듬뿍, 사랑 듬뿍~ 피어라 꽃! 🌼',
+    pose(p, t) {
+      const a = worn('a_garden', 'gardenSprout'), b = worn('a_garden', 'gardenBloom'), up = hill(0.4, 1.5, 4.0, 4.5, t), open = smooth(1.5, 1.95, t) * (1 - smooth(3.9, 4.25, t)), pop = open * (1 + 0.22 * Math.sin(PI * clamp01((t - 1.55) / 0.5)));
+      if (a && b) { undo(() => { a.scale.setScalar(1); b.visible = false; }); a.scale.set(1 + 0.25 * up, 1 + 0.75 * up, 1 + 0.25 * up); b.visible = pop > 0.01; b.scale.set(1.5 * pop + 0.001, 1.08 * pop + 0.001, 1.5 * pop + 0.001); b.rotation.z = Math.sin(t * 3) * 0.2; }
+      const down = hill(0.1, 0.4, 0.9, 1.5, t); p.squashY = 1 - 0.07 * down + 0.03 * hill(1.4, 1.6, 1.8, 2.2, t); p.squashXZ = 1 + 0.035 * down; p.headZ = Math.sin(t * 3) * 0.08 * hill(1.8, 2.1, 4.0, 4.4, t); p.rootY = 0.12 * Math.sin(PI * clamp01((t - 1.5) / 0.45)); p.tail = 1;
+      once(t, 0.4, 'g', () => tone([[260, 0, 1.0, 'triangle', 0.05, 780]])); once(t, 1.55, 'b', () => { setFace(happy, 2.4); tone([[784, 0], [988, 0.1], [1175, 0.2], [1568, 0.3, 0.3]]); puff(['🌼', '🌸', '🍀', '✨'], 9); });
+    } });
+  move('a_rain', { icon: '💦', duration: 4.4, face: happy, speech: '첨벙첨벙! 웅덩이는 내 거예요, 개굴! 🐸',
+    pose(p, t) {
+      const T = 0.8, n = Math.floor((t - 0.35) / T), u = (t - 0.35) / T - n, on = t > 0.35 && n < 4, jump = on ? Math.sin(PI * clamp01(u / 0.72)) : 0;
+      if (!accEquipped.ride) { // a ride keeps the feet off the floor
+        const G = model('puddle', turntableGroup, () => { const g = new THREE.Group(), w = new THREE.MeshPhysicalMaterial({ color: srgbColor('#5db4ee'), transparent: true, opacity: 0.78, roughness: 0.06, clearcoat: 1, depthWrite: false }), s = new THREE.Shape(); for (let i = 0; i <= 72; i++) { const a = i / 72 * TAU, r = 0.72 + 0.045 * Math.sin(a * 3 + 0.5) + 0.03 * Math.sin(a * 5); s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r * 0.82); } const pool = mesh(new THREE.ShapeGeometry(s), w); pool.rotation.x = -PI / 2; pool.position.set(0, 0.008, 0.05); g.add(pool); g.userData.rings = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.008, 8, 60), glow('#ffffff', 0.7)); m.rotation.x = PI / 2; m.position.set(0, 0.014, 0.05); g.add(m); return m; }); g.userData.drops = Array.from({ length: 22 }, () => { const m = mesh(ball, new THREE.MeshPhysicalMaterial({ color: srgbColor('#6fc0f2'), transparent: true, opacity: 0.88, roughness: 0.05, clearcoat: 1 })); g.add(m); return m; }); return g; });
+        const io = Math.max(0.001, hill(0, 0.35, 3.9, 4.35, t)); G.scale.set(io, 1, io); const land = on || n === 4 ? (u < 0.72 && n > 0 ? u + 0.28 : u >= 0.72 ? u - 0.72 : 9) : 9; // time since the last landing, in jumps
+        G.userData.rings.forEach((m, i) => { const q = clamp01(land * 1.5 - i * 0.25); m.visible = q > 0 && q < 1; m.scale.setScalar(0.7 + q * 1.6); m.material.opacity = 0.7 * (1 - q); });
+        G.userData.drops.forEach((m, i) => { const q = land * 1.25, a = i * 2.4, r = 0.42 + q * (0.22 + 0.16 * ((i * 0.618) % 1)); m.visible = q > 0 && q < 1; m.position.set(Math.cos(a) * r, 0.02 + (1.1 + 0.6 * ((i * 0.37) % 1)) * q * (1 - q), Math.sin(a) * r + 0.05); m.scale.setScalar(0.021 * (0.6 + ((i * 0.53) % 1)) * Math.sqrt(Math.max(0, 1 - q))); });
+      }
+      p.rootY = 0.2 * jump; p.squashY = 1 + 0.03 * jump - (on && u > 0.72 ? 0.08 * Math.sin(PI * (u - 0.72) / 0.28) : 0); p.headZ = 0.06 * (n % 2 ? 1 : -1) * jump; p.arms = { lz: -0.5 - 0.55 * jump, rz: 0.5 + 0.55 * jump, lx: -0.1, rx: -0.1 }; p.tail = 1;
+      for (let i = 0; i < 4; i++) once(t, 0.35 + (i + 0.72) * T, 'j' + i, () => { tone([[300 + i * 40, 0, 0.16, 'triangle', 0.07, 110], [1500, 0.02, 0.08, 'sine', 0.03, 500]]); puff(['💦', i === 3 ? '🐸' : '💧'], 4, 0, 200); }); once(t, 0.1, 'c', () => tone([[210, 0, 0.09, 'sawtooth', 0.045, 260], [230, 0.14, 0.14, 'sawtooth', 0.045, 180]]));
+    } });
+  move('a_pirate', { icon: '🦜', duration: 4.6, face: wink, speech: '보물이다~! 앵무새 부선장, 날아라! 🦜',
+    pose(p, t) {
+      const b = worn('a_pirate', 'pirateBird'), io = hill(0.5, 0.95, 3.5, 4.2, t); if (b) { undo(() => { b.userData.fly = 0; }); b.userData.fly = io; }
+      const s = Math.sin(t * 3.2); p.rotZ = s * 0.08 * io; p.offX = s * 0.05 * io; p.headZ = -s * 0.07 * io; p.headX = -0.09 * io; p.rootY = Math.abs(Math.cos(t * 3.2)) * 0.05 * io; p.arms = { lz: -0.55 - 0.25 * io, rz: 0.6 + 0.9 * io, lx: 0.15 * io, rx: -0.25 }; p.tail = 1;
+      once(t, 0.2, 'h', () => tone([[392, 0, 0.12, 'square', 0.035], [392, 0.15, 0.12, 'square', 0.035], [523, 0.3, 0.3, 'square', 0.04]])); once(t, 0.7, 'b', () => { tone([[1700, 0, 0.09, 'sawtooth', 0.025, 2300], [1900, 0.16, 0.12, 'sawtooth', 0.025, 1300]]); puff(['🪶'], 4, 60, -80); }); [1.6, 2.2, 2.8].forEach((at, i) => once(t, at, 'c' + i, () => { tone([[1319, 0, 0.06], [1760, 0.06, 0.14]]); puff(['🪙', '💎'], 4, i % 2 ? 90 : -90, 60); })); once(t, 2.0, 'f', () => setFace(happy, 2.2));
+    } });
+  move('a_painter', { icon: '💖', duration: 5.0, face: calm, speech: '무지개 물감으로 크~게 하트를 그렸어요 💖',
+    pose(p, t) {
+      const G = model('paintheart', turntableGroup, () => { // drawn behind the body, wider than the chip ring, one stroke from top to top
+        const g = new THREE.Group(), pts = [], N = 240, M = 10, H = ['#f0444f', '#ff9a2e', '#ffdf4a', '#55c06c', '#45a4ec', '#8a66e0', '#ff7fb4'].map(srgbColor); for (let i = 0; i < 90; i++) { const a = i / 90 * TAU; pts.push(V(0.088 * 16 * Math.sin(a) ** 3, 1.74 + 0.096 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)), -0.62)); }
+        const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true, 'centripetal'), N, 0.055, M, true), C = [], c = new THREE.Color(); for (let i = 0; i <= N; i++) { const q = i / N * 6.999, k = Math.floor(q); c.copy(H[k]).lerp(H[(k + 1) % 7], smooth(0.55, 1, q - k)); for (let j = 0; j <= M; j++) C.push(c.r, c.g, c.b); } geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); const m = new THREE.Mesh(geo, accMat('#ffffff', 0.32, 0, { vertexColors: true })); m.name = 'stroke'; g.add(m); g.userData = { m, total: geo.index.count, step: M * 6 }; return g; });
+      const k = smooth(0.35, 2.9, t), { m, total, step } = G.userData; m.geometry.setDrawRange(0, Math.floor(total * k / step) * step); G.scale.setScalar(Math.max(0.001, 1 - smooth(4.4, 4.9, t))); G.position.y = 1.74 * (1 - G.scale.x);
+      const io = hill(0.3, 0.6, 2.8, 3.1, t), a = k * TAU; p.headY = 0.24 * Math.sin(a) * io; p.headX = -0.08 * Math.cos(a) * io; p.offX = 0.06 * Math.sin(a) * io; p.arms = { lz: -0.5, rz: 0.75 + 0.55 * Math.sin(a) * io, lx: 0, rx: -0.3 }; p.rootY = 0.13 * Math.sin(PI * clamp01((t - 3.0) / 0.45)); p.tail = 1;
+      once(t, 0.35, 's', () => tone([523, 587, 659, 698, 784, 880, 988].map((f, i) => [f, i * 0.36, 0.2, 'triangle', 0.045]))); once(t, 3.0, 'h', () => { setFace(happy, 1.8); tone([[1047, 0, 0.12], [1319, 0.1, 0.12], [1568, 0.2, 0.35]]); puff(['💖', '🎨', '✨'], 9); });
+    } });
+  const kingStar = [];
+  move('a_king', { icon: '✨', duration: 5.0, face: calm, speech: '에헴! 서른 날의 별을 모두에게 나눠 드려요~ 🌟',
+    pose(p, t) {
+      model('kingstars', turntableGroup, () => { const G = new THREE.Group(), geo = new THREE.ExtrudeGeometry(poly(5, 0.05, 0.025), { depth: 0.012, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.005, bevelSegments: 2 }), M = ['#ffd24a', '#fff0b0', '#ff9dbd', '#9fd4ff'].map((h) => accMat(h, 0.25, 0.2, { emissive: srgbColor(h), emissiveIntensity: 0.25 })); for (let i = 0; i < 30; i++) { const m = new THREE.Mesh(geo, M[i % 4]); kingStar.push(m); G.add(m); } return G; }); // thirty stars, one for each day
+      kingStar.forEach((m, i) => { const k = clamp01((t - 1.1 - i * 0.045) / 2.3), a = i * 2.4, r = 0.98 + 0.4 * ((i * 0.618) % 1); m.visible = k > 0 && k < 1; m.position.set((i % 2 ? r : -r) * Math.min(1, 0.35 + k * 3), 2.75 + 0.35 * Math.sin(Math.min(1, k * 3) * PI) - 2.65 * k * k, Math.cos(a) * 0.4 - 0.05); m.rotation.set(Math.sin(t * 2 + i) * 0.4, t * 3 + i, i); m.scale.setScalar(k > 0.85 ? Math.max(0.01, (1 - k) / 0.15) : Math.min(1, k * 8)); });
+      const c = worn('a_king', 'kingCrown'); if (c) { undo(() => { c.position.y = CHIP_RING.outer; c.rotation.y = 0; }); c.position.y = CHIP_RING.outer + 0.3 * hill(0.5, 1.0, 2.3, 2.8, t) + (t > 2.8 ? 0.03 * Math.abs(Math.sin((t - 2.8) * 12)) * (1 - smooth(2.8, 3.3, t)) : 0); c.rotation.y = TAU * 2 * smooth(0.7, 2.5, t); }
+      const io = hill(0.3, 0.7, 4.3, 4.8, t); p.headX = -0.09 * io; p.squashY = 1 + 0.025 * io; p.arms = { lz: -0.5 - 0.6 * io, rz: 0.5 + 0.6 * io, lx: -0.05, rx: -0.05 }; p.rotZ = Math.sin(t * 2) * 0.04 * io; p.tail = 1;
+      once(t, 0.4, 'f', () => SoundFX.fanfare()); once(t, 1.2, 's', () => { setFace(happy, 3); tone([[1047, 0, 0.14], [1319, 0.12, 0.14], [1568, 0.24, 0.14], [2093, 0.36, 0.4]]); puff(['👑', '🌟', '✨'], 9); });
     } });
 
   // ================= 쇼타임 set (2026-12-26): one move for each new costume or prop =================

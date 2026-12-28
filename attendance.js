@@ -1,18 +1,18 @@
-/* 출석 체크 (user 12-28: "출석 체크 보상 기능도 만들어줘"). One stamp a day on a board of 28; the date comes from the server in Korean time
+/* 출석 체크 (user 12-28, board of 30 in 5 x 6 with two gifts a row since 12-29). One stamp a day; the date comes from the server in Korean time
    (api/today.js), never from the phone. A missed day costs nothing: the board counts stamps, not days in a row, and nobody is scolded.
-   Every stamp pays affection, the 7th, 14th, 21st and 28th also give a prop that opens no other way (attendance-gifts.js).
-   TO CHANGE THE REWARDS edit WEEK and AGAIN below, and `attend` of a gift. Records: ATTEND (index.html, progress field `attend`). */
+   Every stamp pays affection. The 3rd of a row also gives a prop, the 5th a costume, which open no other way (attendance-gifts.js,
+   attendance-wardrobe.js). TO CHANGE THE REWARDS edit ROW and AGAIN below, and `attend` of a gift. Records: ATTEND (index.html, progress field `attend`). */
 window.Attendance = (() => {
   'use strict';
-  const WEEK = [50, 60, 70, 80, 90, 100, 150]; // affection points of the 1st to 7th stamp of a row
-  const AGAIN = 300;                           // the 7th from the second board on, when the four gifts are already there
-  const BOARD = 28, STALE = 60000, $ = (id) => document.getElementById(id), calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ROW = [50, 60, 80, 90, 120];  // affection points of the 1st to 5th stamp of a row
+  const AGAIN = { 3: 150, 5: 300 };   // a gift place with no gift left (second board on)
+  const BOARD = 30, STALE = 60000, $ = (id) => document.getElementById(id), calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  const GIFTS = ACCESSORIES.filter((d) => d.attend).sort((a, b) => a.attend - b.attend);
+  const GIFTS = [...ACCESSORIES, ...COSTUMES].filter((d) => d.attend).sort((a, b) => a.attend - b.attend);
   // what the n-th stamp ever gives
   function reward(n) {
-    const at = (n - 1) % BOARD + 1, gift = n <= BOARD ? GIFTS.find((d) => d.attend === at) : null;
-    return { gift, points: at % 7 === 0 && !gift ? AGAIN : WEEK[(at - 1) % 7] };
+    const place = (n - 1) % 5 + 1, gift = GIFTS.find((d) => d.attend === n) || null;
+    return { gift, points: !gift && n > BOARD && AGAIN[place] || ROW[place - 1] };
   }
 
   // ---------- the date ----------
@@ -38,11 +38,12 @@ window.Attendance = (() => {
   const card = el('div', 'secret-card'); modal.append(card); document.body.append(modal);
   let working = false, asked = 0, back = null, paid = false, message = null;
   const button = (cls, text, go) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', go); return b; };
+  const isCostume = (d) => COSTUMES.includes(d);
   const picture = (d) => { const i = el('img'); i.src = `assets/book/${d.id}.webp`; i.alt = ''; i.draggable = false; return i; };
 
   function cell(at, n, done, now) {
-    const { gift, points } = reward(n), li = el('li', `${done ? 'done' : ''}${now ? ' now' : ''}${at % 7 ? '' : ' big'}`.trim()), mark = el('span', 'at-mark');
-    if (done) mark.innerHTML = SEAL; else if (gift) mark.append(picture(gift)); else mark.append(el('b', '', `+${points}`));
+    const { gift, points } = reward(n), li = el('li', `${done ? 'done' : ''}${now ? ' now' : ''}${at % 5 === 3 || at % 5 === 0 ? ' big' : ''}`.trim()), mark = el('span', 'at-mark');
+    if (done) mark.innerHTML = SEAL; else if (gift) mark.append(picture(gift), el('em', '', isCostume(gift) ? '👗' : '🎁')); else mark.append(el('b', '', `+${points}`));
     li.append(el('small', '', String(at)), mark); li.setAttribute('aria-label', done ? `${at}번째 도장, 받았어요` : gift ? `${at}번째 도장, ${gift.name}` : `${at}번째 도장, 친밀도 +${points}`);
     if (now) li.setAttribute('aria-current', 'date');
     return li;
@@ -101,7 +102,7 @@ window.Attendance = (() => {
       const month = day.slice(0, 7), n = attendCount() + 1, { gift, points } = reward(n);
       // The stamp and its points go into one save, before any show: closing the page now loses nothing and pays nothing twice.
       ATTEND[month] = (ATTEND[month] || 0) | (1 << (Number(day.slice(8)) - 1)); paid = true;
-      addAffection(points / AFFECTION_RATE, window.innerWidth * 0.5, window.innerHeight * 0.3); refresh(); if (gift) renderAccessoryGrid();
+      addAffection(points / AFFECTION_RATE, window.innerWidth * 0.5, window.innerHeight * 0.3); refresh(); if (gift) { renderAccessoryGrid(); renderCostumeGrid(); }
       const list = draw(true), li = list.querySelector('.now'); li.scrollIntoView({ block: 'nearest' });
       if (!calm) { const tool = el('span', 'stamper'); tool.setAttribute('aria-hidden', 'true'); li.append(tool); await wait(600); }
       li.classList.add('done', 'inked'); li.querySelector('.at-mark').innerHTML = SEAL; SoundFX.squish(); SoundFX.pop(); try { Haptic.play('good'); } catch (e) { /* no vibration */ }
@@ -112,8 +113,8 @@ window.Attendance = (() => {
   }
   function showGift(d, points) {
     const pic = el('div', 'at-gift'), img = picture(d), h = el('h2', 'font-cute', d.name); h.id = 'attend-title'; pic.append(img);
-    const wear = button('secret-main', '바로 써 보기', () => { paid = false; close(); toggleAccessoryPanel(true); if (accEquipped[d.slot] !== d.id) equipAccessory(d.id); toggleAccessoryPanel(false); });
-    card.replaceChildren(el('p', 'secret-sub', `${d.attend}번째 도장 선물`), pic, h, el('p', 'at-line', `친밀도 +${points}도 함께 받았어요.\n소품 목록에서 언제든 쓸 수 있어요.`), wear, button('secret-plain', '도장판 보기', () => draw()), button('secret-plain', '닫기', close));
+    const suit = isCostume(d), wear = button('secret-main', suit ? '바로 입어 보기' : '바로 써 보기', () => { paid = false; close(); if (suit) { if (!COS.active || COS.active.id !== d.id) setCostume(d.id); return; } toggleAccessoryPanel(true); if (accEquipped[d.slot] !== d.id) equipAccessory(d.id); toggleAccessoryPanel(false); });
+    card.replaceChildren(el('p', 'secret-sub', `${d.attend}번째 도장 선물`), pic, h, el('p', 'at-line', suit ? `친밀도 +${points}도 함께 받았어요.\n코스튬 목록에서 언제든 입을 수 있어요.` : `친밀도 +${points}도 함께 받았어요.\n소품 목록에서 언제든 쓸 수 있어요.`), wear, button('secret-plain', '도장판 보기', () => draw()), button('secret-plain', '닫기', close));
     card.scrollTop = 0; SoundFX.fanfare(); setTimeout(() => pic.classList.add('lit'), calm ? 0 : 420); wear.focus({ preventScroll: true });
   }
 

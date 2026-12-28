@@ -2477,7 +2477,7 @@
   <script src="pet-sculpt.js"></script>
   <script src="pets.js"></script>
   <script src="showtime-wardrobe.js"></script>
-  <script src="attendance-gifts.js"></script>
+  <script src="attendance-gifts.js"></script><script src="attendance-wardrobe.js"></script>
   <script src="reference-costumes.js"></script>
   <script src="halloween-costumes.js"></script>
   <script src="secret-costumes.js"></script>
@@ -10473,6 +10473,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       { key: 'travel', title: '한국여행', icon: '🧳' },
       { key: 'halloween', title: '할로윈', icon: '🎃' }, // Dracula, Frankenstein's monster, jack-o'-lantern, zombie, witch, mummy (user decision)
       { key: 'special', title: '특별', icon: '🌟' }, // Peter Pan, panda, Pinocchio, nutcracker (user decision; the lion moved to 시크릿)
+      { key: 'attend', title: '출석 선물', icon: '📅' }, // every 5th attendance stamp (def.attend), never by level
       { key: 'secret', title: '시크릿', icon: '🗝️' } // earned by store visit, never by level; stays last
     ];
     // Secret costumes by store visit (user decision 12-23): reaching a store gives its stamp, its costume and
@@ -12194,7 +12195,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     const BLOSSOM_ARMS = { l: null, r: { z: 1.6, x: -0.3 } };
     // The crew, season and travel costumes themselves live in wardrobe-looks.js (redesigned 12-25), their tools in wardrobe.js
     COSTUMES.push(...WARDROBE_LOOKS);
-    COSTUMES.push(...FUN_COSTUMES, ...SHOWTIME.costumes);
+    COSTUMES.push(...FUN_COSTUMES, ...SHOWTIME.costumes, ...ATTEND_COSTUMES); // the last ones open by attendance stamps (attendance-wardrobe.js)
 
     // ---------- Wafuku kit: shared by the men's yukata and the furisode kimono ----------
     // Everything is measured from the user's 3-view reference sheets (ring radius 0.85 = 237 px there), so
@@ -13010,6 +13011,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
     function costumeUnlocked(def) {
       if (def.group === 'secret') return TEST_MODE || SECRET_STORES.some((s) => s.costume === def.id && !!STORE_STAMPS[s.id]);
+      if (def.attend) return TEST_MODE || attendCount() >= def.attend;
       return isOpen('cos', def.id);
     }
     function cosHasSlot(slot) { return !!(COS.active && COS.active.slots.has(slot)); }
@@ -13204,10 +13206,22 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
     }
     // The glass butterfly sits on the bare back: on a costume it sank into the cloth, on wide ones it was inside the bread or the ball
     // and only its wings came out. Measured per outfit: how far out it has to be (user 12-27).
-    const BACK_OUT = { t_seoul: 0.28, t_vlog: 0.28, n_sandwich: 0.28, n_disco: 0.28, f_berry: 0.2, f_chef: 0.2, furisode_kimono: 0.2, ref_panda: 0.2, witch: 0.2, secret_poseidon: 0.2, ref_hanfu: 0.16, mens_yukata: 0.16, dracula: 0.16, n_star: 0.12, n_cloud: 0.12, n_slot: 0.12, jackolantern: 0.12 };
+    const BACK_OUT = { t_seoul: 0.28, t_vlog: 0.28, n_sandwich: 0.28, n_disco: 0.28, f_berry: 0.2, f_chef: 0.2, furisode_kimono: 0.2, ref_panda: 0.2, witch: 0.2, secret_poseidon: 0.2, ref_hanfu: 0.16, mens_yukata: 0.16, dracula: 0.16, n_star: 0.12, n_cloud: 0.12, n_slot: 0.12, jackolantern: 0.12, a_king: 0.2, a_rain: 0.14, a_painter: 0.14, a_pirate: 0.14 };
     const MANE_UP = { p_nest: 0.1, p_propeller: 0.09, p_tiara: 0.08, a_laurel: 0.08, hat: 0.05 }; // the lion's mane stands higher than the chip ring
+    // A thing held in both hands and a ride share the space in front (user 12-29, "마지막으로 겹침 검사까지"): the duck turns its head aside and
+    // the thing stands above its ring; the moon pillow, the tallest, goes over the handlebar. [y, z] per ride and prop, '*' = every prop.
+    const HELD_ARM = { p_duck: { a_water: { l: null, r: { z: 1.42, x: -0.45 } } } }; // the can hung down into the swim ring
+    const HELD_ROOM = { p_duck: { '*': [0.1, 0], a_moon: [0.24, 0] }, bike: { a_moon: [0.17, 0.17] }, moto: { a_moon: [0.14, 0.2] } };
+    function heldRoom() {
+      const held = accEquipped.hand && accessoryWins('hand') && ACC_BY_ID[accEquipped.hand], two = !!held && held.grip === 'two', duck = accEquipped.ride === 'p_duck' && ACC_BY_ID.p_duck.group.children[0];
+      if (duck) duck.rotation.y = two ? 1.15 : 0;
+      if (held) { const own = held.armsOwn || (held.armsOwn = held.arms), k = HELD_ARM[accEquipped.ride]; held.arms = (k && k[held.id]) || own; }
+      if (!two || !held.group) return; const room = HELD_ROOM[accEquipped.ride], [y, z] = (room && (room[held.id] || room['*'])) || [0, 0], g = held.group, was = g.userData.room || [0, 0];
+      if (was[0] !== y || was[1] !== z) { g.position.y += y - was[0]; g.position.z += z - was[1]; g.userData.room = [y, z]; }
+    }
     const PAL_OUT = new Set(['n_frost', 'jackolantern', 't_runner', 'ref_mummy', 't_busan', 't_fisher', 'royal_red', 't_taekwondo'].map((k) => 'move_' + k).concat('surprisebox'));
     function clearClothes() {
+      heldRoom();
       const id = COS.active && cosBody.visible ? COS.active.id : null;
       const hat = accEquipped.head && ACC_BY_ID[accEquipped.head];
       if (hat && hat.group) { const g = hat.group, y = g.userData.seatY === undefined ? (g.userData.seatY = g.position.y) : g.userData.seatY; g.position.y = y + (id === 'ref_lion' ? MANE_UP[hat.id] || 0 : 0); }
@@ -13218,7 +13232,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (id === 't_fisher') COS.active.parts.armR.traverse((o) => { if (o.name === 'pail') o.visible = accEquipped.ride !== 'p_duck'; }); // it hung through the swim ring and came out below
       if (accEquipped.back === 'p_glasswing') ACC_BY_ID.p_glasswing.group.position.z = id ? -(BACK_OUT[id] || 0.08) : 0;
     }
-    const OVER_SADDLE = new Set(['royal_red', 'royal_blue', 't_seonbi', 't_hanyang', 'n_star', 'n_snail', 'n_cactus', 'n_sandwich', 'n_disco', 'n_slot', 'n_magic']);
+    const OVER_SADDLE = new Set(['royal_red', 'royal_blue', 't_seonbi', 't_hanyang', 'n_star', 'n_snail', 'n_cactus', 'n_sandwich', 'n_disco', 'n_slot', 'n_magic', 'a_king', 'a_rain', 'a_painter', 'a_pirate']);
     function applyTailVisibility() {
       syncCostumeLook();
       syncCostumeHair();
@@ -13299,10 +13313,10 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
           btn.type = 'button';
           btn.dataset.cos = def.id;
           btn.className = `emote-card rounded-2xl py-2 px-1 border flex flex-col items-center gap-0.5 ${on ? 'active border-amber-500' : 'border-amber-900/10 bg-white/75 hover:bg-white'} ${unlocked ? '' : 'locked'}`;
-          btn.innerHTML = `<span class="text-2xl leading-none ${unlocked ? '' : 'lock-icon'}">${def.icon}</span><span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>${unlocked ? '' : lockTag(level)}`;
+          btn.innerHTML = `<span class="text-2xl leading-none ${unlocked ? '' : 'lock-icon'}">${def.icon}</span><span class="text-[10px] font-bold text-amber-950 truncate max-w-full">${def.name}</span>${unlocked ? '' : def.attend ? `<span class="lock-tag">📅 ${def.attend}일</span>` : lockTag(level)}`;
           btn.addEventListener('click', () => {
             if (!costumeUnlocked(def)) {
-              SoundFX.locked();
+              SoundFX.locked(); if (def.attend) { showToast('📅', `출석 도장 ${def.attend}개를 모으면 받아요!`); return; }
               showToast('🔒', `친밀도 Lv.${level}이 되면 '${def.name}' 코스튬을 입을 수 있어요!`);
               return;
             }
@@ -13978,7 +13992,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       state.luckyPopBest = Math.max(state.luckyPopBest || 0, Math.floor(Number(other.luckyPopBest) || 0));
       readSnacks(other); readBook(other);
       const days = attendCount(); Object.assign(ATTEND, RecordMerge.attend(ATTEND, other.attend));
-      if (attendCount() !== days) { renderAccessoryGrid(); if (window.Attendance) Attendance.refresh(); }
+      if (attendCount() !== days) { renderAccessoryGrid(); renderCostumeGrid(); if (window.Attendance) Attendance.refresh(); }
       if (other.worldsSeen === true) state.worldsSeen = true;
       const stamps = readStamps(other), fresh = Object.keys(stamps).filter((id) => !STORE_STAMPS[id]);
       fresh.forEach((id) => { STORE_STAMPS[id] = stamps[id]; });
