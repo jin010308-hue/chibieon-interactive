@@ -293,9 +293,22 @@
         return me;
       }
       const RANK_MSG={'no-store':'월드 랭킹 서버를 준비하고 있어요. 곧 열릴 거예요!',name:'이름은 1~10자로, 바른 말로 적어 주세요.',
+        bracket:'이름에는 괄호를 쓸 수 없어요.',word:'이름에 쓸 수 없는 말이 들어 있어요. 다른 이름을 적어 주세요.',
         rate:'잠시 후 다시 등록해 주세요.',score:'이 점수는 등록할 수 없어요.',device:'기기 식별 정보를 확인하지 못했어요. 페이지를 새로고침해 주세요.','store-error':'랭킹 저장 중 서버 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',offline:'랭킹을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'};
       function rankFmt(game,value){return Math.max(0,Number(value)||0).toLocaleString()+'점'}
       function rankEsc(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+      // Same name rules as index.html: brackets vanish while typing, the server (api/_names.js) decides
+      const RANK_BRACKET=/[\p{Ps}\p{Pe}<>\u2039\u203a\u00ab\u00bb\u239b-\u23b3]/u;
+      const rankPlain=t=>[...String(t)].filter(c=>!RANK_BRACKET.test(c)&&!RANK_BRACKET.test(c.normalize('NFKC'))).join('');
+      function rankTyping(input,msg){
+        const fix=event=>{
+          const plain=rankPlain(input.value);
+          if(event.isComposing||plain===input.value)return;
+          const at=rankPlain(input.value.slice(0,input.selectionStart)).length;
+          input.value=plain;input.setSelectionRange(at,at);msg.textContent=RANK_MSG.bracket;
+        };
+        input.addEventListener('input',fix);input.addEventListener('compositionend',fix);
+      }
       async function rankCall(body){
         const ns=TEST_MODE?'test':'live';
         // A server that never answers left "loading" and a dead button; give up after 8 s and let the visitor retry.
@@ -315,7 +328,7 @@
           '<li class="'+(entry.me?'me':'')+'"><i>'+(index+1)+'</i><span>'+'<bdi translate="no">'+rankEsc(entry.name)+'</bdi>'+(entry.me?' (나)':'')+'</span><b>'+rankFmt(RANK_UI.game,entry.score)+'</b></li>').join('')
           :'<li><span>아직 기록이 없어요. 첫 번째 주인공이 되어 보세요!</span></li>'):'';
         const mine=data&&data.ok&&data.rank&&data.rank>10?'내 최고 기록 '+rankFmt(RANK_UI.game,data.best)+' · '+data.rank+'위':'';
-        host.querySelector('.rk-list').innerHTML=list;
+        if(data)host.querySelector('.rk-list').innerHTML=list; // a refused name leaves the board on screen
         host.querySelector('.rk-msg').textContent=message||mine||(data&&!data.ok?(RANK_MSG[data.reason]||RANK_MSG.offline):'');
       }
       const rankLower=(game,data)=>'이번 점수는 반영하지 않았어요. 내 최고 기록 '+rankFmt(game,data.best)+' · '+data.rank+'위';
@@ -325,10 +338,10 @@
         Object.assign(RANK_UI,{host,game,score,sent:false});
         const me=rankMe(),canSend=score>0;
         host.innerHTML='<div class="rk-title">🌍 월드 랭킹 TOP 10</div>'+
-          (canSend?'<form class="rk-form"><input type="text" maxlength="10" placeholder="이름 (10자)" aria-label="랭킹에 올릴 이름" value="'+rankEsc(me.name||'')+'"><button type="submit">등록</button></form>':'')+
+          (canSend?'<form class="rk-form"><input type="text" maxlength="10" placeholder="이름 (10자)" aria-label="랭킹에 올릴 이름" value="'+rankEsc(rankPlain(me.name||''))+'"><button type="submit">등록</button></form>':'')+
           '<ol class="rk-list"><li><span>불러오는 중…</span></li></ol><div class="rk-msg"></div>';
         const form=host.querySelector('.rk-form');
-        if(form)form.addEventListener('submit',event=>{event.preventDefault();rankSubmit()});
+        if(form){form.addEventListener('submit',event=>{event.preventDefault();rankSubmit()});rankTyping(form.querySelector('input'),host.querySelector('.rk-msg'))}
         const data=await rankCall(null);
         if(seq!==RANK_UI.seq)return;
         // Same rule as index.html: a score that does not beat the player's best is not offered for the board (user 12-27)
@@ -340,10 +353,10 @@
         const host=RANK_UI.host;if(!host||RANK_UI.sent)return null;
         const input=host.querySelector('.rk-form input'),name=input.value.replace(/\s+/g,' ').trim();
         if(!name||[...name].length>10){rankDraw(null,RANK_MSG.name);return null}
-        const me=rankMe();me.name=name;
-        try{localStorage.setItem(RANK_KEY,JSON.stringify(me))}catch(_){}
+        const me=rankMe();
         const button=host.querySelector('.rk-form button');button.disabled=true;
         const seq=RANK_UI.seq,data=await rankCall({game:RANK_UI.game,score:RANK_UI.score,name,device:me.device});
+        if(data.reason!=='name'){me.name=name;try{localStorage.setItem(RANK_KEY,JSON.stringify(me))}catch(_){}} // a refused name is not offered again
         if(seq!==RANK_UI.seq)return data;
         if(data.ok){
           RANK_UI.sent=true;host.querySelector('.rk-form').remove();
@@ -351,7 +364,7 @@
           rankDraw(data,kept?rankLower(RANK_UI.game,data):'등록 완료! 현재 '+data.rank+'위예요 🎉');
           if(!kept&&data.rank&&data.rank<=3)sfx.specialSpawn();
         }else{
-          button.disabled=false;rankDraw(null,RANK_MSG[data.reason]||RANK_MSG.offline);
+          button.disabled=false;rankDraw(null,RANK_MSG[data.why]||RANK_MSG[data.reason]||RANK_MSG.offline);
         }
         return data;
       }

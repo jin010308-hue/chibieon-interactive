@@ -21,11 +21,14 @@
 // centiseconds) x 1e4 + score (faster finish ranks higher), a time-out is the bare score. Duel and cup have open-ended
 // bonus rounds now. hoop60 = the 60 s hoop (35 s scores lived on 'hoop'). pop60 = the 60 s Lucky Pop. Old boards (pop, cup, card12, card16, hoop, pang) retired.
 // pang2 = Pang with the additive speed bonus (user 12-24); the old 'pang' scores grew by 1.25^streak and ran into billions.
+// Nicknames: rules in api/_names.js. A refused one answers reason 'name' (what older open pages know) plus why: length, bracket or
+// word. The names already on the board are cleaned when they are read, so a record never disappears because of its name.
+// Whose line it is (me) is decided here from the device id; other players' ids never leave the server.
+const { checkName, shownName } = require('./_names.js');
 const GAMES = { pop60: 120000, cup2: 10000000, card12t: 200000000, card16t: 200000000, duel: 300000, hoop60: 120000, link: 10000, pang2: 20000000, blackjack5: 100000001 };
 // Both rankings were reset at the user's request (12-27) by starting new board keys. The old 'rk:'/'rkn:' records stay in the
 // store, unread. Another reset = the next number.
 const BOARD = 'rk2', NAMES = 'rkn2';
-const BANNED = ['시발', '씨발', '병신', '좆', 'fuck', 'shit', 'bitch', 'admin', '관리자', '운영자'];
 
 function store() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -39,13 +42,6 @@ async function pipeline(db, cmds) {
   if (!r.ok) throw new Error(`store ${r.status}`);
   const out = await r.json();
   return out.map((x) => { if (x.error) throw new Error(x.error); return x.result; });
-}
-function cleanName(raw) {
-  const name = String(raw || '').normalize('NFC').replace(/[\u0000-\u001f\u007f<>"'`\\]/g, '').replace(/\s+/g, ' ').trim();
-  if (!name || [...name].length > 10) return null;
-  const flat = name.toLowerCase().replace(/[\s._\-*]/g, '');
-  if (BANNED.some((w) => flat.includes(w))) return null;
-  return name;
 }
 // Decided by where the function runs, so no request can reach the live boards from a test deploy. The host check covers a project
 // where Vercel does not expose VERCEL_ENV.
@@ -65,7 +61,7 @@ async function board(db, ns, game, device) {
   const nm = ids.length ? (await pipeline(db, [['HMGET', names, ...ids]]))[0] : [];
   return {
     ok: true, ns,
-    top: ids.map((id, i) => ({ name: nm[i] || '익명', score: scores[i], me: id === device })),
+    top: ids.map((id, i) => ({ name: shownName(nm[i]), score: scores[i], me: id === device })),
     rank: device && rank !== null && rank !== '' ? Number(rank) + 1 : null,
     best: device && best !== null && best !== '' ? Number(best) : null
   };
@@ -81,9 +77,9 @@ module.exports = async (req, res) => {
   const device = validDevice(q.device) ? q.device : null;
   try {
     if (req.method === 'POST') {
-      const score = Number(q.score), name = cleanName(q.name);
+      const score = Number(q.score), { name, why } = checkName(q.name);
       if (!device) return res.status(400).json({ ok: false, reason: 'device' });
-      if (!name) return res.status(400).json({ ok: false, reason: 'name' });
+      if (!name) return res.status(400).json({ ok: false, reason: 'name', why });
       if (!Number.isInteger(score) || score <= 0 || score > GAMES[game]) return res.status(400).json({ ok: false, reason: 'score' });
       const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
       const slot = Math.floor(Date.now() / 600000), rl = `rl:${ns}:${game}:${ip}:${slot}`, rd = `rld:${ns}:${game}:${device}:${slot}`;
@@ -99,4 +95,3 @@ module.exports = async (req, res) => {
   }
 };
 module.exports.GAMES = GAMES;
-module.exports.cleanName = cleanName;
