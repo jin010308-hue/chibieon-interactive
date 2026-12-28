@@ -1,9 +1,10 @@
 // One nickname per player for all games, and no nickname twice on a server (user 12-28). Test and production are apart (ns).
 // Used by api/rank.js and api/carry.js. Vercel does not turn files that start with "_" into an address.
 //
-// rko1:<ns>  hash  nameKey -> device    who holds a name. nameKey() makes "메타몽", "메타 몽" and "메타몽!" the same name.
-// rkp1:<ns>  hash  device  -> {name, key, at, salt, pin}
-// rkw1:<ns>:<device>  a deleted player may not pick a new name before the 15 days are over, or deleting would be the way round them
+// The 2 in the key names: started over with the ranking reset of 12-28 (names, digits and the 15 days).
+// rko2:<ns>  hash  nameKey -> device    who holds a name. nameKey() makes "메타몽", "메타 몽" and "메타몽!" the same name.
+// rkp2:<ns>  hash  device  -> {name, key, at, salt, pin}
+// rkw2:<ns>:<device>  a deleted player may not pick a new name before the 15 days are over, or deleting would be the way round them
 //
 // The last four digits of the phone number are collected to check prize winners. They are kept as a salted hash and never answered to
 // a page: the prize desk types what the winner says and gets yes or no (check). Whoever can open the store itself could still try all
@@ -30,8 +31,8 @@ elseif op=='wait' then redis.call('SET',wait,'1','EX',a)
 end end return 'ok'`;
 
 module.exports = ({ GAMES, BOARD, NAMES, pipeline }) => {
-  const games = Object.keys(GAMES), OWN = (ns) => `rko1:${ns}`, WHO = (ns) => `rkp1:${ns}`, WAIT = (ns, d) => `rkw1:${ns}:${d}`;
-  const tx = async (db, ns, device, steps) => (await pipeline(db, [['EVAL', TX, '4', OWN(ns), WHO(ns), WAIT(ns, device), `rkf1:${ns}`,
+  const games = Object.keys(GAMES), OWN = (ns) => `rko2:${ns}`, WHO = (ns) => `rkp2:${ns}`, WAIT = (ns, d) => `rkw2:${ns}:${d}`;
+  const tx = async (db, ns, device, steps) => (await pipeline(db, [['EVAL', TX, '4', OWN(ns), WHO(ns), WAIT(ns, device), `rkf2:${ns}`,
     ...steps.flatMap(([op, a = '', b = '']) => [op, String(a), String(b)])]]))[0];
   const parse = (raw) => { try { return raw ? JSON.parse(raw) : null; } catch (e) { return null; } };
   const pairs = (x) => (Array.isArray(x) ? x : Object.entries(x || {}).flat());
@@ -41,7 +42,7 @@ module.exports = ({ GAMES, BOARD, NAMES, pipeline }) => {
   const ready = new Set();
   async function ensure(db, ns) {
     if (ready.has(ns)) return;
-    const [done] = await pipeline(db, [['GET', `rkf1:${ns}`]]);
+    const [done] = await pipeline(db, [['GET', `rkf2:${ns}`]]);
     if (!done) {
       const all = await pipeline(db, games.flatMap((g) => [['ZREVRANGE', `${BOARD}:${ns}:${g}`, '0', '-1'], ['HGETALL', `${NAMES}:${ns}:${g}`]])), use = new Map();
       games.forEach((g, i) => {
@@ -116,14 +117,14 @@ module.exports = ({ GAMES, BOARD, NAMES, pipeline }) => {
     throw new Error('busy');
   }
 
-  // The player takes everything back: name, digits and every line on the boards, those from before the reset included
+  // The player takes everything back: name, digits and every line on the boards, those from before the resets included
   async function forget(db, ns, device) {
     for (let i = 0; i < 3; i++) {
       const old = await read(db, ns, device), days = old.p ? daysLeft(old.p) : 0;
       const done = await tx(db, ns, device, [['same', device, old.raw], ...old.keys.map((k) => ['drop', k, device]), ['gone', device],
         ...(days ? [['wait', Math.ceil((old.p.at + HOLD_DAYS * DAY - Date.now()) / 1000)]] : [])]);
       if (done !== 'ok') continue;
-      await pipeline(db, games.flatMap((g) => [['ZREM', `${BOARD}:${ns}:${g}`, device], ['HDEL', `${NAMES}:${ns}:${g}`, device], ['ZREM', `rk:${ns}:${g}`, device], ['HDEL', `rkn:${ns}:${g}`, device]]));
+      await pipeline(db, games.flatMap((g) => [['ZREM', `${BOARD}:${ns}:${g}`, device], ['HDEL', `${NAMES}:${ns}:${g}`, device], ['ZREM', `rk2:${ns}:${g}`, device], ['HDEL', `rkn2:${ns}:${g}`, device], ['ZREM', `rk:${ns}:${g}`, device], ['HDEL', `rkn:${ns}:${g}`, device]]));
       return true;
     }
     return false;

@@ -38,7 +38,7 @@ async function suite(where, run) {
   const realNow = Date.now, later = (days) => { Date.now = () => realNow() + days * 86400000; };
 
   // ---- boards from before the rule: 1 and 2 both 메타몽, 2 in one game only; 3 has two names ----
-  const seed = async (n, game, score, name) => { await run(['ZADD', `rk2:live:${game}`, 'GT', score, dev(n)]); await run(['HSET', `rkn2:live:${game}`, dev(n), name]); };
+  const seed = async (n, game, score, name) => { await run(['ZADD', `rk3:live:${game}`, 'GT', score, dev(n)]); await run(['HSET', `rkn3:live:${game}`, dev(n), name]); };
   await seed(1, 'pop60', 500, '메타몽'); await seed(1, 'link', 300, '메타몽'); await seed(2, 'pop60', 900, '메타 몽'); await seed(3, 'pop60', 100, '하나'); await seed(3, 'link', 100, '둘');
   const was = [await get(1, 'pop60'), await get(1, 'link')];
   say('예전 중복 이름은 더 많은 게임에 쓴 쪽 하나만 남고 점수는 모두 그대로', names(was[0]) === '익명,메타몽,하나' && JSON.stringify(was[0].top.map((e) => e.score)) === '[900,500,100]' && names(was[1]) === '메타몽,둘', was);
@@ -74,7 +74,7 @@ async function suite(where, run) {
   const tries = []; for (let i = 0; i < 11; i++) tries.push((await desk('메타몽', '0123', 'x', '9.9.9.9')).status);
   say('당첨자 확인: 틀린 키 10번이면 막힘', tries[9] === 403 && tries[10] === 429 && (await desk('메타몽', '0123', 'open-sesame-9', '9.9.9.9')).status === 429, tries);
   delete process.env.RANK_ADMIN_KEY;
-  const raw = await run(['HGETALL', 'rkp1:live']), answers = JSON.stringify([first, next, did, good, was]);
+  const raw = await run(['HGETALL', 'rkp2:live']), answers = JSON.stringify([first, next, did, good, was]);
   say('뒷자리는 그대로 저장되지 않고, 어떤 답에도 나오지 않음', !/"(0123|5678|1234)"/.test(JSON.stringify(raw)) && !/pin|salt|0123|5678|device0/.test(answers), answers);
 
   // ---- recovery code: two devices become one player ----
@@ -93,7 +93,7 @@ async function suite(where, run) {
   // ---- deleting ----
   Date.now = realNow; await post(80, 'blackjack5', 500, who('지울이')); await post(80, 'link', 5, {});
   const gone = await call(rank, { do: 'forget', game: 'blackjack5', device: dev(80) }), back = await post(80, 'blackjack5', 600, who('딴사람'));
-  say('삭제: 이름·뒷자리·모든 줄이 지워지고 이름은 비워짐', gone.ok && !gone.me && gone.rank === null && (await get(80, 'link')).rank === null && !JSON.stringify(await run(['HGETALL', 'rkp1:live'])).includes(dev(80)) && (await change(81, '지울이')).ok, gone);
+  say('삭제: 이름·뒷자리·모든 줄이 지워지고 이름은 비워짐', gone.ok && !gone.me && gone.rank === null && (await get(80, 'link')).rank === null && !JSON.stringify(await run(['HGETALL', 'rkp2:live'])).includes(dev(80)) && (await change(81, '지울이')).ok, gone);
   say('삭제해도 15일 제한은 피할 수 없음', back.reason === 'wait' && back.days === 15, back);
   Date.now = realNow;
 }

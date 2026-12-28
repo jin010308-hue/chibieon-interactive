@@ -30,9 +30,9 @@
 // Whose line it is (me) is decided here from the device id; other players' ids never leave the server.
 const crypto = require('crypto');
 const GAMES = { pop60: 120000, cup2: 10000000, card12t: 200000000, card16t: 200000000, duel: 300000, hoop60: 120000, link: 10000, pang2: 20000000, blackjack5: 100000001 };
-// Both rankings were reset at the user's request (12-27) by starting new board keys. The old 'rk:'/'rkn:' records stay in the
-// store, unread. Another reset = the next number.
-const BOARD = 'rk2', NAMES = 'rkn2';
+// Both rankings were reset at the user's request (12-27, again 12-28) by starting new board keys. The old records ('rk:', 'rk2:' and
+// their names) stay in the store, unread. Another reset = the next number.
+const BOARD = 'rk3', NAMES = 'rkn3';
 
 function store() {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;

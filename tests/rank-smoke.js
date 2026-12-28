@@ -43,7 +43,7 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     const low = await post(1, 400, '메타몽'), higher = await post(1, 1000, '메타몽');
     oneLine.push([game, taken.body.why === (oneLine.length ? undefined : 'taken'), low.body.best === 500 && low.body.rank === 2, higher.body.best === 1000 && higher.body.rank === 1,
       JSON.stringify(higher.body.top.map((e) => [e.score, e.me])) === '[[1000,true],[900,false]]']);
-    z.delete(`rk2:${ns}:${game}`); h.delete(`rkn2:${ns}:${game}`);
+    z.delete(`rk3:${ns}:${game}`); h.delete(`rkn3:${ns}:${game}`);
   }
   check('API: 9개 보드 모두 기기(브라우저)당 최고 기록 한 줄, 같은 닉네임은 두 기기가 못 씀, 다음 게임부터는 자기 이름 자동', oneLine.length === 9 && oneLine.every((r) => r.slice(1).every(Boolean)), oneLine);
   const bad = await Promise.all([
@@ -58,12 +58,12 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
   // "(나)" is the page's own mark: nobody may write it, and the server alone says whose line it is (user 12-28)
   const why = [];
   for (const name of ['메타몽(나)', '메타몽（나）', '메타몽[나]', '메타몽㈏', 'f.u.c.k', '']) { const r = await call('POST', { game: 'link', score: 9000, name, device: dev(90), ns: 'test' }); why.push([r.status, r.body.reason, r.body.why].join()); }
-  check('API: 괄호·비속어 이름은 이유와 함께 거부, 점수도 저장 안 함', JSON.stringify(why) === JSON.stringify([...Array(4).fill('400,name,bracket'), '400,name,word', '400,name,length']) && zs('rk2:test:link').size === 0, why);
-  [['메타몽(나)', 500], ['씨발', 400], ['치비팬', 300]].forEach(([name, score], i) => { run(['ZADD', 'rk2:test:link', 'GT', String(score), dev(91 + i)]); run(['HSET', 'rkn2:test:link', dev(91 + i), name]); run(['HSET', 'rko1:test', nameKey(name), dev(91 + i)]); });
+  check('API: 괄호·비속어 이름은 이유와 함께 거부, 점수도 저장 안 함', JSON.stringify(why) === JSON.stringify([...Array(4).fill('400,name,bracket'), '400,name,word', '400,name,length']) && zs('rk3:test:link').size === 0, why);
+  [['메타몽(나)', 500], ['씨발', 400], ['치비팬', 300]].forEach(([name, score], i) => { run(['ZADD', 'rk3:test:link', 'GT', String(score), dev(91 + i)]); run(['HSET', 'rkn3:test:link', dev(91 + i), name]); run(['HSET', 'rko2:test', nameKey(name), dev(91 + i)]); });
   const old = await call('GET', { game: 'link', ns: 'test', device: dev(93), me: dev(91) });
   check('API: 예전 이름은 점수를 지키고 표시만 정리 · "나"는 한 줄 · 다른 기기 ID는 안 나감', JSON.stringify(old.body.top) === '[{"name":"메타몽나","score":500,"me":false},{"name":"***","score":400,"me":false},{"name":"치비팬","score":300,"me":true}]' &&
-    h.get('rkn2:test:link').get(dev(92)) === '씨발' && !/device0/.test(JSON.stringify(old.body)), old.body);
-  z.delete('rk2:test:link'); h.delete('rkn2:test:link');
+    h.get('rkn3:test:link').get(dev(92)) === '씨발' && !/device0/.test(JSON.stringify(old.body)), old.body);
+  z.delete('rk3:test:link'); h.delete('rkn3:test:link');
   let last = null; const mine = []; for (let i = 0; i < 21; i++) { last = await call('POST', { game: 'cup2', score: 100 + i, name: 'spam', device: dev(50) }, '9.9.9.9'); mine.push(last.status); }
   check('API: 한 기기가 같은 게임에 10분 20회 초과 시 429', mine.slice(0, 20).every((s) => s === 200) && last.status === 429 && last.body.reason === 'rate', last);
   // a store's Wi-Fi is one address for everybody: a full floor of guests get in easily, a script over 600 posts does not
@@ -80,10 +80,10 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
   for (const [env, host] of [['preview', 'some-deploy.vercel.app'], ['preview', 'chibion.vercel.app'], ['development', 'localhost:3000'], [undefined, 'chibion-test.vercel.app']]) {
     if (env) process.env.VERCEL_ENV = env; else delete process.env.VERCEL_ENV;
     for (const game of Object.keys(handler.GAMES)) for (const ns of ['live', undefined, 'test']) {
-      const who = dev(7000), before = JSON.stringify([...zs(`rk2:live:${game}`)]);
+      const who = dev(7000), before = JSON.stringify([...zs(`rk3:live:${game}`)]);
       const sent = await call('POST', { game, score: 777, name: '분리', device: who, ns }, '7.7.7.7', host), read = await call('GET', { game, device: who, ns }, '7.7.7.7', host);
-      if (sent.body.ns !== 'test' || read.body.ns !== 'test' || read.body.best !== 777 || JSON.stringify([...zs(`rk2:live:${game}`)]) !== before) leaks.push([env, host, game, ns]);
-      z.delete(`rk2:test:${game}`); h.delete(`rkn2:test:${game}`); kv.clear();
+      if (sent.body.ns !== 'test' || read.body.ns !== 'test' || read.body.best !== 777 || JSON.stringify([...zs(`rk3:live:${game}`)]) !== before) leaks.push([env, host, game, ns]);
+      z.delete(`rk3:test:${game}`); h.delete(`rkn3:test:${game}`); kv.clear();
     }
   }
   process.env.VERCEL_ENV = 'production';
