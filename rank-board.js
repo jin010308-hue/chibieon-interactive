@@ -20,10 +20,16 @@
 .rk-new p+p{margin-top:2px;padding-top:9px;border-top:1.5px solid #cbc3ef}
 .rk-form.rk-new button{flex:1 1 auto;min-height:38px}
 .rk-go{align-items:center}.rk-go span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:14px;font-weight:800;color:#282150}
-.rk-me{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;margin-top:2px;font-size:11.5px;font-weight:700;color:#4a3e84}
-.rk-me:empty{display:none}.rk-me span{flex:1 1 auto;text-align:left}
+.rk-me{display:flex;gap:8px;align-items:center;margin-top:10px;padding:9px 10px 9px 13px;border-radius:14px;border:1.5px solid #ddd8fa;background:#f4f2ff;text-align:left}
+.rk-me:empty{display:none}
+.rk-me .rk-who{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.rk-me .rk-who small{font-size:10.5px;font-weight:700;color:#6f649c}
+.rk-me .rk-who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:900;color:#282150}
 .rk-link,.rbj-dialog .rk-link{flex:none;width:auto;min-width:44px;min-height:32px;margin:0;padding:4px 6px;border:0;background:none;box-shadow:none;font-size:11.5px;font-weight:800;color:#5a3fd6;text-decoration:underline}
-.rk-link.sure,.rbj-dialog .rk-link.sure{color:#c8283c}`;
+.rk-me .rk-link,.rbj-dialog .rk-me .rk-link{min-width:56px;min-height:34px;padding:5px 14px;border:1.5px solid #c3bbf2;border-radius:999px;background:#fff;font-size:12px;text-decoration:none}
+.rk-link.sure,.rbj-dialog .rk-link.sure{color:#c8283c}
+.rk-me button.rk-link{flex:0 0 auto!important;width:auto!important;margin:0!important}
+.rk-me .rk-link.sure,.rbj-dialog .rk-me .rk-link.sure{border-color:#c8283c;background:#c8283c;color:#fff}`;
 
   function me() {
     let m = null;
@@ -107,8 +113,8 @@
     }
     function mine(d) {
       const box = q('.rk-me'); box.replaceChildren(); clearTimeout(UI.sure); if (!d.me || UI.edit) return;
-      const who = el('span'); who.append('내 닉네임 ', nickname(d.me.name)); box.append(who);
-      if (d.me.days > 0) box.append(el('small', '', `${d.me.days}일 뒤 변경 가능`));
+      const who = el('div', 'rk-who'), name = el('b'); name.append(nickname(d.me.name)); who.append(el('small', '', '내 닉네임'), name); box.append(who);
+      if (d.me.days > 0) who.append(el('small', '', `${d.me.days}일 뒤 변경 가능`));
       else { const b = el('button', 'rk-link', '변경'); b.type = 'button'; b.addEventListener('click', () => { UI.edit = true; draw(); }); box.append(b); }
       const del = el('button', 'rk-link', '삭제'); del.type = 'button'; box.append(del);
       del.addEventListener('click', () => {
