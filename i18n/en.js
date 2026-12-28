@@ -1526,6 +1526,8 @@ ChibiSettings.addLanguage('en', {
 "오늘은 받았어요 · 내일은 선물이에요": "Done for today · A gift tomorrow",
 "오늘은 받았어요 · 내일은 +{0}": "Done for today · +{0} tomorrow",
 "빠진 날이 있어도 모은 도장은 그대로예요. 한국 시간 밤 12시에 새 도장이 열려요.": "Miss a day and your stamps stay. A new stamp opens at midnight, Korean time.",
+"테스트: 선물 전부 보기": "Test: see every gift",
+"선물 전부 보기": "See every gift",
 "테스트: 다음 날로 넘기기": "Test: skip to the next day",
 "인터넷에 연결되면 오늘 도장을 찍을 수 있어요. 모은 도장은 그대로예요.": "Connect to the internet to get today's stamp. The stamps you have are safe.",
 "오늘도 만나서 정말 반가워요! 💜": "So happy to see you again today! 💜",

@@ -64,15 +64,25 @@ window.Attendance = (() => {
     else { main.textContent = to.gift ? '오늘은 받았어요 · 내일은 선물이에요' : `오늘은 받았어요 · 내일은 +${to.points}`; main.disabled = true; }
     message = el('p', 'carry-msg'); message.setAttribute('role', 'status');
     const parts = [h, sub, list, goal, message, main, el('p', 'secret-note', '빠진 날이 있어도 모은 도장은 그대로예요. 한국 시간 밤 12시에 새 도장이 열려요.')];
-    if (TEST_MODE) parts.push(button('secret-plain at-test', '테스트: 다음 날로 넘기기', () => { if (working) return; skip++; draw(); refresh(); }));
+    if (TEST_MODE) parts.push(button('secret-plain at-all-open', '테스트: 선물 전부 보기', gallery), button('secret-plain at-test', '테스트: 다음 날로 넘기기', () => { if (working) return; skip++; draw(); refresh(); }));
     parts.push(button('secret-plain', '닫기', close)); card.replaceChildren(...parts);
     if (!gift) goal.remove();
     return list;
   }
+  // Test mode only (user 12-29: check every gift without stamping day by day). Gifts are already unlocked there, so this is just a way to see them all.
+  function gallery() {
+    if (working) return;
+    const h = el('h2', 'font-cute', '📅 출석 선물'), list = el('ul', 'at-all'); h.id = 'attend-title';
+    for (const d of GIFTS) {
+      const li = el('li'), b = button('', '', () => showGift(d, reward(d.attend).points, true)); b.dataset.gift = d.id;
+      b.append(el('small', '', `📅 ${d.attend}일`), picture(d), el('span', '', d.name)); li.append(b); list.append(li);
+    }
+    card.replaceChildren(h, list, button('secret-plain', '도장판 보기', () => draw()), button('secret-plain', '닫기', close)); card.scrollTop = 0;
+  }
   async function look() { // asks for the date with the board open
     if (dayNow()) { draw(); refresh(); }
     else { asked++; draw(); }
-    const day = await ask(); asked = 0; if (!modal.classList.contains('open') || working || card.querySelector('.at-gift')) return;
+    const day = await ask(); asked = 0; if (!modal.classList.contains('open') || working || card.querySelector('.at-gift, .at-all')) return;
     draw(); refresh(); if (!day && !dayNow()) offline();
   }
   function offline() { message.textContent = '인터넷에 연결되면 오늘 도장을 찍을 수 있어요. 모은 도장은 그대로예요.'; }
@@ -111,10 +121,10 @@ window.Attendance = (() => {
       if (gift) showGift(gift, points); else { SoundFX.playTone(784, 784, 0.12, 'triangle', 0.06); SoundFX.playTone(1175, 1175, 0.22, 'triangle', 0.06, 0.12); draw(); message.textContent = `친밀도 +${points} 받았어요!`; }
     } finally { working = false; }
   }
-  function showGift(d, points) {
+  function showGift(d, points, preview) { // preview: opened from the test list, nothing was stamped
     const pic = el('div', 'at-gift'), img = picture(d), h = el('h2', 'font-cute', d.name); h.id = 'attend-title'; pic.append(img);
     const suit = isCostume(d), wear = button('secret-main', suit ? '바로 입어 보기' : '바로 써 보기', () => { paid = false; close(); if (suit) { if (!COS.active || COS.active.id !== d.id) setCostume(d.id); return; } toggleAccessoryPanel(true); if (accEquipped[d.slot] !== d.id) equipAccessory(d.id); toggleAccessoryPanel(false); });
-    card.replaceChildren(el('p', 'secret-sub', `${d.attend}번째 도장 선물`), pic, h, el('p', 'at-line', suit ? `친밀도 +${points}도 함께 받았어요.\n코스튬 목록에서 언제든 입을 수 있어요.` : `친밀도 +${points}도 함께 받았어요.\n소품 목록에서 언제든 쓸 수 있어요.`), wear, button('secret-plain', '도장판 보기', () => draw()), button('secret-plain', '닫기', close));
+    card.replaceChildren(el('p', 'secret-sub', `${d.attend}번째 도장 선물`), pic, h, el('p', 'at-line', suit ? `친밀도 +${points}도 함께 받았어요.\n코스튬 목록에서 언제든 입을 수 있어요.` : `친밀도 +${points}도 함께 받았어요.\n소품 목록에서 언제든 쓸 수 있어요.`), wear, preview ? button('secret-plain at-back', '선물 전부 보기', gallery) : button('secret-plain', '도장판 보기', () => draw()), button('secret-plain', '닫기', close));
     card.scrollTop = 0; SoundFX.fanfare(); setTimeout(() => pic.classList.add('lit'), calm ? 0 : 420); wear.focus({ preventScroll: true });
   }
 
