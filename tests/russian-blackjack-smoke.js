@@ -115,11 +115,11 @@ async function sixBetButtons(browser, url) {
         const payload = route.request().postDataJSON();
         rankPosts.push(payload);
         return route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({
-          ok:true, top:[{name:payload.name,score:payload.score,me:true}], rank:1, best:payload.score
+          ok:true, top:[{name:payload.name,score:payload.score,me:true}], rank:1, best:payload.score, me:{name:payload.name,days:15}
         })});
       }
       return route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({
-        ok:true, top:[], rank:null, best:null
+        ok:true, top:[], rank:null, best:null, me:null
       })});
     });
     const url = 'http://127.0.0.1:' + server.address().port + '/?test=1';
@@ -298,7 +298,7 @@ async function sixBetButtons(browser, url) {
     check('5판 종료 시 매치 확정 및 최종 칩 기반 랭킹 입력창 표시',
       finalMatch.round === 5 && finalMatch.finished && finalMatch.rankingScore === finalMatch.bankroll + 1,
       JSON.stringify(finalMatch));
-    await page.locator('#rbj-ranking .rk-form input').fill('LuckyTest');
+    await page.locator('#rbj-ranking [name=nick]').fill('LuckyTest'); await page.locator('#rbj-ranking [name=pin]').fill('1234'); await page.locator('#rbj-ranking [name=agree]').check();
     await page.locator('#rbj-ranking .rk-form button').click();
     await page.waitForFunction(() => document.querySelector('#rbj-ranking .rk-form') === null
       && document.querySelector('#rbj-ranking .rk-msg')?.textContent.includes('등록 완료'));

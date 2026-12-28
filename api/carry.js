@@ -10,7 +10,7 @@
 // records, not destroy them. Test and production are kept apart by where the function runs, like the rankings.
 const crypto = require('crypto');
 const M = require('../record-merge.js');
-const { GAMES, BOARD, NAMES, store, pipeline, isTestServer } = require('./rank.js');
+const { GAMES, BOARD, NAMES, P, store, pipeline, isTestServer } = require('./rank.js');
 
 const MAX = 60000;               // characters; a complete record is about 6,000
 const TRIES = 20, SLOT = 600;    // wrong codes per address in 10 minutes. 55 random bits: guessing is hopeless long before that
@@ -22,6 +22,7 @@ const keyOf = (ns, code) => `carry1:${ns}:${crypto.createHash('sha256').update(c
 // The scores of the device's old ranking identity move to the code's: the higher one stays, the old line goes. Safe to repeat.
 async function moveRank(db, ns, from, to) {
   if (!from || !to || from.device === to.device) return;
+  await P.move(db, ns, from.device, to.device); // the nickname first: who holds it decides what the lines show
   const games = Object.keys(GAMES), board = (g) => `${BOARD}:${ns}:${g}`, names = (g) => `${NAMES}:${ns}:${g}`;
   const got = await pipeline(db, games.flatMap((g) => [['ZSCORE', board(g), from.device], ['ZSCORE', board(g), to.device], ['HMGET', names(g), from.device]]));
   const cmds = [];
