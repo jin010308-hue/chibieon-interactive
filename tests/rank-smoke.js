@@ -72,8 +72,17 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     call('POST', { game: 'cup2', score: 100, name: '시 발', device: dev(1) }), call('POST', { game: 'cup2', score: 100, name: 'ok', device: 'x' })]);
   check('API: 없는 게임·상한 초과·0점·소수·빈 이름·11자·욕설·잘못된 기기 거부',
     JSON.stringify(bad.map((r) => r.body.reason)) === '["game","score","score","score","name","name","name","device"]', bad.map((r) => r.body));
-  const xss = await call('POST', { game: 'cup2', score: 300, name: '<b>"치비"</b>', device: dev(1) });
-  check('API: 이름의 꺾쇠·따옴표 제거', xss.body.top[0].name === 'b치비/b', xss.body.top[0]);
+  const xss = await call('POST', { game: 'cup2', score: 300, name: '"치비"`', device: dev(1) });
+  check('API: 이름의 따옴표 제거', xss.body.top[0].name === '치비', xss.body.top[0]);
+  // "(나)" is the page's own mark: nobody may write it, and the server alone says whose line it is (user 12-28)
+  const why = [];
+  for (const name of ['메타몽(나)', '메타몽（나）', '메타몽[나]', '메타몽㈏', 'f.u.c.k', '']) { const r = await call('POST', { game: 'link', score: 9000, name, device: dev(90), ns: 'test' }); why.push([r.status, r.body.reason, r.body.why].join()); }
+  check('API: 괄호·비속어 이름은 이유와 함께 거부, 점수도 저장 안 함', JSON.stringify(why) === JSON.stringify([...Array(4).fill('400,name,bracket'), '400,name,word', '400,name,length']) && zs('rk2:test:link').size === 0, why);
+  [['메타몽(나)', 500], ['씨발', 400], ['치비팬', 300]].forEach(([name, score], i) => { run(['ZADD', 'rk2:test:link', 'GT', String(score), dev(91 + i)]); run(['HSET', 'rkn2:test:link', dev(91 + i), name]); });
+  const old = await call('GET', { game: 'link', ns: 'test', device: dev(93), me: dev(91) });
+  check('API: 예전 이름은 점수를 지키고 표시만 정리 · "나"는 한 줄 · 다른 기기 ID는 안 나감', JSON.stringify(old.body.top) === '[{"name":"메타몽나","score":500,"me":false},{"name":"***","score":400,"me":false},{"name":"치비팬","score":300,"me":true}]' &&
+    h.get('rkn2:test:link').get(dev(92)) === '씨발' && !/device0/.test(JSON.stringify(old.body)), old.body);
+  z.delete('rk2:test:link'); h.delete('rkn2:test:link');
   let last = null; const mine = []; for (let i = 0; i < 21; i++) { last = await call('POST', { game: 'cup2', score: 100 + i, name: 'spam', device: dev(50) }, '9.9.9.9'); mine.push(last.status); }
   check('API: 한 기기가 같은 게임에 10분 20회 초과 시 429', mine.slice(0, 20).every((s) => s === 200) && last.status === 429 && last.body.reason === 'rate', last);
   // a store's Wi-Fi is one address for everybody: a full floor of guests get in easily, a script over 600 posts does not
@@ -149,6 +158,18 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     await page.evaluate(() => { hpStart(); document.getElementById('mini-start-begin').click(); HP.score = 777; HP.bestCombo = 1; HP.time = 0.01; hoopFrame(0.05); });
     await page.waitForFunction(() => document.querySelector('[data-rk="hoop"] .rk-list li b'), null, { timeout: 10000 });
     const b1 = await page.evaluate(() => ({ items: document.querySelectorAll('[data-rk="hoop"] .rk-list li').length, form: !!document.querySelector('[data-rk="hoop"] .rk-form input') }));
+    const refuse = async (rk) => { // brackets vanish while typing; a bad word is refused, the board and the form stay
+      const box = `[data-rk="${rk}"]`, o = {};
+      await page.fill(`${box} .rk-form input`, ''); await page.type(`${box} .rk-form input`, '메타몽(나)[]（）');
+      o.typed = await page.evaluate((b) => [document.querySelector(`${b} .rk-form input`).value, document.querySelector(`${b} .rk-msg`).textContent], box);
+      await page.fill(`${box} .rk-form input`, '시1발'); await page.click(`${box} .rk-form button`);
+      await page.waitForFunction((b) => /쓸 수 없는 말/.test(document.querySelector(`${b} .rk-msg`).textContent), box, { timeout: 10000 }).catch(() => {});
+      o.word = await page.evaluate((b) => [document.querySelector(`${b} .rk-msg`).textContent, document.querySelectorAll(`${b} .rk-list li b`).length > 0, !document.querySelector(`${b} .rk-form button`).disabled, JSON.parse(localStorage.getItem('chibion-rank-v1')).name], box);
+      o.ok = o.typed[0] === '메타몽나' && /괄호/.test(o.typed[1]) && /쓸 수 없는 말/.test(o.word[0]) && o.word[1] && o.word[2] && o.word[3] !== '시1발';
+      return o;
+    };
+    const no1 = await refuse('hoop');
+    check('화면: 괄호는 입력되지 않고, 비속어는 안내 후 다시 적을 수 있음 (순위표 유지, 이름 기억 안 함)', no1.ok, no1);
     await page.fill('[data-rk="hoop"] .rk-form input', '치비팬');
     await page.click('[data-rk="hoop"] .rk-form button');
     await page.waitForFunction(() => !document.querySelector('[data-rk="hoop"] .rk-form'), null, { timeout: 10000 });
@@ -255,6 +276,8 @@ const dev = (i) => `device${String(i).padStart(12, '0')}`;
     check('Pang: 다른 여섯 게임과 동일한 공통 랭킹 UI · 이름 입력 · 기기별 랭킹 목록 미표시',
       pangFinished && pangBeforeSubmit.form && pangBeforeSubmit.name === '치비팬' && pangBeforeSubmit.commonMarkup &&
       pangBeforeSubmit.noDeviceLeaderboard && pangBeforeSubmit.best === '20,000,000', { pangFinished, pangBeforeSubmit });
+    const no2 = await refuse('pang');
+    check('Pang: 괄호는 입력되지 않고, 비속어는 안내 후 다시 적을 수 있음', no2.ok, no2);
     await page.fill('[data-rk="pang"] .rk-form input', '팡팬');
     await page.click('[data-rk="pang"] .rk-form button');
     await page.waitForSelector('[data-rk="pang"] .rk-list li.me', { timeout: 10000 });
