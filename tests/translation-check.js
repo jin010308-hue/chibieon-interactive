@@ -69,13 +69,11 @@ function texts() {
     };
     all.forEach((x) => { if (!ok(x.t)) { const key = `${x.file}:${x.line}  ${x.t.replace(/\u0001/g, '{}')}`; missing.set(key, [...(missing.get(key) || []), lang]); } });
   }
-  // walk.html is a built file: Russian and Vietnamese come from i18n/walk.js, which must know every text the English part has
-  const built = fs.readFileSync(path.join(ROOT, 'walk.html'), 'utf8'), w = {}; w.window = w; vm.createContext(w); vm.runInContext(fs.readFileSync(path.join(ROOT, 'i18n/walk.js'), 'utf8'), w);
-  const more = w.slwMore, lost = (what) => missing.set(`walk.html  ${what}`, ['ru', 'vi']);
-  ['src="i18n/walk.js"', '...slwMore.names', '...slwMore.ui', '...slwMore.room(', '...slwMore.stop(', 'slwMore.errands('].forEach((x) => { if (!built.includes(x)) lost(`no longer uses ${x}`); });
-  [...built.match(/en:\{menu:.*?\},ja:/)[0].matchAll(/[{,](\w+):"/g)].forEach(([, k]) => ['ru', 'vi'].forEach((l) => { if (!more.ui[l][k]) lost(`${l} ${k}`); }));
-  [...built.matchAll(/\{id:"(\w+)",name_ko:/g)].forEach(([, id]) => { if (!more.room(id).ru || !more.room(id).vi) lost(`room ${id}`); });
-  [...built.matchAll(/title_en:"([^"]+)"/g)].forEach(([, x]) => { if ((more.stop(x).ru || []).length !== 2 || (more.stop(x).vi || []).length !== 2) lost(`stop ${x}`); });
+  // walk.html is a built file with all six languages inside: every one must have every text, and only Korean may be in Korean
+  const built = fs.readFileSync(path.join(ROOT, 'walk.html'), 'utf8'), walk = {}, lost = (what, l) => missing.set(`walk.html  ${what}`, [l]);
+  for (const [, l, body] of built.matchAll(/\b(ko|en|ja|zh|ru|vi):\{(title:"[^}]*corridor:"[^"]*")\}/g)) walk[l] = Object.fromEntries([...body.matchAll(/(\w+):"([^"]*)"/g)].map(([, k, v]) => [k, v]));
+  if (!walk.ko || Object.keys(walk.ko).length < 30) lost('texts not found', 'ko');
+  else LANGS.forEach((l) => Object.keys(walk.ko).forEach((k) => { if (!walk[l] || !walk[l][k] || HANGUL.test(walk[l][k])) lost(k, l); }));
   // The pedestal is English in every language, Korean included (user 12-26)
   const plate = (/const PEDESTAL_NAME = '([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')) || [])[1];
   if (!plate || HANGUL.test(plate) || !fs.readFileSync(path.join(ROOT, 'stages.js'), 'utf8').includes('fillText(PEDESTAL_NAME')) missing.set('pedestal nameplate is not English', LANGS);

@@ -1,3 +1,5 @@
+// NOT LOADED since 12-28: walk.html was replaced by the walk built from the floor plans, which has all six languages inside. Kept for the
+// stamps and errands of the walk before it, in case they come back. What follows describes that older build.
 // Russian and Vietnamese for walk.html, which is a built file with Korean, English, Chinese and Japanese inside (user 12-26; before, both
 // languages opened the walk in English). walk.html reads window.slwMore at five places; a new build needs those places again
 // (tests/translation-check.js looks for them). Rooms are keyed by id, stops by their English title.
