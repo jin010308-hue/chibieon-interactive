@@ -161,4 +161,11 @@ function shownName(raw) {
   if (!name) return '익명';
   return hasBadWord(name) ? '***' : name;
 }
-module.exports = { checkName, shownName };
+// Two names with the same key count as one name (user 12-28: "메타몽" may exist only once). Not told apart: capital letters, spaces, full-width
+// letters, Cyrillic or Greek twins, split Korean letters, punctuation, marks put on Korean letters. Emoji do make another name.
+function nameKey(raw) {
+  const flat = [...letters(tidy(raw))].map((c) => TWINS[c] || c).join('').replace(/(?<=[\p{Script=Hangul}\d])\p{M}+|[\ufe00-\ufe0f]/gu, '').replace(/\s+/g, '');
+  const name = /[가-힣]/.test(flat) ? flat : joinJamo(flat);
+  return name.replace(/\p{P}|[\^`~|]/gu, '') || name;
+}
+module.exports = { checkName, shownName, nameKey };

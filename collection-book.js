@@ -12,7 +12,7 @@ window.CollectionBook = (() => {
   // entry: { key, id, name, img, has(), open(), level(), ask (word on an open place), line, go() }
   const outfit = (d) => ({ key: `cos:${d.id}`, id: d.id, name: d.name, img: picture(d.id), has: () => `cos:${d.id}` in BOOK, open: () => costumeUnlocked(d), level: () => lockLevel('cos', d.id), ask: '입어 보기', line: d.speech,
     go() { toggleCostumePanel(true); if (!COS.active || COS.active.id !== d.id) setCostume(d.id); } });
-  const prop = (d) => ({ key: `acc:${d.id}`, id: d.id, name: d.name, img: picture(d.id), has: () => `acc:${d.id}` in BOOK, open: () => isOpen('acc', d.id), level: () => lockLevel('acc', d.id), ask: d.slot === 'pal' ? '만나 보기' : '써 보기', line: d.speech,
+  const prop = (d) => ({ key: `acc:${d.id}`, id: d.id, name: d.name, img: picture(d.id), has: () => `acc:${d.id}` in BOOK, open: () => accessoryItemUnlocked(d), days: d.attend, level: () => lockLevel('acc', d.id), ask: d.slot === 'pal' ? '만나 보기' : '써 보기', line: d.speech,
     go() { ACC_UI.maskMenu = null; toggleAccessoryPanel(true); if (accEquipped[d.slot] !== d.id) equipAccessory(d.id); } });
   const mask = (d) => ({ ...prop(d), name: d.mask.name, open: () => isOpen('mask', d.section), level: () => lockLevel('mask', d.section), ask: '써 보기',
     go() { ACC_UI.maskMenu = null; toggleAccessoryPanel(true); accGridEl.querySelector(`[data-acc="mask-${d.section}"]`).click(); if (accEquipped.mask !== d.id) equipAccessory(d.id); } });
@@ -47,11 +47,11 @@ window.CollectionBook = (() => {
     if (x.photo && !has) pic.append(el('b', '', '?')); else pic.append(img); // a store's picture would give its secret away
     b.append(pic, el('span', 'bk-name', x.name));
     if (has && BOOK[x.key]) b.append(el('small', '', BOOK[x.key].replace(/-/g, '.')));
-    if (!has) b.append(el('small', '', open ? x.ask : x.id === 'gold' ? '모든 맛을 찾으면' : `🔒 Lv.${x.level()}`));
+    if (!has) b.append(el('small', '', open ? x.ask : x.days ? `📅 출석 ${x.days}일` : x.id === 'gold' ? '모든 맛을 찾으면' : `🔒 Lv.${x.level()}`));
     if (has && fresh.has(x.key)) b.classList.add('fresh');
     b.addEventListener('click', () => {
       if (has) { showDetail(x, b); return; }
-      if (!open) { SoundFX.locked(); b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge'); showToast('🔒', x.id === 'gold' ? '아홉 가지 간식을 모두 맛보면 나타나요!' : `친밀도 Lv.${x.level()}에 열려요!`); return; }
+      if (!open) { SoundFX.locked(); b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge'); if (x.days) { showToast('📅', `출석 도장 ${x.days}개를 모으면 받아요!`); return; } showToast('🔒', x.id === 'gold' ? '아홉 가지 간식을 모두 맛보면 나타나요!' : `친밀도 Lv.${x.level()}에 열려요!`); return; }
       close(); x.go();
     });
     return b;

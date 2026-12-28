@@ -18,7 +18,7 @@ window.LevelJourney = (() => {
     snack: { look: (id) => [{ bungeo: '🐟', samgak: '🍙', melon: '🍉', cookie: '🥠', cone: '🍦', daifuku: '🍓', lemon: '🍋', goguma: '🍠', chili: '🌶️' }[id], SnackTime.SNACKS.find((s) => s.id === id).name], go: () => $('btn-snack').click() },
     frame: { look: (id) => ['🖼️', `${FourCut.FRAMES.find((f) => f.id === id).name} 프레임`], go: () => FourCut.open() },
     world: { look: (id) => [BG_MODES[id].icon, `배경 · ${BG_MODES[id].name}`], go: (id) => setBackground(id) },
-    place: { look: (id) => (id === 'book' ? ['📖', '도감'] : ['🎞️', '네 컷 사진관']), go: (id) => (id === 'book' ? CollectionBook.show() : FourCut.open()) }
+    place: { look: (id) => ({ book: ['📖', '도감'], attend: ['📅', '출석 체크'], fourcut: ['🎞️', '네 컷 사진관'] })[id], go: (id) => ({ book: CollectionBook, attend: Attendance }[id] || { show: FourCut.open }).show() }
   };
   const itemsAt = (level) => P.items.filter((x) => x.level === level);
   // The twelve hats would fill a level by themselves: one tile for the set. Same for the frames that come with the photo studio.

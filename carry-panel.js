@@ -86,7 +86,7 @@ window.CarryPanel = (() => {
   }
   function joinView(code, there) {
     const both = el('div', 'carry-two'), msg = message(); both.append(side('코드의 기록', there), side('이 기기', C.summary()));
-    view('🔑 기록을 합칠까요?', both, el('p', 'secret-sub', '더 높은 레벨과 점수, 양쪽의 해금과 스탬프가 모두 남아요. 랭킹도 한 줄로 합쳐져요.'),
+    view('🔑 기록을 합칠까요?', both, el('p', 'secret-sub', '더 높은 레벨과 점수, 양쪽의 해금과 스탬프가 모두 남아요. 랭킹도 한 줄로 합쳐지고, 닉네임이 서로 다르면 코드의 닉네임을 써요.'),
       main('합치고 이어서 하기', async (b) => {
         const j = await wait(b, () => C.join(code)); if (!j.ok) { msg.textContent = why(j); return; }
         // This page saves twice while it closes, and the second time it wrote its own look over the one that had just arrived

@@ -290,6 +290,39 @@ const PLAY_MOVES = {}, PLAY_KIT = {}; // PLAY_KIT: the helpers below, for costum
     pig: ['💰', '꿀꿀~ 복 들어와요! 💰', [[180, 0, 0.14, 'sawtooth', 0.06, 130], [190, 0.2, 0.14, 'sawtooth', 0.06, 130], [180, 0.9, 0.14, 'sawtooth', 0.06, 130], [200, 1.1, 0.2, 'sawtooth', 0.06, 130]], (p, t) => { const s = Math.sin(t * 5); p.rotZ = s * 0.12; p.offX = s * 0.07; p.squashXZ = 1.03; p.headX = 0.05; p.arms = { lz: -0.8 - s * 0.2, rz: 0.8 - s * 0.2, lx: -0.2, rx: -0.2 }; }]
   };
   Object.entries(CALLS).forEach(([k, [icon, speech, notes, pose]]) => move('zh_' + k, { icon, duration: 2.8, face: happy, speech, symbols: { emojis: [icon, '✨'], every: 0.45, count: 1 }, pose(p, t) { const out = 1 - smooth(2.3, 2.75, t), q = { ...p }; pose(p, t); Object.keys(p).forEach((n) => { if (typeof p[n] === 'number' && typeof q[n] === 'number') p[n] = q[n] + (p[n] - q[n]) * out; }); if (p.rootY !== null) p.rootY *= out; once(t, 0.05, 'c', () => tone(notes)); } }));
+  // ================= attendance gifts (attendance-gifts.js) =================
+  const gift = (id) => acc(id).children[0]; // lazy props: the model sits inside the group
+  move('a_clock', { icon: '🔔', duration: 3.4, face: calm, speech: '따르르르릉! 잠꾸러기 여러분, 일어나요! ⏰',
+    pose(p, t) {
+      const g = gift('a_clock'); undo(() => { g.userData.ring = 0; }); const io = hill(0.3, 0.4, 2.3, 2.45, t); g.userData.ring = io;
+      p.offX = Math.sin(t * 52) * 0.012 * io; p.rootY = Math.abs(Math.sin(t * 13)) * 0.05 * io; p.headZ = Math.sin(t * 40) * 0.025 * io; p.squashY = 1 - 0.05 * hill(2.4, 2.5, 2.55, 2.8, t);
+      once(t, 0.3, 'r', () => { setFace({ eyes: 'surprised', mouth: 'open' }, 1.1); tone(Array.from({ length: 24 }, (_, i) => [i % 2 ? 2350 : 1980, i * 0.083, 0.07, 'triangle', 0.045])); puff(['⏰', '💢', '🎵'], 7); });
+      once(t, 1.4, 'w', () => setFace({ eyes: 'squish', mouth: 'open' }, 1.0)); once(t, 2.45, 's', () => { setFace(happy, 1.4); SoundFX.pop(); puff(['☀️', '✨'], 6); });
+    } });
+  move('a_pinwheel', { icon: '🍃', duration: 3.8, face: { eyes: 'closed', mouth: 'w' }, speech: '스으읍… 후우우~! 돌아라 돌아! 🍃',
+    pose(p, t) {
+      const g = gift('a_pinwheel'); undo(() => { g.userData.blow = 0; }); const io = hill(0.75, 1.05, 1.9, 3.5, t), air = hill(0.05, 0.6, 0.7, 0.9, t), out = 1 - smooth(3.3, 3.7, t); g.userData.blow = io;
+      p.headY = 0.42 * hill(0.1, 0.5, 2.2, 2.7, t); p.headX = -0.09 * air + 0.07 * hill(0.75, 0.95, 1.9, 2.2, t); state.cheekSwell = Math.max(state.cheekSwell, 1.1 * air); p.squashY = 1 + 0.03 * air - 0.02 * io; p.headZ = Math.sin(t * 5) * 0.07 * smooth(2.4, 2.8, t) * out;
+      once(t, 0.75, 'b', () => { setFace({ eyes: 'squish', mouth: 'open' }, 1.4); tone([[900, 0, 1.2, 'sawtooth', 0.012, 350], [520, 0.05, 1.1, 'triangle', 0.02, 300]]); puff(['🍃', '💨'], 7, 80, 120); });
+      once(t, 2.25, 'h', () => { setFace(happy, 1.5); tone([[784, 0], [988, 0.12], [1175, 0.24], [1568, 0.36, 0.3]]); puff(['🍃', '🌸', '✨'], 6, 60, 60); });
+    } });
+  const goldLeaf = [];
+  move('a_laurel', { icon: '🌿', duration: 3.4, face: calm, speech: '에헴! 꾸준히 만나러 와 준 덕분이에요 🌿',
+    pose(p, t) {
+      model('laurelfall', turntableGroup, () => { const G = new THREE.Group(), s = new THREE.Shape(); s.moveTo(0, -0.06); s.quadraticCurveTo(0.045, 0, 0, 0.07); s.quadraticCurveTo(-0.045, 0, 0, -0.06); const geo = new THREE.ShapeGeometry(s, 10), M = ['#f2c14e', '#ffe08a', '#7cc487'].map((c) => accMat(c, 0.35, 0.2, { side: THREE.DoubleSide })); for (let i = 0; i < 20; i++) { const m = new THREE.Mesh(geo, M[i % 3]); goldLeaf.push(m); G.add(m); } return G; });
+      const io = hill(0.1, 0.5, 2.9, 3.3, t); goldLeaf.forEach((m, i) => { const k = (t * 0.42 + i * 0.618) % 1, a = i * 2.4, r = 1.0 + (i % 4) * 0.08; m.position.set((i % 2 ? r : -r) + Math.sin(t * 2.4 + i) * 0.09, 2.65 - 2.5 * k, Math.cos(a) * 0.4); /* beside the face, never over it */ m.rotation.set(t * 2.2 + i, t * 1.6 + i * 2, Math.sin(t * 2 + i)); m.scale.setScalar(Math.max(0.01, io * Math.sin(k * PI) * 1.2)); m.visible = io > 0.02; });
+      p.headX = -0.1 * hill(0.2, 0.6, 1.5, 1.9, t); p.squashY = 1 + 0.035 * hill(0.2, 0.6, 1.5, 1.9, t); p.arms = { lz: -0.55, rz: 0.55, lx: 0.25 * io, rx: 0.25 * io }; p.headZ = Math.sin(t * 3) * 0.06 * smooth(1.8, 2.1, t) * io; p.tail = 1;
+      once(t, 0.2, 'f', () => tone([[523, 0, 0.18], [659, 0.16, 0.18], [784, 0.32, 0.18], [1047, 0.48, 0.5, 'triangle', 0.07]])); once(t, 1.8, 'h', () => { setFace(happy, 1.5); puff(['🌿', '✨', '👏'], 7); });
+    } });
+  const paper = [];
+  move('a_trophy', { icon: '🎉', duration: 3.8, face: happy, speech: '치비언과 함께한 스물여덟 날! 만세~! 🏆',
+    pose(p, t) {
+      model('trophypaper', turntableGroup, () => { const G = new THREE.Group(), geo = new THREE.PlaneGeometry(0.055, 0.085), M = ['#8f7bff', '#ff8fb4', '#ffd24a', '#5fc9a8', '#6fb7ff'].map((c) => accMat(c, 0.5, 0, { side: THREE.DoubleSide })); for (let i = 0; i < 40; i++) { const m = new THREE.Mesh(geo, M[i % 5]); paper.push(m); G.add(m); } return G; });
+      paper.forEach((m, i) => { const k = clamp01((t - 0.75 - (i % 5) * 0.05) / 2.6), a = i * 2.4, r = 0.95 + 0.55 * ((i * 0.618) % 1); m.visible = k > 0 && k < 1; m.position.set((i % 2 ? r : -r) * Math.min(1, 0.7 + k * 3), 1.1 + 1.9 * Math.min(1, k * 4) - 2.2 * Math.max(0, k - 0.2), Math.cos(a) * 0.42); m.rotation.set(t * 5 + i, t * 3.4 + i * 2, i); m.scale.setScalar(k > 0.85 ? Math.max(0.01, (1 - k) / 0.15) : 1); });
+      const up = hill(0.45, 0.75, 2.9, 3.4, t); p.rootY = up * Math.abs(Math.sin((t - 0.45) * 6.2)) * 0.2; p.arms = { lz: -0.5 - 0.95 * up, lx: 0, rz: 1.15 + 0.08 * up, rx: -0.25 }; p.squashY = 1 - 0.06 * hill(0.15, 0.4, 0.42, 0.55, t); p.tail = 1; p.headZ = Math.sin(t * 6.2) * 0.05 * up;
+      once(t, 0.5, 'f', () => SoundFX.fanfare()); once(t, 0.75, 'c', () => { tone([[180, 0, 0.12, 'square', 0.05, 60]]); puff(['🎉', '⭐', '🏆'], 9); });
+    } });
+
   // ================= 쇼타임 set (2026-12-26): one move for each new costume or prop =================
   // A costume moves its body and head only, so its arms and what it wears stay as they are. A prop moves itself (turns, sways or bobs
   // around its own place) and a ride or swim ring bobs with the body. Every move fades out at its end and undo() puts the prop back
