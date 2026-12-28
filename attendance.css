@@ -1,0 +1,31 @@
+/* 출석 체크 (attendance.js): a board of 28 places in the white and violet look, on the .secret-modal of index.html. */
+#attend-modal .secret-card { width: min(94vw, 410px); gap: 9px; background: #f5f3fe; border: 4px solid #fff; border-radius: 28px; box-shadow: 0 8px 22px rgba(58, 42, 128, .18); }
+.at-board { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin: 2px 0 0; padding: 0; list-style: none; }
+.at-board li { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 3px 1px 4px; border-radius: 12px; background: #fff; box-shadow: 0 2px 6px rgba(58, 42, 128, .1); }
+.at-board small { font-size: 10.5px; font-weight: 800; line-height: 1.2; color: #635991; font-variant-numeric: tabular-nums; }
+.at-mark { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1; max-height: 46px; } .at-mark b { font-size: 12px; font-weight: 900; color: #6d4def; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.at-mark svg { width: 92%; height: 92%; max-width: 44px; color: #dc3560; transform: rotate(-9deg); } .at-board li:nth-child(3n) svg { transform: rotate(7deg); } .at-board li:nth-child(4n+1) svg { transform: rotate(-3deg); }
+.at-mark img { width: 92%; height: 92%; object-fit: contain; }
+.at-board li.big { background: #e6e1fa; } .at-board li.done { background: #fff6f8; } .at-board li.now { outline: 2.500px solid #6d4def; outline-offset: -1px; }
+.at-mark img, .at-goal img, .at-gift img { filter: brightness(0) invert(.56) sepia(1) hue-rotate(205deg) saturate(1.7); } /* the 도감 silhouette: a hint, not the picture */
+.at-goal { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 800; color: #4a3e84; } .at-goal img { width: 26px; height: 26px; object-fit: contain; }
+#attend-modal .secret-main:disabled { opacity: 1; background: #e2defa; color: #4a3e84; }
+#attend-modal .carry-msg { margin: 0; }
+/* pressing: the wooden stamper of the store stamps, made smaller */
+.at-board .stamper { top: 50%; margin-top: -40px; scale: .72; } .at-board li:has(.stamper) { z-index: 2; }
+.at-board li.inked .at-mark svg { animation: at-thud .42s cubic-bezier(.2, 1.5, .4, 1); } @keyframes at-thud { from { transform: rotate(-9deg) scale(1.7); opacity: .3; } }
+.at-plus { position: absolute; z-index: 3; left: 50%; top: 0; padding: 3px 9px; border-radius: 99px; background: #6243e0; color: #fff; font-size: 13px; font-weight: 900; white-space: nowrap; transform: translate(-50%, -26px); animation: at-plus 1.1s cubic-bezier(.2, 1.2, .4, 1) both; pointer-events: none; }
+.at-board li:nth-child(7n) .at-plus { left: auto; right: 0; --x: 0%; } .at-board li:nth-child(7n+1) .at-plus { left: 0; --x: 0%; }
+@keyframes at-plus { from { transform: translate(var(--x, -50%), 6px) scale(.6); opacity: 0; } 35%, 80% { transform: translate(var(--x, -50%), -26px); opacity: 1; } to { transform: translate(var(--x, -50%), -34px); opacity: 0; } }
+/* a gift: silhouette, then the picture */
+.at-gift { align-self: center; width: min(60vw, 210px, 38vh); aspect-ratio: 1; padding: 14px; border-radius: 22px; background: linear-gradient(#e9e4fd, #d9d2fa); } .at-gift img { width: 100%; height: 100%; object-fit: contain; }
+.at-gift.lit img { filter: none; animation: at-lit .5s cubic-bezier(.2, 1.6, .4, 1); } @keyframes at-lit { from { transform: scale(.78); filter: brightness(3); } }
+.at-line { font-size: 13.5px; font-weight: 700; line-height: 1.45; color: #4a3e84; white-space: pre-line; }
+/* today's stamp is waiting: a line in the status card, a dot on the tool */
+#btn-attend-now { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; margin-top: 6px; padding: 3px 8px 3px 10px; border: 0; border-radius: 14px; background: #6243e0; color: #fff; font-size: 11.5px; font-weight: 800; text-align: left; }
+#btn-attend-now[hidden], #hud-profile.collapsed #btn-attend-now { display: none; } #btn-attend-now b { flex: 1; line-height: 1.2; } #btn-attend-now i { font-style: normal; font-size: 16px; line-height: 1; }
+#btn-attend.due { position: relative; } #btn-attend.due::after { content: ''; position: absolute; top: 5px; right: 5px; width: 9px; height: 9px; border-radius: 50%; background: #e0315c; border: 1.500px solid #fff; }
+@media (max-height: 500px) and (orientation: landscape) {
+  #attend-modal .secret-card { width: min(94vw, 640px); padding: 10px 12px; gap: 6px; } .at-board { grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; } #attend-modal .secret-note { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .at-board li.inked .at-mark svg, .at-gift.lit img { animation: none; } .at-plus { animation: none; } }

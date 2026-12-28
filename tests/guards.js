@@ -3946,8 +3946,8 @@ function serve() {
         cfExit(); return out;
       });
       await lp.waitForTimeout(100);
-      check('캔디 화면: 아이콘 24개, 게임 무대와 효과가 켜지고 점수는 그대로, 나가면 무대가 꺼짐, 오류 없음',
-        lk.stage && lk.score === 120 && lk.flying && lk.icons === 24 && /촉감$/.test(lk.touch) && !lerr.length && !(await lp.evaluate(() => GameEffects.stage.visible)), JSON.stringify([lk, lerr]));
+      check('캔디 화면: 아이콘 25개, 게임 무대와 효과가 켜지고 점수는 그대로, 나가면 무대가 꺼짐, 오류 없음',
+        lk.stage && lk.score === 120 && lk.flying && lk.icons === 25 && /촉감$/.test(lk.touch) && !lerr.length && !(await lp.evaluate(() => GameEffects.stage.visible)), JSON.stringify([lk, lerr]));
       await lp.close();
       // Sideways phones: the prop and costume lists were 0 px high (found 2026-12-25). This page has no Tailwind (CDN blocked),
       // so the utility classes that matter for the panel height are given here.
@@ -4281,7 +4281,7 @@ function serve() {
         }
         bare(); setCostume('dealer'); pickItemColor(COS_BY_ID.dealer, 2); equipAccessory('wings'); pickItemColor(ACC_BY_ID.wings, 3); saveProgress(); clock.getDelta = d0; renderer.render = real; return o; });
       check('감정표현 23개: 끝까지 재생되고, 소품이 사라지고, 치비언이 제자리로 돌아옴', x.emotes.length === 0, x.emotes.join(' / '));
-      check('코스튬 35벌·소품 52개(가면·KF-94 제외) 모두 색 3가지 이상과 상호작용', x.counts.join() === '35,52' && !x.noColor.length && !x.noMove.length, JSON.stringify([x.counts, x.noColor, x.noMove]));
+      check('코스튬 35벌·소품 56개(가면·KF-94 제외) 모두 색 3가지 이상과 상호작용', x.counts.join() === '35,56' && !x.noColor.length && !x.noMove.length, JSON.stringify([x.counts, x.noColor, x.noMove]));
       const tryIt = await w.evaluate(async () => {
         const out = [], wait = () => new Promise((r) => setTimeout(r, 450)), btn = document.getElementById('btn-item-action');
         const free = (el) => { const r = el.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 40 && r.left >= 0 && r.right <= innerWidth && !!hit && el.contains(hit); };
@@ -4450,9 +4450,9 @@ function serve() {
         await p.goto(url); await p.up(); return p;
       };
       const p = await visit(null), a = await p.evaluate(() => {
-        const o = {}, all = [...ACCESSORIES.filter((d) => !d.mask).map((d) => 'acc:' + d.id), ...Object.keys(MASK_FAMILIES).map((k) => 'mask:' + k), ...COSTUMES.filter((d) => d.group !== 'secret').map((d) => 'cos:' + d.id),
+        const o = {}, all = [...ACCESSORIES.filter((d) => !d.mask && !d.attend /* opened by stamps: tests/attendance-smoke.js */).map((d) => 'acc:' + d.id), ...Object.keys(MASK_FAMILIES).map((k) => 'mask:' + k), ...COSTUMES.filter((d) => d.group !== 'secret').map((d) => 'cos:' + d.id),
           ...EMOTES.filter((d) => !d.hidden).map((d) => 'emote:' + d.id), ...Object.keys(TEX_MODES).map((k) => 'tex:' + k), ...COLOR_THEMES.map((d) => 'color:' + d.id), ...SnackTime.SNACKS.filter((d) => d.id !== 'gold').map((d) => 'snack:' + d.id),
-          ...FourCut.FRAMES.map((d) => 'frame:' + d.id), ...[...document.querySelectorAll('#game-picker .gp-item')].map((b) => 'game:' + b.dataset.game), 'place:fourcut', 'place:book', 'world:spring', 'world:aqua', 'world:aurora', 'world:moon'], plan = LevelPlan.items.map((x) => `${x.kind}:${x.id}`);
+          ...FourCut.FRAMES.map((d) => 'frame:' + d.id), ...[...document.querySelectorAll('#game-picker .gp-item')].map((b) => 'game:' + b.dataset.game), 'place:fourcut', 'place:book', 'place:attend', 'world:spring', 'world:aqua', 'world:aurora', 'world:moon'], plan = LevelPlan.items.map((x) => `${x.kind}:${x.id}`);
         o.unlisted = all.filter((k) => !plan.includes(k)); o.unknown = plan.filter((k) => !all.includes(k)); o.twice = plan.length - new Set(plan).size;
         o.empty = []; for (let lv = 1; lv <= LevelPlan.TOP; lv++) if (!LevelPlan.items.some((x) => x.level === lv)) o.empty.push(lv);
         o.fresh = [state.legacyLevel, LevelPlan.items.filter((x) => isOpen(x.kind, x.id)).every((x) => x.level === 1), COSTUMES.some(costumeUnlocked)];
