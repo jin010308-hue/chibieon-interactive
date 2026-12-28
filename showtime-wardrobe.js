@@ -48,11 +48,11 @@ const SHOWTIME = (() => {
   // exactly onto the line where the shell meets the cut.
   const grad = (f, p, o) => { const e = 0.003; return o.set(f(p.x + e, p.y, p.z) - f(p.x - e, p.y, p.z), f(p.x, p.y + e, p.z) - f(p.x, p.y - e, p.z), f(p.x, p.y, p.z + e) - f(p.x, p.y, p.z - e)).divideScalar(2 * e); };
   function crisp(m, shell, cuts, h = 0.013) {
-    const g = m.geometry, P = g.attributes.position, U = g.attributes.uv, S0 = g.attributes.aSideU, p = V(), d = V(), r = (A, i0, B, i1) => { let a = 0, b = 0; for (let i = 0; i < P.count; i++) { const x = P.array[i * 3 + i0]; if (x < P.array[a * 3 + i0]) a = i; if (x > P.array[b * 3 + i0]) b = i; } return (B.array[b * B.itemSize + i1] - B.array[a * B.itemSize + i1]) / (P.array[b * 3 + i0] - P.array[a * 3 + i0]); };
+    const g = m.geometry, P = g.attributes.position, U = g.attributes.uv, wrapped = g.attributes.aSide && !g.attributes.aSide.array.some((v) => v), S0 = wrapped ? null : g.attributes.aSideU, p = V(), d = V(), r = (A, i0, B, i1) => { let a = 0, b = 0; for (let i = 0; i < P.count; i++) { const x = P.array[i * 3 + i0]; if (x < P.array[a * 3 + i0]) a = i; if (x > P.array[b * 3 + i0]) b = i; } return (B.array[b * B.itemSize + i1] - B.array[a * B.itemSize + i1]) / (P.array[b * 3 + i0] - P.array[a * 3 + i0]); };
     const k = U && [r(P, 0, U, 0), r(P, 1, U, 1), S0 ? r(P, 2, S0, 0) : 0];
     for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i); if (Math.abs(shell(p.x, p.y, p.z)) > h) continue; let best = null, bd = h; cuts.forEach((c) => { const q = Math.abs(c(p.x, p.y, p.z)); if (q < bd) { bd = q; best = c; } }); if (!best) continue; const x0 = p.x, y0 = p.y, z0 = p.z; for (let n = 0; n < 5; n++) [shell, best].forEach((f) => { const v = f(p.x, p.y, p.z), l = grad(f, p, d).lengthSq(); if (l > 0.01) p.addScaledVector(d, -v / l); }); if (Math.hypot(p.x - x0, p.y - y0, p.z - z0) > h * 2.2) continue; P.setXYZ(i, p.x, p.y, p.z); if (U) { U.setXY(i, U.getX(i) + (p.x - x0) * k[0], U.getY(i) + (p.y - y0) * k[1]); if (S0) S0.setX(i, S0.getX(i) + (p.z - z0) * k[2]); } }
     // Shading and front/side print follow the cloth itself, not the narrow wall of the cut
-    const N = g.attributes.normal, A = g.attributes.aSide; for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i); if (Math.abs(shell(p.x, p.y, p.z)) > 0.006) continue; grad(shell, p, d).normalize(); N.setXYZ(i, d.x, d.y, d.z); if (A) { const w = Math.min(1, Math.max(0, (Math.abs(d.x) - 0.62) / 0.26)); A.setX(i, w * w * (3 - 2 * w)); } }
+    const N = g.attributes.normal, A = wrapped ? null : g.attributes.aSide; for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i); if (Math.abs(shell(p.x, p.y, p.z)) > 0.006) continue; grad(shell, p, d).normalize(); N.setXYZ(i, d.x, d.y, d.z); if (A) { const w = Math.min(1, Math.max(0, (Math.abs(d.x) - 0.62) / 0.26)); A.setX(i, w * w * (3 - 2 * w)); } }
     return m;
   }
   // Wide sleeves lie against the body instead of cutting into it: in the resting pose every point of a sleeve that falls inside `f` is pushed out.
@@ -515,5 +515,5 @@ const SHOWTIME = (() => {
   }
   let T = 0;
   function frame(dt) { T += dt; fit(); stepAside(dt); props.forEach((d) => { if (!d.group || !d.group.visible) return; d.group.children.forEach((g) => { (g.userData.showTicks || []).forEach((f) => f(T)); }); }); }
-  return { costumes: list, props, frame, fit, crisp, drape };
+  return { costumes: list, props, frame, fit, crisp, drape, kit: { ss, tex, lit, glass, metal, lathe, seat, hug, plumes, plumeMat, sparks, star, heart, noTail, hemAt, torso, limb, sleepy, art } }; // kit: for attendance-wardrobe.js
 })();
