@@ -123,7 +123,7 @@ const INK=[.25,.11,.07],DEEP=[.74,.13,.22],spots=[];
 const pattern=(x,y)=>{const r=Math.hypot(x,y),a=Math.atan2(y,x),st=((a/Math.PI*4+8.25)%1)<.5;
   if(r>1.25)return st?RED:CREAM;if(r>1.225)return DEEP;if(r>1.10)return GOLD;if(r>1.055)return CREAM;return RED};
 for(const s of[1,-1]){
-  RS.skin.forEach(h=>spots.push([h.x*s,h.y,h.z*s,h.n[0]*s,h.n[1],h.n[2]*s,.61,...h.c]));
+  RS.solid.forEach(h=>spots.push([h.x*s,h.y,h.z*s,h.n[0]*s,h.n[1],h.n[2]*s,.61,...h.c]));
   for(let q=0;q<16;q++){const r=1.06+q*.0415,n=Math.round(2*Math.PI*r/PC);for(let k=0;k<n;k++){const a=(k+(q&1)/2)/n*Math.PI*2,x=Math.cos(a)*r,y=Math.sin(a)*r;spots.push([x,y,s*(q<5?FACE+.035:FACE),0,0,s,1.04,...(q===0||q===4?CREAM:q<4?GOLD:q===5?DEEP:pattern(x,y))])}}   // whole circles of beads, so the rings stay round
   for(let k=0;k<48;k++){const a=(k+.5)/48*Math.PI*2,x=Math.cos(a)*.975,y=Math.sin(a)*.975;if(!covered(x*s,y))spots.push([x,y,s*(FACE+.03),0,0,s,1.15,...(k%2?GOLD:CREAM)])}
   const rf=.034*.8660254;for(let j=-37;j<=37;j++)for(let i=-32;i<=32;i++){const x=(i+(j&1)/2)*.034,y=j*rf,r=Math.hypot(x,y);if(r>=1.035||covered(x*s,y))continue;spots.push([x,y,s*FACE,0,0,s,.80,...RED])}}
@@ -144,9 +144,9 @@ const geo=new THREE.InstancedBufferGeometry();
  const ord=[...spots.keys()];for(let i=N-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[ord[i],ord[j]]=[ord[j],ord[i]]}
  for(let i=0;i<N;i++){mk.set([p[src[i]],k[src[i]],i<N0?1:.88],i*3);for(let j=0;j<4;j++)rn[i*4+j]=rnd();const q=spots[ord[i]];g.set([q[0],q[1],q[2],q[6]],i*4);gn.set(q.slice(3,6),i*3);gc.set(q.slice(7),i*3)}
  at('aM',mk,3);at('aR',rn,4);at('aG',g,4);at('aH',gn,3);at('aK',gc,3);geo.instanceCount=N}
-const U={uChip:{value:new THREE.Matrix4()},uPart:{value:PIV.map(()=>new THREE.Matrix4())},uU:{value:0},uPtr:{value:new THREE.Vector3(9,9,9)},uHov:{value:0},uTap:{value:9},uSize:{value:.0137*SA},uFlat:{value:0}};
+const U={uShow:{value:1},uChip:{value:new THREE.Matrix4()},uPart:{value:PIV.map(()=>new THREE.Matrix4())},uU:{value:0},uPtr:{value:new THREE.Vector3(9,9,9)},uHov:{value:0},uTap:{value:9},uSize:{value:.0137*SA},uFlat:{value:0}};
 const beads=new THREE.Mesh(geo,new THREE.ShaderMaterial({uniforms:U,vertexShader:`
-attribute vec3 aP,aN,aC,aB;attribute vec3 aM,aH,aK;attribute vec4 aR,aG;uniform mat4 uChip;uniform mat4 uPart[5];uniform float uU,uHov,uTap,uSize,uFlat;uniform vec3 uPtr;
+attribute vec3 aP,aN,aC,aB;attribute vec3 aM,aH,aK;attribute vec4 aR,aG;uniform mat4 uChip;uniform mat4 uPart[5];uniform float uShow,uU,uHov,uTap,uSize,uFlat;uniform vec3 uPtr;
 varying vec3 vN,vC,vP;varying float vA,vF;const float PI=3.14159265;
 vec3 rot(vec3 p,vec3 k,float a){return p*cos(a)+cross(k,p)*sin(a)+k*dot(k,p)*(1.-cos(a));}
 void main(){
@@ -169,6 +169,7 @@ void main(){
  vec3 q=position;float sq=max(abs(q.x),abs(q.y))/max(length(q.xy),1e-4);q.xy/=mix(1.,max(sq,.001),e);          /* round chip -> square cell */
  float land=v>=1.?0.:sin(PI*clamp((v-.7)/.3,0.,1.))*.35;
  float hs=mix(uSize*mix(aM.z,aG.w,g)*(1.+.3*env*aR.y),mix(.01285,.0136,frame)*aM.z,e);q.xy*=hs*(1.+land);q.z*=mix(uSize*.55,.012,e);
+ q*=uShow;
  vec3 W=p+t*q.x+b*q.y+n*q.z;
  vec3 ln=normalize(vec3(position.xy*(position.z>.9?.35:1.),max(position.z,0.)*1.3+.05));vN=normalize(t*ln.x+b*ln.y+n*ln.z);
  vec3 to=aM.y<.5?vec3(.078,.04,.03):aM.y<1.5?vec3(.90,.20,.30):vec3(.985,.75,.27);
@@ -183,6 +184,42 @@ const reliefs=[0,1].map(b=>{const f=new THREE.Group(),h=new THREE.Group();f.rota
   for(const m of relief){const o=new THREE.Mesh(m.g,flatSolid());o.position.set(...m.o);if(isFeature(m.n))o.position.z+=.035;o.frustumCulled=false;h.add(o);if(m.n.startsWith('eye')&&!b)winks.push(o)}return f});
 function flatSolid(){return reliefMat||(reliefMat=new THREE.ShaderMaterial({vertexColors:true,vertexShader:solid.vertexShader.replace('mat3(modelMatrix)*normal','mat3(modelMatrix)*(normal/vec3(1.,1.,.36))'),fragmentShader:solid.fragmentShader}))}
 
+const tint=(g,c)=>{const n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)a.set(typeof c==='function'?c(i,g):c,i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));return g};
+/* ---------- the finished chip: a real modelled chip, so no edge is left to beads ---------- */
+const chipS=new THREE.Group();chipG.add(chipS);
+{const mat=solid.clone();mat.side=THREE.DoubleSide;
+ const mesh=(g,p)=>{const o=new THREE.Mesh(g,mat);o.frustumCulled=false;(p||chipS).add(o);return o};
+ const lathe=(pr,a0,a1,col,S,p)=>{                    // pr = [radius, height] run; each run keeps its own crisp edge
+   const P=[],N=[],C=[],I=[];let base=0;
+   for(let e=0;e<pr.length-1;e++){const a=pr[e],b=pr[e+1],dr=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dr,dz)||1,nr=-dz/l,nz=dr/l;
+     for(let j=0;j<=S;j++){const t=a0+(a1-a0)*j/S,c=Math.cos(t),q=Math.sin(t);for(const v of[a,b]){P.push(v[0]*c,v[0]*q,v[1]);N.push(nr*c,nr*q,nz);C.push(...col)}}
+     for(let j=0;j<S;j++){const k=base+j*2;I.push(k,k+1,k+2,k+1,k+3,k+2)}base+=(S+1)*2}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(I);return mesh(g,p)};
+ const Z=FACE+.05;
+ for(let k=0;k<16;k++){const a0=k*Math.PI/8-Math.PI/16,col=k%2?CREAM:RED;       // sixteen stripes wrapping over the edge
+   lathe([[1.25,FACE],[1.25,Z],[1.64,Z],[1.675,Z-.008],[1.705,Z-.035],[1.72,Z-.08],[1.72,-(Z-.08)],[1.705,-(Z-.035)],[1.675,-(Z-.008)],[1.64,-Z],[1.25,-Z],[1.25,-FACE]],a0,a0+Math.PI/8,col,12)}
+ for(const z of[-.085,.085]){const g=new THREE.TorusGeometry(1.722,.014,10,220);mesh(tint(g,GOLD)).position.z=z}             // two gold threads round the edge
+ for(let k=0;k<144;k++){const a=k/144*Math.PI*2,o=mesh(tint(new THREE.CylinderGeometry(.009,.009,.13,6),[.99,.83,.45]));o.position.set(Math.cos(a)*1.72,Math.sin(a)*1.72,0);o.rotation.x=Math.PI/2}   // reeded edge
+ const suit=n=>{const h=new THREE.Shape(),disc=(x,y,rad)=>{const c=new THREE.Shape();c.absarc(x,y,rad,0,Math.PI*2,false);return c},stem=()=>{const t=new THREE.Shape();t.moveTo(-.09,-.5);t.lineTo(.09,-.5);t.lineTo(.02,-.05);t.lineTo(-.02,-.05);return t};
+   if(n===0){h.moveTo(0,.5);h.bezierCurveTo(.12,.28,.5,.1,.5,-.14);h.bezierCurveTo(.5,-.38,.18,-.4,0,-.18);h.bezierCurveTo(-.18,-.4,-.5,-.38,-.5,-.14);h.bezierCurveTo(-.5,.1,-.12,.28,0,.5);return[h,stem()]}
+   if(n===1){h.moveTo(0,-.48);h.bezierCurveTo(-.12,-.26,-.5,-.06,-.5,.2);h.bezierCurveTo(-.5,.5,-.1,.55,0,.25);h.bezierCurveTo(.1,.55,.5,.5,.5,.2);h.bezierCurveTo(.5,-.06,.12,-.26,0,-.48);return[h]}
+   if(n===2)return[disc(0,.26,.23),disc(-.24,-.08,.23),disc(.24,-.08,.23),stem()];
+   h.moveTo(0,.52);h.quadraticCurveTo(.16,.18,.4,0);h.quadraticCurveTo(.16,-.18,0,-.52);h.quadraticCurveTo(-.16,-.18,-.4,0);h.quadraticCurveTo(-.16,.18,0,.52);return[h]};
+ const extrude=(sh,d,col)=>tint(new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:false,curveSegments:24}),col);
+ const front=new THREE.Group();chipS.add(front);
+ for(let k=0;k<16;k++){const a=k*Math.PI/8,g=new THREE.Group();g.position.set(Math.cos(a)*1.46,Math.sin(a)*1.46,Z);g.rotation.z=a-Math.PI/2;front.add(g);
+   if(k%2){for(const sh of suit((k>>1)%4)){const o=mesh(extrude(sh,.014,RED),g);o.scale.set(.2,.2,1)}}                                 // card suits on the cream stripes
+   else for(const y of[-.075,.075]){const sh=new THREE.Shape(),w=.085,h=.024;sh.absarc(w,0,h,-Math.PI/2,Math.PI/2,false);sh.absarc(-w,0,h,Math.PI/2,Math.PI*1.5,false);const o=mesh(extrude(sh,.014,CREAM),g);o.position.y=y}}   // two cream bars on the red ones
+ const ring=(rad,w,col,lift)=>lathe([[rad-w,FACE],[rad-w*.55,FACE+lift],[rad,FACE+lift*1.25],[rad+w*.55,FACE+lift],[rad+w,FACE]],0,Math.PI*2,col,220,front);
+ lathe([[1.055,FACE+.012],[1.25,FACE+.012]],0,Math.PI*2,GOLD,220,front);
+ ring(1.235,.024,CREAM,.052);ring(1.155,.05,GOLD,.04);ring(1.06,.026,CREAM,.052);
+ lathe([[.001,FACE],[1.06,FACE]],0,Math.PI*2,RED,180,front);
+ for(let k=0;k<48;k+=2){const a=k/48*Math.PI*2;lathe([[.55,FACE+.003],[1.035,FACE+.003]],a,a+Math.PI/24,[.82,.16,.26],4,front)}        // sunburst behind the head
+ ring(.915,.012,GOLD,.022);
+ for(let k=0;k<48;k++){const a=(k+.5)/48*Math.PI*2,o=mesh(tint(new THREE.SphereGeometry(k%2?.03:.036,18,12),k%2?GOLD:CREAM),front);o.position.set(Math.cos(a)*.978,Math.sin(a)*.978,FACE+.012);o.scale.z=.75}
+ for(let k=0;k<60;k++){const a=k/60*Math.PI*2,o=mesh(tint(new THREE.SphereGeometry(.011,8,6),CREAM),front);o.position.set(Math.cos(a)*1.155,Math.sin(a)*1.155,FACE+.052)}
+ const rear=front.clone();rear.rotation.y=Math.PI;chipS.add(rear)}
+
 /* ---------- board, crisp code, paws ---------- */
 const board=new THREE.Group();scene.add(board);
 {const c=document.createElement('canvas');c.width=c.height=1024;const x=c.getContext('2d'),k=1024/4.12,rr=(a,b,w,r)=>{x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+w,r);x.arcTo(a+w,b+w,a,b+w,r);x.arcTo(a,b+w,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()};
@@ -194,7 +231,6 @@ const board=new THREE.Group();scene.add(board);
  const sh=new THREE.Mesh(new THREE.PlaneGeometry(5.6,5.6),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(s),transparent:true,depthWrite:false}));sh.position.set(.05,-.16,-1.9);board.add(sh)}
 const code=(()=>{const P=[],I=[],q=DATA.qr,n=q.length,o=.0012;q.forEach((r,y)=>{for(let x=0;x<n;x++)if(r[x]==='1'){let e=x;while(r[e+1]==='1')e++;const a=(x-n/2)*.1-o,b=(e+1-n/2)*.1+o,t=(n/2-y)*.1+o,u=(n/2-y-1)*.1-o,i=P.length/3;P.push(a,t,.02,b,t,.02,b,u,.02,a,u,.02);I.push(i,i+3,i+1,i+1,i+3,i+2);x=e}});
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x140a07,transparent:true}));m.renderOrder=3;scene.add(m);return m})();
-const tint=(g,c)=>{const n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)a.set(typeof c==='function'?c(i,g):c,i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));return g};
 // plain round hands, the same as on the model's own arms
 const paws=[-1,1].map(s=>{const g=new THREE.Group();g.add(new THREE.Mesh(tint(new THREE.SphereGeometry(.205,36,26),[254/255,213/255,103/255]),solid));g.position.set(s*1.42,2.075,.03);scene.add(g);return g});
 
@@ -215,7 +251,9 @@ function pose(t,T,yw){
   const hold=seg(T,CHIP,CHIP+HOLD),raw=T;T=T<CHIP?T:Math.max(CHIP,T-HOLD);          // the chip hangs in the air for a moment
   const spin=raw<CHIP?4*Math.PI*(1-Math.pow(1-raw/CHIP,2))-.5:4*Math.PI-.5+smooth(hold)*.62+Math.max(0,T-CHIP)*.1;
   chipG.position.set(0,.35+.04*Math.sin(hold*Math.PI*2),.75);chipG.rotation.set(.22*(1-smooth(hold)),spin,0,'XYZ');
-  const pop=smooth(seg(T,1.35,1.7))*(1-smooth(seg(T,CHIP+.05,CHIP+.2)));chipG.visible=pop>0;reliefs.forEach(f=>f.scale.set(1,1,Math.max(.001,pop)));
+  const pop=smooth(seg(T,1.55,1.84))*(1-smooth(seg(T,CHIP+.01,CHIP+.13)));chipG.visible=pop>.2;
+  const k0=Math.max(.001,.93+.07*back(clamp((pop-.2)/.8)));chipS.scale.setScalar(k0);reliefs.forEach(f=>f.scale.setScalar(k0));
+  U.uShow.value=1-smooth(seg(pop,.4,1));beads.visible=pop<.999;
   const wk=1-.9*Math.sin(Math.PI*seg(hold,.42,.86));winks.forEach((o,i)=>o.scale.y=i?wk:1);chipG.updateMatrixWorld(true);U.uChip.value.copy(chipG.matrixWorld);
   const sq=smooth(seg(T,0,.26))*(1-smooth(seg(T,.26,.40))),up=smooth(seg(T,.26,.52)),out=seg(T,.40,.60),br=Math.sin(t*1.9)*.008;
   const wave=smooth(seg(Math.sin(t*.8-.4),.1,.5));
