@@ -50,7 +50,7 @@
       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; hyphens: auto; line-height: 1.15; }
     html:not(:lang(ko)) :is(#costume-panel, #accessory-panel, #emote-panel) .truncate { font-size: 9px; }
     /* Narrow phones, every language: the colour names were cut to "클로버 그" and sliced at the top */
-    @media (max-width: 639px) {
+    @media (max-width: 639px), (min-height: 501px) {
       #color-studio-panel .theme-card { padding: 7px; gap: 6px; min-height: 56px; overflow: visible; }
       #color-studio-panel .theme-card .chip-preview { flex: none; width: 34px; height: 34px; }
       #color-studio-panel .theme-card .truncate { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.15; }
@@ -175,7 +175,7 @@
     #item-menu-list button > span:first-child { font-size: 19px; line-height: 1.1; }
     #item-menu-list button > span + span { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: keep-all; overflow-wrap: anywhere; text-align: center; }
     #btn-item-action[aria-expanded="true"] { outline: 2px solid #6d4def; outline-offset: -2px; }
-    @media (min-width: 640px) {
+    @media (min-width: 640px) and (max-height: 500px) and (orientation: landscape) {
       #action-dock .action-btn { height: 46px; padding: 0 12px; gap: 6px; flex-direction: row; font-size: 14px; letter-spacing: 0; }
       #action-dock .action-btn > span:first-child { font-size: 16px; }
       #action-dock .action-btn, #action-dock .action-btn > span + span { overflow: visible; line-height: 1.25; }
@@ -631,25 +631,13 @@
     }
 
 
-    /* Collapsible mode drawer (the status card: hud-card.css): controls remain reachable when collapsed. */
-    /* Wide screens only: phones have no 모드 button, so a folded state from a rotated or resized window must not hide the tools there. */
-    @media (min-width: 640px) and (min-height: 501px), (min-width: 640px) and (orientation: portrait) {
-      #top-controls.collapsed button:not(#btn-toggle-modes) { display: none !important; }
-      #top-controls.collapsed { gap: 0 !important; }
-      #top-controls #btn-toggle-modes { min-height: 38px; }
-    }
-    /* The tools sit in two groups (꾸미기, 놀기). Wide screens ignore the groups and keep the old order. */
-    .menu-group { display: contents; }
-    .mg-main, .mg-phone, .mg-title { display: none; }
-    @media (min-width: 640px) and (min-height: 501px), (min-width: 640px) and (orientation: portrait) {
-      #btn-toggle-modes { order: -9; } #btn-ar { order: -8; } #btn-clay { order: -7; } #btn-emote { order: -6; } #btn-accessory { order: -5; }
-      #btn-costume { order: -4; } #btn-fur { order: -3; } #btn-bg { order: -2; } #btn-color-studio, #btn-badge { order: -1; }
-      #btn-sound { order: 1; } #btn-games { order: 2; } #btn-snack, #btn-fourcut { order: 3; } #btn-attend, #btn-stamp, #btn-book { order: 4; } #btn-walk { order: 5; }
-    }
-    /* Phones, upright or sideways: four labelled buttons (user 12-25, "B안"). A group opens as a tray above the bottom bar.
+    /* One menu for phone and computer (user 12-29: "pc에도 핸드폰과 ui 및 업데이트 내용이 동일하도록"): the phone layout is the only one, and a
+       change to it reaches both. Computers and tablets only get sizes and places of their own, in the block "Wide screens" below.
+       Old: from 640 px on, a second layout with 17 tools in two rows, dropdown panels and five shortcuts in the status card. */
+    /* Four labelled buttons (user 12-25, "B안"). A group opens as a tray above the bottom bar.
        Old: a 2-column grid of 14 buttons, 12 of them an emoji without a word, over the right side of the chip ring; the same five
        tools were listed again in the status card. */
-    @media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
+    @media all { /* every screen, see "One menu" */
       #top-controls #btn-toggle-modes, #hud-shortcuts, #top-controls .mg-wide, #top-controls #btn-sound-icon { display: none !important; }
       #top-controls { display: flex !important; flex-flow: column !important; align-items: stretch !important; gap: 7px !important; }
       #top-controls > button { display: flex !important; flex-direction: column; align-items: center; justify-content: center; order: 3;
@@ -691,7 +679,7 @@
     body.menu-open #game-picker { box-sizing: border-box; padding-top: var(--menu-bottom, 80px); }
     body.menu-open #game-picker .gp-card { max-height: calc(100% - 8px); }
     #top-controls .menu-current { outline: 2px solid #6d4def; outline-offset: -2px; background: #e2defa; }
-    @media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
+    @media all { /* every screen, see "One menu" */
       /* A panel is open: the four buttons lie in one row at the top, the open panel's group in a second, the panel sits below. */
       body.menu-open #hud-profile { visibility: hidden; }
       body.menu-open #top-controls { display: grid !important; left: 12px; width: auto; max-width: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px !important; }
@@ -744,7 +732,7 @@
        Old: the list hung from the top and covered Chibion from the crown to the pedestal. */
     .sheet-chips { display: none; }
     /* 상호작용 while choosing: of the hidden bottom bar only this button stays, floating over the picture next to the list (user 12-27) */
-    @media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
+    @media all { /* every screen, see "One menu" */
       body.dress-open.dress-try > footer { position: fixed; display: flex !important; flex-direction: column; align-items: flex-end; left: 0; right: 0; bottom: calc(var(--sheet) + 10px); width: auto; max-width: none; padding: 0 12px; transform: none; pointer-events: none; z-index: 41; }
       body.dress-open.dress-try > footer > :not(#item-menu, #action-dock), body.dress-open.dress-try #action-dock > :not(#btn-item-action) { display: none !important; }
       body.dress-open.dress-try #action-dock { width: auto; padding: 0; background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
@@ -753,10 +741,10 @@
       body.dress-open.dress-try #btn-item-action { flex: none; flex-direction: row !important; gap: 6px; height: 44px !important; padding: 0 16px 0 12px !important; border-radius: 22px; color: #fff !important; background: linear-gradient(160deg, #8a6bff, #4e31c4) !important; box-shadow: 0 6px 16px rgba(78, 49, 196, .38); overflow: visible; }
       body.dress-open.dress-try #item-action-label .ia-line { width: auto !important; font-size: 13px !important; letter-spacing: 0; white-space: nowrap; word-break: keep-all; }
     }
-    @media (max-height: 500px) and (orientation: landscape) {
+    @media (max-height: 500px) and (orientation: landscape), (min-width: 640px) and (min-height: 501px) and (orientation: landscape) {
       body.dress-open.dress-try > footer { right: calc(100% - var(--sheet-left)); bottom: 10px; }
     }
-    @media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
+    @media all { /* every screen, see "One menu" */
       body.dress-open { --sheet: clamp(270px, 43vh, 400px); --sheet: clamp(270px, 43dvh, 400px); }
       body.dress-open > footer, body.dress-open #speech-bubble, body.dress-open #zoom-indicator, body.dress-open #top-controls > button { display: none !important; }
       body.dress-open #top-controls { position: fixed; display: block !important; top: auto; left: 0; right: 0; bottom: calc(var(--sheet) - 58px); padding: 7px 10px; }
@@ -780,10 +768,17 @@
       .sheet-chips button { flex: none; height: 32px; padding: 0 11px; border-radius: 16px; font-size: 12px; font-weight: 700; color: #4a3e84; background: rgba(255, 255, 255, 0.7); border: 1px solid rgba(58, 42, 128, 0.14); white-space: nowrap; }
       .sheet-chips button.on { color: #fff; background: #4e31c4; border-color: #4e31c4; }
     }
-    @media (max-height: 500px) and (orientation: landscape) {
-      body.dress-open { --sheet: 100vh; --sheet: 100dvh; --sheet-left: 46vw; }
+    @media (max-height: 500px) and (orientation: landscape), (min-width: 640px) and (min-height: 501px) and (orientation: landscape) {
+      body.dress-open { --sheet: 100vh; --sheet: 100dvh; --sheet-left: max(46vw, 100vw - 460px); }
       body.dress-open #top-controls { left: var(--sheet-left); top: 0; bottom: auto; }
       body.dress-open :is(#bg-panel, #texture-panel, #accessory-panel, #costume-panel, #color-studio-panel, #emote-panel) { left: var(--sheet-left) !important; border-radius: 26px 0 0 26px; }
+    }
+    /* Wide screens (computer, tablet): the same menu, kept at a hand's width instead of stretched over the window */
+    @media (min-width: 640px) and (min-height: 501px) {
+      .menu-group.open { width: 460px; margin: 0 auto; bottom: 108px; }
+      body.menu-open:not(.dress-open) #top-controls { left: auto; width: 440px; }
+      body.menu-open:not(.dress-open) :is(#touch-panel, #sound-panel) { width: 440px; }
+      body.menu-open #top-controls #menu-group-dress.current button { flex: 1 1 0; min-width: 0; } /* all eight fit: nothing to slide with a mouse */
     }
     /* Mask pickers (경극 · 봉산탈춤 · 가부키): a small popup at the bottom right, above the action dock, so the mask being tried on
        stays in view (user 12-23). --dock-top is set by syncMaskPicker(); frameMaskView() keeps the head clear of the popup.
@@ -807,7 +802,7 @@
       color: #282150; background: rgba(255, 255, 255, 0.55); border: 1px dashed rgba(58, 42, 128, 0.35); }
     .mask-mini .mask-off > span:first-child { font-size: 14px; }
     .mask-mini .mask-off:disabled { opacity: 0.4; }
-    @media (max-width: 639px) {
+    @media (max-width: 639px), (min-height: 501px) {
       body.mask-picking #speech-bubble { display: none; } /* it sits right on the crowns; the toast at the top names the mask */
     }
     .sr-only {
@@ -943,6 +938,8 @@
     .game-tools .gt-ask { display: none; position: absolute; right: 44px; top: 50%; transform: translateY(-50%); padding: 7px 11px; border-radius: 99px; background: #e11d48;
       font-size: 13px; white-space: nowrap; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4); }
     .game-tools .sure { background: #e11d48; border-color: #fff; } .game-tools .sure .gt-ask { display: block; }
+    /* A result card has its own 다시 하기 and 나가기; these sat on top of it (user 12-29) */
+    :is(#lucky-pop, #cup-shuffle, #card-flip, #lucky-link, #hoop):has(> [id$="-result"].open) > .game-tools { visibility: hidden; }
     .rbj-table > .game-tools { top: 40px; right: 7px; }
     /* Blackjack on a short phone: the dealer's fourth and fifth card reach the right edge, so there the three stand in a row beside the head. */
     @media (max-height: 700px) and (orientation: portrait) {
@@ -1918,8 +1915,8 @@
   </header>
 
   <!-- Top-Right Quick Controls -->
-  <!-- Phones show four buttons, 꾸미기 · 놀기 · AR · 설정; the first two open a tray with their group (user 12-25).
-       Wide screens show every tool in one row as before: the groups are display: contents there and `order` keeps the old order. -->
+  <!-- Four buttons, 꾸미기 · 놀기 · AR · 설정, on phones and computers alike (user 12-25, 12-29); the first two open a tray with their group.
+       btn-toggle-modes, .mg-wide and #hud-shortcuts belonged to the old computer layout and are never shown. -->
   <div id="top-controls" class="fixed top-3 right-3 sm:top-5 sm:right-5 z-20 flex flex-col items-end gap-1.5 sm:flex-row sm:flex-wrap sm:justify-end sm:gap-2">
     <button id="btn-toggle-modes" type="button" aria-expanded="true" aria-controls="top-controls"
             title="모드 창 접기"
@@ -7697,7 +7694,8 @@
       if (AR.mode) return;
       const h = window.innerHeight, half = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
       const pxPerUnit = () => h / (2 * zoomLevelToRadius(state.zoomLevel) * half);
-      const top = document.getElementById('top-controls').getBoundingClientRect().bottom + 6;
+      const menu = document.getElementById('top-controls').getBoundingClientRect();
+      const top = menu.left > window.innerWidth * 0.6 ? 12 : menu.bottom + 6; // on a computer the buttons stand beside the head, not over it
       const dockTop = document.getElementById('action-dock').getBoundingClientRect().top;
       const span = MASK_HEAD.top - MASK_HEAD.bottom;
       let bottom = dockTop - 6;
@@ -15334,9 +15332,31 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       if (document.body.classList.contains('tray-open') && !e.target.closest('#top-controls')) setMenuTray(null);
     }, true);
     window.addEventListener('resize', () => setMenuTray(null));
-    // ---------- Phones: dressing with Chibion in view (user 12-25) ----------
-    const phoneLayout = window.matchMedia('(max-width: 639px), (max-height: 500px) and (orientation: landscape)');
+    // ---------- Dressing with Chibion in view (user 12-25; computers too since 12-29) ----------
     const DRESS_PANELS = ['costume', 'accessory', 'emote', 'texture', 'studio', 'bg'];
+    // A mouse has no swipe: on a computer the sideways strips (sections, tool tabs, book tabs, frames, poses) turn with the wheel and can be dragged.
+    const STRIPS = '.sheet-chips, #menu-group-dress, .bk-tabs, .fc-frames, .fc-poses, .color-row';
+    document.addEventListener('wheel', (e) => {
+      const strip = e.target.closest && e.target.closest(STRIPS);
+      if (!strip || strip.scrollWidth <= strip.clientWidth + 1 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      e.preventDefault();
+      strip.scrollLeft += e.deltaMode ? e.deltaY * 32 : e.deltaY;
+    }, { passive: false });
+    document.addEventListener('pointerdown', (e) => {
+      const strip = e.pointerType === 'mouse' && e.button === 0 && e.target.closest(STRIPS);
+      if (!strip || strip.scrollWidth <= strip.clientWidth + 1) return;
+      const x0 = e.clientX, from = strip.scrollLeft;
+      let moved = false;
+      const move = (m) => { if (Math.abs(m.clientX - x0) > 6) moved = true; if (moved) strip.scrollLeft = from - (m.clientX - x0); };
+      const up = () => {
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+        if (!moved) return;
+        const stop = (c) => { c.stopPropagation(); c.preventDefault(); }; // the end of a drag is no press
+        window.addEventListener('click', stop, { capture: true, once: true });
+        setTimeout(() => window.removeEventListener('click', stop, true), 0);
+      };
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+    });
     // Sections of the two long lists as buttons, so 34 costumes need no long scroll in a low sheet.
     [cosGridEl, accGridEl].forEach((grid) => {
       const chips = document.createElement('nav'), panel = grid.parentElement;
@@ -15397,17 +15417,16 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       const w = window.innerWidth, h = window.innerHeight, s = 1 + (DRESS.s - 1) * DRESS.k;
       camera.setViewOffset(w, h, DRESS.x * DRESS.k, DRESS.y * DRESS.k, w / s, h / s);
     }
-    // The phone emote panel folds no button: it is a part of the dressing sheet.
     function syncMenuOpen() {
       const open = Object.keys(MENU_PANELS).filter(menuPanelOpen);
-      document.body.classList.toggle('menu-open', open.some((id) => id !== 'emote' || phoneLayout.matches));
+      document.body.classList.toggle('menu-open', open.length > 0);
       document.querySelectorAll('#top-controls button').forEach((b) => b.classList.toggle('menu-current', open.includes(MENU_BUTTONS[b.id])));
       Object.values(MENU_GROUPS).forEach((g) => {
         const current = !!g.tray.querySelector('.menu-current');
         g.tray.classList.toggle('current', current);
         if (current) g.button.classList.add('menu-current');
       });
-      dressSync(!!DRESS.host || phoneLayout.matches && open.some((id) => DRESS_PANELS.includes(id)) && !accPanelEl.classList.contains('mask-mini')); // the mask pickers have their own small popup
+      dressSync(!!DRESS.host || open.some((id) => DRESS_PANELS.includes(id)) && !accPanelEl.classList.contains('mask-mini')); // the mask pickers have their own small popup
       document.body.classList.toggle('dress-try', open.some((id) => id === 'costume' || id === 'accessory'));
       if (open.length) setMenuTray(null); // a panel opened from the tray, a status shortcut or a level-up
       const bottom = document.getElementById('top-controls').getBoundingClientRect().bottom;

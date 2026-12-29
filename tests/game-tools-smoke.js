@@ -83,7 +83,10 @@ const GAMES = [
       const o = {};
       // result cards: 나가기 goes to the picker, 애교 still goes to Chibion
       for (const [start, end, id] of [[lpStart, lpEnd, 'lp'], [csStart, csSummary, 'cs'], [() => cfStart(12), () => cfEnd(false), 'cf'], [llStart, () => llEnd(false), 'll'], [hpStart, hpEnd, 'hp'], [bcStart, bcEnd, 'bc']]) {
-        start(); press('mini-start-begin'); end(); press(`${id}-close`); o[id] = picker() && quiet(); closeGamePicker();
+        start(); press('mini-start-begin'); end();
+        // the card has its own 다시 하기: the round buttons must not lie over it (user 12-29)
+        const clear = id === 'bc' || getComputedStyle(document.querySelector(`.game-tools[data-tools="${id}"]`)).visibility === 'hidden';
+        press(`${id}-close`); o[id] = clear && picker() && quiet(); closeGamePicker();
       }
       llStart(); press('mini-start-begin'); llEnd(false); press('ll-aegyo'); o.aegyo = !picker() && quiet();
       cfStart(12); lpStart(); o.swap = LP.on && !CF.on && !picker(); lpExit(); // one game replacing another does not flash the picker

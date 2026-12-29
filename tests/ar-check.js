@@ -37,7 +37,7 @@ function staticXRGuards() {
     (xrBlock.match(/turntableGroup\.visible = true/g) || []).length >= 3);
   // A single column of 12 mode buttons ran under the bottom bar on iPhone Safari. Phones now show four group buttons (user 12-25).
   const main = (src.match(/<div id="top-controls"[\s\S]*?id="menu-group-dress"/) || [''])[0].match(/^    <button id="[\w-]+"/gm) || [];
-  check('폰 메뉴는 꾸미기·놀기·AR·설정 네 개(모드 접기는 넓은 화면 전용)',
+  check('메뉴는 휴대폰과 컴퓨터 모두 꾸미기·놀기·AR·설정 네 개',
     main.length === 5 && /#top-controls #btn-toggle-modes, #hud-shortcuts[^{]*\{ display: none !important; \}/.test(src), main.join(' '));
 }
 
