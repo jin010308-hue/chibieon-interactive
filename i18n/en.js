@@ -1508,7 +1508,7 @@ ChibiSettings.addLanguage('en', {
 "바람이 불면 빙그르르~ 살랑살랑! 🍃": "When the wind blows, round and round it goes! 🍃",
 "반짝 월계관": "Shining Laurel Crown",
 "꾸준함은 아무도 못 이겨요! 🌿": "Nothing beats keeping at it! 🌿",
-"출석왕 트로피": "Attendance Champion Trophy",
+"트로피": "Trophy",
 "{0}번째 도장, 받았어요": "Stamp {0}, collected",
 "{0}번째 도장, {1}": "Stamp {0}: {1}",
 "{0}번째 도장, 친밀도 +{1}": "Stamp {0}: affection +{1}",

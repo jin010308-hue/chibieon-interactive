@@ -80,8 +80,8 @@ const save = (p) => JSON.stringify({ format: 'chibion-progress', version: 1, unl
       check('테스트 모드: 저절로 뜨지 않고 놀기 메뉴에 있음', await p.evaluate(() => !document.querySelector('#attend-modal.open') && !!document.querySelector('#menu-group-play #btn-attend')));
       await p.click('#btn-group-play'); await shot(p, '5-menu'); await p.click('#btn-attend');
       const pays = await p.evaluate(() => Array.from({ length: 60 }, (_, i) => { const r = Attendance.reward(i + 1); return (r.gift ? r.gift.id + ':' : '') + r.points; }));
-      const want = '3 a_moon,5 a_pajama,8 a_water,10 a_garden,13 a_boat,15 a_rain,18 a_scope,20 a_pirate,23 a_palette,25 a_painter,28 a_cake,30 a_king,33 a_clock,38 a_pinwheel,48 a_laurel,58 a_trophy';
-      check('보상표: 한 줄에 셋째는 소품, 다섯째는 코스튬, 둘째 판에 예전 소품 4개', pays.map((x, i) => (x.includes(':') ? `${i + 1} ${x.split(':')[0]}` : '')).filter(Boolean).join() === want && pays[0] === '50' && pays[4] === 'a_pajama:120' && pays[34] === '300' && pays[42] === '150' && pays[30] === '50', pays);
+      const want = '3 a_moon,5 a_pajama,8 a_water,10 a_garden,13 a_boat,15 a_rain,18 a_scope,20 a_pirate,23 a_palette,25 a_painter,28 a_cake,30 a_king';
+      check('보상표: 한 줄에 셋째는 소품, 다섯째는 코스튬, 둘째 판에는 선물 대신 점수', pays.map((x, i) => (x.includes(':') ? `${i + 1} ${x.split(':')[0]}` : '')).filter(Boolean).join() === want && pays[0] === '50' && pays[4] === 'a_pajama:120' && pays[32] === '150' && pays[34] === '300' && pays[57] === '150' && pays[42] === '150' && pays[30] === '50', pays);
       const grid = await p.evaluate(() => { const l = [...document.querySelectorAll('.at-board li')], top = l[0].offsetTop; return [l.length, l.filter((e) => e.offsetTop === top).length, l.filter((e) => e.classList.contains('big')).map((e) => l.indexOf(e) + 1).join()]; });
       check('도장판 30칸, 5칸씩 6줄', grid[0] === 30 && grid[1] === 5 && grid[2] === '3,5,8,10,13,15,18,20,23,25,28,30', grid);
       await p.evaluate(() => { const d = new Date(Date.now() + 9 * 3600000 - 40 * 86400000); for (let i = 0; i < 29; i++) { const k = new Date(+d + i * 86400000).toISOString(); ATTEND[k.slice(0, 7)] = (ATTEND[k.slice(0, 7)] || 0) | (1 << (+k.slice(8, 10) - 1)); } Attendance.close(); Attendance.show(); });
@@ -90,9 +90,9 @@ const save = (p) => JSON.stringify({ format: 'chibion-progress', version: 1, unl
       check('30칸을 채운 다음 날: 빈 둘째 판이 열림', lap[0] === 0 && lap[1].startsWith('2번째 도장판') && !lap[2], lap); await shot(p, '8-second');
       const stamps = await p.evaluate(() => attendCount()); await p.click('.at-all-open');
       const all = await p.evaluate(async () => { const i = [...document.querySelectorAll('.at-all img')]; await Promise.all(i.map((x) => x.decode().catch(() => {}))); return [i.length, i.filter((x) => x.naturalWidth > 0).length]; }); await shot(p, '10-all-gifts');
-      await p.click('.at-all [data-gift="a_clock"]'); await p.click('.at-back'); await p.click('.at-all [data-gift="a_king"]'); await p.click('#attend-modal .secret-main'); await p.waitForTimeout(500);
+      await p.click('.at-all [data-gift="a_moon"]'); await p.click('.at-back'); await p.click('.at-all [data-gift="a_king"]'); await p.click('#attend-modal .secret-main'); await p.waitForTimeout(500);
       const tried = await p.evaluate(() => [COS.active && COS.active.id, attendCount()]);
-      check('테스트 모드: 도장 없이 선물 16개를 모두 보고 바로 입음', all[0] === 16 && all[1] === 16 && tried[0] === 'a_king' && tried[1] === stamps, [all, stamps, tried]);
+      check('테스트 모드: 도장 없이 선물 12개를 모두 보고 바로 입음', all[0] === 12 && all[1] === 12 && tried[0] === 'a_king' && tried[1] === stamps, [all, stamps, tried]);
       check('테스트 모드는 아무것도 저장하지 않음', await p.evaluate((k) => localStorage.getItem(k) === null, P)); await c.close();
     })()
   ]);

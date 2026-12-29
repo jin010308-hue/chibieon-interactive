@@ -1508,7 +1508,7 @@ ChibiSettings.addLanguage('vi', {
 "바람이 불면 빙그르르~ 살랑살랑! 🍃": "Gió thổi là quay tít~ nhè nhẹ! 🍃",
 "반짝 월계관": "Vòng nguyệt quế lấp lánh",
 "꾸준함은 아무도 못 이겨요! 🌿": "Không gì thắng nổi sự bền bỉ! 🌿",
-"출석왕 트로피": "Cúp vua điểm danh",
+"트로피": "Cúp",
 "{0}번째 도장, 받았어요": "Dấu thứ {0}, đã nhận",
 "{0}번째 도장, {1}": "Dấu thứ {0}: {1}",
 "{0}번째 도장, 친밀도 +{1}": "Dấu thứ {0}: thân thiết +{1}",

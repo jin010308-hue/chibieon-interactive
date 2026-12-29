@@ -1,7 +1,7 @@
 // The props given for coming back (user 12-28). `attend` = the number of attendance stamps that opens the prop; no level does
 // (accessoryItemUnlocked in index.html). Board of 30 (user 12-29): the 3rd place of each row of five gives a prop, the 5th a costume of the
 // same story (attendance-wardrobe.js): moon pillow, watering can, paper boat, spyglass, palette, cake. The four props of the first
-// version (clock, pinwheel, laurel, trophy) wait on the second board. Everything is modelled here, no brand and no known object. Loaded before the main script like showtime-wardrobe.js; the moves are in play-moves.js.
+// version (clock, pinwheel, laurel, trophy) have no `attend`: they open by level since 12-29 (user), see level-plan.js. Everything is modelled here, no brand and no known object. Loaded before the main script like showtime-wardrobe.js; the moves are in play-moves.js.
 const ATTEND_GIFTS = (() => {
   'use strict';
   const PI = Math.PI, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -16,10 +16,10 @@ const ATTEND_GIFTS = (() => {
   const UP = { z: 1.15, x: -0.25 }, HOLD = { l: null, r: UP };            // the raised hand of the umbrella and the candy floss
   const held = (g, up = V(0.35, 1, 0.12)) => { g.quaternion.copy(handQuat(UP, up, V(0, 0, 1))); return g; };
   const list = [], ticks = {};
-  const add = (d) => { const build = d.build; d.build = (p) => { const g = build(p); ticks[d.id] = g.userData.tick; return g; }; list.push(Object.assign({ lazy: true, section: 'attend' }, d)); };
+  const add = (d) => { const build = d.build; d.build = (p) => { const g = build(p); ticks[d.id] = g.userData.tick; return g; }; list.push(Object.assign({ lazy: true, section: d.attend ? 'attend' : undefined }, d)); };
 
-  // ---------- 33: the clock shows the real time ----------
-  add({ id: 'a_clock', name: '따르릉 알람시계', icon: '⏰', slot: 'hand', grip: 'two', arms: { l: { z: -0.12, x: -0.85 }, r: { z: 0.12, x: -0.85 } }, attend: 33, speech: '따르릉~ 만날 시간이에요! ⏰',
+  // ---------- the clock shows the real time ----------
+  add({ id: 'a_clock', name: '따르릉 알람시계', icon: '⏰', slot: 'hand', grip: 'two', arms: { l: { z: -0.12, x: -0.85 }, r: { z: 0.12, x: -0.85 } }, speech: '따르릉~ 만날 시간이에요! ⏰',
     colors: [{ sw: '#8f7bff', a: '#8a74f7', b: '#ffd24a' }, { sw: '#ff8fb4', a: '#ff8db3', b: '#f4f6fb' }, { sw: '#4cc9a8', a: '#48c6a5', b: '#ffb457' }],
     build(p) {
       const body = gloss(p.a), trim = metal(p.b), dark = accMat('#2f2650', 0.4), o = new THREE.Group(), R = 0.205;
@@ -50,8 +50,8 @@ const ATTEND_GIFTS = (() => {
       return g;
     } });
 
-  // ---------- 38: four corners of one square paper, folded to the middle ----------
-  add({ id: 'a_pinwheel', name: '살랑살랑 바람개비', icon: '🎏', slot: 'hand', grip: 'one', holdHand: 'r', mount: 'arm', arms: HOLD, attend: 38, speech: '바람이 불면 빙그르르~ 살랑살랑! 🍃',
+  // ---------- four corners of one square paper, folded to the middle ----------
+  add({ id: 'a_pinwheel', name: '살랑살랑 바람개비', icon: '🎏', slot: 'hand', grip: 'one', holdHand: 'r', mount: 'arm', arms: HOLD, speech: '바람이 불면 빙그르르~ 살랑살랑! 🍃',
     colors: [{ sw: '#6fb7ff', c: ['#5aa9ff', '#ffd23f', '#ff7fa8', '#58cf9b'] }, { sw: '#ffb3d4', c: ['#ffa3c8', '#ffffff', '#c3aef9', '#fff0a0'] }, { sw: '#8f7bff', c: ['#7a63f2', '#b9aff0', '#7a63f2', '#b9aff0'] }],
     build(p) {
       const R = 0.27, N = 18, wheel = new THREE.Group();
@@ -72,8 +72,8 @@ const ATTEND_GIFTS = (() => {
       return g;
     } });
 
-  // ---------- 48: laurel ----------
-  add({ id: 'a_laurel', name: '반짝 월계관', icon: '🌿', slot: 'head', attend: 48, speech: '꾸준함은 아무도 못 이겨요! 🌿',
+  // ---------- laurel ----------
+  add({ id: 'a_laurel', name: '반짝 월계관', icon: '🌿', slot: 'head', speech: '꾸준함은 아무도 못 이겨요! 🌿',
     colors: [{ sw: '#f2c14e', a: '#f0bd45', b: '#c98f1f', c: '#ffffff' }, { sw: '#5fb36a', a: '#62b86d', b: '#2f7f45', c: '#ff6f8f' }, { sw: '#cdd3e6', a: '#d3d9ea', b: '#97a0bd', c: '#8f7bff' }],
     build(p) {
       const shiny = p.sw !== '#5fb36a', A = srgbColor(p.a), B = srgbColor(p.b), leafMat = accMat('#ffffff', shiny ? 0.26 : 0.45, shiny ? 0.65 : 0, { vertexColors: true, side: THREE.DoubleSide, envMapIntensity: shiny ? 0.95 : 0.5 }), stem = shiny ? metal(p.b, 0.3) : accMat(p.b, 0.5);
@@ -93,8 +93,8 @@ const ATTEND_GIFTS = (() => {
       const o = seatOnRing(wreath, { droop: 0.6, stiff: 0.2 }); return o;
     } });
 
-  // ---------- 58: trophy ----------
-  add({ id: 'a_trophy', name: '출석왕 트로피', icon: '🏆', slot: 'hand', grip: 'one', holdHand: 'r', mount: 'arm', arms: HOLD, attend: 58, speech: '이렇게 많이 만났어요! 이 트로피는 우리 거예요 🏆',
+  // ---------- trophy ----------
+  add({ id: 'a_trophy', name: '트로피', icon: '🏆', slot: 'hand', grip: 'one', holdHand: 'r', mount: 'arm', arms: HOLD, speech: '이렇게 많이 만났어요! 이 트로피는 우리 거예요 🏆',
     colors: [{ sw: '#ffcf4a', a: '#ffca3f', b: '#5b3fd0' }, { sw: '#ffb7a6', a: '#ffb3a0', b: '#8f2f4f' }, { sw: '#d5dcec', a: '#d8dfee', b: '#2f3a68' }],
     build(p) {
       const gold = metal(p.a, 0.16), wood = gloss(p.b, 0.3), o = new THREE.Group();
