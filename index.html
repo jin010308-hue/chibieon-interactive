@@ -223,6 +223,9 @@
       filter: drop-shadow(0 3px 6px rgba(58, 42, 128, 0.18));
     }
 
+    .floating-particle.play-gain { --rot: 0deg; --drift-x: 0px; z-index: 60; font-size: 20px; font-weight: 800; color: #e11d48; white-space: nowrap; animation-duration: 1.6s;
+      text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 6px #fff; }
+
     @keyframes floatUpFade {
       0% {
         opacity: 0;
@@ -5105,6 +5108,28 @@
       addAffection(paid, x, y);
     }
 
+    // Changing clothes or props and the 상호작용 button (user 12-29: they build affection too). Points, and the waits that keep fast
+    // tapping below petting (3.6 points a second): dressing pays at most once per 3 s and the same item once a minute, each
+    // move once per 30 s. Taking something off pays nothing. In memory only, nothing is saved. A move also
+    // keeps its old 0.2 every time. Old: dressing 0, a move 0.2 only.
+    const DRESS_PAY = { points: 3, gap: 3000, again: 60000 }, MOVE_PAY = { points: 5, gap: 0, again: 30000 }, PLAY_PAID = new Map();
+    let dressPaidAt = -Infinity;
+    function payPlay(rule, key) {
+      const now = performance.now();
+      if (now - (PLAY_PAID.has(key) ? PLAY_PAID.get(key) : -Infinity) < rule.again || (rule.gap && now - dressPaidAt < rule.gap)) return 0;
+      PLAY_PAID.set(key, now);
+      if (rule.gap) dressPaidAt = now;
+      const h = getHeadScreenPos();
+      addAffection(rule.points / AFFECTION_RATE, h.x, h.y);
+      const el = document.createElement('div'); // the gain rises over the head
+      el.className = 'floating-particle play-gain';
+      el.textContent = `❤️ +${rule.points}`;
+      el.style.left = `${h.x}px`; el.style.top = `${Math.max(190, h.y)}px`; // it climbs about 130 px
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 1700);
+      return rule.points;
+    }
+
     // Adds affection and levels up. What a level opens is announced by one card (level-journey.js), never by opening a menu.
     // Old: each unlock opened its own panel, which with a reward at nearly every level would have kept interrupting the petting.
     function addAffection(amount, screenX, screenY) {
@@ -7275,6 +7300,7 @@
       COLOR_ROW.first = id; COLOR_ROW.left = 0;
       ensureAccessoryBuilt(def);
       if (def.slot === 'hand') resetItemAction();
+      const putOn = accEquipped[def.slot] !== id;
       let maskRemoved = [];
       if (def.slot === 'mask' && accEquipped.mask !== id) {
         if (COS.active && COS.active.group === 'halloween') { const off = COS.active.name; setCostume(null); maskRemoved.push(off); }
@@ -7311,6 +7337,7 @@
       renderAccessoryGrid();
       updateItemActionButton();
       if (accEquipped[def.slot] === id) bookMeet(`acc:${id}`);
+      if (putOn) payPlay(DRESS_PAY, `acc:${id}`);
       saveProgress();
     }
 
@@ -7800,6 +7827,7 @@
     }
     function playMove(a) {
       if (a.act) startItemAction(); else { if (ITEM_ACT.id) resetItemAction(); startEmote(a.move); }
+      payPlay(MOVE_PAY, `move:${a.key}`);
       updateItemActionButton();
     }
     function pressItemAction() {
@@ -13033,6 +13061,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       renderCostumeGrid();
       renderAccessoryGrid(); // also updates the item action button
       bookMeet(`cos:${id}`);
+      payPlay(DRESS_PAY, `cos:${id}`);
       saveProgress();
     }
     // the worn costume again, in the colour just picked
@@ -15840,11 +15869,12 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         pr.depth += dd;
         deepenDent(dd);
       }
-      // Holding is the main way to play here, but it used to pay only the first press (0.6 %). Now one more press' worth per
-      // second, only while the clay really changes shape: a finished cube or ball pays nothing, so a finger left on it can't farm.
+      // Holding is the main way to play here, but it used to pay only the first press (0.6 %). Now 0.9 points
+      // per half second (12-29, was 0.6 a second, a sixth of petting; one payment can't pass TOUCH_PLAY.burst), only while the
+      // clay really changes shape: a finished cube or ball pays nothing, so a finger left on it can't farm.
       if (CLAY.kneadMove > CLAY.kneadMin) {
         pr.held += dt;
-        if (pr.held >= 1) { pr.held -= 1; addTouchAffection(12, pr.x, pr.y); spawnParticles(['💛', '🫶'], pr.x, pr.y, 1); }
+        if (pr.held >= 0.5) { pr.held -= 0.5; addTouchAffection(18, pr.x, pr.y); spawnParticles(['💛', '🫶'], pr.x, pr.y, 1); }
       }
       pr.p = Math.min(1, pr.p + dt * CLAY.speed * 0.6);
       applyKnead(pr.p);
@@ -15875,7 +15905,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
 
         // Reward affection once per new clay press (not every animation frame).
         // Holding pays slowly in updateClay, so a held press cannot rapidly farm affection.
-        addTouchAffection(12, x, y);
+        addTouchAffection(24, x, y); // 1.2 points, like a tap on the body (12-29, was 0.6)
         spawnParticles(['💛', '✨', '🫶'], x, y, 3);
 
         container.style.cursor = 'grabbing';
@@ -16421,7 +16451,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
         const now = performance.now();
         if (now - BUBBLE.soundAt > 30) { BUBBLE.soundAt = now; SoundFX.bubblePop(); }
         if (Math.random() < 0.35) spawnParticles(['💥', '✨'], x, y, 1);
-        addTouchAffection(4, x, y);
+        addTouchAffection(8, x, y); // 0.4 points a bubble (12-29, was 0.2)
       }
       return true;
     }
