@@ -3877,7 +3877,7 @@ function serve() {
         r.t.main === 'btn-group-dress,btn-group-play,btn-ar,btn-sound' && r.t.dress === 'dress' && r.t.tools === 12 && r.t.badge === 'dress' && r.t.play === 'play'
         && r.t.games === 'games/play' && r.t.back === '/dress' && r.t.away === '' && !r.t.words && r.t.locks === 'Lv.3', JSON.stringify(r.t));
       // Dressing on a phone (user 12-25): the sheet leaves room, and Chibion from the hat to the feet stands inside that room.
-      for (const [w, h] of [[390, 844], [390, 664], [360, 640], [844, 390]]) {
+      for (const [w, h] of [[390, 844], [390, 664], [360, 640], [844, 390], [1536, 695], [820, 1180]]) { // the last two: computer and tablet, same menu since 12-29
         await mp.setViewportSize({ width: w, height: h }); await mp.waitForTimeout(300);
         const d = await mp.evaluate(async () => {
           const out = [], frames = async (n) => { for (let i = 0; i < n; i++) await new Promise((q) => requestAnimationFrame(q)); };
@@ -3896,8 +3896,15 @@ function serve() {
           if (camera.view && camera.view.enabled) out.push('view stays shifted');
           return out;
         });
-        check(`폰 꾸미기 ${w}×${h}: 창 6개 모두 치비언이 모자부터 발까지 보임, 닫으면 화면 원래대로`, d.length === 0, d.join(' / '));
+        check(`꾸미기 ${w}×${h}: 창 6개 모두 치비언이 모자부터 발까지 보임, 닫으면 화면 원래대로`, d.length === 0, d.join(' / '));
       }
+      // Computer = phone (user 12-29): the same four buttons, trays and tools, and the strips a finger swipes turn with the wheel
+      const menu = async (w, h) => { await mp.setViewportSize({ width: w, height: h }); await mp.waitForTimeout(200); return mp.evaluate(() => {
+        const seen = (sel) => [...document.querySelectorAll(sel)].filter((el) => el.getClientRects().length).map((el) => el.id).join(), o = { first: seen('#top-controls button, #hud-profile button, #action-dock button') };
+        for (const g of ['dress', 'play']) { document.getElementById(`btn-group-${g}`).click(); o[g] = seen('#top-controls .menu-group button'); } setMenuTray(null); return JSON.stringify(o); }); };
+      const onPhone = await menu(390, 844), onPc = await menu(1536, 695);
+      const wheel = await mp.evaluate(async () => { document.getElementById('btn-costume').click(); await Promise.resolve(); const c = document.querySelector('#costume-panel .sheet-chips'); c.scrollLeft = 0; c.firstChild.dispatchEvent(new WheelEvent('wheel', { deltaY: 90, bubbles: true, cancelable: true })); const at = c.scrollLeft; closeMenuPanels(); return at; });
+      check('컴퓨터 화면의 버튼과 도구가 휴대폰과 같음, 옆으로 넘기는 줄은 마우스 휠로 움직임', onPhone === onPc && /btn-group-dress/.test(onPc) && !/shortcut|toggle-modes/.test(onPc) && wheel > 40, [onPhone, onPc, wheel].join(' / '));
       await mp.setViewportSize({ width: 390, height: 664 });
       const rules = await mp.evaluate(() => {
         const out = [], count = () => document.querySelectorAll('#mini-start-description li').length;
