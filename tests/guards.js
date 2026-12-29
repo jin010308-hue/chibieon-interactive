@@ -24,8 +24,8 @@ check('파일명 형식 prefix-YYYYMMDD-HHMMSS.jpg',
   /`\$\{prefix\}-\$\{d\.getFullYear\(\)\}[^`]*\.jpg`/.test(src));
 check('AR 사진 prefix chibion-ar 유지', /'chibion-ar'/.test(src));
 check('iOS는 공유 시트로 사진 앱 저장', /if \(!IS_IOS\) return;[\s\S]{0,700}navigator\.share\(\{ files: \[file\] \}\)/.test(src));
-check('찰흙 누를 때 애정도 보상 addTouchAffection(12, …) 유지',
-  /CLAY\.press = \{[\s\S]{0,800}addTouchAffection\(12, x, y\)/.test(src));
+check('찰흙 누를 때 애정도 보상 addTouchAffection(24, …) 유지',
+  /CLAY\.press = \{[\s\S]{0,800}addTouchAffection\(24, x, y\)/.test(src));
 check('케이크 높이·받침 기준 위치 유지 (0, 0.52, 0.44)',
   /propCake\.position\.set\(0, 0\.52, 0\.44\)/.test(src));
 check('진행 저장 키 chibion-progress-v1 유지 (기존 사용자 데이터 호환)',
@@ -4079,12 +4079,41 @@ function serve() {
         } finally { performance.now = real; }
         return o;
       });
-      check('찰흙: 누를 때 0.6, 꾹 누르는 동안 1초마다 0.6, 빈 곳은 0', r.press === 0.6 && r.hold5 >= 3 && r.hold5 <= 3.6 && r.miss === 0, JSON.stringify(r));
+      check('찰흙: 누를 때 1.2, 꾹 누르는 동안 1초마다 1.8, 빈 곳은 0', r.press === 1.2 && r.hold5 >= 8.4 && r.hold5 <= 10.2 && r.miss === 0, JSON.stringify(r));
       check('찰흙: 다 뭉쳐져 더 안 변하면 계속 누르고 있어도 0', r.done === 0, JSON.stringify(r));
-      check('뽁뽁이: 방울 하나 0.2, 이미 터진 방울은 0', r.pop === 0.2 && r.again === 0, JSON.stringify(r));
+      check('뽁뽁이: 방울 하나 0.4, 이미 터진 방울은 0', r.pop === 0.4 && r.again === 0, JSON.stringify(r));
       check('연타·문지르기 10초 ≤ 쓰다듬기(36) + 첫 1회분', r.mash > 30 && r.mash <= 37.5 && r.popped > 200 && r.scrub <= 37.5, JSON.stringify(r));
       check('도구줄에 이번에 쌓인 친밀도 표시, 모드에 들어갈 때 0부터', r.shown === `❤️ 친밀도 +${r.sum}` && r.sum > 3 && r.zero === 0, JSON.stringify(r));
       check('촉감 모드 중 레벨업해도 모드가 꺼지지 않음 (해금 · 카드 안내)', r.card && r.up.join() === '5,true,false,true' && r.bubbleUp.join() === '10,true,false', JSON.stringify(r));
+
+      const w = await tp.evaluate(() => {
+        const real = performance.now, o = {}; let now = real.call(performance) + 100000; performance.now = () => now;
+        const total = () => state.affection, gain = (wait, fn) => { now += wait; const t = total(); fn(); return total() - t; };
+        const costume = (id) => document.querySelector(`#costume-grid [data-cos="${id}"], [data-cos="${id}"]`).click();
+        const prop = (id) => document.querySelector(`[data-acc="${id}"]`).click();
+        try {
+          clearAccessories(); if (COS.active) setCostume(null);
+          state.level = 30; state.affection = 1; const need = LevelPlan.need(30), pt = (v) => Math.round(v / 100 * need * 10) / 10;
+          renderCostumeGrid(); renderAccessoryGrid();
+          const [c1, c2] = COSTUMES.filter((c) => costumeUnlocked(c) && c.group !== 'halloween').map((c) => c.id);
+          const [p1, p2] = ACCESSORIES.filter((a) => a.slot === 'hand' && accessoryItemUnlocked(a) && ITEM_ACTIONS[a.id]).map((a) => a.id);
+          o.on = pt(gain(5000, () => costume(c1)));
+          o.off = pt(gain(5000, () => costume(c1)));
+          o.same = pt(gain(5000, () => costume(c1)));
+          o.next = pt(gain(5000, () => costume(c2)));
+          o.fast = pt(gain(500, () => prop(p1)));
+          o.prop = pt(gain(5000, () => prop(p2)));
+          o.back = pt(gain(61000, () => costume(c1)));
+          setCostume(null); renderAccessoryGrid();
+          const press = () => { pressItemAction(); if (!ITEM_MENU.el.hidden) ITEM_MENU.list.querySelector(`[data-move="${p2}"]`).click(); };
+          o.move = pt(gain(5000, press)); o.moveAgain = pt(gain(5000, press)); o.moveLater = pt(gain(31000, press));
+          o.shown = document.querySelectorAll('.play-gain').length;
+          clearAccessories();
+        } finally { performance.now = real; }
+        return o;
+      });
+      check('갈아입기 +3(벗기 0, 같은 것은 1분에 한 번, 3초에 한 번) · 상호작용 +5(같은 동작은 30초에 한 번)',
+        w.on === 3 && w.off === 0 && w.same === 0 && w.next === 3 && w.fast === 0 && w.prop === 3 && w.back === 3 && w.move >= 5 && w.move <= 5.2 && w.moveAgain <= 0.2 && w.moveLater >= 5 && w.moveLater <= 5.2 && w.shown === 6, JSON.stringify(w));
       await tctx.close();
     }
 
