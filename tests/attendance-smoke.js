@@ -69,6 +69,9 @@ const save = (p) => JSON.stringify({ format: 'chibion-progress', version: 1, unl
     (async () => { // a new player, then two tabs, then no network
       const c = await phone(null), p = await open(c); await p.waitForTimeout(4000);
       check('처음 온 손님: 만지기 전에는 창이 뜨지 않고 상태창에 버튼만', await p.evaluate(() => !document.querySelector('#attend-modal.open') && !document.getElementById('btn-attend-now').hidden)); await shot(p, '4-first-visit');
+      // the button arrives after the greeting was placed: the bubble must move under it (old: it lay on the button for the whole greeting)
+      const lies = await p.evaluate(async () => { const wait = (t) => new Promise((r) => setTimeout(r, t)), b = document.getElementById('btn-attend-now'), s = document.getElementById('speech-bubble'); b.hidden = true; await wait(300); showSpeech('안녕하세요!\n반가워요!', 5000); await wait(400); const before = s.getBoundingClientRect().top; b.hidden = false; await wait(700); const x = b.getBoundingClientRect(), y = s.getBoundingClientRect(); b.hidden = false; return [y.top >= x.bottom, Math.round(before), Math.round(y.top), Math.round(x.bottom)]; });
+      check('인사 말풍선이 출석 버튼을 가리지 않음', lies[0], lies);
       const t = await open(c); await t.evaluate(() => Attendance.show()); await popped(t);
       check('손님 화면에는 선물 전부 보기가 없음', await t.evaluate(() => !document.querySelector('.at-all-open'))); await stamp(t); await t.waitForTimeout(400);
       const n = await p.evaluate(() => [attendCount(), document.getElementById('btn-attend-now').hidden]);

@@ -142,14 +142,15 @@ const WARDROBE = (() => {
   // Sleeves that follow the arm in every pose. Old: wide bells pushed out of the coat for the resting pose only (drape): with the arms
   // forward or up the inner edge showed torn, and the hand sat in an empty bell. Here the fullness lies above a cuff that closes on the
   // arm (its lining runs up to the arm, in shade), so there is no gap to look into and nothing has to be pushed away.
-  // puff: fullness, most at `peak`; fold: [how many, how deep] gathers at the cuff; flare: widening to the hem; cuff: [height, out below, out above]
+  // puff: fullness, most at `peak`; fold: [how many, how deep] gathers at the cuff; flare: widening to the hem; cuff: [height, out below, out above]; hang: the arm pose it hangs down in (the side towards the chip ring stays close to the arm)
   const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  function fitted(draw, { y1 = -0.31, fit = 0.02, puff = 0, peak = -0.15, fold = null, flare = 0, cuff = [0, 0, 0], round = 0.008, kind = 'cotton', shade = 0.5, px = 1024, more = null } = {}) {
+  function fitted(draw, { y1 = -0.31, fit = 0.02, puff = 0, peak = -0.15, fold = null, flare = 0, cuff = [0, 0, 0], round = 0.008, kind = 'cotton', shade = 0.5, px = 1024, hang = null, more = null } = {}) {
     const [ch, c0, c1] = cuff, yc = y1 + ch, arm = (y) => (armR(y - 0.02) + 2 * armR(y) + armR(y + 0.02)) / 4;
     const full0 = (y) => (y > peak ? ss(0.09, peak, y) : ss(yc - 0.004, peak, y)), body = (y) => fit + puff * full0(y) + flare * ss(0, y1, y);
     const thick = (y) => (ch ? body(Math.max(y, yc)) + (fit + c0 + (c1 - c0) * Math.min(1, (y - y1) / ch) - body(yc)) * ss(yc + 0.004, yc - 0.005, y) : body(y));
     const cap = 0.012, top = 0.098, R = (y) => (y > cap ? (arm(cap) + body(cap)) * Math.pow(Math.max(0, 1 - ((y - cap) / (top - cap)) ** 2), 0.62) : arm(y) + thick(y));
     const make = (s) => {
+      const down = hang ? sleeveBulgeDir(s < 0, hang[s < 0 ? 'l' : 'r']) : { x: s, z: 0 }, off = hang ? 0.85 : 0.35;
       const H = Math.round(px * 0.42), c = document.createElement('canvas'); c.width = px; c.height = H; const g = c.getContext('2d'); g.setTransform(s < 0 ? -px : px, 0, 0, -H / (top - y1), px / 2, H * top / (top - y1)); draw(g);
       const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding; map.wrapS = THREE.RepeatWrapping; map.offset.x = 0.5; map.anisotropy = 4;
       const pts = [], dark = [], add = (r, y, k = 1) => { pts.push(new THREE.Vector2(Math.max(r, 0.001), y)); dark.push(k); }, rim = R(y1 + round);
@@ -159,8 +160,8 @@ const WARDROBE = (() => {
       for (let i = 1; i <= 8; i++) { const a = i / 8 * PI / 2; add(R(cap) * Math.pow(Math.cos(a), 1.24), cap + (top - cap) * Math.sin(a)); }
       const SEG = 64, geo = new THREE.LatheGeometry(pts, SEG), P = geo.attributes.position, uv = geo.attributes.uv, C = new Float32Array(P.count * 3), n = pts.length;
       for (let i = 0; i < P.count; i++) {
-        const y = P.getY(i), x = P.getX(i), z = P.getZ(i), r = Math.hypot(x, z) || 1, w = y < yc ? 0 : puff * full0(y), f = fold && y > yc - 0.004 && y < peak + 0.06 ? fold[1] * Math.cos(Math.atan2(x, z) * fold[0]) * ss(peak + 0.06, yc + 0.02, y) * ss(yc - 0.004, yc + 0.014, y) : 0, q = dark[i % n];
-        P.setX(i, x * (1 + f / r) + s * w * 0.35); P.setZ(i, z * (1 + f / r)); uv.setY(i, (y - y1) / (top - y1)); C.set([q, q, q], i * 3);
+        const y = P.getY(i), x = P.getX(i), z = P.getZ(i), r = Math.hypot(x, z) || 1, w = y < yc || i % n < 3 ? 0 : puff * full0(y), f = fold && y > yc - 0.004 && y < peak + 0.06 ? fold[1] * Math.cos(Math.atan2(x, z) * fold[0]) * ss(peak + 0.06, yc + 0.02, y) * ss(yc - 0.004, yc + 0.014, y) : 0, q = dark[i % n];
+        P.setX(i, x * (1 + f / r) + down.x * w * off); P.setZ(i, z * (1 + f / r) + down.z * w * off / 0.9); uv.setY(i, (y - y1) / (top - y1)); C.set([q, q, q], i * 3);
       }
       geo.computeVertexNormals(); const N = geo.attributes.normal, a = V(), b = V(); for (let i = 0; i < n; i++) { const j = SEG * n + i; a.fromBufferAttribute(N, i).add(b.fromBufferAttribute(N, j)).normalize(); N.setXYZ(i, a.x, a.y, a.z); N.setXYZ(j, a.x, a.y, a.z); }
       geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); const mat = clothMat('#ffffff', kind, { map, side: THREE.DoubleSide }); mat.vertexColors = true;
@@ -171,6 +172,8 @@ const WARDROBE = (() => {
     };
     return { L: make(-1), R: make(1) };
   }
+  // hanbok: round and full below the elbow (배래), drawn in to a cuff band (끝동) of height h
+  const hanbokSleeve = (h = 0.055, puff = 0.05) => ({ puff, peak: -0.18, cuff: [h, 0.02, 0.026], round: 0.011, kind: 'silk' });
   const full = (g, hex) => { g.fillStyle = hex; g.fillRect(-1, -1, 3, 3); };
   const band = (g, y, h, hex) => { g.fillStyle = hex; g.fillRect(-1, y, 3, h); };
 
@@ -262,7 +265,9 @@ const WARDROBE = (() => {
     c.body(m); const S = m.userData.sdf;
     const edge = accMat(line, 0.6); // the collar's lower edge stands up a little
     c.body(cord(S, [[-0.112, 0.9], [-0.052, 0.775], [0.082, 0.588]], 0.0042, edge)); c.body(cord(S, [[0.122, 0.9], [0.07, 0.79], [0.036, 0.716]], 0.0042, edge));
-    c.sleeves(sleeves(o.sleeve, { flare: o.sleeveFlare === undefined ? 0.25 : o.sleeveFlare, round: !!o.round, pose: o.pose || null, kind: o.kind || 'silk', rim: o.rim || o.git }));
+    // fit: a sleeve that closes on the arm (old: an open bell; with the arms forward the body and belt stood in it and the rim was an empty hoop)
+    if (o.fit) c.sleeves(fitted(o.sleeve, { ...hanbokSleeve(), kind: o.kind || 'silk', ...o.fit }));
+    else c.sleeves(sleeves(o.sleeve, { flare: o.sleeveFlare === undefined ? 0.25 : o.sleeveFlare, round: !!o.round, pose: o.pose || null, kind: o.kind || 'silk', rim: o.rim || o.git }));
     if (o.bow) { const wear = under ? (x, y, z) => Math.min(S(x, y, z), under(x, y, z)) : S, z = frontZ(S, 0.06, 0.6); c.body(goreum(o.bow, [0.06, 0.6, (z === null ? 0.29 : z) + 0.01], o.bowLen || 0.26, wear)); }
     return m;
   }
@@ -490,5 +495,5 @@ const WARDROBE = (() => {
     [-1, 1].forEach((s) => { g.add(mesh(new THREE.SphereGeometry(0.0125, 12, 10), accMat('#15161a', 0.1), [s * 0.036, 0.1, 0.136]), mesh(new THREE.SphereGeometry(0.004, 8, 6), accMat('#ffffff', 0.1), [s * 0.034, 0.105, 0.147]), accRod(V(s * 0.03, -0.06, 0.02), V(s * 0.032, -0.095, 0.025), 0.007, y)); }); g.userData.wings = wings; return g;
   }
 
-  return { shield, daypack, strap, buckle, rounded, on, place, cord, patch, button, buttons, sleeves, fitted, full, band, soft, petalFlower, peony, leaf, cloud, allOver, dragonBadge, goldBand, shoes, trousers, pleated, jeogori, goreum, norigae, sway, royalCap, gat, hairpin, mic, songpyeon, pouch, foldFan, tourMap, icedCoffee, seabream, pail, trunk, football, gull, clothMat, gold, silver, mesh, group, mix, GOLD, IVORY, INK, JADE };
+  return { shield, daypack, strap, buckle, rounded, on, place, cord, patch, button, buttons, sleeves, fitted, hanbokSleeve, full, band, soft, petalFlower, peony, leaf, cloud, allOver, dragonBadge, goldBand, shoes, trousers, pleated, jeogori, goreum, norigae, sway, royalCap, gat, hairpin, mic, songpyeon, pouch, foldFan, tourMap, icedCoffee, seabream, pail, trunk, football, gull, clothMat, gold, silver, mesh, group, mix, GOLD, IVORY, INK, JADE };
 })();

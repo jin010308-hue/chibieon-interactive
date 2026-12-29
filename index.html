@@ -15478,6 +15478,9 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       hudToggleBtn.querySelector('.sr-only').textContent = nextExpanded ? '상태창 접기' : '상태창 펼치기';
     });
 
+    // attendance.js calls this when its button appears or goes: the greeting was placed before the button came, so the bubble must be placed again
+    window.resetSpeechRoom = () => { speechRoom = null; };
+
     const topControlsEl = document.getElementById('top-controls');
     const modesToggleBtn = document.getElementById('btn-toggle-modes');
     modesToggleBtn.addEventListener('click', () => {

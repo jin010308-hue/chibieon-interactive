@@ -1517,7 +1517,8 @@ function serve() {
             if (first) {
               prof = [];
               first.parent.children.forEach((o) => { if (o.isMesh && o.geometry.type === 'LatheGeometry' && o.geometry.parameters.points.length > 20)
-                o.geometry.parameters.points.forEach((v) => { if (v.y < 0.06) prof.push([v.y, v.x]); }); });
+                // a fitted sleeve starts with its lining and rim (8 points) and ends in a cuff band: only the cloth above the cuff has the round shape
+                o.geometry.parameters.points.slice(o.name === 'fittedSleeve' ? 8 : 0).forEach((v) => { if (v.y < 0.06 && !(o.name === 'fittedSleeve' && v.y < -0.24)) prof.push([v.y, v.x]); }); });
               prof.sort((a, b) => b[0] - a[0]);
               prof = prof.filter((p, i) => i === 0 || prof[i - 1][0] - p[0] > 1e-6);
             }
@@ -4603,7 +4604,9 @@ function serve() {
           cuffsOf(d);
         }
         // the showtime set had the same torn rims (user 12-29: "고쳐주고 바로 본 서버로 넘겨줘")
-        ['n_magic', 'n_bell', 'n_slot', 'n_frost', 'n_star', 'n_dj', 'n_cloud', 'n_snail', 'n_sandwich', 'n_disco', 'f_chef', 'f_bee', 'f_astro', 'f_berry'].forEach((id) => { setCostume(id); step(2); cuffsOf({ id }); });
+        ['n_magic', 'n_bell', 'n_slot', 'n_frost', 'n_star', 'n_dj', 'n_cloud', 'n_snail', 'n_sandwich', 'n_disco', 'f_chef', 'f_bee', 'f_astro', 'f_berry',
+          // ten older costumes had open bells: with the arms forward the body and belt stood in them (user 12-29)
+          'royal_red', 'royal_blue', 'hanbok_boy', 'hanbok_girl', 'chuseok', 'songpyeon', 'liberation', 't_seonbi', 't_hanyang', 't_suit'].forEach((id) => { setCostume(id); step(2); cuffsOf({ id }); });
         // how much of a held thing shows, against the same thing on the bare body without a ride
         const seen = (d) => { const mag = new THREE.MeshBasicMaterial({ color: 0xff00ff, toneMapped: false, side: THREE.DoubleSide }), all = mag.clone(); all.depthTest = false; all.transparent = true; const L = []; d.group.traverse((m) => { if (m.isMesh && m.visible && !m.material.transparent) L.push([m, m.material, m.renderOrder]); });
           renderer.setPixelRatio(1); renderer.setSize(300, 300, false); const gl = renderer.getContext(), buf = new Uint8Array(360000), cam = new THREE.PerspectiveCamera(20, 1, 0.1, 50), n = []; cam.position.set(0, 1.35, 6); cam.lookAt(0, 0.6, 0);

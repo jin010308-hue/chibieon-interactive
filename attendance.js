@@ -130,7 +130,7 @@ window.Attendance = (() => {
 
   // ---------- ways in ----------
   const pill = $('btn-attend-now');
-  function refresh() { const on = due(); pill.hidden = !on; $('btn-attend').classList.toggle('due', on); if (on) { const r = reward(attendCount() + 1); pill.querySelector('b').textContent = r.gift ? '오늘은 선물 받는 날!' : `오늘 도장 찍고 +${r.points}`; } }
+  function refresh() { const on = due(); pill.hidden = !on; if (window.resetSpeechRoom) window.resetSpeechRoom(); $('btn-attend').classList.toggle('due', on); if (on) { const r = reward(attendCount() + 1); pill.querySelector('b').textContent = r.gift ? '오늘은 선물 받는 날!' : `오늘 도장 찍고 +${r.points}`; } }
   pill.addEventListener('click', show); $('btn-attend').addEventListener('click', show);
   modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
