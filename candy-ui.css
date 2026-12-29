@@ -46,18 +46,13 @@ html:not([lang="ko"]) .look:not(.menu-open) #top-controls > .lk-btn { font-size:
 .look #top-controls .menu-group.open .lk-btn { background: var(--mist) !important; border-color: transparent !important; box-shadow: none; }
 .look #top-controls .menu-group button[data-lock] .lk-icon { filter: grayscale(.85) opacity(.55); }
 .look #top-controls .menu-current, .look #top-controls [aria-expanded="true"].mg-main { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--mist) !important; }
-@media (max-width: 639px), (max-height: 500px) and (orientation: landscape) {
+@media all { /* phone and computer alike (user 12-29) */
 .look:not(.menu-open) #top-controls > .lk-btn { width: 60px; height: 62px; gap: 3px; font-size: 11.5px; font-weight: 800; }
 .look #top-controls .menu-group.open .lk-btn { height: 72px !important; }
 .look.menu-open #top-controls .lk-btn { border-radius: 14px; } .look.menu-open #top-controls .lk-btn .lk-icon { width: 24px; height: 24px; padding: 4px; border-radius: 8px; }
 .look.menu-open:not(.dress-open) #top-controls { gap: 6px !important; }
 .look.menu-open #top-controls .menu-group.current .lk-btn { height: 48px !important; }
 .look.menu-open #top-controls .menu-group.current .lk-btn:not(.menu-current) { background: #fff !important; }
-}
-@media (min-width: 640px) and (min-height: 501px), (min-width: 640px) and (orientation: portrait) {
-.look #top-controls { max-width: calc(100vw - 300px); } /* the row lay over the status card and hid the name */
-.look #top-controls .lk-btn { padding: 6px 12px 6px 7px; border-radius: 16px; } .look #top-controls .lk-btn .lk-icon { width: 30px; height: 30px; padding: 5px; border-radius: 10px; } .look #top-controls #btn-sound { padding-right: 7px; }
-.look #action-dock .action-btn.lk-btn { flex-direction: row; gap: 7px; padding: 6px 12px 6px 7px; font-size: 14px; } .look #action-dock :is(#btn-reset-view, #btn-capture).lk-btn { padding: 6px; }
 }
 .look :is(.emote-card, .tex-opt, .bg-opt), .look #color-studio-grid > * { background: var(--mist) !important; border: 2px solid transparent !important; box-shadow: none !important; border-radius: 18px; }
 .look #emote-panel .emote-card { border: 2px solid transparent !important; } .look #emote-panel .emote-card.active { border-color: var(--accent) !important; }
