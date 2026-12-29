@@ -62,7 +62,7 @@ function serve() {
     );
     await page.goto(url); await ready();
     await page.evaluate(() => {
-      state.level = 40;
+      state.level = 50;
       state.unlockedAccessories = true;
       toggleAccessoryPanel(true);
     });

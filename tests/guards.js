@@ -150,7 +150,7 @@ function serve() {
     }
     // 착용 소품·코스튬·컬러 스튜디오·질감·배경도 새로고침 후 그대로 (사용자 보고 2026-12-12)
     {
-      await page.evaluate(() => { state.level = 30; saveProgress(); });
+      await page.evaluate(() => { state.level = 50; saveProgress(); });
       await page.reload(); await ready();
       const look = () => page.evaluate(() => ({ theme: state.activeThemeId, cos: COS.active && COS.active.id,
         acc: Object.fromEntries(Object.entries(accEquipped).filter(([, v]) => v)), tex: TEXTURE.mode, bg: BG.mode, ready: progressStorageReady }));
@@ -182,7 +182,7 @@ function serve() {
     console.log('\n[실행 가드] 테라조 스톤: 심리스 칩 맵 · 캐릭터 파츠 · 받침대 · 복원');
     {
       await page.evaluate(() => {
-        state.level = 40;
+        state.level = 50;
         window.__terrazzoRingUvOriginal = maneRingGeo.attributes.uv;
         window.__terrazzoPedestalSnapshot = [topDisc,midRing,baseFoot,plateMesh].map(o => ({
           mesh:o, material:o.material, geometry:o.geometry, parent:o.parent,
@@ -295,7 +295,7 @@ function serve() {
           material: m.material, geometry: m.geometry, position: m.position.clone(),
           rotation: m.rotation.clone(), scale: m.scale.clone(), uv: m.geometry.attributes.uv
         }));
-        state.level = 40;
+        state.level = 50;
         renderTextureGrid();
         toggleTexturePanel(true);
         return saved;
@@ -570,7 +570,7 @@ function serve() {
     console.log('\n[실행 가드] 코바늘 니트 질감: 선택 · PBR 맵 · 비즈 눈 · texture 저장 호환');
     {
       const initial = await page.evaluate(() => TEXTURE.mode);
-      await page.evaluate(() => { window.__chibionBackUvBeforeCrochet = backManeGeo.attributes.uv; window.__chibionBangsMaterialBeforeCrochet = bangsMesh.material; window.__chibionBangsUvBeforeCrochet = bangsGeo.attributes.uv; window.__chibionRingGeometryBeforeCrochet = maneRing.geometry; window.__crochetRingMapBeforeStudio = null; state.level = 40; state.unlockedFur = true; document.getElementById('btn-fur').click(); });
+      await page.evaluate(() => { window.__chibionBackUvBeforeCrochet = backManeGeo.attributes.uv; window.__chibionBangsMaterialBeforeCrochet = bangsMesh.material; window.__chibionBangsUvBeforeCrochet = bangsGeo.attributes.uv; window.__chibionRingGeometryBeforeCrochet = maneRing.geometry; window.__crochetRingMapBeforeStudio = null; state.level = 50; state.unlockedFur = true; document.getElementById('btn-fur').click(); });
       await page.locator('#texture-grid [data-tex="crochet"]').click();
       const crochet = await page.evaluate(() => ({
         active: TEXTURE.mode === 'crochet' && CROCHET_TEXTURE.active,
@@ -758,7 +758,7 @@ function serve() {
     {
       // Crochet/galaxy swap the ring geometry; the press must reshape the geometry the ring is wearing, in any texture order.
       const rows = await page.evaluate(() => {
-        const keep = [state.level, TEXTURE.mode]; state.level = 40;
+        const keep = [state.level, TEXTURE.mode]; state.level = 50;
         setCostume(null); stopEmote();
         const out = [];
         CLAY.entries = null; // first entry of the session happens in crochet, the order that broke every later texture
@@ -1410,7 +1410,7 @@ function serve() {
     console.log('\n[실행 가드] 질감: 레고는 얼굴까지 브릭 · 표정 따라 바뀜 · 유리는 진한 색 · 저장 유지');
     {
       const r = await page.evaluate(async () => {
-        state.level = 30; stopEmote(); setCostume(null);
+        state.level = 50; stopEmote(); setCostume(null);
         setTexture('brick', { silent: true });
         await new Promise((res) => setTimeout(res, 300));
         const face = TEXTURE.bricks.find((b) => b.isFace);
@@ -2082,7 +2082,7 @@ function serve() {
       const fit = await page.evaluate(async () => {
         stopEmote();
         if (COS.active) setCostume(null);
-        state.level = 40;
+        state.level = 50;
         setCostume('mens_yukata');
         await new Promise((r) => setTimeout(r, 500));
         scene.updateMatrixWorld(true);
@@ -2134,7 +2134,7 @@ function serve() {
       const r = await page.evaluate(async () => {
         stopEmote();
         if (COS.active) setCostume(null);
-        state.level = 40;
+        state.level = 50;
         setCostume('furisode_kimono');
         await new Promise((res) => setTimeout(res, 1500));
         scene.updateMatrixWorld(true);
@@ -2181,7 +2181,7 @@ function serve() {
     console.log('\n[실행 가드] 사진 의상 8종 — 부위 구성 · 바닥 높이 · 꼬리 관통 0 · 갈아입기 누수');
     {
       const r = await page.evaluate(async () => {
-        stopEmote(); if (COS.active) setCostume(null); state.level = 40;
+        stopEmote(); if (COS.active) setCostume(null); state.level = 50;
         const want = {
           ref_qipao: [], ref_hanfu: [], ref_lion: ['lion_suit', 'lion_potion'], ref_pan: ['pan_fairy'], ref_panda: [],
           ref_pinocchio: ['pino_nose', 'pino_hat', 'pino_bow', 'pino_collar', 'pino_legs', 'pino_arm_L', 'pino_arm_R'],
@@ -2237,7 +2237,7 @@ function serve() {
             stopEmote();
           }
           renderer.render = loop; clock.getDelta = dt; renderer.setAnimationLoop(animate); }
-        // one level per costume (level-plan.js): the nutcracker is locked at 23 (tap does nothing) and opened by the level-up itself; no menu opens by itself
+        // one level per costume (level-plan.js): the nutcracker is locked at 38 (tap does nothing) and opened by the level-up itself; no menu opens by itself
         // the lion's forelock is its own brown fur: the normal one stays hidden and no theme or texture recolours the fur, hat on or off
         { setCostume('ref_lion'); const fl = COS.active.parts.head.getObjectByName('lion_forelock'), theme = state.activeThemeId, tex = TEXTURE.mode, was = [], sig = () => { const q = []; fl.traverse((m) => { if (m.isMesh) q.push(m.material.uuid, m.material.color.getHexString(), m.geometry.attributes.color ? Array.from(m.geometry.attributes.color.array.slice(0, 30)).join() : ''); }); return q.join('|'); };
           const base = sig(), ok = () => { applyTailVisibility(); updateCostumes(0); return !bangsMesh.visible && !maneRing.visible && !backManeMesh.visible && fl.visible && sig() === base; };
@@ -2248,17 +2248,17 @@ function serve() {
           setCostume(null); applyTailVisibility(); was.push(bangsMesh.visible && maneRing.visible && backManeMesh.visible); applyColorTheme(theme, true); setTexture(tex, { silent: true }); out.lionBangs = was; }
         const special = ['ref_pan', 'ref_panda', 'ref_pinocchio', 'ref_nutcracker'], btn = (id) => document.querySelector(`[data-cos="${id}"]`);
         const shut = () => special.filter((id) => btn(id).textContent.includes('🔒')).join();
-        setCostume(null); state.level = 23; state.affection = 0; state.legacyLevel = 0; renderCostumeGrid(); btn('ref_nutcracker').click();
-        out.lock23 = [!COS.active, shut()].join();
-        addAffection(LevelPlan.need(23) / AFFECTION_RATE, 0, 0); out.up24 = [state.level, shut(), state.costumePanelOpen].join();
-        btn('ref_nutcracker').click(); out.worn24 = !!COS.active && COS.active.id === 'ref_nutcracker'; toggleCostumePanel(false); state.level = 40;
+        setCostume(null); state.level = 38; state.affection = 0; state.legacyLevel = 0; renderCostumeGrid(); btn('ref_nutcracker').click();
+        out.lock38 = [!COS.active, shut()].join();
+        addAffection(LevelPlan.need(38) / AFFECTION_RATE, 0, 0); out.up39 = [state.level, shut(), state.costumePanelOpen].join();
+        btn('ref_nutcracker').click(); out.worn39 = !!COS.active && COS.active.id === 'ref_nutcracker'; toggleCostumePanel(false); state.level = 50;
         for (let k = 0; k < 2; k++) { for (const id of Object.keys(want)) { setCostume(id); renderer.render(scene, camera); } out.mem.push(renderer.info.memory.textures); }
         setCostume(null); return out;
       });
       check('사진 의상 8종 부위·선택창 버튼 있음', r.missing.length === 0, r.missing.join(' '));
       check('꼬리가 의상을 뚫지 않음 (흔들림 5자세)', Object.values(r.tail).every((n) => n === 0), JSON.stringify(r.tail));
       check('한푸·피노키오 깃이 칩 링 앞뒤를 가리지 않음', Object.values(r.ring).every((n) => n === 0), JSON.stringify(r.ring));
-      check('코스튬은 한 벌씩 자기 레벨에 열림: 호두까기 Lv.23 잠김 · Lv.24 레벨업 순간 해금', r.lock23 === 'true,ref_pan,ref_panda,ref_nutcracker' && r.up24 === '24,ref_pan,ref_panda,false' && r.worn24, JSON.stringify([r.lock23, r.up24, r.worn24]));
+      check('코스튬은 한 벌씩 자기 레벨에 열림: 호두까기 Lv.38 잠김 · Lv.39 레벨업 순간 해금', r.lock38 === 'true,ref_pan,ref_panda,ref_nutcracker' && r.up39 === '39,ref_pan,ref_panda,false' && r.worn39, JSON.stringify([r.lock38, r.up39, r.worn39]));
       check('사자: 앞머리는 뒷머리 털, 테마색 링·뒷머리는 안 그림 (컬러 테마·질감·모자에도 그대로, 벗으면 복구)', r.lionBangs.every(Boolean), r.lionBangs.join());
       check('새 의상 15종 인사: 얼굴에 입은 하나', Object.values(r.move.mouths).every((n) => n === 1), JSON.stringify(r.move.mouths));
       check('새 의상 인사: 팔뚝·손이 칩 링을 뚫지 않음', Object.values(r.move.depth).every((d) => d > -0.04), JSON.stringify(r.move.depth));
@@ -2440,26 +2440,26 @@ function serve() {
         await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
         await pg.route(/tailwindcss|cdn\.tailwind/, (r) => r.fulfill({ body: '', contentType: 'application/javascript' }));
         await pg.goto(url + q); await pg.waitForFunction(() => typeof state !== 'undefined' && typeof LevelJourney !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 60000 }); return pg; };
-      const save = (extra) => ({ format: 'chibion-progress', version: 1, level: 15, affection: 5, unlockPlan: 2, legacyLevel: 0, background: 'studio', backgroundPicked: true, storeStamps: { coex: '2026-12-23' }, ...extra });
+      const save = (extra) => ({ format: 'chibion-progress', version: 1, level: 24, affection: 5, unlockPlan: 2, legacyLevel: 0, background: 'studio', backgroundPicked: true, storeStamps: { coex: '2026-12-23' }, ...extra });
       const ctx = async (data) => { const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }); await c.addInitScript((d) => { if (!localStorage.getItem('chibion-progress-v1')) localStorage.setItem('chibion-progress-v1', JSON.stringify(d)); }, data); return c; };
       const shown = (pg, id) => pg.waitForFunction((i) => BG.shown === i && BG.halls[i] && BG.halls[i].visible, id, { timeout: 90000 }).then(() => true, () => false);
       const IDS = 'spring,aqua,aurora,moon';
       // a save that asks for a locked one opens in the studio; the tiles are there from the start with their level
-      let c = await ctx(save({ level: 7, background: 'moon' })), pg = await boot(c);
+      let c = await ctx(save({ level: 11, background: 'moon' })), pg = await boot(c);
       const low = await pg.evaluate(async () => { const o = { start: BG.mode }; toggleBgPanel(true); const t = [...document.querySelectorAll('#bg-level .bg-opt')]; o.ids = t.map((b) => b.dataset.bg).join(); o.tags = t.map((b) => b.querySelector('i').textContent).join();
         await Promise.all(t.map((b) => b.querySelector('img').decode().catch(() => {}))); o.cards = t.every((b) => b.querySelector('img').naturalWidth > 200); t[0].click(); o.tap = BG.mode; o.open = !bgPanelEl.classList.contains('panel-hidden');
-        state.level = 8; toggleBgPanel(true); o.at8 = t.map((b) => !b.classList.contains('shut')).join(); return o; });
-      check('본 서버 Lv.7: 네 칸이 레벨과 함께 보이고, 눌러도 저장값으로도 안 열림', low.start === 'studio' && low.ids === IDS && low.tags === '🔒 Lv.8,🔒 Lv.15,🔒 Lv.22,🔒 Lv.29' && low.cards && low.tap === 'studio' && low.open, JSON.stringify(low));
-      check('Lv.8이 되면 첫 배경만 열림', low.at8 === 'true,false,false,false', low.at8); await c.close();
+        state.level = 12; toggleBgPanel(true); o.at12 = t.map((b) => !b.classList.contains('shut')).join(); return o; });
+      check('본 서버 Lv.11: 네 칸이 레벨과 함께 보이고, 눌러도 저장값으로도 안 열림', low.start === 'studio' && low.ids === IDS && low.tags === '🔒 Lv.12,🔒 Lv.24,🔒 Lv.36,🔒 Lv.48' && low.cards && low.tap === 'studio' && low.open, JSON.stringify(low));
+      check('Lv.12가 되면 첫 배경만 열림', low.at12 === 'true,false,false,false', low.at12); await c.close();
       // a save from before the level plan (legacyLevel) keeps its old things, but these backgrounds never existed then
       c = await ctx({ format: 'chibion-progress', version: 1, level: 14, affection: 5, background: 'casino', storeStamps: {} }); pg = await boot(c);
       const old = await pg.evaluate(() => [state.legacyLevel, ...['spring', 'aqua'].map((id) => isOpen('world', id)), state.level, BG.mode].join()); check('해금표 이전 기록: 레벨대로만 열리고 레벨과 고른 배경은 그대로', old === '14,true,false,14,casino', old); await c.close();
       // picked, saved, opened again after a reload; the stamp section keeps only the stamp ones
       c = await ctx(save()); pg = await boot(c);
       const got = await pg.evaluate(() => { toggleBgPanel(true); const secret = [...document.querySelectorAll('#bg-secret .bg-opt')].map((b) => b.dataset.bg).join(), files = performance.getEntriesByType('resource').filter((e) => /assets\/worlds\/.*\.(webp|bin)/.test(e.name)).length; document.querySelector('#bg-level [data-bg="aqua"]').click(); updateBackground(); return [secret, files, document.getElementById('bg-loading').textContent]; }), up = await shown(pg, 'aqua');
-      check('Lv.15: 아쿠아리움을 고르면 안내 뒤에 열리고, 시크릿 칸에는 스탬프 배경만', got[0] === 'emerald' && got[1] === 0 && got[2].includes('배경을 불러오는 중') && up, JSON.stringify([got, up]));
+      check('Lv.24: 아쿠아리움을 고르면 안내 뒤에 열리고, 시크릿 칸에는 스탬프 배경만', got[0] === 'emerald' && got[1] === 0 && got[2].includes('배경을 불러오는 중') && up, JSON.stringify([got, up]));
       const kept = await pg.evaluate(() => { saveProgress(); const d = JSON.parse(localStorage.getItem('chibion-progress-v1')), m = AR.mode; AR.mode = 'camera'; updateBackground(); const ar = Object.values(BG.halls).some((h) => h.visible); AR.mode = m; updateBackground(); return [d.background, d.level, Object.keys(d.storeStamps).join(), d.version, ar].join(); });
-      check('저장: 배경만 바뀌고 레벨·스탬프는 그대로, AR에서는 빠짐', kept === 'aqua,15,coex,1,false', kept);
+      check('저장: 배경만 바뀌고 레벨·스탬프는 그대로, AR에서는 빠짐', kept === 'aqua,24,coex,1,false', kept);
       await pg.close(); pg = await boot(c); check('새로고침 뒤에도 고른 레벨 배경으로 열림', await shown(pg, 'aqua'), ''); await c.close();
       // test server: all four without a shader error, one at a time, camera above the ground from every side
       c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }); pg = await boot(c, '?test=1'); const all = [];
@@ -2543,7 +2543,7 @@ function serve() {
       check('벽: 가장 멀리 가도 벽이나 바위 속으로 안 들어감', ...none('wall')); check('천장: 카메라가 천장 아래에 있음', ...none('top')); check('소품: 벤치·가로등·바위·산호를 뚫지 않고 위로 넘어감', ...none('things'));
     }
 
-    console.log('\n[실행 가드] 할로윈 코스튬 — Lv.20 해금 · 몸 색/얼굴 원상 복구 · 가면과 교대 · 칩 링 안 가림 · 옛 마녀 저장값');
+    console.log('\n[실행 가드] 할로윈 코스튬 — Lv.33 해금 · 몸 색/얼굴 원상 복구 · 가면과 교대 · 칩 링 안 가림 · 옛 마녀 저장값');
     {
       const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), pg = await c.newPage(), boot = async () => { await pg.goto(url); await pg.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3 && progressStorageReady, null, { timeout: 20000 }); };
       await pg.route('**/three.min.js', (r) => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.min.js')), contentType: 'application/javascript' }));
@@ -2551,8 +2551,8 @@ function serve() {
       await boot();
       const r = await pg.evaluate(async () => {
         const ids = ['dracula', 'frankenstein', 'jackolantern', 'zombie', 'witch', 'ref_mummy'], own = ids.slice(0, 5), out = { mem: [], ring: {}, face: {} }, frame = async (n = 2) => { for (let i = 0; i < n; i++) await new Promise((q) => requestAnimationFrame(q)); }, btn = (id) => document.querySelector(`[data-cos="${id}"]`), open = (id) => !btn(id).textContent.includes('🔒');
-        stopEmote(); state.level = 19; state.affection = 0; renderCostumeGrid(); ids.forEach((id) => btn(id).click()); out.lock19 = !COS.active && !ids.some(open);
-        addAffection(LevelPlan.need(19) / AFFECTION_RATE, 0, 0); out.up20 = [state.level, ids.every(open), open('ref_pan')]; toggleCostumePanel(false);
+        stopEmote(); state.level = 32; state.affection = 0; renderCostumeGrid(); ids.forEach((id) => btn(id).click()); out.lock32 = !COS.active && !ids.some(open);
+        addAffection(LevelPlan.need(32) / AFFECTION_RATE, 0, 0); out.up33 = [state.level, ids.every(open), open('ref_pan')]; toggleCostumePanel(false);
         out.group = COSTUMES.filter((d) => d.group === 'halloween').map((d) => d.id).join() === ['dracula', 'frankenstein', 'jackolantern', 'zombie', 'witch', 'ref_mummy'].slice().sort((a, b) => COSTUMES.findIndex((d) => d.id === a) - COSTUMES.findIndex((d) => d.id === b)).join();
         // body look: every colour buffer and every hidden part must come back exactly
         const parts = () => [faceMesh, leftCheek, rightCheek, faceFeatures, maneRing, ...browsNormal.children, ...eyesNormal.children], look = () => { const ears = []; earGroups.forEach((g) => g.traverse((o) => { if (o.isMesh && o.geometry.attributes.color) ears.push(...o.geometry.attributes.color.array.slice(0, 900)); })); return JSON.stringify([state.activeThemeId, matYellow.color.getHex(), matCheek.color.getHex(), FACE_PALETTES.normal.light, Array.from(torsoGeo.attributes.color.array.slice(0, 3000)), ears, parts().map((o) => o.visible)]); };
@@ -2568,18 +2568,18 @@ function serve() {
         // masks and Halloween costumes take turns
         state.legacyLevel = 40; const mask = ACCESSORIES.find((a) => a.slot === 'mask').id; if (accEquipped.mask !== mask) equipAccessory(mask); const m1 = !COS.active && accEquipped.mask === mask; setCostume('dracula'); const m2 = !accEquipped.mask && COS.active.id === 'dracula'; out.mask = [m1, m2];
         for (let k = 0; k < 2; k++) { for (const id of own) { setCostume(null); setCostume(id); await frame(); } out.mem.push([renderer.info.memory.textures, renderer.info.memory.geometries]); }
-        setCostume('zombie'); state.level = 20; saveProgress(); return out;
+        setCostume('zombie'); state.level = 33; saveProgress(); return out;
       });
-      check('할로윈 6종(미이라 포함): Lv.19 잠김 · Lv.20 레벨업 순간 해금 · 피터팬은 아직 잠김', r.group && r.lock19 && r.up20[0] === 20 && r.up20[1] && !r.up20[2], JSON.stringify([r.group, r.lock19, r.up20]));
+      check('할로윈 6종(미이라 포함): Lv.32 잠김 · Lv.33 레벨업 순간 해금 · 피터팬은 아직 잠김', r.group && r.lock32 && r.up33[0] === 33 && r.up33[1] && !r.up33[2], JSON.stringify([r.group, r.lock32, r.up33]));
       check('벗으면 피부·귀·볼·얼굴 부품이 그대로 복구 (테마 2종 × 5벌), 마녀는 몸을 안 바꿈', Object.values(r.look).every(Boolean), JSON.stringify(r.look));
       check('할로윈 옷이 칩 링 앞을 가리지 않음', Object.values(r.ring).every((n) => n === 0), JSON.stringify(r.ring));
       check('좀비 눈·입은 기본 표정일 때만 (입이 두 개로 겹치지 않음)', Object.values(r.face).every(Boolean), JSON.stringify(r.face));
       check('손은 치비언 기본 동그란 손 (엄지·손가락 없음, 사용자 결정 2026-12-23)', Object.values(r.hands).every((n) => n === 0), JSON.stringify(r.hands));
       check('가면 ↔ 할로윈 코스튬은 서로 벗김', r.mask.every(Boolean), JSON.stringify(r.mask));
       check('할로윈 5종을 돌려 입어도 텍스처·지오메트리가 쌓이지 않음', r.mem[1][0] <= r.mem[0][0] && r.mem[1][1] <= r.mem[0][1], JSON.stringify(r.mem));
-      const reload = async (id, level) => { await pg.evaluate(([id, level]) => { saveProgress(); progressStorageReady = false; const raw = JSON.parse(localStorage.getItem('chibion-progress-v1')); raw.costumeId = id; raw.level = level; if (level < 20) { raw.legacyLevel = 0; raw.keptOpen = {}; } localStorage.setItem('chibion-progress-v1', JSON.stringify(raw)); }, [id, level]); await boot(); return pg.evaluate(() => [state.level, COS.active ? COS.active.id : null, FACE_PALETTES.normal.light]); };
-      const s1 = await reload('zombie', 20), s2 = await reload('witch', 20), s3 = await reload('witch', 18);
-      check('저장값 복원: 좀비 Lv.20 · 옛 마녀 저장값은 새 마녀로, Lv.18이면 벗은 상태', s1[1] === 'zombie' && s2[1] === 'witch' && s3[0] === 18 && s3[1] === null, JSON.stringify([s1, s2, s3]));
+      const reload = async (id, level) => { await pg.evaluate(([id, level]) => { saveProgress(); progressStorageReady = false; const raw = JSON.parse(localStorage.getItem('chibion-progress-v1')); raw.costumeId = id; raw.level = level; if (level < 33) { raw.legacyLevel = 0; raw.keptOpen = {}; } localStorage.setItem('chibion-progress-v1', JSON.stringify(raw)); }, [id, level]); await boot(); return pg.evaluate(() => [state.level, COS.active ? COS.active.id : null, FACE_PALETTES.normal.light]); };
+      const s1 = await reload('zombie', 33), s2 = await reload('witch', 33), s3 = await reload('witch', 32);
+      check('저장값 복원: 좀비 Lv.33 · 옛 마녀 저장값은 새 마녀로, Lv.32면 벗은 상태', s1[1] === 'zombie' && s2[1] === 'witch' && s3[0] === 32 && s3[1] === null, JSON.stringify([s1, s2, s3]));
       await c.close();
     }
     await ctx.close();
@@ -3652,24 +3652,24 @@ function serve() {
         o.camR = Math.hypot(camera.position.x, camera.position.z); o.wallR = CASINO_R;
         resetViewFull(); await frames(2);
         // 저장: 새 질감·새 배경도 진행 저장에 남아 새로고침 뒤 그대로(필드 추가 없이 기존 texture·background 필드)
-        // jelly Lv.19, hologram Lv.21, chrome Lv.24, glass Lv.14 (level-plan.js): locked below (a tap changes nothing), open at the level-up
+        // jelly Lv.31, hologram Lv.37, chrome Lv.42, glass Lv.21 (level-plan.js): locked below (a tap changes nothing), open at the level-up
         const hb = () => document.querySelector('#texture-grid [data-tex="holo"]'), jb = () => document.querySelector('#texture-grid [data-tex="jelly"]');
-        state.level = 18; state.legacyLevel = 0; renderTextureGrid(); setTexture('clay', { silent: true });
+        state.level = 30; state.legacyLevel = 0; renderTextureGrid(); setTexture('clay', { silent: true });
         hb().click(); jb().click();
-        o.lock12 = { tex: TEXTURE.mode, style: STYLE.id, cls: hb().classList.contains('tex-locked') && jb().classList.contains('tex-locked'), icon: hb().textContent.includes('🔒'),
+        o.lock30 = { tex: TEXTURE.mode, style: STYLE.id, cls: hb().classList.contains('tex-locked') && jb().classList.contains('tex-locked'), icon: hb().textContent.includes('🔒'),
           glass: (document.querySelector('#texture-grid [data-tex="glass"]').click(), TEXTURE.mode) };
         setTexture('clay', { silent: true });
-        state.level = 20; state.affection = 99.9; addAffection(50, 100, 100);
-        o.up21 = { level: state.level, open: !hb().classList.contains('tex-locked') && !jb().classList.contains('tex-locked') && hb().textContent.includes('홀로그램') };
-        hb().click(); o.up21.tex = TEXTURE.mode;
-        state.level = 21; setTexture('holo', { silent: true }); setBackground('coex', { silent: true }); saveProgress();
+        state.level = 36; state.affection = 99.99; addAffection(50, 100, 100);
+        o.up37 = { level: state.level, open: !hb().classList.contains('tex-locked') && !jb().classList.contains('tex-locked') && hb().textContent.includes('홀로그램') };
+        hb().click(); o.up37.tex = TEXTURE.mode;
+        state.level = 37; setTexture('holo', { silent: true }); setBackground('coex', { silent: true }); saveProgress();
         const raw = JSON.parse(localStorage.getItem('chibion-progress-v1') || '{}');
         o.saved = { texture: raw.texture, background: raw.background, version: raw.version, format: raw.format };
-        // Liquid Chrome unlocks at Lv.24, uses physical materials and restores source materials.
-        state.level = 23; renderTextureGrid(); setTexture('clay', { silent: true });
+        // Liquid Chrome unlocks at Lv.42, uses physical materials and restores source materials.
+        state.level = 41; renderTextureGrid(); setTexture('clay', { silent: true });
         document.querySelector('#texture-grid [data-tex="chrome"]').click();
         o.chromeLocked = TEXTURE.mode === 'clay' && document.querySelector('#texture-grid [data-tex="chrome"]').classList.contains('tex-locked');
-        state.level = 24; renderTextureGrid();
+        state.level = 42; renderTextureGrid();
         // Exercise the actual user-facing button handler, not setTexture() directly.
         document.querySelector('#texture-grid [data-tex="chrome"]').click();
         o.chromeOn = LIQUID_CHROME.active && torsoMesh.material instanceof THREE.MeshPhysicalMaterial
@@ -3698,19 +3698,19 @@ function serve() {
         o.chromeRestored = !LIQUID_CHROME.active && torsoMesh.material === matTorso && chromeRimLeft.intensity === 0
           && backManeMesh.material === matClayVertex && faceMesh.material === matFace
           && tailStem.material === matYellow && tailTip.material === matTailTip && maneRing.material === matManeRing;
-        // The chrome checks above end in clay at Lv.24; put back the holo + coex state saved earlier,
+        // The chrome checks above end in clay at Lv.42; put back the holo + coex state saved earlier,
         // or the later saveProgress() overwrites it and the reload check below sees clay.
-        state.level = 21; renderTextureGrid(); setTexture('holo', { silent: true }); setBackground('coex', { silent: true });
+        state.level = 37; renderTextureGrid(); setTexture('holo', { silent: true }); setBackground('coex', { silent: true });
         return o;
       });
       check('일반 주소: 유리는 진한 유리 그대로', n2.darkGlass, JSON.stringify(n2));
-      check('크롬: Lv.23 잠김 · Lv.24에서 실제 버튼 클릭으로 물리 재질/PMREM/림 라이트 활성화', n2.chromeLocked && n2.chromeOn, JSON.stringify({ locked: n2.chromeLocked, on: n2.chromeOn }));
+      check('크롬: Lv.41 잠김 · Lv.42에서 실제 버튼 클릭으로 물리 재질/PMREM/림 라이트 활성화', n2.chromeLocked && n2.chromeOn, JSON.stringify({ locked: n2.chromeLocked, on: n2.chromeOn }));
       check('크롬: 앞머리·뒷머리 같은 금색 · 얼굴/몸통/팔다리 은색 · 꼬리 끝 적색 · 칩 링 패턴 유지',
         Object.values(n2.chromeRoles || {}).every(Boolean), JSON.stringify(n2.chromeRoles));
       check('크롬: 컬러 스튜디오 테마를 따름(링·꼬리 끝) · 오리지널은 시안 팔레트 · 전용 반사 환경', Object.values(n2.chromeTheme || {}).every(Boolean), JSON.stringify(n2.chromeTheme));
       check('크롬: 기본 질감으로 돌아오면 모든 원본 재질과 림 라이트 복원', n2.chromeRestored, JSON.stringify({ restored: n2.chromeRestored }));
-      check('젤리·홀로그램: Lv.18에는 잠김(🔒, 눌러도 질감 그대로) · 유리는 열림', n2.lock12.tex === 'clay' && !n2.lock12.style && n2.lock12.cls && n2.lock12.icon && n2.lock12.glass === 'glass', JSON.stringify(n2.lock12));
-      check('홀로그램: Lv.21 레벨업 순간 해금 → 선택됨', n2.up21.level === 21 && n2.up21.open && n2.up21.tex === 'holo', JSON.stringify(n2.up21));
+      check('젤리·홀로그램: Lv.30에는 잠김(🔒, 눌러도 질감 그대로) · 유리는 열림', n2.lock30.tex === 'clay' && !n2.lock30.style && n2.lock30.cls && n2.lock30.icon && n2.lock30.glass === 'glass', JSON.stringify(n2.lock30));
+      check('홀로그램: Lv.37 레벨업 순간 해금 → 선택됨', n2.up37.level === 37 && n2.up37.open && n2.up37.tex === 'holo', JSON.stringify(n2.up37));
       check('일반 주소: 시선은 위아래만(옆 이동 없음, 정수리 2.45까지)', n2.noSide && n2.maxY <= 2.4501 && n2.maxY > 2.3, JSON.stringify(n2));
       check('일반 주소: 보이지 않는 벽 — 홀에서 끝까지 축소해도 카메라가 벽 안', n2.camR < n2.wallR, `${n2.camR.toFixed(2)} < ${n2.wallR}`);
       check("일반 주소: 진행 저장 키·형식 그대로(chibion-progress-v1, version 1)에 새 질감·배경 저장", n2.saved.texture === 'holo' && n2.saved.background === 'coex' && n2.saved.version === 1 && n2.saved.format === 'chibion-progress', JSON.stringify(n2.saved));
@@ -3918,7 +3918,7 @@ function serve() {
       });
       check('시작 카드는 7개 모두 로비가 아니라 게임 화면 위에 뜨고, 나가기로 닫힘 (사용자 보고 12-25 블랙잭)', gates.length === 0, gates.join(' / '));
       const sticky = await mp.evaluate(async () => {
-        const out = []; state.level = 40; renderCostumeGrid(); renderAccessoryGrid();
+        const out = []; state.level = 50; renderCostumeGrid(); renderAccessoryGrid();
         for (const [open, grid, wear] of [[() => toggleCostumePanel(true), 'costume-grid', () => setCostume('t_fisher')], [() => toggleAccessoryPanel(true), 'accessory-grid', () => { setCostume(null); ['hat', 'sunglasses', 'scarf', 'wings', 'fan'].forEach((i) => { if (accEquipped[ACC_BY_ID[i].slot] !== i) equipAccessory(i); }); }]]) {
           open(); wear(); const el = document.getElementById(grid); Object.assign(el.style, { maxHeight: '240px', overflowY: 'auto' }); /* Tailwind may be blocked here */ el.scrollTop = el.scrollHeight; await new Promise((r) => requestAnimationFrame(r));
           const at = el.scrollTop, row = el.querySelector('.color-row'), a = row.getBoundingClientRect(), b = el.getBoundingClientRect();
@@ -4089,29 +4089,29 @@ function serve() {
       await gp.goto(url); await up();
       const r = await gp.evaluate(() => {
         const locked = (lv) => { state.level = lv; openGamePicker(); return [...document.querySelectorAll('#game-picker .gp-locked')].map((b) => b.dataset.game).sort().join(); };
-        const out = { l1: locked(1), l6: locked(6), l9: locked(9), l12: locked(12) };
+        const out = { l1: locked(1), l8: locked(8), l14: locked(14), l17: locked(17) };
         locked(5); document.querySelector('#game-picker [data-game="duel"]').click();
-        out.blocked = !BC.on && document.getElementById('game-picker').classList.contains('open') && toastTextEl.textContent.includes('Lv.10');
-        // the tiles follow one rule: they stand in unlock order, two games to start and then one at every even level
+        out.blocked = !BC.on && document.getElementById('game-picker').classList.contains('open') && toastTextEl.textContent.includes('Lv.14');
+        // the tiles follow one rule: they stand in unlock order, two games to start, one at Lv.2, then one at every third level
         out.order = [...document.querySelectorAll('#game-picker .gp-item')].map((b) => lockLevel('game', b.dataset.game)).join();
         closeGamePicker(); state.level = 1; state.affection = 0;
         out.text = payGameReward(gameReward('card', 650, 25)); out.gauge = Math.round(state.affection * 100) / 100;
         out.cap = gameReward('pop', 1e6, 25); out.zero = [gameReward('cup', 0), payGameReward(0)];
         state.affection = 80; out.up = payGameReward(46); out.after = [state.level, Math.round(state.affection)];
-        state.level = 6; state.affection = 0; saveProgress(); return out;
+        state.level = 10; state.affection = 0; saveProgress(); return out;
       });
-      check('게임은 하나씩: 카드 2 · 링크 4 · 농구 6 · 팡 8 · 배틀 10 · 블랙잭 12', r.l1 === 'card,duel,hoop,link,pang,russian-blackjack' && r.l6 === 'duel,pang,russian-blackjack' && r.l9 === 'duel,russian-blackjack' && r.l12 === '', JSON.stringify(r));
-      check('게임 버튼은 열리는 레벨 순서로 놓임 (1·1·2·4·6·8·10·12)', r.order === '1,1,2,4,6,8,10,12', r.order);
+      check('게임은 하나씩: 카드 2 · 링크 5 · 농구 8 · 팡 11 · 배틀 14 · 블랙잭 17', r.l1 === 'card,duel,hoop,link,pang,russian-blackjack' && r.l8 === 'duel,pang,russian-blackjack' && r.l14 === 'russian-blackjack' && r.l17 === '', JSON.stringify(r));
+      check('게임 버튼은 열리는 레벨 순서로 놓임 (1·1·2·5·8·11·14·17)', r.order === '1,1,2,5,8,11,14,17', r.order);
       check('잠긴 게임을 누르면 시작되지 않고 필요한 레벨 안내', r.blocked, JSON.stringify(r));
       check('결과 화면 숫자 = 오른 친밀도, 최대 250, 0점은 0 · 넘친 점수는 다음 레벨 기준으로 이어짐', r.text === '+90' && r.gauge === 90 && r.cap === 250 && r.zero[0] === 0 && r.zero[1] === '+0' && r.up === '+46 · Lv.2!' && r.after[0] === 2 && r.after[1] === 20, JSON.stringify(r));
       await gp.goto(url + 'pang.html'); await gp.waitForURL(url, { timeout: 60000 }); await up();
-      check('Lv.6에서 pang.html 직접 접속 → 치비언으로 돌아와 안내', await gp.evaluate(() => toastTextEl.textContent.includes('Lv.8')));
-      await gp.evaluate(() => { state.level = 8; state.affection = 0; saveProgress(); localStorage.setItem('chibion-pang-reward', '97'); });
+      check('Lv.10에서 pang.html 직접 접속 → 치비언으로 돌아와 안내', await gp.evaluate(() => toastTextEl.textContent.includes('Lv.11')));
+      await gp.evaluate(() => { state.level = 11; state.affection = 0; saveProgress(); localStorage.setItem('chibion-pang-reward', '97'); });
       await gp.reload(); await up();
       const c = await gp.evaluate(() => [state.level, Math.round(state.affection), localStorage.getItem('chibion-pang-reward')]);
-      check('치비언 팡! 보상은 돌아왔을 때 한 번만 정산', c[0] === 8 && c[1] === Math.round(97 / 460 * 100) && c[2] === null, JSON.stringify(c));
+      check('치비언 팡! 보상은 돌아왔을 때 한 번만 정산', c[0] === 11 && c[1] === Math.round(97 / 700 * 100) && c[2] === null, JSON.stringify(c));
       await gp.goto(url + 'pang.html'); await gp.waitForTimeout(500);
-      check('Lv.8이면 pang.html이 열림', gp.url().endsWith('/pang.html') && await gp.locator('#startBtn').count() === 1);
+      check('Lv.11이면 pang.html이 열림', gp.url().endsWith('/pang.html') && await gp.locator('#startBtn').count() === 1);
       await gctx.close();
     }
 
@@ -4342,7 +4342,7 @@ function serve() {
         renderer.setAnimationLoop(null); const real = renderer.render; renderer.render = () => {}; const d0 = clock.getDelta; clock.getDelta = () => { clock.elapsedTime += 1 / 30; return 1 / 30; }; const step = (n) => { for (let i = 0; i < n; i++) animate(performance.now()); };
         const o = { log: JSON.stringify(SNACK_LOG) }, tap = (id) => { const b = document.querySelector(`[data-snack="${id}"]`), r = b.getBoundingClientRect(), e = { pointerId: 7, clientX: r.left + 20, clientY: r.top + 20, pointerType: 'touch', bubbles: true }; b.dispatchEvent(new PointerEvent('pointerdown', e)); b.dispatchEvent(new PointerEvent('pointerup', e)); };
         const press = (x, y) => { onPointerStart(x, y); const m = state.pointerMode; onPointerEnd(x, y); return m; }, screen = (v) => { v.project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
-        step(3); document.getElementById('btn-fourcut').click(); o.locked = !FourCut.C.on; state.level = 40; syncMenuLocks(); o.open = !document.getElementById('btn-fourcut').dataset.lock;
+        step(3); document.getElementById('btn-fourcut').click(); o.locked = !FourCut.C.on; state.level = 50; syncMenuLocks(); o.open = !document.getElementById('btn-fourcut').dataset.lock;
         // snacks: each one is eaten, pays once and leaves nothing behind; a mask is lifted only meanwhile
         state.legacyLevel = 40; equipAccessory('kf94Mask'); document.getElementById('btn-snack').click(); step(2); o.mask = [accFaceGroup.visible]; tap('gold'); o.gold = SnackTime.busy; SnackTime.S.craving = 'gold'; o.gain = [];
         for (const s of SnackTime.SNACKS) { SnackTime.S.craving = s.id === 'melon' ? 'melon' : 'none'; if (s.id === 'gold') { SnackTime.S.craving = 'none'; } const a0 = state.affection; tap(s.id); step(150); const mid = SnackTime.busy; step(150); o.gain.push(+((state.affection - a0) / 100 * LevelPlan.need(40)).toFixed(2)); if (!mid || SnackTime.busy || state.emote || Math.abs(characterRoot.position.y) > 0.03) o.bad = (o.bad || '') + s.id; await new Promise((r) => setTimeout(r)); }
@@ -4465,7 +4465,7 @@ function serve() {
         // emotes and snacks stand in the order they unlock, at any level (old: declaration order as soon as they were open)
         const lvNow = state.level, order = (lv) => { state.level = lv; toggleEmotePanel(true); const names = [...document.querySelectorAll('#emote-grid button')].map((b) => EMOTES.find((d) => !d.hidden && b.textContent.includes(d.name)).id); toggleEmotePanel(false);
           document.getElementById('btn-snack').click(); const snacks = [...document.querySelectorAll('button[data-snack]')].map((b) => b.dataset.snack); SnackTime.close(); return [names.map((id) => LevelPlan.levelOf('emote', id)), snacks.slice(0, 9).map((id) => LevelPlan.levelOf('snack', id)), snacks[9]]; };
-        o.sorted = [1, 10, 40].map(order).map(([e, s, last]) => [e.length, s.length, last, ...[e, s].map((l) => l.every((v, i) => !i || v >= l[i - 1]))].join()); state.level = lvNow;
+        o.sorted = [1, 10, 50].map(order).map(([e, s, last]) => [e.length, s.length, last, ...[e, s].map((l) => l.every((v, i) => !i || v >= l[i - 1]))].join()); state.level = lvNow;
         // a big reward crosses several levels: one card, points carried over exactly, no menu opened
         addAffection(500 / AFFECTION_RATE, 9, 9); const card = document.getElementById('level-card'); o.up = [state.level, Math.round(state.affection / 100 * LevelPlan.need(state.level)), card.classList.contains('open'), Object.keys(MENU_PANELS).some(menuPanelOpen)];
         card.querySelector('.jn-item').click(); o.jump = [document.getElementById('game-picker').classList.contains('open'), card.classList.contains('open')]; closeGamePicker();
@@ -4473,14 +4473,14 @@ function serve() {
         cfStart(12); addAffection(LevelPlan.need(state.level) / AFFECTION_RATE, 9, 9); o.wait = card.classList.contains('open'); cfExit(); o.level = state.level; return o; });
       await p.waitForFunction(() => document.getElementById('level-card').classList.contains('open'), null, { timeout: 15000 });
       const kept = await p.evaluate(async (k) => { setCostume('dealer'); saveProgress(); return JSON.parse(localStorage.getItem(k)); }, KEY);
-      check('모든 게임·코스튬·소품·펫·가면·감정·질감·컬러·간식·프레임이 해금표에 한 번씩 있고, Lv.1~30 빈 레벨 없음', !a.unlisted.length && !a.unknown.length && !a.twice && !a.empty.length, JSON.stringify(a));
+      check('모든 게임·코스튬·소품·펫·가면·감정·질감·컬러·간식·프레임이 해금표에 한 번씩 있고, Lv.1~50 빈 레벨 없음', !a.unlisted.length && !a.unknown.length && !a.twice && !a.empty.length, JSON.stringify(a));
       check('첫 방문: Lv.1 항목만 열림 · 상태창에 다음 목표와 점수', a.fresh.join() === '0,true,false' && a.goal.includes('다음 Lv.2') && a.points === '20/100', JSON.stringify([a.fresh, a.goal, a.points]));
       const hud = await p.evaluate(() => { const box = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.width * r.height > 0; }, btn = document.getElementById('btn-toggle-hud');
         const open = [box('#level-chip'), box('#btn-journey')]; btn.click(); const shut = [box('#level-chip'), box('#btn-journey')]; btn.click(); return [open, shut, document.querySelector('#level-label b').textContent === String(state.level)].join(); });
       check('상태창: 접어도 레벨 칩은 남고 다음 목표만 숨음', hud === 'true,true,true,false,true', hud);
       check('블라썸 핑크: Lv.19까지 잠김, Lv.20에 열림, 레벨 여정도 Lv.20 칸', a.rose.join() === 'false,false,true,20', JSON.stringify(a.rose));
       check('감정표현·간식 버튼은 어느 레벨에서나 해금 순서대로, 황금 간식은 맨 뒤', a.sorted.every((x) => x === '23,9,gold,true,true'), JSON.stringify(a.sorted));
-      check('레벨 여정: 30레벨 + 승진 2단계, 다음 목표 표시, 잠긴 칸은 눌러도 입지 않음', a.page.join() === 'true,32,2' && a.shut.join() === 'true,true', JSON.stringify([a.page, a.shut]));
+      check('레벨 여정: 50레벨, 다음 목표 표시, 잠긴 칸은 눌러도 입지 않음', a.page.join() === 'true,50,2' && a.shut.join() === 'true,true', JSON.stringify([a.page, a.shut]));
       check('큰 보상은 레벨마다 필요한 점수를 빼며 여러 단계 오름, 카드 한 장, 창은 안 열림', a.up.join() === '4,120,true,false', JSON.stringify(a.up)); // 520 - 100 - 130 - 170
       check('레벨업 카드의 칸을 누르면 바로 그 기능으로, 게임 중에는 끝날 때까지 기다림', a.jump.join() === 'true,false' && a.wait === false && a.level === 5, JSON.stringify([a.jump, a.wait, a.level]));
       check('저장: unlockPlan · legacyLevel 필드 추가, 형식과 버전은 그대로', kept.unlockPlan === 2 && kept.legacyLevel === 0 && kept.version === 1 && kept.format === 'chibion-progress' && kept.level === 5, JSON.stringify([kept.unlockPlan, kept.legacyLevel, kept.level]));
