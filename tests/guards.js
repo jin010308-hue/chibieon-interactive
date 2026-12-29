@@ -4590,7 +4590,7 @@ function serve() {
         o.days = [mine.map((d) => d.attend).join(), props.map((d) => d.attend).join()];
         const points = (roots, fn) => roots.forEach((g) => g.traverse((m) => { if (!m.isMesh || m.isInstancedMesh || !m.visible) return; const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) fn(v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld)); }));
         const cuffsOf = (d) => {
-          [leftArmPivot, rightArmPivot].forEach((A) => { let n = 0; A.traverse((m) => { if (m.name !== 'fittedSleeve') return; n++; const P = m.geometry.attributes.position, cols = 65, rows = P.count / cols, rad = (j) => { const R = []; for (let i = 0; i < cols; i++) R.push(Math.hypot(P.getX(i * rows + j), P.getZ(i * rows + j))); return [Math.min(...R), Math.max(...R), P.getY(j)]; };
+          [leftArmPivot, rightArmPivot].forEach((A) => { let n = 0; A.traverseVisible((m) => { if (m.name !== 'fittedSleeve') return; n++; const P = m.geometry.attributes.position, cols = 65, rows = P.count / cols, rad = (j) => { const R = []; for (let i = 0; i < cols; i++) R.push(Math.hypot(P.getX(i * rows + j), P.getZ(i * rows + j))); return [Math.min(...R), Math.max(...R), P.getY(j)]; };
             for (let j = 0; j < 9; j++) { const [a, b, y] = rad(j); if (b - a > 0.004 || j === 0 && b > armR(y) || b - armR(y) > 0.075) o.cuffs.push([d.id, j, +a.toFixed(3), +b.toFixed(3), +armR(y).toFixed(3)].join(':')); } }); if (n !== 1) o.cuffs.push(d.id + ' sleeves ' + n); });
         };
         for (const d of mine) {
@@ -4603,7 +4603,7 @@ function serve() {
           cuffsOf(d);
         }
         // the showtime set had the same torn rims (user 12-29: "고쳐주고 바로 본 서버로 넘겨줘")
-        ['n_magic', 'n_bell', 'n_slot', 'n_frost', 'n_star', 'n_dj', 'n_cloud', 'n_snail', 'n_sandwich', 'n_disco'].forEach((id) => { setCostume(id); step(2); cuffsOf({ id }); });
+        ['n_magic', 'n_bell', 'n_slot', 'n_frost', 'n_star', 'n_dj', 'n_cloud', 'n_snail', 'n_sandwich', 'n_disco', 'f_chef', 'f_bee', 'f_astro', 'f_berry'].forEach((id) => { setCostume(id); step(2); cuffsOf({ id }); });
         // how much of a held thing shows, against the same thing on the bare body without a ride
         const seen = (d) => { const mag = new THREE.MeshBasicMaterial({ color: 0xff00ff, toneMapped: false, side: THREE.DoubleSide }), all = mag.clone(); all.depthTest = false; all.transparent = true; const L = []; d.group.traverse((m) => { if (m.isMesh && m.visible && !m.material.transparent) L.push([m, m.material, m.renderOrder]); });
           renderer.setPixelRatio(1); renderer.setSize(300, 300, false); const gl = renderer.getContext(), buf = new Uint8Array(360000), cam = new THREE.PerspectiveCamera(20, 1, 0.1, 50), n = []; cam.position.set(0, 1.35, 6); cam.lookAt(0, 0.6, 0);
