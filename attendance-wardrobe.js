@@ -4,8 +4,8 @@
 // attendance king + cake. Plain everyday themes, every shape and print made here. Loaded after showtime-wardrobe.js.
 const ATTEND_COSTUMES = (() => {
   'use strict';
-  const W = WARDROBE, K = SHOWTIME.kit, S = PET_SCULPT, { on, place, cord, buttons, sleeves, full, band, petalFlower, shoes, trousers, clothMat, mesh, group, mix, rounded, allOver, strap } = W;
-  const { ss, tex, lit, glass, metal, lathe, seat, plumes, plumeMat, sparks, star, noTail, hemAt, torso, art } = K, { crisp, drape } = SHOWTIME, { E, U } = S;
+  const W = WARDROBE, K = SHOWTIME.kit, S = PET_SCULPT, { on, place, cord, buttons, sleeves, full, band, petalFlower, shoes, trousers, clothMat, mesh, group, mix, rounded, allOver, strap, fitted } = W;
+  const { ss, tex, lit, glass, metal, lathe, seat, plumes, plumeMat, sparks, star, noTail, hemAt, torso, art } = K, { crisp } = SHOWTIME, { E, U } = S;
   const PI = Math.PI, TAU = PI * 2, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
   const list = [], cos = (d) => list.push(Object.assign(d, { group: 'attend', disposeOnUnequip: true }));
   const starDot = (g, x, y, r, hex, rot = 0) => PT.poly(g, Array.from({ length: 10 }, (_, i) => { const a = rot + i / 10 * TAU + PI / 2, q = i % 2 ? r * 0.48 : r; return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }), hex);
@@ -33,37 +33,6 @@ const ATTEND_COSTUMES = (() => {
   const rubber = (o, rough = 0.24, env = 0.65) => { o.traverse((m) => { if (m.isMesh && m.material.isMeshStandardMaterial) { m.material.roughness = rough; m.material.envMapIntensity = env; } }); return o; };
   const eyesOn = (g, s, y, z, w, hex = '#241a1e') => [-1, 1].forEach((k) => { g.add(mesh(new THREE.SphereGeometry(0.014 * s, 18, 12), accMat(hex, 0.12, 0, { envMapIntensity: 1 }), [k * w, y, z], null, [1, 1.15, 0.6]), mesh(new THREE.SphereGeometry(0.0045 * s, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), [k * w + 0.005 * s, y + 0.006 * s, z + 0.0075 * s])); });
 
-  // Sleeves that follow the arm in every pose. Old: wide bells pushed out of the coat for the resting pose only (drape): with the arms
-  // forward or up the inner edge showed torn, and the hand sat in an empty bell. Here the fullness lies above a cuff that closes on the
-  // arm (its lining runs up to the arm, in shade), so there is no gap to look into and nothing has to be pushed away.
-  // puff: fullness, most at `peak`; fold: [how many, how deep] gathers at the cuff; flare: widening to the hem; cuff: [height, out below, out above]
-  function fitted(draw, { y1 = -0.31, fit = 0.02, puff = 0, peak = -0.15, fold = null, flare = 0, cuff = [0, 0, 0], round = 0.008, kind = 'cotton', shade = 0.5, px = 1024, more = null } = {}) {
-    const [ch, c0, c1] = cuff, yc = y1 + ch, arm = (y) => (armR(y - 0.02) + 2 * armR(y) + armR(y + 0.02)) / 4;
-    const full0 = (y) => (y > peak ? ss(0.09, peak, y) : ss(yc - 0.004, peak, y)), body = (y) => fit + puff * full0(y) + flare * ss(0, y1, y);
-    const thick = (y) => (ch ? body(Math.max(y, yc)) + (fit + c0 + (c1 - c0) * Math.min(1, (y - y1) / ch) - body(yc)) * ss(yc + 0.004, yc - 0.005, y) : body(y));
-    const cap = 0.012, top = 0.098, R = (y) => (y > cap ? (arm(cap) + body(cap)) * Math.pow(Math.max(0, 1 - ((y - cap) / (top - cap)) ** 2), 0.62) : arm(y) + thick(y));
-    const make = (s) => {
-      const H = Math.round(px * 0.42), c = document.createElement('canvas'); c.width = px; c.height = H; const g = c.getContext('2d'); g.setTransform(s < 0 ? -px : px, 0, 0, -H / (top - y1), px / 2, H * top / (top - y1)); draw(g);
-      const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding; map.wrapS = THREE.RepeatWrapping; map.offset.x = 0.5; map.anisotropy = 4;
-      const pts = [], dark = [], add = (r, y, k = 1) => { pts.push(new THREE.Vector2(Math.max(r, 0.001), y)); dark.push(k); }, rim = R(y1 + round);
-      add(arm(y1 + 0.05) - 0.01, y1 + 0.045, shade * 0.7); add(arm(y1 + 0.02) + 0.003, y1 + 0.022, shade); add(Math.max(rim - round * 2, arm(y1) + 0.004), y1 + round, 0.85);
-      for (let i = 1; i < 6; i++) { const a = PI * i / 6; add(rim - round - Math.cos(a) * round, y1 + round - Math.sin(a) * round); }
-      const ys = []; for (let i = 0; i <= 30; i++) ys.push(y1 + round + (cap - y1 - round) * i / 30); if (ch) [-0.006, -0.003, 0, 0.003, 0.006].forEach((d) => ys.push(yc + d)); ys.sort((a, b) => a - b).forEach((y) => add(R(y), y));
-      for (let i = 1; i <= 8; i++) { const a = i / 8 * PI / 2; add(R(cap) * Math.pow(Math.cos(a), 1.24), cap + (top - cap) * Math.sin(a)); }
-      const SEG = 64, geo = new THREE.LatheGeometry(pts, SEG), P = geo.attributes.position, uv = geo.attributes.uv, C = new Float32Array(P.count * 3), n = pts.length;
-      for (let i = 0; i < P.count; i++) {
-        const y = P.getY(i), x = P.getX(i), z = P.getZ(i), r = Math.hypot(x, z) || 1, w = y < yc ? 0 : puff * full0(y), f = fold && y > yc - 0.004 && y < peak + 0.06 ? fold[1] * Math.cos(Math.atan2(x, z) * fold[0]) * ss(peak + 0.06, yc + 0.02, y) * ss(yc - 0.004, yc + 0.014, y) : 0, q = dark[i % n];
-        P.setX(i, x * (1 + f / r) + s * w * 0.35); P.setZ(i, z * (1 + f / r)); uv.setY(i, (y - y1) / (top - y1)); C.set([q, q, q], i * 3);
-      }
-      geo.computeVertexNormals(); const N = geo.attributes.normal, a = V(), b = V(); for (let i = 0; i < n; i++) { const j = SEG * n + i; a.fromBufferAttribute(N, i).add(b.fromBufferAttribute(N, j)).normalize(); N.setXYZ(i, a.x, a.y, a.z); N.setXYZ(j, a.x, a.y, a.z); }
-      geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); const mat = clothMat('#ffffff', kind, { map, side: THREE.DoubleSide }); mat.vertexColors = true;
-      const m = new THREE.Mesh(geo, mat), o = group(m); m.name = 'fittedSleeve'; m.scale.z = 0.9;
-      // small parts on the sleeve: ring = a cord round it at height y, at = a part standing on it at the turn u (0 = front, 0.25 = outside)
-      if (more) more({ s, o, R, ring: (y, t, mt, out = 0) => o.add(mesh(new THREE.TorusGeometry(R(y) + out, t, 8, 64), mt, [0, y, 0], [PI / 2, 0, 0], [1, 0.9, 1])), at: (u, y, part, out = 0) => { const an = u * TAU, r = R(y) + out, k = V(s * Math.sin(an), 0, Math.cos(an) / 0.9).normalize(); part.position.set(s * Math.sin(an) * r, y, Math.cos(an) * r * 0.9); part.quaternion.setFromUnitVectors(V(0, 0, 1), k); o.add(part); } });
-      return o;
-    };
-    return { L: make(-1), R: make(1) };
-  }
   const armsAt = (z, x = 0.06) => ({ l: { z: -z, x }, r: { z, x } });
 
   // ---------- 5: pyjamas, night cap, bunny slippers ----------
