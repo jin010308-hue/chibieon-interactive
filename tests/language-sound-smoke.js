@@ -159,7 +159,7 @@ const LANGS = ['en', 'zh', 'zh-Hant', 'ja', 'vi'];
         await p.goto(`${base}/walk.html`); await p.waitForSelector('#enter:not([disabled])', { timeout: 90000 });
         const w = await p.evaluate(() => ({ lang: document.documentElement.lang, text: document.getElementById('gate').innerText, langs: [...document.querySelector('#gate select').options].map((o) => o.value).join() }));
         if (saved === 'zh-Hant') await snapOf(p, 'walk-zh-Hant'); await c.close();
-        walks[`${locale}/${saved}`] = w.lang === want && w.langs === 'ko,en,ja,zh,zh-Hant,vi' && (want !== 'zh-Hant' || w.text.includes('進入')) || w;
+        walks[`${locale}/${saved}`] = w.lang === want && w.langs === 'ko,en,ja,zh,zh-Hant,vi' && (want !== 'zh-Hant' || w.text.includes('依據平面圖') && w.text.includes("Let's Walk")) || w;
       }
       check('워크를 바로 열어도 번체·간체 구분, 러시아어 설정은 영어로', Object.values(walks).every((v) => v === true), walks);
     }

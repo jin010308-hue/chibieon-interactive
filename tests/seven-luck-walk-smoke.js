@@ -49,6 +49,9 @@ const check = (name, ok, info) => { console.log(`${ok ? '✅' : '❌'} ${name}${
     await page.tap('#mini'); await page.tap('#tabs button:nth-child(1)'); await page.tap('#places button:nth-child(4)'); await page.waitForTimeout(2500);
     const up = await look();
     check('지도에서 3층 폴라리스로 이동', up.at[0] === 2 && /폴라리스/.test(up.place), up);
+    // Being in Polaris counts for the tour of 3F; notes of the tasks stay under the test prefix
+    const tasks = await page.evaluate(() => ({ badge: document.querySelector('#jobs').textContent, note: localStorage.getItem('test:slw.plan.quests'), real: localStorage.getItem('slw.plan.quests') }));
+    check('할 일: 폴라리스 방문이 기록되고 실제 기록은 그대로', /0\/6/.test(tasks.badge) && /polaris/.test(tasks.note || '') && tasks.real === null, tasks);
     await page.evaluate(() => {
       const v = document.querySelector('#view'), o = { pointerId: 7, pointerType: 'mouse', bubbles: true };
       v.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: 200, clientY: 300 })); v.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: 330, clientY: 340 })); v.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: 330, clientY: 340 }));
