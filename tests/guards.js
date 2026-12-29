@@ -4586,7 +4586,7 @@ function serve() {
       await p.goto(url + '?test=1'); await p.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
       const r = await p.evaluate(() => {
         renderer.setAnimationLoop(null); const real = renderer.render, d0 = clock.getDelta; clock.getDelta = () => 0.05; const step = (n) => { renderer.render = () => {}; for (let i = 0; i < n; i++) animate(); renderer.render = real; stopEmote(); };
-        setBackground('studio', { silent: true }); stopEmote(); setCostume(null); clearAccessories(); const o = { hats: {}, ring: [], colors: [], hidden: {} }, v = new THREE.Vector3(), w = new THREE.Vector3(), mine = COSTUMES.filter((d) => d.attend), props = ACCESSORIES.filter((d) => d.attend && d.attend <= 30).sort((a, b) => a.attend - b.attend);
+        setBackground('studio', { silent: true }); stopEmote(); setCostume(null); clearAccessories(); const o = { hats: {}, ring: [], colors: [], cuffs: [], hidden: {} }, v = new THREE.Vector3(), w = new THREE.Vector3(), mine = COSTUMES.filter((d) => d.attend), props = ACCESSORIES.filter((d) => d.attend && d.attend <= 30).sort((a, b) => a.attend - b.attend);
         o.days = [mine.map((d) => d.attend).join(), props.map((d) => d.attend).join()];
         const points = (roots, fn) => roots.forEach((g) => g.traverse((m) => { if (!m.isMesh || m.isInstancedMesh || !m.visible) return; const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) fn(v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld)); }));
         for (const d of mine) {
@@ -4595,6 +4595,9 @@ function serve() {
           const cx = pts.reduce((a, q) => a + q[0], 0) / pts.length, S = Array(16).fill(9); pts.forEach(([x, z, k]) => { if (Math.hypot(x - cx, z) > 0.12) { const i = Math.floor((Math.atan2(x - cx, z) / (2 * Math.PI) + 1) * 16) % 16; S[i] = Math.min(S[i], k); } }); o.hats[d.id] = [+deep.toFixed(3), +Math.max(...S.filter((q) => q < 9)).toFixed(3)];
           points([d.parts.body], (q) => { w.copy(q).applyMatrix4(inv); const a = Math.hypot(w.x, w.y); if (a < 0.8 && w.z > 0.2 && w.z < 0.6) over++; }); if (over) o.ring.push(d.id + ':' + over); // nothing of the clothes in front of the ring
           if (!d.colors || d.colors.length !== 3) o.colors.push(d.id);
+          // cuffs (user 12-29: "특히 소매 부분"): the rim is round and lies near the arm, and the lining runs into the arm. Old: rims dented for the resting pose looked torn with the arms up or forward
+          [leftArmPivot, rightArmPivot].forEach((A) => { let n = 0; A.traverse((m) => { if (m.name !== 'fittedSleeve') return; n++; const P = m.geometry.attributes.position, cols = 65, rows = P.count / cols, rad = (j) => { const R = []; for (let i = 0; i < cols; i++) R.push(Math.hypot(P.getX(i * rows + j), P.getZ(i * rows + j))); return [Math.min(...R), Math.max(...R), P.getY(j)]; };
+            for (let j = 0; j < 9; j++) { const [a, b, y] = rad(j); if (b - a > 0.004 || j === 0 && b > armR(y) || b - armR(y) > 0.075) o.cuffs.push([d.id, j, +a.toFixed(3), +b.toFixed(3), +armR(y).toFixed(3)].join(':')); } }); if (n !== 1) o.cuffs.push(d.id + ' sleeves ' + n); });
         }
         // how much of a held thing shows, against the same thing on the bare body without a ride
         const seen = (d) => { const mag = new THREE.MeshBasicMaterial({ color: 0xff00ff, toneMapped: false, side: THREE.DoubleSide }), all = mag.clone(); all.depthTest = false; all.transparent = true; const L = []; d.group.traverse((m) => { if (m.isMesh && m.visible && !m.material.transparent) L.push([m, m.material, m.renderOrder]); });
@@ -4608,7 +4611,7 @@ function serve() {
       });
       check('코스튬 5·10·15·20·25·30번째, 소품 3·8·13·18·23·28번째, 코스튬마다 색 3가지', r.days[0] === '5,10,15,20,25,30' && r.days[1] === '3,8,13,18,23,28' && !r.colors.length, JSON.stringify([r.days, r.colors]));
       check('모자 6개: 링에 0.035 넘게 파묻히지 않고 0.03 넘게 뜨지 않음', Object.values(r.hats).every(([a, b]) => a <= 0.035 && b <= 0.03), JSON.stringify(r.hats));
-      check('옷이 칩 링 앞을 가리지 않음', !r.ring.length, r.ring.join());
+      check('옷이 칩 링 앞을 가리지 않음', !r.ring.length, r.ring.join()); check('소맷부리가 둥글고 팔에 닫혀 있음', !r.cuffs.length, r.cuffs.slice(0, 6).join(' '));
       check('두 손 소품이 오리 머리·자전거 손잡이·새 옷에 묻히지 않음', !Object.keys(r.hidden).length, JSON.stringify(r.hidden));
       check('두 손이 비면 오리 머리도 소품도 제자리', r.home === 0 && r.back === '0,0', `${r.home} / ${r.back}`); check('출석 선물 오류 없음', !errs.length, errs.slice(0, 3).join(' | '));
       await c.close();
