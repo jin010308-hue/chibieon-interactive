@@ -3,7 +3,7 @@
 // Loaded before the main script like wardrobe-looks.js: build() runs when an item is worn. Moves and touch play: fun-play.js.
 const FUN_COSTUMES = (() => {
   'use strict';
-  const W = WARDROBE, { on, place, cord, patch, buttons, sleeves, full, band, petalFlower, leaf, shoes, trousers, clothMat, gold, silver, mesh, group, mix, rounded, INK } = W;
+  const W = WARDROBE, { on, place, cord, patch, buttons, fitted, full, band, petalFlower, leaf, shoes, trousers, clothMat, gold, silver, mesh, group, mix, rounded, INK } = W;
   const PI = Math.PI, TAU = PI * 2, V = (x, y, z) => new THREE.Vector3(x, y, z);
   const art = (hex, fn) => (g, side, T) => { PT.fill(g, T, hex); if (fn) fn(g, side, T); };
   const lathe = (pts, n, mat) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n), mat);
@@ -24,7 +24,7 @@ const FUN_COSTUMES = (() => {
         PT.hem(g, 0.335, 0.026, p.a);
       }) }));
       const S = c.lastSdf();
-      c.sleeves(sleeves((g) => { full(g, '#fffefb'); band(g, -0.31, 0.07, p.a); band(g, -0.232, 0.006, p.a); }, { flare: 0.1, kind: 'twill', rim: p.a }));
+      c.sleeves(fitted((g) => { full(g, '#fffefb'); band(g, -0.4, 0.143, p.a); }, { y1: -0.312, puff: 0.024, cuff: [0.055, 0.018, 0.022], round: 0.011, kind: 'twill', more: (q) => { q.ring(-0.236, 0.0045, accMat(p.a, 0.6), 0.001); q.at(0.25, -0.286, W.button('#ffffff', 0.0125, 0.1), 0.002); } }));
       c.cloth(null);
       c.body(buttons(S, [[-0.075, 0.73], [0.085, 0.73], [-0.075, 0.64], [0.085, 0.64]], p.a, 0.0165, 0.1));
       // half apron with a scalloped hem, a pocket and a heart
@@ -70,7 +70,7 @@ const FUN_COSTUMES = (() => {
       const sdf = (x, y, z) => { const e = (Math.hypot(x / 0.405, (y - 0.46) / 0.42, (z - 0.03) / 0.35) - 1) * 0.35; return Math.max(smin(torsoSdf(x, y, z) - 0.034, e, 0.1), 0.05 - y, y - 0.92); };
       c.body(paintedSDF(sdf, { min: [-0.56, 0, -0.48], max: [0.56, 0.96, 0.52] }, [66, 60, 58], art(p.a, (g, side) => { stripes(g); if (side === 'front') { PT.ellipse(g, 0, 0.45, 0.17, 0.2, p.f); } }), { zc: 0.03, wrap: [[0, 0.561]] }));
       const S = c.lastSdf();
-      c.sleeves(sleeves((g) => { full(g, p.a); band(g, -0.31, 0.06, p.d); band(g, -0.16, 0.07, p.d); }, { flare: 0.05, kind: 'plush', rim: p.f, tube: 0.02 }));
+      c.sleeves(fitted((g) => { full(g, p.a); band(g, -0.225, 0.05, p.d); band(g, -0.135, 0.06, p.d); band(g, -0.4, 0.14, p.f); }, { y1: -0.312, puff: 0.018, cuff: [0.05, 0.022, 0.026], round: 0.017, kind: 'plush' }));
       // fluffy collar, kept under the ring
       const fl = clothMat(p.f, 'plush'); for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, r = 0.225 + (i % 2) * 0.02; c.body(mesh(new THREE.SphereGeometry(0.056, 16, 12), fl, [Math.sin(a) * r * 1.13, 0.795 + (i % 2) * 0.018, 0.03 + Math.cos(a) * r], [i, i * 2, 0], [1, 0.92, 1])); }
       c.body(place(PROP_KIT.bow(clothMat(p.d, 'cotton'), 0.95, false), on(S, 0, 0.715), 0.035), 'neck'); // gives way to a scarf
@@ -105,7 +105,8 @@ const FUN_COSTUMES = (() => {
         if (side === 'back') PT.hem(g, 0.62, 0.012, shade);
       }), { zc: 0.045 }));
       const S = c.lastSdf();
-      c.sleeves(sleeves((g) => { full(g, white); for (let i = 0; i < 6; i++) band(g, -0.24 + i * 0.05, 0.007, shade); band(g, -0.31, 0.05, p.a); band(g, -0.03, 0.03, p.b); }, { flare: 0.16, kind: 'satin', rim: p.a, tube: 0.022 }));
+      // padded like the suit: soft rolls round the arm, a thick coloured cuff with a metal lock ring
+      c.sleeves(fitted((g) => { full(g, white); band(g, -0.03, 0.03, p.b); band(g, -0.4, 0.15, p.a); }, { y1: -0.312, puff: 0.026, cuff: [0.055, 0.028, 0.03], round: 0.018, kind: 'satin', more: (q) => { const soft = clothMat(white, 'satin'); [-0.212, -0.166, -0.12].forEach((y) => q.ring(y, 0.0135, soft, -0.006)); q.ring(-0.25, 0.0095, accMat('#e6eaf1', 0.22, 0.65, { envMapIntensity: 0.9 }), 0.001); } }));
       c.cloth(null);
       // helmet collar under the ring
       const m = accMat('#e6eaf1', 0.22, 0.65, { envMapIntensity: 0.9 }); c.body(mesh(new THREE.TorusGeometry(0.265, 0.034, 14, 60), m, [0, 0.835, 0.025], [PI / 2, 0, 0], [1.1, 0.98, 1])); c.body(mesh(new THREE.TorusGeometry(0.268, 0.012, 10, 60), lit(p.a, 0.35), [0, 0.803, 0.025], [PI / 2, 0, 0], [1.13, 1.01, 1]));
@@ -148,7 +149,7 @@ const FUN_COSTUMES = (() => {
       const seed = accMat(p.s, 0.35), dent = accMat(mix(p.a, '#8a0a1c', light ? 0.12 : 0.35), 0.8), sg = new THREE.SphereGeometry(1, 14, 10);
       [0.2, 0.31, 0.42, 0.53, 0.64].forEach((y, j) => { const n = [9, 11, 12, 12, 11][j]; for (let i = 0; i < n; i++) { const a = (i + (j % 2) * 0.5) / n * TAU; let lo = 0.05, hi = 0.8; for (let k = 0; k < 22; k++) { const m = (lo + hi) / 2; if (S(Math.sin(a) * m, y, 0.03 + Math.cos(a) * m) < 0) lo = m; else hi = m; }
         const e = 0.004, X = Math.sin(a) * lo, Z = 0.03 + Math.cos(a) * lo, q = { p: V(X, y, Z), n: V(S(X + e, y, Z) - S(X - e, y, Z), S(X, y + e, Z) - S(X, y - e, Z), S(X, y, Z + e) - S(X, y, Z - e)).normalize() }; c.body(place(group(mesh(sg, dent, [0, 0, -0.004], null, [0.0195, 0.0265, 0.007]), mesh(sg, seed, [0, 0.001, 0.0035], null, [0.0115, 0.0185, 0.009])), q, 0.0)); } });
-      c.sleeves(sleeves((g) => { full(g, '#ffffff'); for (let i = -7; i < 8; i++) for (let j = 0; j < 7; j++) PT.circle(g, (i + (j % 2) * 0.5) / 12, 0.06 - j * 0.058, 0.011, light ? p.s : p.a); band(g, -0.31, 0.045, p.g); }, { flare: 0.08, kind: 'cotton', rim: p.g }));
+      c.sleeves(fitted((g) => { full(g, '#ffffff'); for (let i = -7; i < 8; i++) for (let j = 0; j < 7; j++) PT.circle(g, (i + (j % 2) * 0.5) / 12, 0.06 - j * 0.058, 0.011, light ? p.s : p.a); band(g, -0.4, 0.133, p.g); }, { y1: -0.312, puff: 0.032, peak: -0.155, fold: [14, 0.005], cuff: [0.045, 0.016, 0.02], round: 0.012 }));
       c.cloth(null);
       // leaves: a collar on the shoulders and a crown on the ring
       const L = new THREE.Shape(); L.moveTo(0, 0); L.bezierCurveTo(0.075, 0.03, 0.09, 0.14, 0, 0.27); L.bezierCurveTo(-0.09, 0.14, -0.075, 0.03, 0, 0);
