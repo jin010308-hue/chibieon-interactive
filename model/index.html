@@ -52,8 +52,8 @@ button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff
   (function loop() {
     requestAnimationFrame(loop); var dt = Math.min(0.05, clock.getDelta()), k = 1 - Math.exp(-dt * 9); yaw += (yawTo - yaw) * k; el += (elTo - el) * k; if (mixer) mixer.update(dt);
     turn.rotation.y = yaw;
-    // frame the 2.0-unit figure in the area above the buttons, on any screen shape
-    var f = bar.offsetHeight / innerHeight, need = Math.max(2.24 / (1 - f), 1.62 / C.aspect), d = need / 2 / Math.tan(C.fov * Math.PI / 360) / zoom, mid = 0.98 - need * f / 2 / zoom;
+    // frame the figure plus its 0.32 jump in the area above the buttons, on any screen shape
+    var f = bar.offsetHeight / innerHeight, need = Math.max(2.58 / (1 - f), 1.62 / C.aspect), d = need / 2 / Math.tan(C.fov * Math.PI / 360) / zoom, mid = 1.13 - need * f / 2 / zoom;
     C.position.set(0, mid + d * Math.sin(el), d * Math.cos(el)); C.lookAt(0, mid, 0); R.render(S, C);
   })();
 })();

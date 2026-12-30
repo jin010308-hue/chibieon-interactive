@@ -35,14 +35,17 @@ function buildMane() {
   return patch(us, path, (f, q) => ringPoint(Math.cos(f), Math.sin(f), q.inset, q.w, q.s), { closedU: true, flip: true });
 }
 // Rectangular red block k: parallel sides, wraps front face -> wall -> back face, corners rounded.
-const SPOT = { w: 0.272, depth: 0.135, lift: 0.0035, corner: 0.013 };
+// Per block (k = 0 at 12 o'clock, counter-clockwise): the sheet and GKL's official front artwork agree that the upper blocks are
+// shallower and the lower diagonals sit slightly further out than an even 45 deg step (one shared depth and step missed both). The
+// sheet draws those diagonals ~6 px apart between its front and side views, so the turn is the best compromise over all three views.
+const SPOT = { w: 0.272, lift: 0.0035, corner: 0.013, depth: [0.115, 0.114, 0.13, 0.14, 0.135, 0.14, 0.13, 0.114], turn: [0, 1.4, 0, -2.2, 0, 2.2, 0, -1.4] };
 function buildSpot(k) {
-  const f = Math.PI / 2 + k * Math.PI / 4, d = [Math.cos(f), Math.sin(f)], t = [-Math.sin(f), Math.cos(f)];
-  const flat = [0, 0.003, 0.008, 0.014, 0.03, 0.055, 0.08].map((q) => SPOT.depth - q).filter((q) => q > RING.round + 0.004);
+  const depth = SPOT.depth[k], f = (90 + 45 * k + SPOT.turn[k]) * Math.PI / 180, d = [Math.cos(f), Math.sin(f)], t = [-Math.sin(f), Math.cos(f)];
+  const flat = [0, 0.003, 0.008, 0.014, 0.03, 0.055, 0.08].map((q) => depth - q).filter((q) => q > RING.round + 0.004);
   const path = [...flat.map((q) => ({ inset: q, w: 1, nr: 0, nw: 1 })), ...ringProfile(), ...flat.slice().reverse().map((q) => ({ inset: q, w: -1, nr: 0, nw: -1 }))];
   const n = path.length, us = [-1, -0.99, -0.965, -0.9, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 0.9, 0.965, 0.99, 1];
   return patch(us, path, (u, q, i, j) => {
-    const end = SPOT.depth - q.inset, onFace = Math.abs(q.w) === 1, e = onFace ? end : 1, rc = SPOT.corner;
+    const end = depth - q.inset, onFace = Math.abs(q.w) === 1, e = onFace ? end : 1, rc = SPOT.corner;
     const hw = SPOT.w / 2 - (e < rc ? rc - Math.sqrt(Math.max(0, rc * rc - (rc - e) * (rc - e))) : 0);
     const edge = Math.min((1 - Math.abs(u)) * hw, e), lift = edge < 1e-6 ? -0.003 : lerp(SPOT.lift * 0.6, SPOT.lift, smooth(0, 0.006, edge));
     const inset = q.inset - lift * q.nr, A = RING.a - inset, off = u * hw, solve = (B) => {
