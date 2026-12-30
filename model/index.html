@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<title>치비언 3D 모델</title>
+<style>
+:root{--ink:#4a2c17;--line:#e9cf7c;--on:#db1337}
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:#FCF3BC;color:var(--ink);font:15px/1.4 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(12px + env(safe-area-inset-bottom));display:grid;gap:8px;justify-items:center}
+.row{display:flex;gap:6px;max-width:100%;overflow-x:auto;scrollbar-width:none}.row::-webkit-scrollbar{display:none}
+button{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:#fffbe6;color:inherit;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#fff}button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#msg{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none}
+</style></head><body>
+<div id="msg" role="status">모델을 불러오는 중</div>
+<div id="bar"><div class="row" id="views" role="group" aria-label="보는 방향"></div><div class="row" id="moves" role="group" aria-label="동작"></div><div class="row" id="faces" role="group" aria-label="표정"></div></div>
+<!-- Root paths: Vercel serves this page at both /model and /model/, and relative ones would 404 at /model. -->
+<script src="/vendor/three.min.js"></script><script src="/vendor/GLTFLoader.js"></script><script src="/model/look.js"></script>
+<script>
+(function () {
+  'use strict';
+  var msg = document.getElementById('msg'), bar = document.getElementById('bar'), R;
+  try { R = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { msg.textContent = '이 브라우저에서는 3D를 볼 수 없습니다'; return; }
+  document.body.prepend(R.domElement); R.setPixelRatio(Math.min(2, devicePixelRatio));
+  var S = new THREE.Scene(), C = new THREE.PerspectiveCamera(24, 1, 0.1, 50), turn = new THREE.Group(), clock = new THREE.Clock(), mixer, clips = {}, body, face, blink;
+  S.background = new THREE.Color('#FCF3BC'); ChibieonLook.setup(R, S); S.add(turn);
+  // soft contact shadow under the feet
+  var cv = document.createElement('canvas'); cv.width = cv.height = 128; var g = cv.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(176,122,40,.5)'); gr.addColorStop(1, 'rgba(176,122,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  var sh = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = -0.004; turn.add(sh);
+  // The model turns instead of the camera, so the light always comes from above the viewer, as on the reference sheet.
+  var yaw = 0.5, yawTo = 0.5, el = 0.08, elTo = 0.08, zoom = 1;
+  function fit() { var w = innerWidth, h = innerHeight; R.setSize(w, h); C.aspect = w / h; C.updateProjectionMatrix(); }
+  addEventListener('resize', fit); fit();
+  var pts = new Map(), pinch = 0, el0 = R.domElement;
+  el0.addEventListener('pointerdown', function (e) { el0.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
+  el0.addEventListener('pointermove', function (e) {
+    var p = pts.get(e.pointerId); if (!p) return; var dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 1) { yawTo += dx * 0.009; elTo = Math.max(-0.6, Math.min(1.2, elTo + dy * 0.006)); mark(null); }
+    else { var a = Array.from(pts.values()), d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); if (pinch) zoom = Math.max(0.7, Math.min(3, zoom * d / pinch)); pinch = d; }
+  });
+  ['pointerup', 'pointercancel'].forEach(function (n) { el0.addEventListener(n, function (e) { pts.delete(e.pointerId); pinch = 0; }); });
+  el0.addEventListener('wheel', function (e) { e.preventDefault(); zoom = Math.max(0.7, Math.min(3, zoom * Math.exp(-e.deltaY * 0.001))); }, { passive: false });
+  function buttons(id, list, pick) { var box = document.getElementById(id); list.forEach(function (it, i) { var b = document.createElement('button'); b.type = 'button'; b.textContent = it[0]; b.setAttribute('aria-pressed', i === 0); b.onclick = function () { Array.from(box.children).forEach(function (o) { o.setAttribute('aria-pressed', o === b); }); pick(it[1]); }; box.appendChild(b); }); }
+  function mark(v) { if (v === null) Array.from(document.getElementById('views').children).forEach(function (o) { o.setAttribute('aria-pressed', false); }); }
+  buttons('views', [['3/4', 0.5], ['정면', 0], ['측면', Math.PI / 2], ['후면', Math.PI]], function (a) { var k = Math.round((yawTo - a) / (2 * Math.PI)); yawTo = a + k * 2 * Math.PI; elTo = a === 0.5 ? 0.08 : 0; });
+  buttons('moves', [['기본', 'idle'], ['손 흔들기', 'wave'], ['점프', 'jump'], ['인사', 'bow']], function (n) { play(n); });
+  buttons('faces', [['기본 표정', 'default'], ['웃음', 'happy'], ['윙크', 'wink'], ['놀람', 'surprised'], ['졸림', 'sleepy']], function (n) { var a = mixer && mixer.clipAction(clips['face_' + n]); if (!a) return; if (face) face.stop(); if (n === 'default') { face = null; blink.play(); return; } blink.stop(); face = a; a.play(); });
+  function play(n) { if (!mixer) return; var a = mixer.clipAction(clips[n]); if (body === a) return; a.reset().play(); if (body) body.crossFadeTo(a, 0.25, false); body = a; }
+  new THREE.GLTFLoader().load('/model/chibieon.glb', function (q) {
+    ChibieonLook.prepare(q.scene); turn.add(q.scene); mixer = new THREE.AnimationMixer(q.scene); q.animations.forEach(function (c) { clips[c.name] = c; });
+    blink = mixer.clipAction(clips.blink); blink.play(); play('idle'); msg.textContent = ''; window.chibieonReady = true;
+  }, undefined, function () { msg.textContent = '모델 파일을 불러오지 못했습니다. 새로고침해 주세요'; });
+  (function loop() {
+    requestAnimationFrame(loop); var dt = Math.min(0.05, clock.getDelta()), k = 1 - Math.exp(-dt * 9); yaw += (yawTo - yaw) * k; el += (elTo - el) * k; if (mixer) mixer.update(dt);
+    turn.rotation.y = yaw;
+    // frame the 2.0-unit figure in the area above the buttons, on any screen shape
+    var f = bar.offsetHeight / innerHeight, need = Math.max(2.24 / (1 - f), 1.62 / C.aspect), d = need / 2 / Math.tan(C.fov * Math.PI / 360) / zoom, mid = 0.98 - need * f / 2 / zoom;
+    C.position.set(0, mid + d * Math.sin(el), d * Math.cos(el)); C.lookAt(0, mid, 0); R.render(S, C);
+  })();
+})();
+</script></body></html>
