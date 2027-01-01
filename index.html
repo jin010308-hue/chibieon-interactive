@@ -9,10 +9,10 @@
   <script src="test-server.js"></script><script src="backup.js"></script><script src="move-address.js"></script><script src="record-merge.js"></script><script src="record-carry.js"></script><script src="rank-board.js"></script>
   <script src="chibi-settings.js"></script>
 
-  <!-- Google Fonts: Inter & Jua (Cute Korean Accent) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Jua&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <!-- Our own fonts, from our own server (old: Inter and Jua from Google, and Inter has no Korean). Roles: type.css -->
+  <link rel="preload" href="fonts/ui.00fcebf6.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="fonts/cute.539d5bf1.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="fonts/fonts.css" />
 
   <!-- Three.js r128 -->
   <script src="vendor/three.min.js"></script>
@@ -30,18 +30,11 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       /* the studio backdrop: a clear sky. Old: beige, "너무 지겨워" (user 12-26) */
       background: radial-gradient(120% 70% at 50% 34%, #ffffff 0%, #e9ecff 42%, #cdd3fb 78%, #c9c4f4 100%);
       color: #282150;
     }
 
-    .font-cute {
-      font-family: 'Jua', 'Inter', sans-serif;
-    }
-
-    /* Languages other than Korean: Jua has no accented Latin, Cyrillic, kana or simplified Chinese, so words would mix two fonts */
-    html:not(:lang(ko)):not(:lang(en)) .font-cute { font-family: 'Inter', system-ui, sans-serif; font-weight: 700; }
     /* Long messages wrap instead of leaving the screen, in Korean too (the texture lock notice was 511px wide on a 390px phone) */
     html #toast-banner { white-space: normal; width: max-content; max-width: 92vw; border-radius: 1.25rem; }
     #toast-text { white-space: pre-line; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
@@ -1105,7 +1098,7 @@
     /* Chibion Russian Blackjack — mobile-first, first-person casino table. */
     :is(#rbj-game, #baccarat) { position:fixed; inset:0; z-index:70; display:none; overflow:hidden; color:#fff8e7;
       background:radial-gradient(ellipse at 50% 34%,#285c4b 0%,#103d32 44%,#071f1c 100%);
-      font-family:Inter,"Noto Sans KR",sans-serif; touch-action:pan-y; }
+      touch-action:pan-y; }
     :is(#rbj-game, #baccarat).open { display:block; }
     .rbj-shell { width:100%; max-width:900px; height:100%; margin:0 auto; padding: max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom));
       display:flex; flex-direction:column; gap:7px; }
@@ -1532,6 +1525,7 @@
   <link rel="stylesheet" href="device-fit.css" />
   <!-- last on purpose: the Tailwind script used to add its styles at the end of the head -->
   <link rel="stylesheet" href="vendor/tailwindcss-index.css" />
+  <link rel="stylesheet" href="type.css" />
 </head>
 <body class="look">
   <!-- AR fallback (B): live rear-camera feed behind the transparent 3D canvas -->
@@ -1636,17 +1630,17 @@
     <div id="rbj-rules-modal" role="dialog" aria-modal="true" aria-label="치비언 러시안 블랙잭 규칙">
       <div class="rbj-dialog">
         <h2>치비언 러시안 블랙잭</h2>
-        <p>맞은편 치비언 딜러와 최대 5판을 겨뤄요. 매 판 카드를 고르는 시간은 30초, 마지막 선택은 8초예요.</p>
+        <p data-say>맞은편 치비언 딜러와 최대 5판을 겨뤄요. 매 판 카드를 고르는 시간은 30초, 마지막 선택은 8초예요.</p>
         <ul class="rbj-rules-list">
-          <li>2~10은 액면가, J/Q/K는 10점, A는 11점 또는 1점으로 계산해요.</li>
-          <li>매치는 최대 5판 연속 진행하며, 시작 칩 1,000개로 매 판 베팅해요.</li>
-          <li>베팅은 50칩 단위로 선택하고, 베팅 확정 후 카드가 배분돼요. 매치 칩은 게임 전용 가상 칩이에요.</li>
-          <li>처음 두 장 중 내 비공개 카드는 쪼기(Squeeze)로 확인해요.</li>
-          <li>Hit은 한 장 추가, Stand는 카드 받기를 멈춰요.</li>
-          <li>마지막 턴에 더블 업, 강제 교환(내 카드 한 장과 딜러의 비공개 카드 교환), 그대로 승부 중 하나를 골라요. 시간이 끝나면 그대로 승부해요.</li>
-          <li>더블 업은 판돈이 2배가 되고 한 장을 더 뽑아요. 21점을 넘기는 카드는 버리지만, 비기면 딜러가 이겨요.</li>
-          <li>딜러는 17점 이상에서 멈춰요. 21 초과는 버스트, 동점은 무승부예요.</li>
-          <li>심장 박동 사운드는 우측 상단 버튼으로 끌 수 있어요.</li>
+          <li data-say>2~10은 액면가, J/Q/K는 10점, A는 11점 또는 1점으로 계산해요.</li>
+          <li data-say>매치는 최대 5판 연속 진행하며, 시작 칩 1,000개로 매 판 베팅해요.</li>
+          <li data-say>베팅은 50칩 단위로 선택하고, 베팅 확정 후 카드가 배분돼요. 매치 칩은 게임 전용 가상 칩이에요.</li>
+          <li data-say>처음 두 장 중 내 비공개 카드는 쪼기(Squeeze)로 확인해요.</li>
+          <li data-say>Hit은 한 장 추가, Stand는 카드 받기를 멈춰요.</li>
+          <li data-say>마지막 턴에 더블 업, 강제 교환(내 카드 한 장과 딜러의 비공개 카드 교환), 그대로 승부 중 하나를 골라요. 시간이 끝나면 그대로 승부해요.</li>
+          <li data-say>더블 업은 판돈이 2배가 되고 한 장을 더 뽑아요. 21점을 넘기는 카드는 버리지만, 비기면 딜러가 이겨요.</li>
+          <li data-say>딜러는 17점 이상에서 멈춰요. 21 초과는 버스트, 동점은 무승부예요.</li>
+          <li data-say>심장 박동 사운드는 우측 상단 버튼으로 끌 수 있어요.</li>
         </ul>
         <button type="button" data-rbj-action="rules-close">확인</button>
       </div>
@@ -1662,7 +1656,7 @@
           <div><span id="rbj-result-label-aff">현재 보유</span><b id="rbj-result-aff">1,000 칩</b></div>
           <div><span id="rbj-result-label-exp">매치 전적</span><b id="rbj-result-exp">0승 0무 0패</b></div>
         </div>
-        <p class="rbj-reward-note">매치 칩은 블랙잭 전용 가상 칩이며, 실제 앱 재화와 분리됩니다.</p>
+        <p class="rbj-reward-note" data-say>매치 칩은 블랙잭 전용 가상 칩이며, 실제 앱 재화와 분리됩니다.</p>
         <div id="rbj-ranking" class="rk rbj-series-rank" style="display:none"></div>
         <button type="button" id="rbj-next-round" class="rbj-dialog-primary" data-rbj-action="next-round">다음 판 베팅</button>
         <button type="button" id="rbj-new-match" class="rbj-dialog-primary" data-rbj-action="new-match" style="display:none">새 5판 매치 도전</button>
@@ -2115,7 +2109,7 @@
       <input id="name-input" type="text" maxlength="10" autocomplete="off" enterkeyhint="done"
              placeholder="치비언"
              class="rounded-2xl px-4 py-3 text-base font-bold text-amber-950 bg-white/90 border border-amber-300 outline-none focus:ring-2 focus:ring-amber-400 text-center" />
-      <div class="text-[11px] font-bold text-amber-900/70 text-center">최대 10자 · 비우고 저장하면 '치비언'으로 돌아가요</div>
+      <div class="text-[11px] font-bold text-amber-900/70 text-center" data-say>최대 10자 · 비우고 저장하면 '치비언'으로 돌아가요</div>
       <div class="flex gap-2">
         <button type="submit" class="action-btn flex-1 rounded-2xl py-2.5 bg-gradient-to-b from-amber-400 to-orange-500 text-white font-bold text-sm shadow-md">저장</button>
         <button id="btn-name-cancel" type="button" class="action-btn rounded-2xl py-2.5 px-4 bg-white/85 text-amber-950 font-bold text-sm border border-amber-300/70">취소</button>
@@ -2136,7 +2130,7 @@
       <button id="btn-stamp-reload" type="button" class="secret-main" hidden>📍 다시 권한 요청하기</button>
       <button id="btn-stamp-check" type="button" class="secret-main">내 위치로 확인하기</button>
       <button id="btn-stamp-external" type="button" class="secret-plain" hidden>🌐 기본 브라우저로 열기</button>
-      <p class="secret-note">위치는 이 기기에서 매장과의 거리를 잴 때만 쓰고, 저장하거나 보내지 않아요. 스탬프는 지금 쓰는 브라우저에 저장되고, 복구 코드로 옮길 수 있어요.</p>
+      <p class="secret-note" data-say>위치는 이 기기에서 매장과의 거리를 잴 때만 쓰고, 저장하거나 보내지 않아요. 스탬프는 지금 쓰는 브라우저에 저장되고, 복구 코드로 옮길 수 있어요.</p>
       <button id="btn-stamp-close" type="button" class="secret-plain">닫기</button>
     </div>
   </div>
@@ -2367,7 +2361,7 @@
   <footer class="fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 w-[94vw] max-w-[540px]">
     <!-- Clay Sculpt Toolbar (replaces the dock while clay mode is on) -->
     <div id="clay-toolbar" class="glass-panel rounded-3xl p-2.5 flex-col gap-2 w-full">
-      <div class="text-[11px] font-bold text-amber-900/85 text-center">
+      <div class="text-[11px] font-bold text-amber-900/85 text-center" data-say>
         🪨 꾹 누른 곳은 움푹, 몸은 고른 모양으로 뭉쳐져요 · 빈 곳 드래그 = 회전
       </div>
       <div class="flex gap-1.5">
@@ -2389,7 +2383,7 @@
 
     <!-- 뽁뽁이 모드 도구줄 (테스트 페이지): 눌러서 하나씩 터뜨리기, '원래대로'로만 복구 -->
     <div id="bubble-toolbar" class="glass-panel rounded-3xl p-2.5 flex-col gap-2 w-full">
-      <div class="text-[11px] font-bold text-sky-900/90 text-center">
+      <div class="text-[11px] font-bold text-sky-900/90 text-center" data-say>
         🫧 뽁뽁이를 눌러 하나씩 톡! 터뜨려요 · 문지르면 연달아 · 빈 곳 드래그 = 회전
       </div>
       <div class="flex items-center justify-center gap-3 text-xs font-bold">
@@ -4971,7 +4965,7 @@
     let toastTimeout = null;
     function showToast(icon, message, duration = 3000) {
       toastIconEl.textContent = icon;
-      toastTextEl.textContent = message;
+      ChibiSettings.say(toastTextEl, message);
       toastBannerEl.classList.remove('toast-hidden');
       if (toastTimeout) clearTimeout(toastTimeout);
       toastTimeout = setTimeout(() => {
@@ -4981,7 +4975,7 @@
 
     let speechRoom = null; // phones: the free area for the bubble, measured once per message
     function showSpeech(text, duration = 2600) {
-      speechTextEl.textContent = text;
+      ChibiSettings.say(speechTextEl, text);
       speechRoom = null;
       speechBubbleEl.classList.add('visible');
       if (state.speechTimeout) clearTimeout(state.speechTimeout);
@@ -14162,7 +14156,7 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       levelChipEl.dataset.ready = 1;
       affectionBarEl.style.width = `${Math.min(100, state.affection).toFixed(1)}%`;
       document.getElementById('affection-points').textContent = `${Math.floor(state.affection / 100 * need + 1e-6)}/${need}`;
-      document.getElementById('job-title').textContent = `GKL 마스코트 · ${LevelPlan.title(state.level)}`;
+      document.getElementById('job-title').textContent = `GKL 마스코트\u00a0· ${LevelPlan.title(state.level)}`;
       if (window.LevelJourney) LevelJourney.refresh();
     }
     function restoreProgress() {
@@ -18631,6 +18625,8 @@ vChibiW = (modelMatrix * vec4(transformed, 1.0)).xyz;
       return li;
     }
     function miniStartShow(title, rules, onStart, onCancel) {
+      const mood = [['arcade', /럭키 팝|컵/], ['sport', /농구/]].find((m) => m[1].test(title)); // the card speaks in the font of its game
+      document.getElementById('mini-start-gate').dataset.mood = mood ? mood[0] : 'table';
       document.getElementById('mini-start-title').textContent = title;
       document.getElementById('mini-start-description').replaceChildren(...rules.map(miniRuleItem));
       MINI_START_ACTION = onStart;

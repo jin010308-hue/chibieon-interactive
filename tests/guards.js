@@ -4576,7 +4576,30 @@ function serve() {
       await p.route('**/assets/worlds/aurora/**', () => {}); await p.evaluate(() => setBackground('aurora'));
       const gave = await p.waitForFunction(() => BG.mode === 'studio' && document.getElementById('bg-loading').hidden, null, { timeout: 60000 }).then(() => true, () => false);
       check('배경 파일이 답이 없으면 25초 뒤 알리고 스튜디오로 (고른 배경은 기록에 남음)', gave && await p.evaluate(() => BG.keep === 'aurora'), String(gave));
-      check('화면을 그리는 파일은 모두 우리 서버에서 (글꼴만 바깥)', [...hosts].every((h) => /^fonts\.(googleapis|gstatic)\.com$/.test(h)), [...hosts].join()); check('겹쳐 입기 오류 없음', !out.length, out.slice(0, 3).join(' | '));
+      check('화면을 그리는 파일은 글꼴까지 모두 우리 서버에서', !hosts.size, [...hosts].join()); check('겹쳐 입기 오류 없음', !out.length, out.slice(0, 3).join(' | '));
+      await c.close();
+    }
+
+    // ---- fonts by mood and lines that break between words (user 2027-01-01: fonts to suit each screen, line breaks that read well) ----
+    console.log('\n[실행 가드] 글꼴과 줄바꿈: 화면별 글꼴 · 낱말 안에서 안 끊김 · 문장마다 한 줄 · 10px 아래 글씨 없음 (사용자 요청 2027-01-01)');
+    {
+      const c = await browser.newContext({ locale: 'ko-KR', viewport: { width: 390, height: 844 } }), p = await c.newPage();
+      await p.goto(url + '?test=1'); await p.waitForFunction(() => typeof state !== 'undefined' && renderer.info.render.frame > 3, null, { timeout: 60000 });
+      const r = await p.evaluate(async () => {
+        const q = (s) => document.querySelector(s), fam = (s) => getComputedStyle(q(s)).fontFamily.split(',')[0].replace(/"/g, ''), o = {};
+        o.fam = [fam('body'), fam('#speech-text'), fam('.rbj-header h1'), fam('#game-picker h2'), fam('#hp-banner')].join();
+        o.loaded = (await Promise.all(['Chibi UI', 'Jua', 'Chibi Table', 'Chibi Arcade', 'Chibi Sport', 'Chibi Hand'].map((f) => document.fonts.load('20px "' + f + '"', '치비언 99').then((x) => x.length > 0 && x.every((y) => y.status === 'loaded'), () => false)))).join();
+        // no word of a speech bubble is cut: every word keeps to one line
+        o.cut = []; for (const text of ['난 GKL 마스코트 치비언이야! 배를 콕 누르거나 머리를 쓰다듬어 봐~', '우리 셋이 함께라면 무섭지 않아! 하나, 둘…']) {
+          showSpeech(text); const el = q('#speech-text'), w = document.createTreeWalker(el, 4); let n;
+          while ((n = w.nextNode())) for (const m of n.data.matchAll(/\S+/g)) { const R = document.createRange(); R.setStart(n, m.index); R.setEnd(n, m.index + m[0].length); if (new Set([...R.getClientRects()].map((b) => Math.round(b.top))).size > 1) o.cut.push(m[0]); }
+          if (el.textContent.replace(/\s+/g, ' ').trim() !== text) o.cut.push('text changed: ' + el.textContent);
+        }
+        o.rules = document.querySelectorAll('.rbj-rules-list li').length; o.small = ['.rbj-hand-label', '#rbj-message', '.rbj-dialog p', '.rbj-action-note', '#job-title'].filter((s) => q(s) && parseFloat(getComputedStyle(q(s)).fontSize) < 10);
+        return o;
+      });
+      check('글꼴이 역할대로', r.fam === 'Chibi UI,Chibi Cute,Chibi Table,Chibi Arcade,Chibi Sport', r.fam); check('글꼴 파일이 모두 열림', !/false/.test(r.loaded), r.loaded);
+      check('말풍선 낱말이 중간에서 안 끊기고 글은 그대로', !r.cut.length, r.cut.join()); check('읽는 글씨는 10px 이상', !r.small.length, r.small.join()); check('블랙잭 규칙은 한 줄에 하나', r.rules >= 5, String(r.rules));
       await c.close();
     }
 

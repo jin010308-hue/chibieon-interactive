@@ -1,0 +1,91 @@
+/* Type: which screen speaks in which font, and how lines break (user 01-01: "폰트를 각 UI 및 분위기에 맞게 ... 적절한 줄바꿈 혹은 가운데 정렬").
+   Loaded last by index.html and pang.html. The files and faces: fonts/fonts.css, made by tools/build-fonts.py.
+   ui      every button, list and sentence. Old: Inter, which has no Korean, so each phone and computer drew its own Korean font
+   cute    Chibion speaking, and the titles of the app's own sheets
+   table   the card tables: blackjack, point battle, card flip, lucky link
+   arcade  the quick games: lucky pop, cup shuffle, Pang, the bubble finale
+   sport   the basketball court, scoreboard letters
+   hand    notes and photos: the fortune note, the photo strip
+   A font is downloaded only when a screen with it opens. New screen: set font-family to one of these, never to a font's own name. */
+:root {
+  --f-sys: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+  --f-ui: 'Chibi UI', var(--f-sys); --f-cute: 'Chibi Cute', var(--f-ui); --f-table: 'Chibi Table', var(--f-ui);
+  --f-arcade: 'Chibi Arcade', var(--f-ui); --f-sport: 'Chibi Sport', var(--f-ui); --f-hand: 'Chibi Hand', var(--f-ui);
+  --n-arcade: 'Chibi Arcade', var(--f-ui); --n-sport: 'Chibi Sport', var(--f-ui); /* numbers only: the same in every language */
+}
+/* Japanese and Chinese come from the phone (a web font would be megabytes), Latin letters and digits stay ours */
+:root:lang(ja) { --cjk: 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Noto Sans JP', 'Noto Sans CJK JP'; --cjk-serif: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', 'Noto Serif CJK JP'; --cjk-round: 'Hiragino Maru Gothic ProN'; }
+:root:lang(zh) { --cjk: 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC'; --cjk-serif: 'Songti SC', 'Noto Serif SC', 'Noto Serif CJK SC'; --cjk-round: 'Yuanti SC'; }
+:root:lang(zh-Hant) { --cjk: 'PingFang TC', 'Microsoft JhengHei UI', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC'; --cjk-serif: 'Songti TC', 'Noto Serif TC', 'Noto Serif CJK TC'; --cjk-round: 'Yuanti TC'; }
+:root:is(:lang(ja), :lang(zh)) { --f-ui: 'Chibi Latin', var(--cjk), 'Chibi UI', system-ui, sans-serif; --f-cute: 'Chibi Latin', var(--cjk-round), var(--cjk), 'Chibi UI', system-ui, sans-serif;
+  --f-table: 'Chibi Table', var(--cjk-serif), var(--cjk), system-ui, sans-serif; --f-arcade: var(--f-ui); --f-sport: var(--f-ui); --f-hand: var(--f-cute); }
+/* only ui and table have the Vietnamese accents; in another face half a word would change its look */
+:root:lang(vi) { --f-cute: var(--f-ui); --f-arcade: var(--f-ui); --f-sport: var(--f-ui); --f-hand: var(--f-ui); }
+
+html, body { font-family: var(--f-ui); -webkit-font-smoothing: antialiased; }
+:is(.font-cute, #speech-text) { font-family: var(--f-cute); }
+html:not(:lang(ko)):not(:lang(en)) .font-cute { font-weight: 700; }
+
+/* ---------- lines ---------- */
+/* Korean breaks between words, never inside one ("명예 홍 / 보대사") */
+html:lang(ko) body { word-break: keep-all; overflow-wrap: break-word; }
+html:lang(ja) body { line-break: strict; word-break: auto-phrase; } html:lang(zh) body { line-break: strict; }
+/* Short centred texts: lines of about the same length, so no single word is left on the last one */
+:is(#speech-text, #toast-text, #job-title, .secret-card, .rbj-dialog, .lp-card, .msg-card, .ps-hint, .ps-card, .bk-photo, #level-card, .jn-item, .bk-name, .emote-card, .snack span, .fc-frames span, .fc-poses span,
+  #ar-hint, #photo-modal p, #inapp-save-text, [data-say], #bc-outcome, #cf-say, #rbj-message, #bc-say, #rbj-dealer-reaction, .rbj-action-note, .pang p, .pang .text-center) { text-wrap: balance; }
+.rk-new p { text-wrap: wrap; } /* the consent text is justified to both edges (user 12-28): even lines would pull its words apart */
+html:lang(ko) .rk-new p + p { text-align: left; word-break: keep-all; text-wrap: balance; } /* one short sentence: its last syllable stood alone */
+/* One message, several sentences: each starts on its own line when they do not fit on one (ChibiSettings.say) */
+.say-s { display: inline-block; max-width: 100%; } .say-w { white-space: nowrap; }
+.lp-card .rk-msg, .rbj-dialog .rk-msg, .pang .rk-msg { text-align: center; text-wrap: balance; }
+:is(#cf-say, #hp-say) { text-align: center; }
+
+/* ---------- fonts by mood ---------- */
+/* card tables: a serif with the weight of a printed card, for titles and money; instructions stay in the plain font */
+:is(.rbj-header h1, #rbj-rules-modal h2, #rbj-result h2, #bc-rules h2, #bc-result h2, #cf-result h2, #ll-result h2, [data-mood="table"] h2, .rbj-timer b, .rbj-pot, .rbj-bet-adjust > strong b, .rbj-bet-preset, .rbj-reward b,
+  #rbj-stack-value, #rbj-bet-value, #rbj-player-total, #rbj-dealer-total, .rbj-card-corner, #bc-banner, #bc-final, .bc-pt, #bc-line b, #cf-hud .lp-box b, #ll-hud .lp-box b:not(#ll-left), #cf-banner, #cf-final, #ll-final, .cf-front b,
+  :is(#cf-result, #ll-result) .lp-row b) { font-family: var(--f-table); }
+.rbj-header h1 { letter-spacing: -.02em; }
+/* quick games: fat round letters, from 20 px up. Smaller, its 0 closes to a blot: the small numbers are in the cute font */
+:is([data-mood="arcade"] h2, :is(#lucky-pop, #cup-shuffle) :is(.lp-big, h2), #lp-banner, #cs-prompt, .lp-float, #gfx-combo, #bubble-party b, #game-picker h2, .pang h1, .pang :is(#readyModal, #gameOverModal) h2, .pang .float-popup) { font-family: var(--f-arcade); font-weight: 400; letter-spacing: 0; }
+:is(:is(#lucky-pop, #cup-shuffle) :is(.lp-box b, .lp-row b), .pang .font-jua:not(h1, h2), .pang aside h2, .floating-particle.play-gain) { font-family: var(--f-cute); font-weight: 400; }
+.pang :is(#startBtn, #playAgainBtn, [data-pang-exit]) { font-family: var(--f-ui) !important; font-weight: 800 !important; font-size: 16px; } /* the buttons of every start and result card */
+#gfx-combo { font-style: normal; } /* slanted by its own turn; a sheared round letter looks broken */
+/* the court: scoreboard letters */
+:is([data-mood="sport"] h2, #hoop :is(.lp-box b, .lp-big, .lp-row b, h2), #hp-banner, #hp-zone) { font-family: var(--f-sport); font-weight: 400; letter-spacing: .01em; }
+/* notes */
+.f-line { font-family: var(--f-hand); font-size: 24px; line-height: 1.35; letter-spacing: -.05em; word-spacing: -.1em; }
+html:not(:lang(ko)):not(:lang(en)) .f-line { font-size: 19px; line-height: 1.45; letter-spacing: 0; word-spacing: 0; }
+/* digits that change while you watch keep their width */
+:is(.lp-box b, .lp-big, .rbj-timer b, #affection-points, .rk-list b, #scoreDisplay, #timeDisplay) { font-variant-numeric: tabular-nums; }
+
+/* ---------- sizes ---------- */
+/* nothing that has to be read below 10 px (the blackjack table had 6 to 9 px labels) */
+#level-label small { font-size: 9px; } #job-title { font-size: 10.5px; letter-spacing: -.02em; line-height: 1.25; }
+.rbj-header small { font-size: 10px; letter-spacing: .1em; } .rbj-timer small { font-size: 9.5px; letter-spacing: .06em; } #rbj-heart-toggle { font-size: 10.5px; }
+:is(#rbj-phase-label, #bc-phase) { font-size: 10px; letter-spacing: .04em; } :is(#rbj-message, #bc-say) { font-size: 12px; line-height: 1.3; }
+.rbj-dealer-title, .rbj-dealer-title span:last-child { font-size: 11px; letter-spacing: .04em; } #rbj-dealer-reaction { font-size: 12.5px; }
+.rbj-hand-label, .rbj-player-caption { font-size: 11px; letter-spacing: .04em; } .rbj-player-caption #rbj-stack-label { font-size: 10.5px; } .rbj-pot small { font-size: 9.5px; letter-spacing: .08em; }
+.rbj-bet-head, .rbj-final-title { font-size: 12px; letter-spacing: .02em; } .rbj-bet-adjust > strong :is(small, i) { font-size: 10.5px; letter-spacing: 0; }
+.rbj-action { font-size: 14px; } .rbj-action small { font-size: 11px; } .rbj-action-note { font-size: 11.5px; line-height: 1.4; } .rbj-thinking { font-size: 13px; } .rbj-peel-hint { font-size: 9.5px; }
+.rbj-dialog p { font-size: 13.5px; font-weight: 700; } .rbj-dialog .rbj-reward-note { font-size: 11px !important; line-height: 1.5; } .rbj-reward div, #bc-result .rbj-reward div { font-size: 11px; line-height: 1.25; letter-spacing: -.02em; } .rbj-dialog > button { font-size: 15px; }
+#bc-line > span small { font-size: 11px; }
+/* the rules: one rule, one row, with a mark in front. Old: nine rules run together at 11 px without their dots */
+.rbj-rules-list { display: grid; gap: 9px; margin: 0 0 14px; padding: 13px 14px; list-style: none; border-radius: 16px; background: #f4f2ff; font-size: 13px; font-weight: 700; line-height: 1.5; }
+.rbj-rules-list li { position: relative; padding-left: 14px; text-wrap: balance; } .rbj-rules-list li::before { content: ''; position: absolute; left: 1px; top: .55em; width: 5px; height: 5px; border-radius: 50%; background: #6d4def; }
+/* tile names: two full lines instead of "걸어 다니는 …" */
+html:lang(ko) :is(#costume-panel, #accessory-panel, #emote-panel) .truncate:not(h1) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 11px !important; line-height: 1.2; letter-spacing: -.02em; }
+html:lang(ko) #emote-grid .emote-card > span:last-child { font-size: 10.5px !important; }
+html:lang(ko) #item-menu-list button { font-size: 10.5px; } html:lang(ko) #item-action-label .ia-line { font-size: 10px; }
+#color-studio-panel .theme-card .truncate { line-height: 1.25; }
+.secret-note, .at-board small { font-size: 11.5px; }
+/* the other languages, with the same floor where the words allow it (they were 8 to 9 px) */
+html:not(:lang(ko)) :is(#costume-panel, #accessory-panel, #emote-panel) .truncate:not(h1) { font-size: 10px !important; letter-spacing: -.02em; }
+html:not([lang="ko"]) body.menu-open #top-controls .menu-group.current button { font-size: 9px; } html:is(:lang(ja), :lang(zh)) body.menu-open #top-controls .menu-group.current button { font-size: 10px; letter-spacing: -.02em; }
+.jn-item { letter-spacing: -.035em; }
+/* keep-all in the tile rules is meant for Korean; in Japanese it cut a word at the last moment ("ベルボ / ーイ") */
+html:lang(ja) :is(.bk-name, .jn-item, .jn-item span) { word-break: auto-phrase; letter-spacing: -.05em; } html:lang(ja) .bk-name { font-size: 11.5px; } html:lang(ja) .jn-item { font-size: 10px; }
+html:lang(zh) :is(.bk-name, .jn-item, .jn-item span) { word-break: normal; }
+/* long game names in the picker ran out of the tile on both sides */
+html:not(:lang(ko)) .gp-item b { white-space: normal; max-width: 100%; font-size: 11px; line-height: 1.2; letter-spacing: -.03em; overflow-wrap: anywhere; text-wrap: balance; }
+#test-mode-tag { white-space: nowrap; }

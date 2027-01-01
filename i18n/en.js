@@ -1360,7 +1360,7 @@ ChibiSettings.addLanguage('en', {
 "돌아라 돌아~ 온 세상이 반짝반짝! 🪩": "Spin, spin~ The whole world sparkles! 🪩",
 "빙글빙글 태엽": "Wind-up key",
 "드르륵드르륵~ 태엽 가득 충전! 🗝️": "Click-click~ Fully wound up! 🗝️",
-"스테인드글라스 나비 날개": "Stained-glass butterfly wings",
+"스테인드 글라스 나비 날개": "Stained-glass butterfly wings",
 "햇살이 비치면 바닥에 무지개가 생겨요 🦋": "When the sun shines through, a rainbow falls on the floor 🦋",
 "꽃목걸이": "Flower garland",
 "꽃향기 가득~ 어서 오세요! 🌺": "Full of floral scent~ Welcome! 🌺",

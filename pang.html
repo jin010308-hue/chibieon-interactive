@@ -7,15 +7,12 @@
   <script src="device-fit.js"></script>
   <script src="test-server.js"></script><script src="backup.js"></script><script src="move-address.js"></script><script src="record-merge.js"></script><script src="record-carry.js"></script><script src="rank-board.js"></script>
   <script src="chibi-settings.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <link rel="preload" href="fonts/ui.00fcebf6.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="fonts/fonts.css" />
   <style>
     :root { --bg-cream:#f1eefe; --card-bg:#fbfaff; --border-warm:#e2defa; --text-brown:#282150; --accent-orange:#6d4def; --board-bg:#e2defa; --cell-bg:#f1eefe; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; }
-    body { margin:0; font-family:'Noto Sans KR',sans-serif; background:radial-gradient(circle at top,#faf9ff 0%,var(--bg-cream) 55%,#e2defa 100%); color:var(--text-brown); min-height:100vh; }
-    .font-jua { font-family:'Jua','Noto Sans KR',sans-serif; }
-    html:not(:lang(ko)):not(:lang(en)) body, html:not(:lang(ko)):not(:lang(en)) .font-jua { font-family:system-ui,sans-serif; font-weight:700; } /* Jua lacks these scripts */
+    body { margin:0; background:radial-gradient(circle at top,#faf9ff 0%,var(--bg-cream) 55%,#e2defa 100%); color:var(--text-brown); min-height:100vh; }
     .board-frame { background:linear-gradient(145deg,#e2defa,#e2defa); box-shadow:0 14px 32px rgba(58, 42, 128,.14),inset 0 2px 4px rgba(255,255,255,.8),inset 0 -3px 8px rgba(58, 42, 128,.12); }
     .board-grid { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); grid-template-rows:repeat(9,minmax(0,1fr)); gap:2px; touch-action:none; }
     @media(min-width:640px){.board-grid{gap:4px;}}
@@ -40,7 +37,7 @@
     .dir-badge{position:absolute;bottom:-2px;right:-2px;background:#282150;color:#f1eefe;font-size:9px;font-weight:900;padding:0 3px;border-radius:6px;line-height:1.25;border:1.5px solid #fbfaff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
     .chip-svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2.5px 3px rgba(58, 42, 128,.24))}
     .chip-face{border-radius:50%;-webkit-user-drag:none;pointer-events:none;object-fit:cover}
-    .float-popup{position:absolute;pointer-events:none;z-index:40;font-family:'Jua','Noto Sans KR',sans-serif;font-weight:700;white-space:nowrap;text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff,0 4px 10px rgba(58, 42, 128,.25);animation:floatUp .95s cubic-bezier(.22,1,.36,1) forwards}
+    .float-popup{position:absolute;pointer-events:none;z-index:40;font-family:var(--f-arcade);font-weight:700;white-space:nowrap;text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff,0 4px 10px rgba(58, 42, 128,.25);animation:floatUp .95s cubic-bezier(.22,1,.36,1) forwards}
     @keyframes floatUp{0%{transform:translate(-50%,0) scale(.7);opacity:0}20%{transform:translate(-50%,-14px) scale(1.15);opacity:1}100%{transform:translate(-50%,-56px) scale(.95);opacity:0}}
     .timer-danger{color:#dc2626!important;animation:pulseWarn .7s ease-in-out infinite}
     /* Shared mini-game world ranking UI — kept identical to the six games in index.html. */
@@ -114,6 +111,7 @@
   <link rel="stylesheet" href="device-fit.css">
   <!-- last on purpose: the Tailwind script used to add its styles at the end of the head -->
   <link rel="stylesheet" href="vendor/tailwindcss-pang.css" />
+  <link rel="stylesheet" href="type.css" />
 </head>
 <body class="look pang py-3 px-2 sm:py-5 sm:px-4 flex flex-col items-center">
   <div class="w-full max-w-4xl mx-auto">
@@ -145,7 +143,7 @@
           <div id="fxLayer" class="absolute inset-0 pointer-events-none overflow-hidden rounded-[22px]"></div>
           <div id="shuffleToast" class="hidden absolute inset-x-0 top-1/2 -translate-y-1/2 flex justify-center z-50 pointer-events-none"><div class="px-5 py-2.5 rounded-2xl bg-[#282150]/90 text-white font-jua text-base sm:text-lg shadow-xl border-2 border-amber-300">움직일 수 있는 칩이 없어 셔플합니다!</div></div>
         </div>
-        <p class="text-center text-[11px] sm:text-xs text-[#635991] mt-2 font-medium">칩을 누른 채 <strong>상하좌우로 밀어서</strong> 교환하세요! · <strong>♣️ ♦️ ❤️ ♠️</strong>는 터치하거나 밀어서 발동! (<strong>♠️</strong>는 아래 블록 색 전체 제거)</p>
+        <p class="text-center text-[11px] sm:text-xs text-[#635991] mt-2 font-medium"><span class="say-s">칩을 누른 채 <strong>상하좌우로 밀어서</strong> 교환하세요! ·</span> <span class="say-s"><strong>♣️ ♦️ ❤️ ♠️</strong>는 터치하거나 밀어서 발동! (<strong>♠️</strong>는 아래 블록 색 전체 제거)</span></p>
       </div>
       <aside class="w-full max-w-[490px] lg:w-[300px] flex flex-col gap-3">
         <div class="bg-[#fbfaff] border border-[#e2defa] rounded-2xl p-3.5 shadow-sm">

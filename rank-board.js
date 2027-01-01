@@ -123,7 +123,7 @@
         UI.sure = setTimeout(() => { del.classList.remove('sure'); del.textContent = '삭제'; }, 6000);
       });
     }
-    const say = (text) => { const m = q('.rk-msg'); if (m) m.textContent = text; };
+    const say = (text) => { const m = q('.rk-msg'); if (m) ChibiSettings.say(m, text); };
     function draw(text) {
       if (!UI.host || !q('.rk-list')) return; // a new match cleared the board while it was loading
       const d = UI.data, slot = q('.rk-slot');

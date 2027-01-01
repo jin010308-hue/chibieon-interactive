@@ -163,6 +163,38 @@
     return out;
   }
 
+  // A message of several sentences (speech bubble, notice): in Korean every sentence is a piece of its own, so one that does not fit
+  // starts on a new line instead of breaking in the middle, and an emoji stays with the word before it. textContent is the plain message.
+  // Other languages get the plain text, which the observer below translates. An element with data-say is done by itself. Style: type.css.
+  const said = new Map();
+  const EMOJI_ONLY = /^[^\p{L}\p{N}]*\p{Extended_Pictographic}[^\p{L}\p{N}]*$/u;
+  function say(el, text) {
+    said.forEach((_, old) => { if (!old.isConnected) said.delete(old); });
+    said.set(el, text);
+    if (state.lang !== 'ko' || !HANGUL.test(text)) { el.textContent = text; return; }
+    const words = String(text).split(/(\s+)/), parts = [[]];
+    words.forEach((w, i) => {
+      parts[parts.length - 1].push(w);
+      const next = words[i + 2] || '', rest = words.slice(i + 2).join('').length, here = parts[parts.length - 1].join('').length;
+      const sentence = /[.!?…~]['")\]]*$/.test(w) || (EMOJI_ONLY.test(w) && i > 0 && /\S/.test(words.slice(0, i).join('')));
+      const joint = w === '·' && here >= 9 && rest >= 8;
+      if (i % 2 === 0 && next && !EMOJI_ONLY.test(next) && (sentence || joint)) { parts.push([]); }
+    });
+    el.replaceChildren(...parts.flatMap((p) => {
+      const out = [], box = doc.createElement('span'); box.className = 'say-s';
+      if (/^\s+$/.test(p[0] || '')) out.push(doc.createTextNode(p.shift())); // the gap between two sentences, or a line break in the text
+      if (p.length > 2 && EMOJI_ONLY.test(p[p.length - 1]) && !/\n/.test(p[p.length - 2])) {
+        const end = doc.createElement('span'); end.className = 'say-w'; end.textContent = p.splice(-3).join('');
+        box.append(p.join(''), end);
+      } else box.textContent = p.join('');
+      return [...out, box];
+    }));
+  }
+  const sayAll = () => {
+    if (state.lang === 'ko') doc.querySelectorAll('[data-say]').forEach((el) => { if (!said.has(el)) said.set(el, squash(el.textContent)); });
+    [...said].forEach(([el, text]) => say(el, text));
+  };
+
   const ATTRS = ['title', 'aria-label', 'placeholder', 'alt'];
   const nodes = new WeakMap(), attrs = new WeakMap(); // what the code wrote (src) and what is shown instead (out)
   const skip = (el) => !el || /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT)$/.test(el.nodeName) || !!(el.closest && el.closest('[translate="no"]'));
@@ -227,17 +259,22 @@
     wanted = id;
     return loadLanguage(id).then(() => {
       if (wanted !== id) return; // another language was tapped while this one was loading
-      state.lang = id; save(); applyText(); changed();
+      state.lang = id; save();
+      if (id !== 'ko') relay(); // whole messages first: the translations are of messages, not of their sentences
+      applyText(); changed();
     });
   }
 
   const listeners = [];
-  const changed = () => listeners.forEach((fn) => fn(state));
+  let spoke = null; // the language the messages on the screen were laid out for
+  const relay = () => { if (spoke !== null && spoke !== state.lang) { spoke = state.lang; sayAll(); } };
+  const changed = () => { relay(); listeners.forEach((fn) => fn(state)); };
+  doc.addEventListener('DOMContentLoaded', () => { spoke = state.lang; if (state.lang === 'ko') sayAll(); });
 
   load();
   doc.documentElement.lang = LANGUAGES.find((l) => l.id === state.lang).html;
   root.ChibiSettings = {
-    LANGUAGES, DEFAULT_VOLUME, missing, addLanguage, setLanguage, setVolume, toggleSound, setVibration, output, gainOf, t,
+    LANGUAGES, DEFAULT_VOLUME, missing, addLanguage, setLanguage, setVolume, toggleSound, setVibration, output, gainOf, t, say,
     get lang() { return state.lang; }, get volume() { return state.volume; }, get lastVolume() { return state.lastVolume; },
     get vibration() { return state.vibration; },
     onChange(fn) { listeners.push(fn); fn(state); }

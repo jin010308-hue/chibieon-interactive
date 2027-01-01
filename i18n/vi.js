@@ -1360,7 +1360,7 @@ ChibiSettings.addLanguage('vi', {
 "돌아라 돌아~ 온 세상이 반짝반짝! 🪩": "Quay nào quay nào~ Cả thế giới lấp lánh! 🪩",
 "빙글빙글 태엽": "Chìa khóa dây cót",
 "드르륵드르륵~ 태엽 가득 충전! 🗝️": "Rè rè~ Lên dây cót đầy rồi! 🗝️",
-"스테인드글라스 나비 날개": "Cánh bướm kính màu",
+"스테인드 글라스 나비 날개": "Cánh bướm kính màu",
 "햇살이 비치면 바닥에 무지개가 생겨요 🦋": "Khi nắng chiếu qua, cầu vồng hiện trên sàn 🦋",
 "꽃목걸이": "Vòng hoa đeo cổ",
 "꽃향기 가득~ 어서 오세요! 🌺": "Ngát hương hoa~ Chào mừng bạn! 🌺",

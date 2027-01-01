@@ -11,6 +11,8 @@ window.HoopCourt = (() => {
   let still = null, key = '', rows = null, L = 0, R = W, T = 0, B = 800;           // L R T B = the part of the arena on screen, in units
   let cheer = 0, gloom = 0, wasMiss = 0, wasNet = 0, land = 0, wasFly = false, flash = 0, flashes = [], paper = [];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let face = 'sans-serif', plain = 'sans-serif'; // the court's letters and the plain ones, per language (type.css). Old: Arial, so Korean shouts came in whatever font the phone had
+  ChibiSettings.onChange(() => { const v = getComputedStyle(document.documentElement); face = v.getPropertyValue('--f-sport') || face; plain = v.getPropertyValue('--f-ui') || plain; key = ''; });
   const paint = (w, h, k, fn) => { const c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); const x = c.getContext('2d'); x.scale(k, k); fn(x); return c; };
   const round = (c, x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
   const seeded = (s) => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
@@ -105,7 +107,7 @@ window.HoopCourt = (() => {
         } else if (f.hold === 'sign') {
           const w = z * (f.word.length > 3 ? 1.02 : 0.74), h = z * 0.36, a = Math.sin(t * (up ? 9 : 1.6) + f.ph) * (up ? 0.16 : 0.05);
           c.save(); c.translate(x, y - size * 0.86 - lift * z / 80 - (up ? z * 0.12 : 0)); c.rotate(a); c.fillStyle = `hsl(${f.hue}, 85%, ${88 - row.dim * 45}%)`; round(c, -w / 2, -h / 2, w, h, z * 0.06); c.fill(); c.strokeStyle = `hsl(${f.hue}, 75%, ${48 - row.dim * 20}%)`; c.lineWidth = z * 0.03; c.stroke();
-          c.fillStyle = `hsl(${f.hue}, 85%, ${32 - row.dim * 12}%)`; c.font = `900 ${z * (f.word.length > 3 ? 0.2 : 0.27)}px Arial, sans-serif`; c.textBaseline = 'middle'; c.fillText(f.word, 0, z * 0.015); c.textBaseline = 'alphabetic'; c.restore();
+          c.fillStyle = `hsl(${f.hue}, 85%, ${32 - row.dim * 12}%)`; c.font = `${z * (f.word.length > 3 ? 0.21 : 0.29)}px ${face}`; c.textBaseline = 'middle'; c.fillText(f.word, 0, z * 0.015); c.textBaseline = 'alphabetic'; c.restore();
         }
       });
     });
@@ -116,7 +118,7 @@ window.HoopCourt = (() => {
   function ribbon(c, y, h, hot, text, speed, size) {                                // LED band around the whole bowl
     const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, hot ? '#8a1230' : '#2a1748'); g.addColorStop(1, hot ? '#d6420f' : '#160b2c'); c.fillStyle = g; c.fillRect(L, y, R - L, h);
     c.fillStyle = hot ? '#ffcf5a' : '#d9b15c'; c.fillRect(L, y - 1.5, R - L, 2.5); c.fillRect(L, y + h - 1.5, R - L, 2.5);
-    c.save(); c.beginPath(); c.rect(L, y + 1, R - L, h - 2); c.clip(); c.font = `900 ${size}px Arial, sans-serif`; c.fillStyle = hot ? '#fff3c4' : cheer > 0 ? '#ffe07a' : '#e9c4ff'; c.textAlign = 'left';
+    c.save(); c.beginPath(); c.rect(L, y + 1, R - L, h - 2); c.clip(); c.font = `${size}px ${face}`; c.fillStyle = hot ? '#fff3c4' : cheer > 0 ? '#ffe07a' : '#e9c4ff'; c.textAlign = 'left';
     const len = c.measureText(text).width, off = (((HP.clock * speed) % len) + len) % len; for (let q = L - off; q < R; q += len) c.fillText(text, q, y + h / 2 + size * 0.36); c.restore(); c.textAlign = 'center';
   }
 
@@ -134,7 +136,7 @@ window.HoopCourt = (() => {
     c.strokeStyle = '#fdfaf2'; c.lineWidth = 4; round(c, bx, by, bw, bh, 8); c.stroke(); c.fillStyle = '#c8283c'; round(c, bx - 2, by + bh - 6, bw + 4, 9, 4); c.fill();       // frame, padded foot
     c.strokeStyle = hot ? '#ffb13d' : '#c8283c'; c.lineWidth = 3.4; c.strokeRect(x - 27, y - 52, 54, 37);
     if (late()) { c.save(); c.shadowColor = '#ff2038'; c.shadowBlur = 22; c.strokeStyle = '#ff3347'; c.lineWidth = 5; round(c, bx + 5, by + 5, bw - 10, bh - 14, 5); c.stroke(); c.restore(); }   // red buzzer light in the glass
-    c.fillStyle = 'rgba(255, 255, 255, .92)'; c.font = '900 13px Arial, sans-serif'; c.fillText('CHIBION', x, by + 21);
+    c.fillStyle = 'rgba(255, 255, 255, .92)'; c.font = `14px ${face}`; c.fillText('CHIBION', x, by + 21);
     c.fillStyle = '#8d2414'; c.fillRect(x - 11, y - 12, 22, 9 + HP.rimY); c.fillStyle = '#d6482a'; c.fillRect(x - 11, y - 12, 22, 3);                                   // rim plate
   }
 
@@ -215,10 +217,10 @@ window.HoopCourt = (() => {
     aim(c, b); ball(c, b); net(c, x, ry, true); rim(c, x, ry, true, hot);
     HP.parts.forEach((p, i) => { c.globalAlpha = Math.max(0, p.life / 0.8); c.fillStyle = ['#ffe07a', '#ff7a5c', '#fff6d8'][i % 3]; c.save(); c.translate(p.x, p.y); c.rotate(p.life * 9 + i); c.fillRect(-p.size, -p.size * 0.55, p.size * 2, p.size * 1.1); c.restore(); }); c.globalAlpha = 1;
     paper = paper.filter((p) => (p.y += p.v * dt) < B + 10); paper.forEach((p) => { p.x += Math.sin(HP.clock * 3 + p.ph) * 26 * dt; c.save(); c.translate(p.x, p.y); c.rotate(p.ph + HP.clock * p.sp); c.scale(1, Math.cos(HP.clock * p.sp * 2 + p.ph)); c.fillStyle = p.col; c.fillRect(-4, -2.5, 8, 5); c.restore(); });
-    HP.texts.forEach((t) => { const k = 1 - t.life, s = k < 0.12 ? 0.5 + k / 0.12 * 0.75 : 1.25 - Math.min(0.25, (k - 0.12) * 2), word = ChibiSettings.t(t.text); c.save(); c.globalAlpha = Math.min(1, t.life * 2.4); c.translate(Math.max(110, Math.min(W - 110, t.x)), Math.max(70, t.y)); c.scale(s, s); c.font = 'italic 900 27px Arial, sans-serif'; c.lineJoin = 'round'; c.lineWidth = 8; c.strokeStyle = '#7a1230'; c.strokeText(word, 0, 0, W - 40); const g = c.createLinearGradient(0, -20, 0, 4); g.addColorStop(0, '#fff8d8'); g.addColorStop(1, '#ffc23d'); c.fillStyle = g; c.fillText(word, 0, 0, W - 40); c.restore(); });
+    HP.texts.forEach((t) => { const k = 1 - t.life, s = k < 0.12 ? 0.5 + k / 0.12 * 0.75 : 1.25 - Math.min(0.25, (k - 0.12) * 2), word = ChibiSettings.t(t.text); c.save(); c.globalAlpha = Math.min(1, t.life * 2.4); c.translate(Math.max(110, Math.min(W - 110, t.x)), Math.max(70, t.y)); c.scale(s, s); c.font = `30px ${face}`; c.lineJoin = 'round'; c.lineWidth = 8; c.strokeStyle = '#7a1230'; c.strokeText(word, 0, 0, W - 40); const g = c.createLinearGradient(0, -20, 0, 4); g.addColorStop(0, '#fff8d8'); g.addColorStop(1, '#ffc23d'); c.fillStyle = g; c.fillText(word, 0, 0, W - 40); c.restore(); });
     if (HP.phase === 'play' && !b.fly && !HP.drag) {
       const p = (HP.clock * 0.9) % 1; c.strokeStyle = `rgba(255, 255, 255, ${0.75 * (1 - p)})`; c.lineWidth = 2.5; c.beginPath(); c.arc(b.x, b.y, HP_BALL_R + 4 + p * 17, 0, TAU); c.stroke();
-      const hint = ChibiSettings.t('공을 당겼다 놓거나, 공이 꼭대기에 닿을 곳을 톡!'); c.font = '800 14.5px Arial, sans-serif'; const w = Math.min(W - 24, c.measureText(hint).width + 28); c.fillStyle = 'rgba(36, 12, 34, .74)'; round(c, W / 2 - w / 2, 694, w, 26, 13); c.fill(); c.fillStyle = '#fff3d6'; c.fillText(hint, W / 2, 712, W - 40);
+      const hint = ChibiSettings.t('공을 당겼다 놓거나, 공이 꼭대기에 닿을 곳을 톡!'); c.font = `700 14.5px ${plain}`; const w = Math.min(W - 24, c.measureText(hint).width + 28); c.fillStyle = 'rgba(36, 12, 34, .74)'; round(c, W / 2 - w / 2, 694, w, 26, 13); c.fill(); c.fillStyle = '#fff3d6'; c.fillText(hint, W / 2, 712, W - 40);
     }
   }
   function party(n) { if (calm) return; for (let i = 0; i < n; i++) paper.push({ x: L + Math.random() * (R - L), y: T - Math.random() * 260, v: 150 + Math.random() * 130, ph: Math.random() * TAU, sp: 2 + Math.random() * 4, col: ['#ffd34d', '#ff5d73', '#6fd0ff', '#b48cff', '#fff6d8'][i % 5] }); }

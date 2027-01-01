@@ -8,6 +8,7 @@ window.Attendance = (() => {
   const AGAIN = { 3: 150, 5: 300 };   // a gift place with no gift left (second board on)
   const BOARD = 30, STALE = 60000, $ = (id) => document.getElementById(id), calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const says = (cls, text) => { const e = el('p', cls); ChibiSettings.say(e, text); return e; }; // several sentences: one a line
   const GIFTS = [...ACCESSORIES, ...COSTUMES].filter((d) => d.attend).sort((a, b) => a.attend - b.attend);
   // what the n-th stamp ever gives
   function reward(n) {
@@ -63,7 +64,7 @@ window.Attendance = (() => {
     else if (fresh || just) { main.textContent = to.gift ? `도장 찍고 선물 받기` : `도장 찍고 친밀도 +${to.points} 받기`; main.disabled = just; }
     else { main.textContent = to.gift ? '오늘은 받았어요 · 내일은 선물이에요' : `오늘은 받았어요 · 내일은 +${to.points}`; main.disabled = true; }
     message = el('p', 'carry-msg'); message.setAttribute('role', 'status');
-    const parts = [h, sub, list, goal, message, main, el('p', 'secret-note', '빠진 날이 있어도 모은 도장은 그대로예요. 한국 시간 밤 12시에 새 도장이 열려요.')];
+    const parts = [h, sub, list, goal, message, main, says('secret-note', '빠진 날이 있어도 모은 도장은 그대로예요. 한국 시간 밤 12시에 새 도장이 열려요.')];
     if (TEST_MODE) parts.push(button('secret-plain at-all-open', '테스트: 선물 전부 보기', gallery), button('secret-plain at-test', '테스트: 다음 날로 넘기기', () => { if (working) return; skip++; draw(); refresh(); }));
     parts.push(button('secret-plain', '닫기', close)); card.replaceChildren(...parts);
     if (!gift) goal.remove();
@@ -85,7 +86,7 @@ window.Attendance = (() => {
     const day = await ask(); asked = 0; if (!modal.classList.contains('open') || working || card.querySelector('.at-gift, .at-all')) return;
     draw(); refresh(); if (!day && !dayNow()) offline();
   }
-  function offline() { message.textContent = '인터넷에 연결되면 오늘 도장을 찍을 수 있어요. 모은 도장은 그대로예요.'; }
+  function offline() { ChibiSettings.say(message, '인터넷에 연결되면 오늘 도장을 찍을 수 있어요. 모은 도장은 그대로예요.'); }
   function show() {
     if (modal.classList.contains('open')) return;
     closeMenuPanels(); LevelJourney.close(); LevelJourney.hideCard(); CollectionBook.close();

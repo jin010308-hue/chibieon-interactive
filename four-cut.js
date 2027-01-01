@@ -52,6 +52,7 @@ window.FourCut = (() => {
     { id: 'check', name: '민트 체크', back: ['#fffbe8', '#ffe7a3'], ink: '#1f6b58', paint(x) { for (let i = 0; i < 16; i++) for (let j = 0; j < 22; j++) { x.fillStyle = (i + j) % 2 ? '#f4fffa' : '#a8e6d1'; x.fillRect(i * 75, j * 75, 75, 75); } }, deco(x) { [[78, 80, '#ffffff'], [1122, 1396, '#ffd3e0'], [600, 738, '#fff1b8']].forEach(([a, b, c]) => at(x, a, b, 0.3, () => daisy(x, 60, c))); x.fillStyle = '#ff8fa8'; at(x, 1122, 80, 0.25, () => heart(x, 42)); at(x, 80, 1398, -0.25, () => heart(x, 42)); } }
   ];
   const CELL = { x: 50, y: 50, w: 536, h: 670, gap: 28 };
+  const HAND = () => getComputedStyle(document.documentElement).getPropertyValue('--f-hand') || 'sans-serif'; // the date, written by hand
   const back = (f) => `linear-gradient(180deg, ${f.back[0]}, ${f.back[1]})`;
   function compose(frame, shots) {
     const c = document.createElement('canvas'); c.width = 1200; c.height = 1600; const x = c.getContext('2d'); frame.paint(x);
@@ -62,7 +63,7 @@ window.FourCut = (() => {
       const g = x.createLinearGradient(0, py, 0, py + CELL.h); g.addColorStop(0, frame.back[0]); g.addColorStop(1, frame.back[1]); x.fillStyle = g; x.fillRect(px, py, CELL.w, CELL.h); if (shots[i]) x.drawImage(shots[i], px, py, CELL.w, CELL.h); x.restore();
     }
     frame.deco(x); const d = new Date(); x.fillStyle = frame.ink; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.font = '64px "Jua", sans-serif'; x.fillText(ChibiSettings.t('치비언 네 컷'), 600, 1486); x.font = '32px "Jua", sans-serif'; x.fillText(`${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`, 600, 1546);
+    x.font = '64px "Jua", sans-serif'; x.fillText(ChibiSettings.t('치비언 네 컷'), 600, 1486); x.font = `38px ${HAND()}`; x.fillText(`${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`, 600, 1546);
     return c;
   }
 
@@ -144,7 +145,7 @@ window.FourCut = (() => {
     if (C.on) return;
     if (!isOpen('place', 'fourcut')) { SoundFX.locked(); showToast('🔒', `친밀도 Lv.${lockLevel('place', 'fourcut')}이 되면 네 컷 사진관이 열려요!`); return; }
     closeMenuPanels(); if (state.clayMode) exitClayMode(); if (BUBBLE.on) exitBubbleMode(); stopEmote();
-    C.on = true; document.body.classList.add('play-on', 'fc-on'); root.classList.add('open'); if (document.fonts && document.fonts.load) document.fonts.load('64px "Jua"', '치비언 네 컷'); drawFrames(); resetViewFull(); DRESS.host = tray; DRESS.top = 74; C.head = headTop(); fit(); dressSync(true); backdrop(); setStep('setup'); layout();
+    C.on = true; document.body.classList.add('play-on', 'fc-on'); root.classList.add('open'); if (document.fonts && document.fonts.load) { document.fonts.load('64px "Jua"', '치비언 네 컷'); document.fonts.load(`38px ${HAND()}`, '2027.01'); } drawFrames(); resetViewFull(); DRESS.host = tray; DRESS.top = 74; C.head = headTop(); fit(); dressSync(true); backdrop(); setStep('setup'); layout();
   }
   function close() { if (!C.on) return; C.on = false; C.step = 'setup'; C.shots = []; stopEmote(); root.classList.remove('open', 'flash'); document.body.classList.remove('play-on', 'fc-on'); DRESS.host = null; DRESS.fit = null; C.room = 0; dressSync(false); backdrop(); }
   $('.ps-close').addEventListener('click', close);
