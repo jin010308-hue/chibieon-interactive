@@ -928,7 +928,7 @@ ChibiSettings.addLanguage('en', {
 "모두 삭제": "Delete everything",
 "내 닉네임": "My nickname",
 "{0}일 뒤 변경 가능": "Can change in {0} days",
-"닉네임, 뒷자리, 모든 게임의 내 랭킹 기록이 지워지고 되돌릴 수 없어요.": "Your nickname, digits and ranking records in every game will be deleted. This can't be undone.",
+"닉네임, 뒷자리, 모든 게임의 내 랭킹 기록이 지워지고 되돌릴 수 없어요. 지우면 경품 당첨 확인도 할 수 없어요.": "Your nickname, digits and ranking records in every game will be deleted. This can't be undone. Once deleted, a prize win can't be checked either.",
 "다시 시도": "Try again",
 "랭킹에서 모두 지웠어요.": "Everything was removed from the ranking.",
 "닉네임을 저장했어요. 모든 게임에 이 닉네임이 쓰여요.": "Nickname saved. It is now used in every game.",

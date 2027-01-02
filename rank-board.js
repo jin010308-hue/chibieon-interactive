@@ -119,7 +119,7 @@
       const del = el('button', 'rk-link', '삭제'); del.type = 'button'; box.append(del);
       del.addEventListener('click', () => {
         if (del.classList.contains('sure')) return send({ do: 'forget' });
-        del.classList.add('sure'); del.textContent = '모두 삭제'; say('닉네임, 뒷자리, 모든 게임의 내 랭킹 기록이 지워지고 되돌릴 수 없어요.');
+        del.classList.add('sure'); del.textContent = '모두 삭제'; say('닉네임, 뒷자리, 모든 게임의 내 랭킹 기록이 지워지고 되돌릴 수 없어요. 지우면 경품 당첨 확인도 할 수 없어요.');
         UI.sure = setTimeout(() => { del.classList.remove('sure'); del.textContent = '삭제'; }, 6000);
       });
     }

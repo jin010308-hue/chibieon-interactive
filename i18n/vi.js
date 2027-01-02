@@ -928,7 +928,7 @@ ChibiSettings.addLanguage('vi', {
 "모두 삭제": "Xóa tất cả",
 "내 닉네임": "Biệt danh của tôi",
 "{0}일 뒤 변경 가능": "Đổi được sau {0} ngày",
-"닉네임, 뒷자리, 모든 게임의 내 랭킹 기록이 지워지고 되돌릴 수 없어요.": "Biệt danh, 4 số cuối và mọi kỷ lục xếp hạng của bạn sẽ bị xóa và không thể khôi phục.",
+"닉네임, 뒷자리, 모든 게임의 내 랭킹 기록이 지워지고 되돌릴 수 없어요. 지우면 경품 당첨 확인도 할 수 없어요.": "Biệt danh, 4 số cuối và mọi kỷ lục xếp hạng của bạn sẽ bị xóa và không thể khôi phục. Sau khi xóa, cũng không thể xác nhận trúng thưởng.",
 "다시 시도": "Thử lại",
 "랭킹에서 모두 지웠어요.": "Đã xóa tất cả khỏi bảng xếp hạng.",
 "닉네임을 저장했어요. 모든 게임에 이 닉네임이 쓰여요.": "Đã lưu biệt danh. Biệt danh này được dùng cho mọi trò chơi.",
