@@ -3,7 +3,10 @@
 //
 // The 2 in the key names: started over with the ranking reset of 12-28 (names, digits and the 15 days).
 // rko2:<ns>  hash  nameKey -> device    who holds a name. nameKey() makes "메타몽", "메타 몽" and "메타몽!" the same name.
-// rkp2:<ns>  hash  device  -> {name, key, at, salt, pin}
+// rkp2:<ns>  hash  device  -> {name, key, at, salt, pin, past: [{key, name, at}]}
+// rkh2:<ns>  hash  nameKey -> time (ms) until which nobody else may take a name its player has left (30 days, user 2027-01-02). The
+//      name stays with the player in rko2, also after that, until somebody else takes it: so the prize desk finds a winner who has
+//      changed the name since. Old approach: a left name was free at once, and its next owner stood at the prize desk as the winner.
 // rkw2:<ns>:<device>  a deleted player may not pick a new name before the 15 days are over, or deleting would be the way round them
 //
 // The last four digits of the phone number are collected to check prize winners. They are kept as a salted hash and never answered to
@@ -12,19 +15,23 @@
 const crypto = require('crypto'), { promisify } = require('util');
 const { checkName, shownName, nameKey } = require('./_names.js');
 const scrypt = promisify(crypto.scrypt);
-const DAY = 86400000, HOLD_DAYS = 15, NOBODY = '익명';
+const DAY = 86400000, HOLD_DAYS = 15, KEEP_DAYS = 30, NOBODY = '익명';
 
 // All checks and writes of a change in one step, so two people who send the same name in the same moment cannot both get it.
 // Three arguments per step; the checks come first. Its twin for the tests is in tests/fake-upstash.js: change both together.
-const TX = `local own,who,wait,flag=KEYS[1],KEYS[2],KEYS[3],KEYS[4]
+const TX = `local own,who,wait,flag,hold=KEYS[1],KEYS[2],KEYS[3],KEYS[4],KEYS[5]
+local now,till,src=0,0,''
 for i=1,#ARGV,3 do local op,a,b=ARGV[i],ARGV[i+1],ARGV[i+2]
 if op=='same' then if (redis.call('HGET',who,a) or '')~=b then return 'busy' end
-elseif op=='free' then local x=redis.call('HGET',own,a) if x and x~=b then return 'taken' end
+elseif op=='free' then local x=redis.call('HGET',own,a) if x and x~=b and tonumber(redis.call('HGET',hold,a) or '9e15')>now then return 'taken' end
+elseif op=='time' then now,till=tonumber(a),b
+elseif op=='from' then src=a
+elseif op=='keep' then if redis.call('HGET',own,a)==src then redis.call('HSET',own,a,b) redis.call('HSETNX',hold,a,till) end
 elseif op=='calm' then if redis.call('EXISTS',wait)==1 then return 'wait' end
 elseif op=='once' then if redis.call('EXISTS',flag)==1 then return 'ok' end redis.call('SET',flag,a)
 elseif op=='claim' then redis.call('HSETNX',own,a,b)
-elseif op=='own' then redis.call('HSET',own,a,b)
-elseif op=='drop' then if redis.call('HGET',own,a)==b then redis.call('HDEL',own,a) end
+elseif op=='own' then redis.call('HSET',own,a,b) redis.call('HDEL',hold,a)
+elseif op=='drop' then if redis.call('HGET',own,a)==b then redis.call('HDEL',own,a) redis.call('HDEL',hold,a) end
 elseif op=='save' then redis.call('HSET',who,a,b)
 elseif op=='gone' then redis.call('HDEL',who,a)
 elseif op=='wait' then redis.call('SET',wait,'1','EX',a)
@@ -32,8 +39,8 @@ end end return 'ok'`;
 
 module.exports = ({ GAMES, BOARD, NAMES, pipeline }) => {
   const games = Object.keys(GAMES), OWN = (ns) => `rko2:${ns}`, WHO = (ns) => `rkp2:${ns}`, WAIT = (ns, d) => `rkw2:${ns}:${d}`;
-  const tx = async (db, ns, device, steps) => (await pipeline(db, [['EVAL', TX, '4', OWN(ns), WHO(ns), WAIT(ns, device), `rkf2:${ns}`,
-    ...steps.flatMap(([op, a = '', b = '']) => [op, String(a), String(b)])]]))[0];
+  const tx = async (db, ns, device, steps) => (await pipeline(db, [['EVAL', TX, '5', OWN(ns), WHO(ns), WAIT(ns, device), `rkf2:${ns}`, `rkh2:${ns}`,
+    ...[['time', Date.now(), Date.now() + KEEP_DAYS * DAY], ...steps].flatMap(([op, a = '', b = '']) => [op, String(a), String(b)])]]))[0];
   const parse = (raw) => { try { return raw ? JSON.parse(raw) : null; } catch (e) { return null; } };
   const pairs = (x) => (Array.isArray(x) ? x : Object.entries(x || {}).flat());
 
@@ -60,8 +67,15 @@ module.exports = ({ GAMES, BOARD, NAMES, pipeline }) => {
 
   async function read(db, ns, device) {
     const [raw, left, ...old] = await pipeline(db, [['HGET', WHO(ns), device], ['TTL', WAIT(ns, device)], ...games.map((g) => ['HMGET', `${NAMES}:${ns}:${g}`, device])]);
-    const p = parse(raw), keys = new Set(old.map((x) => nameKey(x && x[0])).filter(Boolean)); if (p) keys.add(p.key);
-    return { raw: raw || '', p, keys: [...keys], left: Math.max(0, Number(left)) }; // keys: every name this device may hold
+    const p = parse(raw), all = new Map(); // key -> {key, name, at}: every name this device may hold
+    old.forEach((x) => { const key = nameKey(x && x[0]); if (key) all.set(key, { key, name: shownName(x[0]), at: Date.now() }); });
+    if (p) { (p.past || []).forEach((x) => all.set(x.key, x)); all.set(p.key, { key: p.key, name: p.name, at: Date.now() }); }
+    return { raw: raw || '', p, all, keys: [...all.keys()], left: Math.max(0, Number(left)) };
+  }
+  // The names in `old` that are really this device's, apart from the one in use: what the player leaves behind
+  async function behind(db, ns, device, old, but) {
+    const keys = old.keys.filter((k) => k !== but), [own] = keys.length ? await pipeline(db, [['HMGET', OWN(ns), ...keys]]) : [[]];
+    return keys.filter((k, i) => own[i] === device).map((k) => old.all.get(k));
   }
   const daysLeft = (p) => Math.max(0, Math.ceil((p.at + HOLD_DAYS * DAY - Date.now()) / DAY));
   const mine = (p) => (p ? { name: shownName(p.name), days: daysLeft(p) } : null);
@@ -79,9 +93,9 @@ module.exports = ({ GAMES, BOARD, NAMES, pipeline }) => {
     for (let i = 0; i < 3; i++) {
       const old = await read(db, ns, device);
       if (old.p && daysLeft(old.p) > 0) return { no: [409, 'wait', { days: daysLeft(old.p) }] };
-      const p = { name, key, at: Date.now(), salt, pin: code };
+      const past = await behind(db, ns, device, old, key), p = { name, key, at: Date.now(), salt, pin: code, past };
       const done = await tx(db, ns, device, [['same', device, old.raw], ['calm'], ['free', key, device],
-        ...old.keys.filter((k) => k !== key).map((k) => ['drop', k, device]), ['own', key, device], ['save', device, JSON.stringify(p)]]);
+        ['from', device], ...past.map((x) => ['keep', x.key, device]), ['own', key, device], ['save', device, JSON.stringify(p)]]);
       if (done === 'ok') return { p };
       if (done === 'taken') return { no: [409, 'name', { why: 'taken' }] };
       if (done === 'wait') return { no: [409, 'wait', { days: Math.max(1, Math.ceil(old.left * 1000 / DAY)) }] };
@@ -97,17 +111,20 @@ module.exports = ({ GAMES, BOARD, NAMES, pipeline }) => {
     return ids.map((id, i) => { const p = parse(who[i]); return p ? shownName(p.name) : own[i] === id ? shownName(old[i]) : NOBODY; });
   }
 
-  // A recovery code makes two devices one player (api/carry.js). The code's name stays and the other one becomes free; when the code
-  // has none yet, it takes over this device's. Safe to repeat.
+  // A recovery code makes two devices one player (api/carry.js). The code's name stays and the other one is kept like a name left
+  // behind; when the code has none yet, it takes over this device's. Safe to repeat.
   async function move(db, ns, from, to) {
     await ensure(db, ns);
     for (let i = 0; i < 3; i++) {
       const a = await read(db, ns, from), b = await read(db, ns, to), steps = [['same', from, a.raw], ['same', to, b.raw]];
-      if (b.p) a.keys.forEach((k) => steps.push(['drop', k, from]));
+      if (b.p) {
+        const past = (await behind(db, ns, from, a)).filter((x) => x.key !== b.p.key);
+        steps.push(['from', from], ...past.map((x) => ['keep', x.key, to]), ['save', to, JSON.stringify({ ...b.p, past: [...(b.p.past || []), ...past] })]);
+      }
       else if (a.p) {
-        a.keys.filter((k) => k !== a.p.key).forEach((k) => steps.push(['drop', k, from]));
-        b.keys.filter((k) => k !== a.p.key).forEach((k) => steps.push(['drop', k, to]));
-        steps.push(['own', a.p.key, to], ['save', to, a.raw]);
+        const his = await behind(db, ns, from, a, a.p.key), its = await behind(db, ns, to, b, a.p.key);
+        steps.push(['from', from], ...his.map((x) => ['keep', x.key, to]), ['from', to], ...its.map((x) => ['keep', x.key, to]),
+          ['own', a.p.key, to], ['save', to, JSON.stringify({ ...a.p, past: [...his, ...its] })]);
       } else {
         const [own] = a.keys.length ? await pipeline(db, [['HMGET', OWN(ns), ...a.keys]]) : [[]];
         a.keys.filter((k, n) => own[n] === from).forEach((k) => steps.push(['own', k, to]));
@@ -130,14 +147,16 @@ module.exports = ({ GAMES, BOARD, NAMES, pipeline }) => {
     return false;
   }
 
-  // The prize desk: do these four digits belong to this nickname? With the player's places, to compare with the prize list.
+  // The prize desk: do these four digits belong to this nickname? It may be one the player has left (left = when); name is the one on
+  // the boards now, before = all names left behind. With the player's places, to compare with the prize list.
   async function check(db, ns, name, pin) {
     const key = nameKey(name), [device] = key ? await pipeline(db, [['HGET', OWN(ns), key]]) : [null];
     if (!device) return { found: false };
     const [raw, ...places] = await pipeline(db, [['HGET', WHO(ns), device], ...games.map((g) => ['ZREVRANK', `${BOARD}:${ns}:${g}`, device])]), p = parse(raw);
     const code = p && digits(pin) ? await hash(digits(pin), p.salt) : '';
     return { found: true, registered: !!p, match: !!p && code.length === p.pin.length && crypto.timingSafeEqual(Buffer.from(code), Buffer.from(p.pin)),
-      name: p ? p.name : String(name), since: p ? p.at : null, places: Object.fromEntries(games.map((g, i) => [g, places[i]]).filter(([, r]) => r !== null).map(([g, r]) => [g, Number(r) + 1])) };
+      name: p ? p.name : String(name), left: ((p && p.key !== key && (p.past || []).find((x) => x.key === key)) || {}).at || null,
+      before: ((p && p.past) || []).map((x) => ({ name: x.name, at: x.at })), since: p ? p.at : null, places: Object.fromEntries(games.map((g, i) => [g, places[i]]).filter(([, r]) => r !== null).map(([g, r]) => [g, Number(r) + 1])) };
   }
   return { ensure, read, mine, set, shown, move, forget, check };
 };

@@ -95,7 +95,7 @@
       typing(nick, plain, () => say(MSG.bracket)); typing(pin, digits);
       const agree = el('input'), label = el('label'); agree.type = 'checkbox'; agree.name = 'agree'; label.append(agree, el('span', '', '[필수] 개인정보 수집·이용에 동의해요'));
       form.append(nick, pin, label, el('p', '', '닉네임과 핸드폰 번호 뒷자리 4개를 랭킹 표시와 경품 당첨자 확인에 써요. 뒷자리는 순위표에 나오지 않아요. 직접 삭제하거나 랭킹 운영이 끝날 때까지 보관해요. 동의하지 않아도 게임은 할 수 있어요.'),
-        el('p', '', '이 닉네임이 모든 게임에 쓰이고, 정한 뒤 15일 동안 바꿀 수 없어요.'), el('button', '', UI.edit ? '바꾸기' : '등록'));
+        el('p', '', '이 닉네임이 모든 게임에 쓰이고, 정한 뒤 15일 동안 바꿀 수 없어요. 바꾸면 옛 닉네임은 30일 동안 다른 사람이 쓸 수 없고, 당첨자 확인에 계속 쓰여요.'), el('button', '', UI.edit ? '바꾸기' : '등록'));
       if (UI.edit) { const back = el('button', 'rk-link', '취소'); back.type = 'button'; back.addEventListener('click', () => { UI.edit = false; draw(); }); form.append(back); }
       form.addEventListener('submit', (e) => {
         e.preventDefault();

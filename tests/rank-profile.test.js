@@ -64,7 +64,17 @@ async function suite(where, run) {
   const soon = await change(4, '바꾼이름'); later(14.9); const almost = await change(4, '바꾼이름');
   say('15일 전에는 못 바꾸고 남은 날을 알려 줌, 점수 등록은 됨', soon.reason === 'wait' && soon.days === 15 && almost.reason === 'wait' && almost.days === 1 && (await post(4, 'duel', 65)).ok, { soon, almost });
   later(15.01); const open = await get(4, 'duel'), did = await change(4, '바꾼이름', '5678');
-  say('15일 뒤에는 바뀌고 모든 게임에 바로 반영, 옛 이름은 비워짐', open.me.days === 0 && did.ok && did.me.days === 15 && names(await get(4, 'pang2')) === '바꾼이름' && (await change(5, 'chibi팬')).ok, { open, did });
+  say('15일 뒤에는 바뀌고 모든 게임에 바로 반영, 옛 이름은 남이 못 가져감', open.me.days === 0 && did.ok && did.me.days === 15 && names(await get(4, 'pang2')) === '바꾼이름' && why(await change(5, 'chibi팬')) === '409,name,taken', { open, did });
+
+  // ---- a name left behind: 30 days nobody else's, and the prize desk still finds its player ----
+  const ask = async (name, pin) => { process.env.RANK_ADMIN_KEY = 'open-sesame-9'; const r = await call(rank, { do: 'check', name, pin, key: 'open-sesame-9' }); delete process.env.RANK_ADMIN_KEY; return r; };
+  const left = await ask('chibi 팬', '5678'), now = await ask('바꾼이름', '5678');
+  say('당첨자 확인: 옛 닉네임으로도 같은 사람을 찾고 지금 이름을 알려 줌', left.match && left.name === '바꾼이름' && left.left > 0 && left.places.pang2 === 1 && now.match && now.left === null && now.before[0].name === 'Chibi 팬', { left, now });
+  later(44.9); const held = await change(5, 'chibi팬'); await change(4, '세번째', '5678'); const own1 = await ask('chibi팬', '5678');
+  later(45.1); const taken = await change(5, 'chibi팬', '4321'), fresh = await ask('chibi팬', '4321'), second = await ask('바꾼이름', '5678');
+  say('옛 이름은 30일 뒤에 풀리고, 그 사이 또 바꿔도 늘어나지 않음', why(held) === '409,name,taken' && own1.name === '세번째' && taken.ok && fresh.match && fresh.left === null && second.name === '세번째' && why(await change(6, '바꾼이름')) === '409,name,taken', { held, own1, taken, fresh, second });
+  later(60.5); const home = await change(4, '바꾼이름', '5678');
+  say('본인은 잠긴 옛 이름으로 돌아갈 수 있음', home.ok && (await ask('세번째', '5678')).name === '바꾼이름' && (await ask('바꾼이름', '5678')).left === null && why(await change(6, '바꾼이름')) === '409,name,taken', home);
 
   // ---- the prize desk ----
   const desk = (name, pin, key, from) => call(rank, { do: 'check', name, pin, key }, 'POST', from);
@@ -82,7 +92,7 @@ async function suite(where, run) {
   const join = async (to, from) => { const { code } = await call(carry, { do: 'new', data: data(to, 3) }); return call(carry, { do: 'join', code, data: data(from, 2) }); };
   await post(70, 'card12t', 100, who('코드쪽')); await post(71, 'card12t', 200, who('이쪽')); await join(70, 71);
   const both = await get(70, 'card12t');
-  say('복구 코드: 코드 쪽 닉네임이 남고 높은 점수, 다른 닉네임은 비워짐', names(both) === '코드쪽' && both.best === 200 && (await change(72, '이쪽')).ok, both);
+  say('복구 코드: 코드 쪽 닉네임이 남고 높은 점수, 다른 닉네임은 30일 잠기고 당첨자 확인에서 찾음', names(both) === '코드쪽' && both.best === 200 && why(await change(72, '이쪽')) === '409,name,taken' && (await ask('이쪽', '1234')).name === '코드쪽', both);
   await post(74, 'card16t', 300, who('혼자')); await join(73, 74); const moved = await get(73, 'card16t');
   say('복구 코드: 코드 쪽에 닉네임이 없으면 이 기기 것이 옮겨 감 (15일도 그대로)', moved.me && moved.me.name === '혼자' && moved.top[0].me && why(await change(75, '혼자')) === '409,name,taken', moved);
   await join(1, 2); const again = await get(1, 'pop60');

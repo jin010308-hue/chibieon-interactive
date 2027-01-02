@@ -921,7 +921,7 @@ ChibiSettings.addLanguage('en', {
 "핸드폰 번호 뒷자리 숫자 네 개": "Last four digits of your phone number",
 "[필수] 개인정보 수집·이용에 동의해요": "[Required] I agree to the use of my personal data",
 "닉네임과 핸드폰 번호 뒷자리 4개를 랭킹 표시와 경품 당첨자 확인에 써요. 뒷자리는 순위표에 나오지 않아요. 직접 삭제하거나 랭킹 운영이 끝날 때까지 보관해요. 동의하지 않아도 게임은 할 수 있어요.": "Your nickname and the last 4 digits of your phone number are used to show the ranking and to verify prize winners. The digits never appear on the board. They are kept until you delete them or the ranking ends. You can play without agreeing.",
-"이 닉네임이 모든 게임에 쓰이고, 정한 뒤 15일 동안 바꿀 수 없어요.": "This nickname is used in every game and can't be changed for 15 days.",
+"이 닉네임이 모든 게임에 쓰이고, 정한 뒤 15일 동안 바꿀 수 없어요. 바꾸면 옛 닉네임은 30일 동안 다른 사람이 쓸 수 없고, 당첨자 확인에 계속 쓰여요.": "This nickname is used in every game and can't be changed for 15 days. After a change, nobody else can take your old nickname for 30 days, and it is still used to check prize winners.",
 "바꾸기": "Change",
 "변경": "Change",
 "삭제": "Delete",

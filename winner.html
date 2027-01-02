@@ -37,8 +37,10 @@
       else if (!j.found) show('no', '이 닉네임은 랭킹에 없어요.');
       else {
         const list = document.createElement('ul'); Object.entries(j.places).forEach(([g, n]) => { const li = document.createElement('li'); li.textContent = `${GAMES[g] || g} ${n}위`; list.append(li); });
-        const since = j.since ? `${new Date(j.since).toLocaleString('ko-KR')}에 정한 닉네임` : '';
-        show(j.match ? 'yes' : 'no', !j.registered ? '아직 뒷자리를 등록하지 않은 닉네임이에요.' : j.match ? '일치해요.' : '뒷자리가 달라요.', since, list);
+        const when = (t) => new Date(t).toLocaleString('ko-KR'), p = (t) => { const n = document.createElement('div'); n.textContent = t; return n; };
+        const since = [j.left ? `${when(j.left)}까지 쓰던 옛 닉네임이에요. 지금 순위표에는 "${j.name}"로 나와요.` : '', j.since ? `지금 닉네임은 ${when(j.since)}에 정했어요.` : '',
+          ...(j.before || []).map((x) => `옛 닉네임: ${x.name} (${when(x.at)}까지)`)].filter(Boolean).map(p);
+        show(j.match ? 'yes' : 'no', !j.registered ? '아직 뒷자리를 등록하지 않은 닉네임이에요.' : j.match ? '일치해요.' : '뒷자리가 달라요.', ...since, list);
       }
     } catch (err) { show('no', '인터넷 연결을 확인해 주세요.'); }
     button.disabled = false;
